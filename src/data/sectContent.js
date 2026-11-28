@@ -1,6 +1,6 @@
 /**
- * 势力深度内容（v8 换成第一纪元势力，数值沿用 v5.0）：覆盖全部 13 个势力的 6 阶藏经阁功法（78 卷）、8 阶宗门宝库（104 件）、
- * 5 阶任务堂（65 项）与 5 阶晋升试炼。
+ * 势力深度内容（v8 换成第一纪元势力，数值沿用 v5.0）：覆盖全部 21 个势力的 6 阶藏经阁功法（126 卷）、8 阶宗门宝库（168 件）、
+ * 5 阶任务堂（105 项）与 5 阶晋升试炼。
  * 所有 itemId 严格对应 items.js，enemy 严格对应 enemies.js，lawId 严格对应 realms.js。
  */
 
@@ -389,6 +389,262 @@ export const SECT_LIBRARIES = {
       desc: '传说旧河闸初建时压在闸基下的古卷，执掌一江水势。',
     },
   ],
+  zixiao_jian: [
+    {
+      id: 'zx_lib_1', name: '《雪坪基础剑式》', grade: '黄', align: '正', minRank: 0, cost: 180,
+      speed: 0.08, atk: 0.11, def: 0.02, lifespan: 0, lawId: 'sword', artName: '雪坪平削',
+      desc: '外门剑童每日雪坪挥木剑三千次打下的根底，招无花巧，只求腕稳剑直。',
+    },
+    {
+      id: 'zx_lib_2', name: '《寒铁养锋诀》', grade: '玄', align: '正', minRank: 1, cost: 850,
+      speed: 0.14, atk: 0.22, def: 0.05, lifespan: 10, lawId: 'sword', artName: '霜锋三叠',
+      desc: '以雪峰寒气日夜淬炼剑气，出鞘寒芒先至，一剑叠出三层锐劲。',
+    },
+    {
+      id: 'zx_lib_3', name: '《紫霄剑意录》', grade: '地', align: '正', minRank: 2, cost: 2850,
+      speed: 0.22, atk: 0.36, def: 0.09, lifespan: 30, lawId: 'sword', artName: '紫芒破云斩',
+      desc: '真传剑子必修，剑气裹着一点孤寒紫芒，专破厚重护体灵罩。',
+    },
+    {
+      id: 'zx_lib_3b', name: '《悬崖听雪剑谱》', grade: '天', align: '正', minRank: 3, cost: 5900,
+      speed: 0.28, atk: 0.45, def: 0.12, lifespan: 55, lawId: 'sword', artName: '听雪断瀑剑',
+      desc: '剑堂执事在冰崖瀑下悟出的快剑，落雪未融，人头已分。',
+    },
+    {
+      id: 'zx_lib_4', name: '《一剑破万法诀》', grade: '天', align: '正', minRank: 4, cost: 12200,
+      speed: 0.33, atk: 0.54, def: 0.16, lifespan: 85, lawId: 'sword', artName: '万法皆断',
+      desc: '剑峰长老坐观群峰积雪所悟，不辩对手招数虚实，只递直指破绽的一剑。',
+    },
+    {
+      id: 'zx_lib_5', name: '《紫霄开阁剑典》', grade: '仙', align: '正', minRank: 5, cost: 28500,
+      speed: 0.43, atk: 0.67, def: 0.24, lifespan: 170, lawId: 'sword', artName: '紫霄一剑开雪峰',
+      desc: '紫霄剑阁开阁剑尊刻在绝顶冰壁上的剑典，千载雪封不蚀其锋。',
+    },
+  ],
+  fanyu_chan: [
+    {
+      id: 'fy_lib_1', name: '《菩提听雨禅》', grade: '黄', align: '正', minRank: 0, cost: 160,
+      speed: 0.08, atk: 0.05, def: 0.12, lifespan: 15, lawId: 'karma', artName: '听雨定心掌',
+      desc: '行脚沙弥静坐听雨时的吐纳禅功，沉息固气，外邪难扰。',
+    },
+    {
+      id: 'fy_lib_2', name: '《金刚罗汉身》', grade: '玄', align: '正', minRank: 1, cost: 820,
+      speed: 0.13, atk: 0.15, def: 0.22, lifespan: 30, lawId: 'karma', artName: '罗汉伏虎印',
+      desc: '护法僧晨昏捶打筋骨的炼体禅法，运功时皮膜泛出淡金铜光。',
+    },
+    {
+      id: 'fy_lib_3', name: '《大日涤魔经》', grade: '地', align: '正', minRank: 2, cost: 2700,
+      speed: 0.21, atk: 0.26, def: 0.3, lifespan: 65, lawId: 'karma', artName: '大日降魔掌',
+      desc: '罗汉堂真传，佛光如烈日照雪，专克阴魂邪祟与心魔妄念。',
+    },
+    {
+      id: 'fy_lib_3b', name: '《戒律狮吼录》', grade: '天', align: '正', minRank: 3, cost: 5800,
+      speed: 0.26, atk: 0.33, def: 0.37, lifespan: 105, lawId: 'karma', artName: '金刚狮吼功',
+      desc: '戒律执事惩恶伏魔所修，一声禅喝震裂护体煞气，稳如山岳。',
+    },
+    {
+      id: 'fy_lib_4', name: '《古刹般若禅典》', grade: '天', align: '正', minRank: 4, cost: 12000,
+      speed: 0.31, atk: 0.4, def: 0.44, lifespan: 160, lawId: 'karma', artName: '般若金身镇岳',
+      desc: '传法长老参悟千年钟鼓留下的禅典，动念如钟声荡浊，万邪辟易。',
+    },
+    {
+      id: 'fy_lib_5', name: '《梵雨不坏金身经》', grade: '仙', align: '正', minRank: 5, cost: 28000,
+      speed: 0.39, atk: 0.5, def: 0.56, lifespan: 300, lawId: 'karma', artName: '梵雨净世佛掌',
+      desc: '古刹藏经楼最深处的贝叶残卷，修成金刚不坏之身，历劫不染尘埃。',
+    },
+  ],
+  leiyin_dian: [
+    {
+      id: 'ly_lib_1', name: '《铜杆引雷诀》', grade: '黄', align: '正', minRank: 0, cost: 170,
+      speed: 0.08, atk: 0.1, def: 0.06, lifespan: 4, lawId: 'thunder', artName: '惊雷崩拳',
+      desc: '登崖引游雷入体淬筋骨的入门法，疼得钻心，练成后拳风带电。',
+    },
+    {
+      id: 'ly_lib_2', name: '《雷泽锻骨功》', grade: '玄', align: '正', minRank: 1, cost: 840,
+      speed: 0.15, atk: 0.2, def: 0.12, lifespan: 15, lawId: 'thunder', artName: '奔雷裂石掌',
+      desc: '在北境雷雨中赤膊练拳，借雷威砸实脏腑皮肉，攻守都硬朗三分。',
+    },
+    {
+      id: 'ly_lib_3', name: '《天雷撼山经》', grade: '地', align: '正', minRank: 2, cost: 2800,
+      speed: 0.23, atk: 0.34, def: 0.18, lifespan: 35, lawId: 'thunder', artName: '撼山五雷锤',
+      desc: '真传雷修所修，一拳引动五道落雷齐轰，等闲防御法器一触即碎。',
+    },
+    {
+      id: 'ly_lib_3b', name: '《执法镇狱雷录》', grade: '天', align: '正', minRank: 3, cost: 5900,
+      speed: 0.29, atk: 0.43, def: 0.23, lifespan: 65, lawId: 'thunder', artName: '天雷枷锁印',
+      desc: '执法雷使缉拿凶徒的刚猛雷典，雷网罩下，妖邪动弹不得。',
+    },
+    {
+      id: 'ly_lib_4', name: '《劫云淬神真经》', grade: '天', align: '正', minRank: 4, cost: 12200,
+      speed: 0.35, atk: 0.51, def: 0.28, lifespan: 100, lawId: 'thunder', artName: '劫雷化身',
+      desc: '敢直接迎着劫云吸纳雷浆的霸道法门，渡天劫时反能借雷补身。',
+    },
+    {
+      id: 'ly_lib_5', name: '《奔雷镇世武典》', grade: '仙', align: '正', minRank: 5, cost: 28500,
+      speed: 0.44, atk: 0.65, def: 0.36, lifespan: 200, lawId: 'thunder', artName: '万雷归拳',
+      desc: '武殿峭壁上留下的太古雷痕所化武典，肉身硬撼天雷，拳落如天罚降世。',
+    },
+  ],
+  lingyun_dan: [
+    {
+      id: 'ld_lib_1', name: '《灵火焙药诀》', grade: '黄', align: '正', minRank: 0, cost: 150,
+      speed: 0.09, atk: 0.04, def: 0.06, lifespan: 16, lawId: 'pill', artName: '文火灼心指',
+      desc: '扇火童子辨识火候的基础心法，控火细如发丝，久练益寿安神。',
+    },
+    {
+      id: 'ld_lib_2', name: '《地肺引炎经》', grade: '玄', align: '正', minRank: 1, cost: 800,
+      speed: 0.15, atk: 0.13, def: 0.1, lifespan: 35, lawId: 'pill', artName: '地肺赤炎掌',
+      desc: '引灵云谷地肺灵火入丹田温养，成丹品相高出一截，吐火亦可御敌。',
+    },
+    {
+      id: 'ld_lib_3', name: '《九鼎凝液典》', grade: '地', align: '正', minRank: 2, cost: 2600,
+      speed: 0.23, atk: 0.21, def: 0.17, lifespan: 75, lawId: 'pill', artName: '赤鼎镇灵火',
+      desc: '内阁丹师核心秘传，能在一炉之内分炼九味药性而不相冲。',
+    },
+    {
+      id: 'ld_lib_3b', name: '《紫气蕴丹录》', grade: '天', align: '正', minRank: 3, cost: 5600,
+      speed: 0.28, atk: 0.27, def: 0.22, lifespan: 125, lawId: 'pill', artName: '紫焰净煞印',
+      desc: '丹房执事炼制破境高阶灵丹的心法，火气化紫，能炼化敌手护体灵力。',
+    },
+    {
+      id: 'ld_lib_4', name: '《灵云延命宝经》', grade: '天', align: '正', minRank: 4, cost: 11500,
+      speed: 0.32, atk: 0.32, def: 0.27, lifespan: 200, lawId: 'pill', artName: '灵云生灭炉',
+      desc: '炼丹长老所修，以身为鼎、吞吐药灵，纵不服寿丹亦比同阶多活百载。',
+    },
+    {
+      id: 'ld_lib_5', name: '《灵云九转造化经》', grade: '仙', align: '正', minRank: 5, cost: 27500,
+      speed: 0.4, atk: 0.42, def: 0.36, lifespan: 350, lawId: 'pill', artName: '九转丹火焚天',
+      desc: '丹阁立宗之本，传闻炼至九转圆满，草木瓦砾皆可点化灵丹。',
+    },
+  ],
+  xinghe_ge: [
+    {
+      id: 'xh_lib_1', name: '《八卦迷踪阵解》', grade: '黄', align: '中', minRank: 0, cost: 170,
+      speed: 0.1, atk: 0.06, def: 0.09, lifespan: 6, lawId: 'array', artName: '石阵迷踪印',
+      desc: '布阵学徒入门阵解，三块灵石便可借山势困人，护身最稳。',
+    },
+    {
+      id: 'xh_lib_2', name: '《天台引星诀》', grade: '玄', align: '中', minRank: 1, cost: 850,
+      speed: 0.16, atk: 0.16, def: 0.16, lifespan: 20, lawId: 'star', artName: '星辉落盘',
+      desc: '立于天台星峰接引夜星入窍，灵力精纯绵长，攻防皆有章法。',
+    },
+    {
+      id: 'xh_lib_3', name: '《奇门挪星阵谱》', grade: '地', align: '中', minRank: 2, cost: 2800,
+      speed: 0.25, atk: 0.27, def: 0.24, lifespan: 45, lawId: 'array', artName: '奇门困杀阵',
+      desc: '内门阵修所习，阵旗未落阵势已成，咫尺之内移形换位。',
+    },
+    {
+      id: 'xh_lib_3b', name: '《二十八宿演星录》', grade: '天', align: '中', minRank: 3, cost: 5900,
+      speed: 0.3, atk: 0.34, def: 0.3, lifespan: 75, lawId: 'star', artName: '星宿镇天印',
+      desc: '阵堂执事按周天星宿布设杀阵的秘录，星辉倾泻如瀑。',
+    },
+    {
+      id: 'xh_lib_4', name: '《天台周天锁灵图》', grade: '天', align: '中', minRank: 4, cost: 12400,
+      speed: 0.36, atk: 0.42, def: 0.38, lifespan: 115, lawId: 'array', artName: '周天锁灵大阵',
+      desc: '演星长老独掌的护宗大阵总图，一阵既成，山河灵气尽归掌中。',
+    },
+    {
+      id: 'xh_lib_5', name: '《星河太初阵典》', grade: '仙', align: '中', minRank: 5, cost: 28500,
+      speed: 0.46, atk: 0.54, def: 0.5, lifespan: 220, lawId: 'star', artName: '星河倒悬大阵',
+      desc: '星河阵宗镇宗秘典，以虚空为盘、群星作子，可困千军亦能接星破境。',
+    },
+  ],
+  yushou_gu: [
+    {
+      id: 'ys_lib_1', name: '《百灵契心诀》', grade: '黄', align: '中', minRank: 0, cost: 160,
+      speed: 0.08, atk: 0.07, def: 0.08, lifespan: 12, lawId: 'blood', artName: '灵猿破石拳',
+      desc: '饲兽弟子以神识温养幼兽的心法，人兽气血相通，身手灵动如林间灵猿。',
+    },
+    {
+      id: 'ys_lib_2', name: '《深林御禽经》', grade: '玄', align: '中', minRank: 1, cost: 820,
+      speed: 0.15, atk: 0.17, def: 0.15, lifespan: 28, lawId: 'blood', artName: '青鸾振翅斩',
+      desc: '驯兽弟子与山林灵禽结契所修，借禽羽疾风之势扑击，进退自如。',
+    },
+    {
+      id: 'ys_lib_3', name: '《灵兽合体诀》', grade: '地', align: '中', minRank: 2, cost: 2750,
+      speed: 0.23, atk: 0.29, def: 0.25, lifespan: 65, lawId: 'blood', artName: '百兽啸林破',
+      desc: '御兽真传核心功法，危急时引契约灵兽精元入体，力能裂岩断木。',
+    },
+    {
+      id: 'ys_lib_3b', name: '《万壑统灵录》', grade: '天', align: '中', minRank: 3, cost: 5800,
+      speed: 0.28, atk: 0.36, def: 0.32, lifespan: 110, lawId: 'chaos', artName: '百灵围猎阵',
+      desc: '兽园执事执掌百灵之秘录，一哨动山林，群兽奔腾合击。',
+    },
+    {
+      id: 'ys_lib_4', name: '《青林古兽真经》', grade: '天', align: '中', minRank: 4, cost: 12000,
+      speed: 0.34, atk: 0.44, def: 0.38, lifespan: 165, lawId: 'chaos', artName: '太古灵兽相',
+      desc: '百灵长老参悟古兽遗骨所著，可化出瑞兽虚影护主吞敌。',
+    },
+    {
+      id: 'ys_lib_5', name: '《百灵归元御兽典》', grade: '仙', align: '中', minRank: 5, cost: 28000,
+      speed: 0.42, atk: 0.56, def: 0.48, lifespan: 290, lawId: 'chaos', artName: '百灵朝宗',
+      desc: '御兽谷镇谷奇典，传说修至绝巅，飞禽走兽与山林精怪皆俯首听令。',
+    },
+  ],
+  jiuyou_gui: [
+    {
+      id: 'jy_lib_1', name: '《枯骨引魂诀》', grade: '黄', align: '邪', minRank: 0, cost: 165,
+      speed: 0.11, atk: 0.09, def: 0.05, lifespan: 6, lawId: 'karma', artName: '阴风摄魂爪',
+      desc: '引魂童子在万骨窟守夜所习，吐纳阴风壮大神识，指尖寒气直透魂魄。',
+    },
+    {
+      id: 'jy_lib_2', name: '《阴司炼傀经》', grade: '玄', align: '邪', minRank: 1, cost: 850,
+      speed: 0.18, atk: 0.2, def: 0.13, lifespan: 20, lawId: 'karma', artName: '骨傀锁魂阵',
+      desc: '以枯骨与残魂祭炼护身骨傀，斗法时一具骨傀挡前、阴咒袭后。',
+    },
+    {
+      id: 'jy_lib_3', name: '《百鬼噬神典》', grade: '地', align: '邪', minRank: 2, cost: 2800,
+      speed: 0.27, atk: 0.33, def: 0.19, lifespan: 45, lawId: 'karma', artName: '百鬼哭魂咒',
+      desc: '炼魂真传秘法，神识化作阴寒鬼影直刺识海，道心稍弱便当场失智。',
+    },
+    {
+      id: 'jy_lib_3b', name: '《摄魂夺寿录》', grade: '天', align: '邪', minRank: 3, cost: 5900,
+      speed: 0.32, atk: 0.41, def: 0.24, lifespan: 85, lawId: 'time', artName: '枯骨剥寿手',
+      desc: '摄魂执事行刑所用的狠辣魂典，掌落处生机枯萎，暗夺对手寿元补益己身。',
+    },
+    {
+      id: 'jy_lib_4', name: '《幽谷万骨阴经》', grade: '天', align: '邪', minRank: 4, cost: 12300,
+      speed: 0.38, atk: 0.49, def: 0.3, lifespan: 135, lawId: 'time', artName: '万骨枯荣界',
+      desc: '幽谷长老秘传，引枯骨原千年阴脉护身，一念之间骨林拔地、万物衰朽。',
+    },
+    {
+      id: 'jy_lib_5', name: '《冥骨生死总典》', grade: '仙', align: '邪', minRank: 5, cost: 28500,
+      speed: 0.47, atk: 0.6, def: 0.4, lifespan: 250, lawId: 'time', artName: '冥骨断生咒',
+      desc: '据说出自西陲古墓最深处的漆黑玉简，掌生死枯荣，令千载枯骨皆起为兵。',
+    },
+  ],
+  wuxiang_mo: [
+    {
+      id: 'xy_lib_1', name: '《赤岭血斗诀》', grade: '黄', align: '邪', minRank: 0, cost: 170,
+      speed: 0.13, atk: 0.12, def: 0.03, lifespan: -5, lawId: 'blood', artName: '赤月裂空刃',
+      desc: '教坛血斗活下来的人必练的狠功，催逼精血化作烈刃，搏命最快。',
+    },
+    {
+      id: 'xy_lib_2', name: '《血月断骨刀》', grade: '玄', align: '邪', minRank: 1, cost: 860,
+      speed: 0.21, atk: 0.24, def: 0.08, lifespan: 10, lawId: 'blood', artName: '血月连斩',
+      desc: '血堂弟子人手一门的霸烈刀诀，刀光如弯月挂赤，越战越狂。',
+    },
+    {
+      id: 'xy_lib_3', name: '《以战养道真经》', grade: '地', align: '邪', minRank: 2, cost: 2900,
+      speed: 0.31, atk: 0.38, def: 0.15, lifespan: 35, lawId: 'blood', artName: '赤月噬灵斩',
+      desc: '血月真传秘典，斗法时吞吐敌手外泄气血，越打灵力越炽盛。',
+    },
+    {
+      id: 'xy_lib_3b', name: '《刑堂诛叛血录》', grade: '天', align: '邪', minRank: 3, cost: 6000,
+      speed: 0.37, atk: 0.47, def: 0.2, lifespan: 60, lawId: 'blood', artName: '赤岭千杀印',
+      desc: '刑堂执事镇压叛逆与正道暗桩的杀伐重典，出手绝不留全尸。',
+    },
+    {
+      id: 'xy_lib_4', name: '《赤月焚天霸功》', grade: '天', align: '邪', minRank: 4, cost: 12500,
+      speed: 0.43, atk: 0.56, def: 0.25, lifespan: 95, lawId: 'blood', artName: '血月焚城',
+      desc: '魔教护法所修，丹田凝出一轮赤月虚影，所照之处草木焦枯、群修胆寒。',
+    },
+    {
+      id: 'xy_lib_5', name: '《血月吞天魔典》', grade: '仙', align: '邪', minRank: 5, cost: 29000,
+      speed: 0.53, atk: 0.68, def: 0.35, lifespan: 190, lawId: 'blood', artName: '血月倾天',
+      desc: '赤岭魔宫历代法王口传的至高魔典，霸烈无匹，只认强者为尊。',
+    },
+  ],
   sanxiu: [
     {
       id: 'sx_lib_1', name: '《野修吐纳杂录》', grade: '黄', align: '中', minRank: 0, cost: 140,
@@ -478,7 +734,7 @@ export const SECT_TREASURY = {
     { itemId: 'qingxin_dan', minRank: 0, cost: 240, note: '守夜防寒、稳心神的军药' },
     { itemId: 'zhuji_dan', minRank: 0, cost: 420, note: '军中按功配发的筑基丹' },
     { itemId: 'hanbing_jian', minRank: 1, cost: 850, note: '雁门匠头营淬过寒的长剑' },
-    { itemId: 'jiejin_dan', minRank: 1, cost: 1400, note: '什长以上的结丹配额' },
+    { itemId: 'jiejin_dan', minRank: 1, cost: 1400, note: '伍长以上的结丹配额' },
     { itemId: 'bingxin_dan', minRank: 2, cost: 2100, note: '关外雪莲炼成的冰心丹' },
     { itemId: 'yuanying_dan', minRank: 2, cost: 5600, note: '队正以上闭关所需的元婴丹' },
     { itemId: 'guangyin_lu', minRank: 3, cost: 9800, note: '烽燧上晨凝的一滴朝露' },
@@ -543,6 +799,86 @@ export const SECT_TREASURY = {
     { itemId: 'huaying_dan', minRank: 2, cost: 4700, note: '小头目以上破境所用的化婴丹' },
     { itemId: 'xukong_jing', minRank: 3, cost: 14000, note: '从沉船里捞出的灵晶' },
     { itemId: 'xianling_dan', minRank: 4, cost: 19500, note: '寨中库底压箱的丹药' },
+  ],
+  zixiao_jian: [
+    { itemId: 'tie_jian', minRank: 0, cost: 90, note: '剑童练腕用的重钢长剑' },
+    { itemId: 'qingfeng_jian', minRank: 0, cost: 170, note: '外门试剑过关赐下的制式青锋' },
+    { itemId: 'jianqi_fu', minRank: 1, cost: 320, note: '剑堂执事封入一缕寒锋的剑符' },
+    { itemId: 'hanbing_jian', minRank: 1, cost: 820, note: '紫霄雪铁锻成的寒霜剑' },
+    { itemId: 'bihai_xuanbing', minRank: 2, cost: 1450, note: '雪峰寒潭采出的冰髓，静心养剑最宜' },
+    { itemId: 'jianyi_dan', minRank: 2, cost: 3900, note: '剑阁以断剑寒屑合炼的通明丹' },
+    { itemId: 'taixu_jian', minRank: 3, cost: 8800, note: '执事佩剑，出鞘如长虹裂雪' },
+    { itemId: 'faze_canpian', minRank: 4, cost: 11500, note: '剑尊从赤霞旧府带回的古剑道痕残片' },
+  ],
+  fanyu_chan: [
+    { itemId: 'jingang_fu', minRank: 0, cost: 90, note: '寺中僧众诵经加持过的金刚护身符' },
+    { itemId: 'qingxin_dan', minRank: 0, cost: 220, note: '云山古井水合药炼成的清心丸' },
+    { itemId: 'poxie_fu', minRank: 1, cost: 340, note: '护法僧下山降妖常备的镇魔符' },
+    { itemId: 'dahuan_dan', minRank: 1, cost: 980, note: '古刹医寮济世救伤的大还丹' },
+    { itemId: 'bingxin_dan', minRank: 2, cost: 2000, note: '涤除积年心魔的冰心宝丹' },
+    { itemId: 'duangu_dan', minRank: 2, cost: 3000, note: '罗汉堂弟子淬炼金刚筋骨的秘药' },
+    { itemId: 'donghuang_zhong', minRank: 3, cost: 11500, note: '仿寺中镇山铜钟所铸的镇狱古钟' },
+    { itemId: 'tiandao_lotus', minRank: 4, cost: 21500, note: '云山秘池供奉的奇莲，可涤心魔证大道' },
+  ],
+  leiyin_dian: [
+    { itemId: 'zhangxin_leifu', minRank: 0, cost: 240, note: '雷堂弟子人手几张的掌心雷符' },
+    { itemId: 'bixue_dan', minRank: 0, cost: 280, note: '引雷淬体伤筋动骨后常备的生肌丹' },
+    { itemId: 'leimu', minRank: 1, cost: 550, note: '北境雷泽峭壁采下的雷击精木' },
+    { itemId: 'yujian_benlei', minRank: 1, cost: 1050, note: '殿中流传的奔雷掌秘典玉简' },
+    { itemId: 'zixiao_ling', minRank: 2, cost: 2700, note: '引雷震邪的雷木铜铃' },
+    { itemId: 'leiyuan_dan', minRank: 2, cost: 4000, note: '吞服如饮电浆的雷元宝丹' },
+    { itemId: 'jiuxiao_leifu', minRank: 3, cost: 8200, note: '雷殿长老炼制的护道神雷符' },
+    { itemId: 'tianjie_dan', minRank: 4, cost: 17000, note: '武殿秘库所藏，专助硬扛天雷' },
+  ],
+  lingyun_dan: [
+    { itemId: 'peiyuan_dan', minRank: 0, cost: 55, note: '丹阁自炼培元丹，门人近乎白拿' },
+    { itemId: 'ningqi_dan', minRank: 0, cost: 85, note: '清晨紫露合炼的凝气灵丹' },
+    { itemId: 'zhuji_dan', minRank: 1, cost: 360, note: '外阁丹徒享半价配额的筑基丹' },
+    { itemId: 'jiejin_dan', minRank: 1, cost: 1250, note: '灵云丹阁招牌凝丹散，成色冠绝五域' },
+    { itemId: 'huaying_dan', minRank: 2, cost: 4200, note: '内阁丹师优先换取的化婴灵丹' },
+    { itemId: 'ningying_dan', minRank: 2, cost: 5000, note: '地心玉乳调和的凝婴玉露丹' },
+    { itemId: 'huashen_dan', minRank: 3, cost: 7600, note: '丹房执事方可申请的化神秘丹' },
+    { itemId: 'jiuzhuan_dan', minRank: 4, cost: 12500, note: '灵云丹阁压箱底的九转续命丹' },
+  ],
+  xinghe_ge: [
+    { itemId: 'huiling_dan', minRank: 0, cost: 60, note: '布阵久耗灵力时的常备回灵丹' },
+    { itemId: 'biling_jie', minRank: 0, cost: 240, note: '学徒温养灵气的聚气玉戒' },
+    { itemId: 'juling_zhenfu', minRank: 1, cost: 780, note: '阵宗自绘的聚灵阵符，修炼省半功' },
+    { itemId: 'xingchen_sha', minRank: 1, cost: 1300, note: '刻录星阵阵盘必备的西陲磁砂' },
+    { itemId: 'yujian_bagua', minRank: 2, cost: 3200, note: '古龟甲刻录的伏羲八卦阵简' },
+    { itemId: 'yujian_xingchen', minRank: 2, cost: 4400, note: '引星淬神的周天星辰玉简' },
+    { itemId: 'xinghe_shan', minRank: 3, cost: 11200, note: '执事执掌的星河羽扇，一挥星幕护身' },
+    { itemId: 'xinghui_dan', minRank: 4, cost: 12000, note: '天台采四十九夜星华凝成的星辉丹' },
+  ],
+  yushou_gu: [
+    { itemId: 'qingmu_jia', minRank: 0, cost: 180, note: '东岭青灵藤编的贴身软甲，防妖爪抓伤' },
+    { itemId: 'yaoshou_neidan', minRank: 0, cost: 180, note: '饲兽园常备妖兽内丹，可饲灵兽亦可炼丹' },
+    { itemId: 'biling_yu', minRank: 1, cost: 270, note: '深林猎得的骨鳞蟒胆，壮骨清毒' },
+    { itemId: 'zhuji_dan', minRank: 1, cost: 420, note: '驯兽弟子筑基稳神识的丹药' },
+    { itemId: 'yangshen_dan', minRank: 2, cost: 2800, note: '滋养神识的玉清丹，结契高阶灵兽必备' },
+    { itemId: 'jinwu_yi', minRank: 2, cost: 3400, note: '采火鸦真羽织就的法袍，水火不侵' },
+    { itemId: 'qilin_jiao', minRank: 3, cost: 8600, note: '谷中珍藏的麒麟玉角，强筋壮骨增气运' },
+    { itemId: 'fenghuang_yu', minRank: 4, cost: 11500, note: '御兽谷压库奇珍朱雀真羽，百邪不侵' },
+  ],
+  jiuyou_gui: [
+    { itemId: 'huiling_dan', minRank: 0, cost: 60, note: '守骨窟熬夜时补灵的丹药' },
+    { itemId: 'huxin_fu', minRank: 0, cost: 240, note: '防阴风反噬的护身玉符' },
+    { itemId: 'pozhang_dan', minRank: 1, cost: 640, note: '不顾根基强冲境界的破障丹' },
+    { itemId: 'jiuyou_mingjing', minRank: 1, cost: 1450, note: '枯骨原阴脉掘出的阴山冥晶，炼傀上品' },
+    { itemId: 'yangshen_dan', minRank: 2, cost: 2750, note: '壮大神识、稳固魂魄的养神丹' },
+    { itemId: 'wanhun_fan', minRank: 2, cost: 3200, note: '阴司炼魂真传人手一面的招煞黑幡' },
+    { itemId: 'guangyin_lu', minRank: 3, cost: 9800, note: '白驼枯木凝出的朝露，炼制魂丹的稀世引子' },
+    { itemId: 'yujian_yinguo', minRank: 4, cost: 14500, note: '幽谷藏窟抄录的因果魂咒秘录' },
+  ],
+  wuxiang_mo: [
+    { itemId: 'bixue_dan', minRank: 0, cost: 270, note: '教坛血斗后止血续命的猛药' },
+    { itemId: 'pozhang_dan', minRank: 0, cost: 560, note: '魔教不问心魔，只管强行破障' },
+    { itemId: 'dahuan_dan', minRank: 1, cost: 1020, note: '血堂常备的疗伤大还丹' },
+    { itemId: 'xuesha_jing', minRank: 1, cost: 1850, note: '赤岭深处凝成的赤霞血晶，吞服骤涨修为' },
+    { itemId: 'duangu_dan', minRank: 2, cost: 3050, note: '淬炼魔躯筋骨的锻骨猛药' },
+    { itemId: 'longxue_jing', minRank: 2, cost: 6300, note: '古蛟血晶，教中强者最爱的淬体奇材' },
+    { itemId: 'yujian_xuesha', minRank: 3, cost: 12200, note: '魔宫秘藏的修罗战天骨简' },
+    { itemId: 'tianjie_dan', minRank: 4, cost: 17500, note: '法王赏给护法的狂烈丹药，以命相搏硬抗天雷' },
   ],
   sanxiu: [
     { itemId: 'shenxing_fu', minRank: 0, cost: 45, note: '跑路保命头一件' },
@@ -694,12 +1030,12 @@ export const SECT_MISSIONS = {
   ],
   hanshan: [
     {
-      id: 'hs_m1', tier: '伍长差遣', title: '雁门夜巡', minRank: 0, minRealm: 0,
+      id: 'hs_m1', tier: '新卒差遣', title: '雁门夜巡', minRank: 0, minRealm: 0,
       months: 3, contribution: 85, stones: 75, reputation: 9, enemy: 'bandit',
       desc: '熄火夜行三十里，清扫潜入关下劫掠屯田的散匪。',
     },
     {
-      id: 'hs_m2', tier: '什长军令', title: '镇封旧营怨魂', minRank: 1, minRealm: 1,
+      id: 'hs_m2', tier: '伍长军令', title: '镇封旧营怨魂', minRank: 1, minRealm: 1,
       months: 6, contribution: 340, stones: 410, reputation: 26, enemy: 'ghost',
       desc: '雪崩冲开前朝旧营，冻死的兵魂夜夜作祟，以淬兵诀重设镇封。',
     },
@@ -714,7 +1050,7 @@ export const SECT_MISSIONS = {
       desc: '云中以北冰崖下封着前朝古修的寒魂，醒来后冻毁烽燧，以守关心法将其平息。',
     },
     {
-      id: 'hs_m5', tier: '副将密令', title: '关外截杀疯魔古修', minRank: 4, minRealm: 8,
+      id: 'hs_m5', tier: '偏将密令', title: '关外截杀疯魔古修', minRank: 4, minRealm: 8,
       months: 18, contribution: 5800, stones: 32000, reputation: 340, enemy: 'fallen_immortal',
       desc: '一名疯魔古修要夺代北寒泉，统领命你出关截杀。',
     },
@@ -881,6 +1217,222 @@ export const SECT_MISSIONS = {
       desc: '传说大江上游峡谷里压着一个古魔，它一翻身南泽就发大水。韩彪只信刀，命你去会它。',
     },
   ],
+  zixiao_jian: [
+    {
+      id: 'zx_m1', tier: '剑童差事', title: '东岭寒林采剑胚', minRank: 0, minRealm: 0,
+      months: 3, contribution: 90, stones: 85, reputation: 7, enemy: 'wolf',
+      desc: '冒雪赴寒林矿隙采集寒铁原石，顺手驱散盘踞雪坡的青背狼群。',
+    },
+    {
+      id: 'zx_m2', tier: '剑修悬赏', title: '东岭斩除恶刀客', minRank: 1, minRealm: 1,
+      months: 6, contribution: 350, stones: 440, reputation: 26, enemy: 'blade_rogue',
+      desc: '一名持邪刀的亡命徒在东岭劫杀过路剑修，奉剑堂之令提剑除之。',
+    },
+    {
+      id: 'zx_m3', tier: '剑子密令', title: '雪岭截杀叛将残魂', minRank: 2, minRealm: 3,
+      months: 9, contribution: 1300, stones: 2500, reputation: 85, enemy: 'crimson_sword',
+      desc: '一名煞气缠身的叛将残魂携血刀扰乱东岭山道，剑子出山以剑正法。',
+    },
+    {
+      id: 'zx_m4', tier: '执事统令', title: '中州旧墟会残剑', minRank: 3, minRealm: 5,
+      months: 12, contribution: 2450, stones: 8000, reputation: 145, enemy: 'blade_saint_shade',
+      desc: '苍和古剑客遗影在中州旧墟苏醒，执事持紫霄令前往论剑镇压。',
+    },
+    {
+      id: 'zx_m5', tier: '长老秘诏', title: '白驼剑冢试孤锋', minRank: 4, minRealm: 7,
+      months: 18, contribution: 5300, stones: 25000, reputation: 295, enemy: 'immortal_sword_remnant',
+      desc: '剑尊密诏：携紫霄令赴白驼流沙剑冢，镇服百剑所聚的镇灵，带回失传古剑谱。',
+    },
+  ],
+  fanyu_chan: [
+    {
+      id: 'fy_m1', tier: '沙弥行脚', title: '南泽水村祛毒瘴', minRank: 0, minRealm: 0,
+      months: 3, contribution: 90, stones: 75, reputation: 14, enemy: 'mire_toad',
+      desc: '南泽涝后水村瘴毒横生，带药下山施诊，顺带驱除盘踞沟渠的毒蟾。',
+    },
+    {
+      id: 'fy_m2', tier: '护法僧令', title: '荒岭诵经镇怨魂', minRank: 1, minRealm: 1,
+      months: 6, contribution: 360, stones: 430, reputation: 38, enemy: 'ghost',
+      desc: '云山南麓荒岭近来夜哭不绝，奉知客僧之命入岭诵经，降伏作祟怨魂。',
+    },
+    {
+      id: 'fy_m3', tier: '罗汉密令', title: '清剿南泽掠灵邪坛', minRank: 2, minRealm: 3,
+      months: 9, contribution: 1320, stones: 2400, reputation: 105, enemy: 'blood_elder',
+      desc: '一名元婴掠灵血修在南泽暗设邪坛害民，罗汉堂派你下山伏魔拔巢。',
+    },
+    {
+      id: 'fy_m4', tier: '戒律统令', title: '破除魔种惑心幻境', minRank: 3, minRealm: 5,
+      months: 12, contribution: 2500, stones: 7600, reputation: 185, enemy: 'mirror_demon',
+      desc: '魔种化身潜入南泽大镇惑乱人心，持戒律锡杖前往以佛光破幻伏魔。',
+    },
+    {
+      id: 'fy_m5', tier: '长老秘诏', title: '西陲镇度崩脉怨魔', minRank: 4, minRealm: 8,
+      months: 18, contribution: 5800, stones: 29000, reputation: 340, enemy: 'karmic_demon_lord',
+      desc: '方丈感应西陲流沙之下怨气滔天，命你携带古刹佛印西行，镇度崩脉怨魔。',
+    },
+  ],
+  leiyin_dian: [
+    {
+      id: 'ly_m1', tier: '淬体差事', title: '雷泽崖采雷击木', minRank: 0, minRealm: 0,
+      months: 3, contribution: 90, stones: 90, reputation: 8, enemy: 'wild_boar',
+      desc: '趁雷云散歇登崖砍伐雷击木心，顺手收拾在崖下横冲直撞的赤眼山猪。',
+    },
+    {
+      id: 'ly_m2', tier: '雷堂悬赏', title: '清剿北岭九峰雷雕', minRank: 1, minRealm: 2,
+      months: 6, contribution: 390, stones: 560, reputation: 30, enemy: 'thunder_roc',
+      desc: '几头嗜雷的大雕在雷泽峭壁筑巢伤人，上崖以雷法将领头雷雕斩落。',
+    },
+    {
+      id: 'ly_m3', tier: '真传密令', title: '关外雷击冰河骨蛟', minRank: 2, minRealm: 3,
+      months: 9, contribution: 1340, stones: 2600, reputation: 90, enemy: 'bone_dragon',
+      desc: '朔川冰河骨蛟借雷雨作乱，真传雷修出殿迎战，以阳雷击碎寒骨。',
+    },
+    {
+      id: 'ly_m4', tier: '雷使统令', title: '郑邑镇压古雷槐', minRank: 3, minRealm: 4,
+      months: 12, contribution: 2300, stones: 7400, reputation: 145, enemy: 'thunder_sovereign',
+      desc: '郑邑古槐生出雷灵伤及过路修士，奉殿主令以奔雷武道强行镇压收服。',
+    },
+    {
+      id: 'ly_m5', tier: '长老秘诏', title: '白驼硬撼天火余烬', minRank: 4, minRealm: 8,
+      months: 18, contribution: 5900, stones: 33000, reputation: 345, enemy: 'thunder_tribulation_avatar',
+      desc: '殿主密诏：赤霞旧府天火余烬化形作乱，赴西陲以雷法与之死战，取一缕雷火本源回殿。',
+    },
+  ],
+  lingyun_dan: [
+    {
+      id: 'ld_m1', tier: '童子差事', title: '灵云药圃控火焙药', minRank: 0, minRealm: 0,
+      months: 3, contribution: 88, stones: 130, reputation: 6, enemy: null,
+      desc: '按时辰替灵云谷万亩药圃控火焙干新采灵草，不得焦毁一叶。',
+    },
+    {
+      id: 'ld_m2', tier: '丹徒悬赏', title: '废矿积水斩蟒取胆', minRank: 1, minRealm: 1,
+      months: 6, contribution: 360, stones: 620, reputation: 22, enemy: 'poison_python',
+      desc: '新开一炉洗髓丹缺骨鳞蟒胆作引，往废矿积水处斩蟒取胆。',
+    },
+    {
+      id: 'ld_m3', tier: '丹师密令', title: '护送破境宝丹赴宁京', minRank: 2, minRealm: 3,
+      months: 9, contribution: 1300, stones: 3400, reputation: 85, enemy: 'blood_elder',
+      desc: '一匣供中州贵人订购的高阶破境丹启运宁京，半路击退觊觎丹匣的掠灵血修。',
+    },
+    {
+      id: 'ld_m4', tier: '执事统令', title: '古漕毒渊取老蛟涎', minRank: 3, minRealm: 4,
+      months: 12, contribution: 2350, stones: 9400, reputation: 140, enemy: 'venom_wyrm',
+      desc: '河洛古漕毒渊蛰伏的老蛟毒涎乃绝品君药，执事带丹火阵盘前往截杀取药。',
+    },
+    {
+      id: 'ld_m5', tier: '长老秘诏', title: '赤霞丹宫寻九转古方', minRank: 4, minRealm: 7,
+      months: 18, contribution: 5200, stones: 32000, reputation: 275, enemy: 'ancient_corpse',
+      desc: '阁主密令：深入白驼赤霞旧府丹宫废墟，压制守殿的古修遗蜕，取回失传的九转古丹方。',
+    },
+  ],
+  xinghe_ge: [
+    {
+      id: 'xh_m1', tier: '学徒差事', title: '天台星峰校勘星盘', minRank: 0, minRealm: 0,
+      months: 3, contribution: 88, stones: 90, reputation: 7, enemy: null,
+      desc: '夜登天台星峰清扫阵基、校准铜星盘刻度，顺道参悟阵纹流转。',
+    },
+    {
+      id: 'xh_m2', tier: '外门悬赏', title: '修复古阵镇石傀', minRank: 1, minRealm: 2,
+      months: 6, contribution: 380, stones: 540, reputation: 28, enemy: 'ancient_puppet',
+      desc: '中州一处前朝遗阵阵旗松动，守阵傀儡失控，前去击毁傀儡并补全阵眼。',
+    },
+    {
+      id: 'xh_m3', tier: '内门密令', title: '勘破地底铜人星阵', minRank: 2, minRealm: 4,
+      months: 10, contribution: 1500, stones: 3600, reputation: 105, enemy: 'star_golem',
+      desc: '天台山腹露出一座前朝铜人星阵，入阵拆解古铜人，拓回失传阵理。',
+    },
+    {
+      id: 'xh_m4', tier: '执事统令', title: '星阵封堵江上裂隙', minRank: 3, minRealm: 5,
+      months: 12, contribution: 2400, stones: 8200, reputation: 150, enemy: 'void_fiend',
+      desc: '中州江面偶现虚空裂隙，执事率阵师布设星斗封界阵，斩杀溢出的裂缝魔物。',
+    },
+    {
+      id: 'xh_m5', tier: '长老秘诏', title: '沙州星野困杀妖影', minRank: 4, minRealm: 6,
+      months: 18, contribution: 5100, stones: 24500, reputation: 285, enemy: 'star_devourer',
+      desc: '西陲星象大乱，一团吞噬星辉的沙暴妖影扰动地脉，奉宗主令以周天大阵将其困杀。',
+    },
+  ],
+  yushou_gu: [
+    {
+      id: 'ys_m1', tier: '饲兽差事', title: '东岭深林寻觅兽蛋', minRank: 0, minRealm: 0,
+      months: 3, contribution: 90, stones: 95, reputation: 7, enemy: 'bone_crow',
+      desc: '钻入东岭密林崖缝寻觅灵禽蛋，提防成群扑下的黑鸦啄伤幼雏。',
+    },
+    {
+      id: 'ys_m2', tier: '驯兽悬赏', title: '深林斗服涧谷老猿', minRank: 1, minRealm: 1,
+      months: 6, contribution: 350, stones: 470, reputation: 24, enemy: 'spirit_ape',
+      desc: '一头吃了多年灵芝的老猿在东岭涧谷称霸，进山将其斗服，带回谷中驯养。',
+    },
+    {
+      id: 'ys_m3', tier: '真传密令', title: '深潭降服千年巨鳌', minRank: 2, minRealm: 3,
+      months: 9, contribution: 1340, stones: 2700, reputation: 88, enemy: 'abyss_leviathan',
+      desc: '南泽深潭巨鳌翻身毁堤，谷主命真传携御兽铃前往，降服其精魄或取其龟甲。',
+    },
+    {
+      id: 'ys_m4', tier: '执事统令', title: '雪原围猎地脉古兽', minRank: 3, minRealm: 6,
+      months: 14, contribution: 3000, stones: 11500, reputation: 190, enemy: 'chaos_beast',
+      desc: '一头地脉古兽自雪原苏醒惊走百兽，执事携灵禽前往围猎，取一滴古兽精血。',
+    },
+    {
+      id: 'ys_m5', tier: '长老秘诏', title: '西陲沙海会金鳞蛟', minRank: 4, minRealm: 7,
+      months: 18, contribution: 5500, stones: 29000, reputation: 300, enemy: 'golden_dragon_king',
+      desc: '谷主密谕：传闻沙海之下有金鳞大蛟巡游地脉，亲赴西陲与之周旋，借龙威催生谷中灵兽蜕变。',
+    },
+  ],
+  jiuyou_gui: [
+    {
+      id: 'jy_m1', tier: '引魂差事', title: '枯骨原收拢游魂', minRank: 0, minRealm: 1,
+      months: 3, contribution: 100, stones: 100, reputation: -6, enemy: 'ghost',
+      desc: '趁阴风大作入枯骨原，将四散的怨魂收入魂瓶，交予傀儡房淬炼骨傀。',
+    },
+    {
+      id: 'jy_m2', tier: '门徒悬赏', title: '古矿捉拿百载阴尸', minRank: 1, minRealm: 2,
+      months: 6, contribution: 400, stones: 600, reputation: -18, enemy: 'corpse_general',
+      desc: '一座塌方古矿里养出百载阴尸，前去打断其筋骨拖回幽谷作炼傀主材。',
+    },
+    {
+      id: 'jy_m3', tier: '真传密令', title: '古战场收服阴兵', minRank: 2, minRealm: 3,
+      months: 9, contribution: 1380, stones: 2800, reputation: -35, enemy: 'soul_reaper',
+      desc: '雁门外古战场夜现阴兵列队，奉执事令前往收其阴魂锁链，充实魂幡。',
+    },
+    {
+      id: 'jy_m4', tier: '执事统令', title: '地宫强夺殉葬将魂', minRank: 3, minRealm: 5,
+      months: 12, contribution: 2550, stones: 8800, reputation: -60, enemy: 'nether_marshal',
+      desc: '前朝旧都地宫里镇着一尊殉葬古将，率骨傀闯宫击溃，强抽其千年将魂。',
+    },
+    {
+      id: 'jy_m5', tier: '长老秘诏', title: '白骨井炼化井魔', minRank: 4, minRealm: 6,
+      months: 18, contribution: 5200, stones: 25500, reputation: -110, enemy: 'crimson_asura',
+      desc: '尊主密令：西陲十三大井边白骨井魔暴动，带幽谷魂印将其生生镇灭，炼成护宗冥骨。',
+    },
+  ],
+  wuxiang_mo: [
+    {
+      id: 'xy_m1', tier: '外坛差事', title: '赤岭劫夺私矿', minRank: 0, minRealm: 0,
+      months: 3, contribution: 105, stones: 120, reputation: -10, enemy: 'bandit',
+      desc: '赤岭外围有一伙散修占着露头灵矿，杀散他们，把灵石扛回外坛。',
+    },
+    {
+      id: 'xy_m2', tier: '血堂悬赏', title: '截杀正道探子', minRank: 1, minRealm: 1,
+      months: 6, contribution: 380, stones: 560, reputation: -22, enemy: 'cultivator',
+      desc: '一名正道筑基探子潜入沙州打探魔宫虚实，截杀于荒道，提头复命。',
+    },
+    {
+      id: 'xy_m3', tier: '真传密令', title: '赤岭斩杀血衣叛将', minRank: 2, minRealm: 3,
+      months: 9, contribution: 1360, stones: 2900, reputation: -48, enemy: 'crimson_sword',
+      desc: '一位身缠杀意的叛将闯入赤岭挑衅教坛，血月真传出战将其斩杀祭旗。',
+    },
+    {
+      id: 'xy_m4', tier: '刑堂统令', title: '踏平叛逃分坛', minRank: 3, minRealm: 4,
+      months: 12, contribution: 2450, stones: 8600, reputation: -55, enemy: 'blood_fiend_king',
+      desc: '一名分坛主私藏矿税拥兵叛教，刑堂发令踏平其山寨，鸡犬不留。',
+    },
+    {
+      id: 'xy_m5', tier: '护法秘令', title: '赤霞废墟夺西陲魔印', minRank: 4, minRealm: 7,
+      months: 18, contribution: 5650, stones: 30000, reputation: -125, enemy: 'blood_ocean_lord',
+      desc: '法王密诏：与流沙深处苏醒的赤霞掠灵古祖决一死战，胜者方配执掌西陲魔道魁首之印。',
+    },
+  ],
   sanxiu: [
     {
       id: 'sx_m1', tier: '红榜悬赏', title: '清剿害人邪修', minRank: 0, minRealm: 0,
@@ -933,13 +1485,21 @@ export const SECT_PROMOTION_TRIALS = [
       danxia: '既比护炉身手，也当场辨认七十二味药的药性，过了才算药师。',
       tianyin: '在祠前接住庙祝三掌，心神不乱，方能执香做庙祝。',
       wanxiang: '在户部校场以阵困住考官，三炷香内不让他走出阵来，升为供奉。',
-      hanshan: '雪地营中与什长对练，刀不脱手，便领什长腰牌。',
+      hanshan: '雪地营中与伍长对练，刀不脱手，便领伍长腰牌。',
       wanbao: '押货考校：护住货匣，打退扮作劫匪的跑街，升为跑街。',
       wanshou: '在草滩上与骑手斗马斗刀，赢了便有一匹自己的马，做骑手。',
       jiguan: '用自己打的兵器对上匠工，三炷香内破其护甲，升为匠工。',
       xuemo: '在残殿里无规矩死斗，赢的人成为门人，输的人成为养料。',
       hehuan: '在井台上和一名刀手斗法，赢了拿刀，输了滚出沙道。',
       youming: '在闸下水里和老水手比憋气、比刀，赢了上船做水手。',
+      zixiao_jian: '雪坪上与内门剑修拆招五十合，剑势不散、虎口不裂，换内门剑修腰牌。',
+      fanyu_chan: '山门石阶上硬接护法僧十记罗汉拳不退半步，剃度授戒，晋为护法僧。',
+      leiyin_dian: '雷台校武中赤手接住雷堂考官三道掌心雷并反击得手，晋为雷堂弟子。',
+      lingyun_dan: '以凡火连成三炉无瑕灵丹，再接住丹房护卫考校不败，升为外阁丹徒。',
+      xinghe_ge: '在星峰石阵中一面拆解考官阵旗、一面击败同阶阵师，晋为外门阵师。',
+      yushou_gu: '在百灵谷林场徒手斗服一头筑基灵兽，再胜过考官合击，晋为驯兽弟子。',
+      jiuyou_gui: '万骨窟中与同阶门徒斗魂斗傀，令其神识溃散认输，授阴司门徒骨牌。',
+      wuxiang_mo: '赤岭血斗台上不问手段击败考官，踩着对手的血迹踏入血堂。',
       sanxiu: '在临河城外击败同境的悬赏考官，从此行脚散修里有你一号。',
     },
   },
@@ -967,6 +1527,14 @@ export const SECT_PROMOTION_TRIALS = [
       xuemo: '在护法注视下杀掉三名同辈，踩着他们做传人。',
       hehuan: '识破头目设下的局，反客为主，坐上小头目的位子。',
       youming: '闯过闸底三道水关，击败守关的结丹老寇，升为小头目。',
+      zixiao_jian: '寒风中独对剑峰长老的结丹剑压，反手递出一剑破其衣角，列为真传剑子。',
+      fanyu_chan: '入罗汉堂木人巷，破开结丹首座布下的金刚阵，列为罗汉堂弟子。',
+      leiyin_dian: '暴雨夜立于峭壁迎雷，同时撑过结丹长老的雷锤试炼，列为真传雷修。',
+      lingyun_dan: '于地肺火池旁炼成结丹药丸，同时正面击退试炼结丹长老，晋为内阁丹师。',
+      xinghe_ge: '于星台破开结丹长老布下的八卦困局并反客为主，升为内门阵修。',
+      yushou_gu: '率契约灵兽联手迎战长老驯养的结丹猛禽并获胜，列为御兽真传。',
+      jiuyou_gui: '亲手炼成一具结丹骨傀，并驱傀击败长老放出的凶魂，列为炼魂真传。',
+      wuxiang_mo: '在法王注视下硬接结丹护法绝杀并反斩其护体魔光，列为血月真传。',
       sanxiu: '在临河城外连挑三位结丹散修，从此能坐地收徒，不必再四处行脚。',
     },
   },
@@ -994,6 +1562,14 @@ export const SECT_PROMOTION_TRIALS = [
       xuemo: '杀掉一名敌对的元婴修士，把他的元婴献给遗脉，升为执法。',
       hehuan: '瓦解围剿沙道的元婴强敌，斩杀领头的人，升为头目。',
       youming: '在大江上斩杀一头元婴水怪，夺其妖魂充实招煞幡，升为舵主。',
+      zixiao_jian: '单剑下山斩杀一头元婴妖将，提首级回雪坪悬旗，晋为剑堂执事。',
+      fanyu_chan: '奉方丈法旨下山降伏一头元婴凶物，救护一方百姓，升为戒律执事。',
+      leiyin_dian: '独赴关外以雷拳轰杀一头元婴大妖，将妖核呈于武殿，升为执法雷使。',
+      lingyun_dan: '独押一批重宝灵丹穿行中州，斩杀半路截丹的元婴大妖，升为丹房执事。',
+      xinghe_ge: '以阵旗独困一头元婴大妖并将其斩杀于阵眼之内，授阵堂执事印。',
+      yushou_gu: '独入荒山降伏一头暴走元婴大妖，令其伏首听哨，升为兽园执事。',
+      jiuyou_gui: '独往荒原收服一头元婴凶物之魂，封入幽谷魂灯，升为摄魂执事。',
+      wuxiang_mo: '单骑突袭敌营斩下一头元婴凶物首级悬于赤岭旗杆，晋为刑堂执事。',
       sanxiu: '独力完成一桩元婴级血榜悬赏，成了一方名宿。',
     },
   },
@@ -1021,6 +1597,14 @@ export const SECT_PROMOTION_TRIALS = [
       xuemo: '以血海吞下古修剑灵残魂，坐上护法之位。',
       hehuan: '以沙暴困杀化神剑灵残影，坐上大头目的位子。',
       youming: '把古修剑灵残魂镇在闸底，升为大头目。',
+      zixiao_jian: '入剑阁冰壁禁地，与古修剑灵残影硬拼九剑不退，拜为剑峰长老。',
+      fanyu_chan: '静坐古刹塔林七日，以佛光涤散古修剑灵残影的杀念，拜为传法长老。',
+      leiyin_dian: '入雷泽裂隙，以刚猛雷体硬撼古修剑灵残影并将其击碎，拜为雷殿长老。',
+      lingyun_dan: '携丹火入谷底古炉禁地，炼散盘踞炉心的古修剑灵残影，拜为炼丹长老。',
+      xinghe_ge: '演星台上一念布阵，困碎古修留下的化神剑灵残影，拜为演星长老。',
+      yushou_gu: '携灵兽入万壑古兽冢，联手击散化神古修剑灵残影，拜为百灵长老。',
+      jiuyou_gui: '以阴司魂咒吞炼禁地里的化神剑灵残影，坐上幽谷长老的石座。',
+      wuxiang_mo: '闯入魔宫禁窟，以血月魔功撕碎古修剑灵残影，封为魔教护法。',
       sanxiu: '在宁京城外击败化神剑灵残影，散修里开始称你一声前辈。',
     },
   },
@@ -1041,13 +1625,21 @@ export const SECT_PROMOTION_TRIALS = [
       danxia: '炼成镇宗之丹，击退夺丹的合体老怪，尊为太上长老。',
       tianyin: '守着祠前一镇百姓，降伏乱世的万年老怪，尊为太上祠老。',
       wanxiang: '以城防大阵把万年老怪镇在宁京城下，尊为太上客卿。',
-      hanshan: '在雁门关前重创万年老怪，边军上下唤你一声副将。',
+      hanshan: '在雁门关前重创万年老怪，边军上下尊你为镇边大将。',
       wanbao: '震住企图吞并商会的合体老怪，坐上总号东家的位子。',
       wanshou: '号令兽群击溃万年老怪，成为部族长老。',
       jiguan: '催动铜谷大炉全力碾压万年老怪，尊为总炉头。',
       xuemo: '吞下合体老怪的精元，成为遗脉之主。',
       hehuan: '逼得万年老怪退出流沙道，坐上二当家的位子。',
       youming: '引大江水势镇灭万年老怪，坐上二寨主的交椅。',
+      zixiao_jian: '紫霄峰顶一剑逼退觊觎古剑谱的万年老怪，满阁共尊你为阁中剑尊。',
+      fanyu_chan: '云山古刹前一声狮吼震退合体老怪，护住满山香火，推为方丈尊者。',
+      leiyin_dian: '雷泽孤崖上力挫来犯的合体老怪，引漫天雷霆相贺，尊为镇雷殿主。',
+      lingyun_dan: '九转灵丹出炉引来合体老怪抢丹，以丹阵将其震退，继任丹阁阁主。',
+      xinghe_ge: '天台绝顶启周天星斗大阵镇服合体老怪，继任星河阵宗宗主。',
+      yushou_gu: '一声长啸聚拢满谷百灵，力退觊觎灵兽血脉的合体老怪，尊为御兽谷主。',
+      jiuyou_gui: '万骨窟前镇杀窥探魂典的合体老怪，满谷骨傀俯首，尊为冥骨尊主。',
+      wuxiang_mo: '赤岭绝巅正面击溃来犯的合体老怪，群魔俯首，登位血月法王。',
       sanxiu: '独斩合体老怪，五域散修共尊你为耆宿。',
     },
   },

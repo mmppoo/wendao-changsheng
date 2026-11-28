@@ -46,7 +46,7 @@ export function buildFairHubNode(game) {
   const choices = [
     {
       id: 'fair_stone_steady',
-      label: `赌石鉴宝 · 细观灵纹择良石（入场 ${stoneCost.toLocaleString()} 石）`,
+      label: `赌石鉴宝 · 细察石纹择良料（入场 ${stoneCost.toLocaleString()} 石）`,
       hint: cdStone > 0
         ? `今年已开过石，还需 ${cdStone} 月`
         : `稳健神识鉴宝${isAppraiser ? ' · 出身/机缘大幅加成' : ''} · 胜则赢回赌注与奇珍`,
@@ -80,7 +80,7 @@ export function buildFairHubNode(game) {
     },
     {
       id: 'fair_salon_duel',
-      label: `天骄茶会 · ${isHide ? '末席藏锋，反手惊艳全场' : '演武论道，力压同辈'}（帖资 ${salonCost.toLocaleString()} 石）`,
+      label: `天骄茶会 · ${isHide ? '末席藏锋，反手压场' : '演武论道，力压同辈'}（帖资 ${salonCost.toLocaleString()} 石）`,
       hint: cdSalon > 0
         ? `今年已赴过会，还需 ${cdSalon} 月`
         : isHide
@@ -98,7 +98,7 @@ export function buildFairHubNode(game) {
   return {
     id: 'fairHub',
     title: `${region.name} · 坊间盛会`,
-    text: `街口红绸高挂，原石坊、丹器斗法台与茶楼雅集正热闹非凡。各路世家子弟、外门骄子都在此处一争高下，每项盛会每年可登台一回。\n\n战绩：赌石 ${s.counters.fair_stone_wins || 0} 胜 · 丹器 ${s.counters.fair_craft_wins || 0} 胜 · 茶会 ${s.counters.fair_salon_wins || 0} 胜`,
+    text: `街口悬着红绸，原石坊、丹器斗法台与茶楼雅集正人声鼎沸。各路世家子弟、外门修士聚在一处分高下，每项盛会一年只开一回。\n\n战绩：赌石 ${s.counters.fair_stone_wins || 0} 胜 · 丹器 ${s.counters.fair_craft_wins || 0} 胜 · 茶会 ${s.counters.fair_salon_wins || 0} 胜`,
     choices,
     subhub: true,
   };
@@ -144,17 +144,17 @@ export function resolveFairPlay(game, params = {}) {
         s.counters.faceslap_wins = (s.counters.faceslap_wins || 0) + 1;
         bumpFaceSlapAttr(game, '神识', 1);
         const clueText = mirror
-          ? '天机因果镜在袖中微微一烫，直指废料堆最底下一块满是裂纹的灰石。'
+          ? '袖中天机因果镜忽地发烫，引着你的目光落到废料堆底一块布满裂纹的灰石上。'
           : merchant
-            ? '你三代药商炼出的毒眼一眼看透石皮下的隐隐灵脉，毫不犹豫指向那块人人嫌弃的边角废料。'
+            ? '三代商行练出的眼力没骗你，你一眼瞧出石皮下暗藏灵脉，伸手点了那块无人问津的边角废料。'
             : spirit
-              ? '你指尖轻触废料堆，识海里顿时响起一丝极细微的器韵共鸣。'
-              : '你在满地嘲笑声中挑中角落里那块灰扑扑的废料原石。';
+              ? '你指尖拂过废料堆，识海深处忽地传来一声清脆器鸣。'
+              : '在一片哄笑声里，你弯腰抱起角落那块灰扑扑的废料原石。';
         const itemName = ITEM_BY_ID[jackpot]?.name || jackpot;
-        lines.push(`【一刀惊全场】切出稀世奇珍「${itemName}」×1，赢下对赌灵石 +${prizeStones.toLocaleString()}，声望 +${35 + c.realm * 8}。`);
-        game.pushRumor(`【坊间奇闻】「${c.name}」在${region.name}赌石坊专挑废料原石，一刀切出「${itemName}」，把对赌的${rival}气得吐血。`);
+        lines.push(`【一刀定输赢】切出稀世奇珍「${itemName}」×1，赢下对赌灵石 +${prizeStones.toLocaleString()}，声望 +${35 + c.realm * 8}。`);
+        game.pushRumor(`【坊间奇闻】「${c.name}」在${region.name}赌石坊专拣废料原石，一刀切出「${itemName}」，把对赌的${rival}气得当场失态。`);
         s.scene.result = {
-          text: `${clueText}\n\n一旁的世家阔少${rival}捂着肚子大笑：「花${cost}灵石买块垫脚石，还要跟本少爷加赌？切不出灵光你把石渣吞下去。」\n\n解石刀落下第三寸，一道耀眼宝光骤然冲破棚顶，整块「${itemName}」完整显露。满场死寂两息后轰然炸开，${rival}脸色由红转白，乖乖拍出赌资灰溜溜钻出了人群。`,
+          text: `${clueText}\n\n一旁的世家阔少${rival}笑得前仰后合：「花${cost}灵石抱块垫脚石，还敢跟我加赌？切不出灵光，你把石渣咽下去。」\n\n解石刀落下第三寸，一道清亮宝光冲出石缝，整块「${itemName}」完整现形。棚下静了两息，旋即哗声四起。${rival}脸色铁青，拍出赌资便低头挤出了人群。`,
           lines,
           fx: 'breakthrough',
           returnTo: 'fairHub',
@@ -162,7 +162,7 @@ export function resolveFairPlay(game, params = {}) {
       } else {
         lines.push(`废料原石切开只见半块碎玄铁，损失入场灵石 ${cost.toLocaleString()}。`);
         s.scene.result = {
-          text: `解石刀一路切到底，那块灰扑扑的废料里只藏了一点微弱灵渣。${rival}得意地收走彩头嗤笑而去，你也暗暗记下这一回走眼的教训。`,
+          text: `解石刀一路切到底，那块灰石里只夹了星点灵渣。${rival}收走彩头，撇嘴笑了几声扬长而去。你掂了掂碎石皮，记下这回走眼的教训。`,
           lines,
           returnTo: 'fairHub',
         };
@@ -177,9 +177,9 @@ export function resolveFairPlay(game, params = {}) {
         c.reputation += 20 + c.realm * 5;
         s.counters.fair_stone_wins = (s.counters.fair_stone_wins || 0) + 1;
         const itemName = ITEM_BY_ID[item]?.name || item;
-        lines.push(`【稳操胜券】切出「${itemName}」×1，连本带利收回灵石 +${prizeStones.toLocaleString()}，声望 +${20 + c.realm * 5}。`);
+        lines.push(`【稳中取胜】切出「${itemName}」×1，连本带利收回灵石 +${prizeStones.toLocaleString()}，声望 +${20 + c.realm * 5}。`);
         s.scene.result = {
-          text: `你闭目以神识细细扫过石皮脉络，避开几块金玉其外的假料，挑出一块灵气内敛的青皮原石。解石刀落，清光流转，「${itemName}」成色十足。先前嘲笑你挑挑拣拣的${rival}切出一块空心石，脸色黑得像锅底。`,
+          text: `你放出神识细细探过石皮脉络，绕开几块虚有其表的浮料，择出一块灵气内敛的青皮原石。解石刀落，清光漫开，「${itemName}」成色十足。先前嗤笑你挑三拣四的${rival}偏偏切出块空心石，攥着碎石一言不发。`,
           lines,
           fx: 'alchemy',
           returnTo: 'fairHub',
@@ -189,7 +189,7 @@ export function resolveFairPlay(game, params = {}) {
         c.stones += back;
         lines.push(`原石成色平平，折价回血 ${back.toLocaleString()} 灵石。`);
         s.scene.result = {
-          text: `石皮切开后灵气散了大半，只够勉强折回近半本钱。你在原石坊外站了片刻，细细回想方才石纹的误判之处。`,
+          text: `石皮剥开后灵气散了大半，只够折回近半本钱。你在原石坊外站了片刻，回想着方才石纹上的错判。`,
           lines,
           returnTo: 'fairHub',
         };
@@ -220,10 +220,10 @@ export function resolveFairPlay(game, params = {}) {
       s.counters.faceslap_wins = (s.counters.faceslap_wins || 0) + 1;
       const lawLines = gainLawExp(s, 18 + c.realm * 5, 'pill');
       const itemName = ITEM_BY_ID[rewardItem]?.name || rewardItem;
-      lines.push(`【技惊四座】力压斗法台骄子，赢彩头灵石 +${prizeStones.toLocaleString()}、「${itemName}」×1，声望 +${32 + c.realm * 8}。`, ...lawLines);
-      game.pushRumor(`【丹器风闻】「${c.name}」在${region.name}丹器斗法台一手控火成丹之术惊艳满座，令自诩天才的${rival}当场认输。`);
+      lines.push(`【技压群雄】胜出丹器斗法台，赢彩头灵石 +${prizeStones.toLocaleString()}、「${itemName}」×1，声望 +${32 + c.realm * 8}。`, ...lawLines);
+      game.pushRumor(`【丹器风闻】「${c.name}」在${region.name}丹器斗法台一手控火成丹压倒四座，令自诩高手的${rival}当场服输。`);
       s.scene.result = {
-        text: `台上丹坊少主${rival}正洋洋得意炫耀自己的控火手法，见你登台便嗤笑：「哪来的野路子，别在台上炸了炉丢人现眼。」\n\n你不语，抬手引火落炉、灵力稳如止水。半柱香后炉盖掀开，清香直透半条长街，成色比对方高出整整一筹。几位白须评委当场起身鼓掌，${rival}看着自己那炉焦边废丹，涨红着脸拂袖下台。`,
+        text: `台上丹坊少主${rival}正炫耀控火手法，见你登台便嗤笑：「哪来的野路子，别在台上炸炉丢人现眼。」\n\n你未搭腔，抬手引火入炉，火候稳得纹丝不乱。半柱香后炉盖掀开，丹香漫过半条长街，成色硬生生压过对方一筹。几名白须评委起身赞叹，${rival}盯着自己炉底那几枚焦边废丹，黑着脸拂袖下台。`,
         lines,
         fx: 'breakthrough',
         returnTo: 'fairHub',
@@ -232,7 +232,7 @@ export function resolveFairPlay(game, params = {}) {
       const lawLines = gainLawExp(s, 10 + c.realm * 3, 'pill');
       lines.push(`火候差了一线，惜败于台上老手。平日还需多开炉炼丹、祭炼法宝或参悟丹道。`, ...lawLines);
       s.scene.result = {
-        text: `你虽尽力控火，却因平日丹器磨砺不足，成色终究逊了台上浸淫多年的${rival}半筹。对方得意地收下彩头，你记下他提火收丹的窍门，心中已有计较。`,
+        text: `你尽力稳住炉火，终究因平日磨砺不足，成色逊了浸淫多年的${rival}半筹。对方收起彩头下台，你记下他方才提火收丹的手法，留待回洞府再琢磨。`,
         lines,
         returnTo: 'fairHub',
       };
@@ -261,10 +261,10 @@ export function resolveFairPlay(game, params = {}) {
     bumpFaceSlapAttr(game, '道心', 2);
     const lawLines = gainLawExp(s, 20 + c.realm * 6);
     const body = mode === 'underdog'
-      ? `因你敛息只显「${perceivedRealmLabel(c)}」，茶会执事顺手把你塞到门口最末一席。主座上的门阀才俊${rival}举杯调侃：「如今茶会门槛这么低，连这等小辈都能进来混茶喝了？」\n\n论道过半，你放下茶盏淡淡开口，一语点破对方苦思三年的功法死结，顺势散开一缕${realmLabel(c)}浑厚道韵。满堂茶杯同时轻鸣，先前嘲笑你的人僵在座椅上，连执事都慌忙躬身请你移步上座。`
-      : `茶会上群英毕集，门阀骄子${rival}自恃根基深厚，接连压服数人，傲然环顾满座。你从容起身接话，论道句句切中大道筋骨，一身浑厚底蕴与法则气象更令对方气机受制。满座诸修齐齐起身拱手敬茶，茶会头筹的灵石与名望尽归你手。`;
-    lines.push(`【惊艳满座】夺得天骄茶会头筹：灵石 +${prizeStones.toLocaleString()}，修为 +${expGain.toLocaleString()}，声望 +${40 + c.realm * 10}，道心 +2。`, ...lawLines);
-    game.pushRumor(`【茶会风闻】「${c.name}」在${region.name}天骄茶会上${mode === 'underdog' ? '自末席一言压服全场' : '力压群雄夺得头筹'}，风头一时无两。`);
+      ? `因你敛息只显「${perceivedRealmLabel(c)}」，茶会执事随手将你排在门口末席。主座上的门阀子弟${rival}举杯嗤笑：「今年茶会门槛放得真低，什么小辈都放进来混茶喝。」\n\n论道过半，你搁下茶盏接了一句，直指他苦思三年的功法死结，顺势放出一缕${realmLabel(c)}道韵。满堂瓷盏齐声轻鸣，方才发笑的几人僵在座上，连执事都快步上前，躬身请你移步上座。`
+      : `茶会高朋满座，门阀子弟${rival}仗着根基扎实，连辩数人未尝一败，正扬眉环顾四周。你起身接过话头，论道句句切中要害，周身法则气机更压得对方气脉滞涩。满席修士相继起身拱手敬茶，这回茶会头筹的灵石与名望，尽数落入你手。`;
+    lines.push(`【满座敬服】夺得天骄茶会头筹：灵石 +${prizeStones.toLocaleString()}，修为 +${expGain.toLocaleString()}，声望 +${40 + c.realm * 10}，道心 +2。`, ...lawLines);
+    game.pushRumor(`【茶会风闻】「${c.name}」在${region.name}天骄茶会上${mode === 'underdog' ? '自末席一言镇住全场' : '力辩群修夺得头筹'}，一时传遍坊间。`);
     s.scene.result = {
       text: body,
       lines,
@@ -273,9 +273,9 @@ export function resolveFairPlay(game, params = {}) {
     };
   } else {
     const expGain = gainExp(s, Math.round(monthlyExp(s) * 0.7));
-    lines.push(`茶会高手如云，你虽未夺魁，听诸修论道仍有所得：修为 +${expGain.toLocaleString()}。`);
+    lines.push(`茶会高手众多，你虽未夺魁，听诸修论道仍有所得：修为 +${expGain.toLocaleString()}。`);
     s.scene.result = {
-      text: `席间果然藏龙卧虎，${rival}一手门阀秘传根基扎实，你一番交锋落了半步下风。好在听完诸家法门印证，对自身破境反倒生出几分新悟。`,
+      text: `席间藏龙卧虎，${rival}一手门阀秘传根基极稳，你交锋数合终究落了半步下风。好在听完诸家法门印证，对自身破境反倒添了几分体悟。`,
       lines,
       returnTo: 'fairHub',
     };

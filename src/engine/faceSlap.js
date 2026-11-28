@@ -589,7 +589,7 @@ function buildFaceSlapNodeRaw(game) {
     const intro = interp(backing.escalateIntro, vars);
     const dreadHint = dread >= 3 ? `\n\n人群里已有门客认出你的眉眼，贴在${backing.elderTitle}耳边急声低语，那老者的眉头当即皱成一团。` : '';
     const bossHint = sameBoss ? `\n\n偏巧你本就是「${vars.sect}」的【${vars.rank}】，这位${backing.elderTitle}见了你也得行礼。` : '';
-    const body = `${intro}\n\n来者修为约在【${fs.elderRealmLabel}】（${REL_LABELS[eTier]}），你此刻气机为「${stanceName}」${isHide ? `（对外只显${fs.seenRealm}）` : ''}。${fs.evidenceHeld ? '\n\n刚才你早把那小辈自曝的把柄一字不落留在了众人耳中。' : ''}${dreadHint}${bossHint}`;
+    const body = `${intro}\n\n来者修为约在【${fs.elderRealmLabel}】（${REL_LABELS[eTier]}），你此刻气机为「${stanceName}」${isHide ? `（对外只显${fs.seenRealm}）` : ''}。${fs.evidenceHeld ? '\n\n方才那小辈自曝的把柄，早已被众人听了个一清二楚。' : ''}${dreadHint}${bossHint}`;
 
     const choices = [];
     if (sameBoss) {
@@ -635,7 +635,7 @@ function buildFaceSlapNodeRaw(game) {
       choices.push({
         id: 'fs_elder_gf',
         label: `【${gf?.name || '金手指'}】${gfCounter.label}`,
-        hint: eTier === 'lower' ? `以底牌搏杀机应对${backing.elderTitle}（高一境有失手可能）` : `亮出压箱底牌应对${backing.elderTitle}`,
+        hint: eTier === 'lower' ? `以底牌应对${backing.elderTitle}（高一境有失手可能）` : `亮出底牌应对${backing.elderTitle}`,
         action: 'faceSlapResolve',
         params: { tactic: 'elder_gf' },
         effect: !sameBoss && eTier === 'lower' ? 'primary' : '',
@@ -645,7 +645,7 @@ function buildFaceSlapNodeRaw(game) {
       choices.push({
         id: 'fs_elder_clout',
         label: `亮出「${c.playerSectName ? `${c.playerSectName}祖师` : (c.sectId && c.sectId !== 'sanxiu' ? `${game.currentSectName()}·${sectRankName(c.sectId, c.sectRank || 0)}` : c.titles[c.titles.length - 1] || '五域威名')}」身份`,
-        hint: '以势压势 · 让对方掂量掂量分量',
+        hint: '以势压势 · 让对方掂量分量',
         action: 'faceSlapResolve',
         params: { tactic: 'elder_clout' },
       });
@@ -690,8 +690,8 @@ function buildFaceSlapNodeRaw(game) {
   if (fs.isGrudge) {
     setupText = `冤家路窄。你在${fs.loc}迎面撞见了第${fs.grudgeYear}年曾让你吃瘪的${fs.provokerTitle}「${fs.provokerName}」。他如今修为仍在【${fs.provokerRealmLabel}】，而你已是【${realmLabel(c)}】（${REL_LABELS[rTier]}）。`;
     provokeText = rTier === 'much_higher' || rTier === 'higher'
-      ? `「是你？」${fs.provokerName}先是一愣，随即看清你周身深不可测的气机，手里茶盏咔嚓掉在地上，嘴唇哆嗦着往后退了半步。`
-      : `「哟，这不是当年那个手下败将吗？」${fs.provokerName}嗤笑一声，抱着胳膊挡在街心，「怎么，今天还想再讨一顿打？」`;
+      ? `「是你？」${fs.provokerName}先是一愣，随即察觉你周身深不可测的气机，手中茶盏脱手摔碎，嘴唇发颤退了半步。`
+      : `「哟，这不是当年那个手下败将么？」${fs.provokerName}抱臂拦在街心，斜睨着你，「怎么，今日还想再讨一顿打？」`;
   } else {
     setupText = interp(sc.setup, vars);
     provokeText = interp(sc.provokeLine[provokeKey], vars);
@@ -701,17 +701,17 @@ function buildFaceSlapNodeRaw(game) {
   if (fs.stance === 'hide') {
     if (rTier === 'lower') {
       stanceNote = c.goldenFingerId === 'gf_stealth'
-        ? `对方修为约在【${fs.provokerRealmLabel}】（高你一境），但凭「龟息藏锋诀」竟瞒过了对方大半神识，他只当你是【${fs.seenRealm}】的寻常散修。`
-        : `你虽开启了「敛息藏锋」，但对方【${fs.provokerRealmLabel}】高你一筹，一眼便看穿了你的真实底细。`;
+        ? `对方修为约在【${fs.provokerRealmLabel}】（高你一境），凭「龟息藏锋诀」却瞒过了他大半神识，只当你是【${fs.seenRealm}】的寻常散修。`
+        : `你虽开启了「敛息藏锋」，但对方【${fs.provokerRealmLabel}】高你一筹，一眼便看穿了你的底细。`;
     } else {
-      stanceNote = `你此刻「敛息藏锋」，外人眼中只见你【${fs.seenRealm}】的微弱气机。对方真实修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}）。`;
+      stanceNote = `你此刻「敛息藏锋」，外人眼中只见【${fs.seenRealm}】的微弱气机。对方真实修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}）。`;
     }
   } else if (fs.motive === 'blind') {
     stanceNote = fs.stance === 'show'
-      ? `你虽威压外放，可对方修为不过【${fs.provokerRealmLabel}】，与你差得太远，反倒感应不出深浅，只当你是个故作姿态的过路人。`
-      : `对方修为不过【${fs.provokerRealmLabel}】，与你差得太远，根本看不出你的深浅，只当你是寻常过路人。`;
+      ? `你虽威压外放，可对方修为不过【${fs.provokerRealmLabel}】，相差太远，反倒感应不出深浅，只当你是个故作姿态的过路人。`
+      : `对方修为不过【${fs.provokerRealmLabel}】，与你差得太远，压根看不出你的深浅，只当是寻常过路人。`;
   } else if (fs.motive === 'backed') {
-    stanceNote = `对方修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}），${fs.stance === 'show' ? '分明被你的威压逼得脸色发白' : '看得出你修为不浅'}，却仗着「${backing.name}」家大业大，腰间还挂着长辈赐的护身玉符，认定没人敢动他。`;
+    stanceNote = `对方修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}），${fs.stance === 'show' ? '被你的威压逼得面色发白' : '看得出你修为不浅'}，却仗着「${backing.name}」家大业大，腰间还悬着长辈所赐护身玉符，笃定没人敢动他。`;
   } else if (fs.stance === 'show') {
     stanceNote = `你此刻「威压外放」，修为毫无遮掩。对方修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}），仍仗着「${backing.name}」的势头挑衅。`;
   } else {
@@ -720,10 +720,10 @@ function buildFaceSlapNodeRaw(game) {
 
   const dreadText = dread >= 4
     ? (isHide
-      ? `\n\n你早已打得「${backing.name}」闻风丧胆，只是此刻你敛息换了气机，这蠢货压根没认出眼前就是自家谈之色变的狠人。`
-      : `\n\n话才出口，旁边的随从猛地拉住${fs.provokerName}衣袖尖声颤道：「少爷别说了，这人好像就是把咱们靠山收拾惨了的${c.name}。」`)
+      ? `\n\n你早已打得「${backing.name}」闻风丧胆，只是此刻敛息改了气机，这蠢材压根没认出眼前便是自家谈之色变的狠角色。`
+      : `\n\n话音未落，旁侧随从一把扯住${fs.provokerName}衣袖，声音发抖：「少爷快住口，这人看着像把咱们靠山收拾惨了的${c.name}！」`)
     : dread >= 2
-      ? `\n\n「${backing.name}」近来已被你教训过几回，对方身旁有眼尖的门客隐隐觉得你面熟，神色有些发虚。`
+      ? `\n\n「${backing.name}」近来已被你教训过几回，对方身旁有眼尖门客觉得你面熟，神色有些发虚。`
       : '';
 
   const choices = [];
@@ -745,7 +745,7 @@ function buildFaceSlapNodeRaw(game) {
   if (canDreadTribute) {
     choices.push({
       id: 'fs_dread',
-      label: isHide ? `轻笑报出「${c.name}」大名，揭破伪装` : `冷声反问：「连${backing.name}的长老见我都得让路，你算什么东西？」`,
+      label: isHide ? `报出「${c.name}」名号，揭破伪装` : `反问一句：「连${backing.name}长老见我都得让路，你算什么？」`,
       hint: `「${backing.name}」对你已闻风丧胆（威慑 ${dread}）· 不战而屈`,
       action: 'faceSlapResolve',
       params: { tactic: 'dread_name' },
@@ -875,7 +875,7 @@ function finalizeFaceSlap(game, { text, lines = [], fx = null, escalate = false,
   if (escalate && fs && fs.stage === 'junior') {
     fs.stage = 'elder';
     s.scene.result = {
-      text: `${text}\n\n然而风波尚未平息——人群外忽然传来一声怒喝，对方的靠山闻讯赶来了。`,
+      text: `${text}\n\n风波尚未平息——人群外忽然传来一声怒喝，对方的靠山闻讯赶到了。`,
       lines,
       fx,
       returnTo: 'faceSlap',
@@ -922,7 +922,7 @@ function launchFaceSlapCombat(game, fs, sc, backing, isElder = false, introLines
   const rew = rewardScale(game, fs, isElder ? 1.2 : 1.0);
   const shouldEscalate = !isElder && sc.canEscalate && !fs.isGrudge && escalateRoll(game, fs, 0.42);
   const winBody = isElder
-    ? `${interp(backing.elderFightText, vars)}\n\n连靠山都被你当场打服，四周${sc.crowd}鸦雀无声，再无人敢轻视你半分。`
+    ? `${interp(backing.elderFightText, vars)}\n\n连靠山都被你当场打服，四周${sc.crowd}一片寂然，再无人敢轻视半分。`
     : interp(sc.fightWin, vars);
   const loseBody = isElder
     ? `${backing.elderTitle}终究高出一筹，一掌将你震退十丈。你借势抽身脱困，将这笔账与「${backing.name}」一并记在心底。`
@@ -1005,7 +1005,7 @@ export function resolveFaceSlapChoice(game, tactic) {
       s.counters.elder_slaps = (s.counters.elder_slaps || 0) + 1;
       lines.push(`【清理门户】护短执事当场拿人请罪：灵石 +${rew.stones.toLocaleString()}，声望 +${Math.round(rew.rep * 1.2)}，门户贡献 +${120 + (c.sectRank || 0) * 60}。`);
       return finalizeFaceSlap(game, {
-        text: `你神色冷淡，直接亮出「${vars.sect}·${vars.rank}」本门印信。${backing.elderTitle}定睛一看，吓得魂飞魄散，当场跪地叩首：「属下该死，不知是${vars.rank}亲临微服巡查。」说罢反手封住${fs.provokerName}气海，押着人连连赔礼请罪。`,
+        text: `你神色不变，直接亮出「${vars.sect}·${vars.rank}」本门印信。${backing.elderTitle}定睛看清，双膝一软当场单膝请罪：「属下该死，不知是${vars.rank}微服巡查。」说罢反手封住${fs.provokerName}气海，押着人连连赔礼请罪。`,
         lines,
         fx: 'breakthrough',
         victory: true,
@@ -1016,7 +1016,7 @@ export function resolveFaceSlapChoice(game, tactic) {
       lines.push('你收起战利品从容离去，道心 +1。');
       bumpFaceSlapAttr(game, '道心', 1);
       return finalizeFaceSlap(game, {
-        text: `你扫了一眼气势汹汹的${backing.elderTitle}，拱手一笑：「小辈无礼，我已替贵方管教过了。后会有期。」说罢御风离去，留下一地目瞪口呆的看客。`,
+        text: `你扫了眼气势汹汹的${backing.elderTitle}，拱手道：「小辈无礼，我已替贵方管教过，后会有期。」说罢御风离去，留下一地错愕看客。`,
         lines,
       });
     }
@@ -1051,13 +1051,13 @@ export function resolveFaceSlapChoice(game, tactic) {
         s.counters.elder_slaps = (s.counters.elder_slaps || 0) + 1;
         lines.push(`你一身惊人底蕴竟震得高阶长老疑心背后有大能护道，对方惊疑退走。声望 +${rew.rep}，道心 +3。`);
         return finalizeFaceSlap(game, {
-          text: `你虽境界略逊，但放出那一缕纯厚无比的道基威压与杀伐锋芒，反倒让${backing.elderTitle}神色骤变——他以为你是某位隐世老怪的亲传，硬生生咽下怒火，拎着${fs.provokerName}灰溜溜退走。`,
+          text: `你虽境界略逊，放出那股浑厚道基威压与杀伐锋芒，却叫${backing.elderTitle}面色骤沉——他疑心你是哪位隐世老修的亲传，硬压下火气，拎着${fs.provokerName}匆匆撤走。`,
           lines,
           fx: 'breakthrough',
           victory: true,
         });
       }
-      return launchFaceSlapCombat(game, fs, sc, backing, true, [`${backing.elderTitle}冷笑一声：「区区${realmLabel(c)}，也敢在老夫面前摆架子。」`]);
+      return launchFaceSlapCombat(game, fs, sc, backing, true, [`${backing.elderTitle}沉声喝道：「区区${realmLabel(c)}，也敢在老夫面前摆架子！」`]);
     }
 
     if (tactic === 'elder_expose') {
@@ -1071,7 +1071,7 @@ export function resolveFaceSlapChoice(game, tactic) {
         s.counters.elder_slaps = (s.counters.elder_slaps || 0) + 1;
         lines.push(`当众抖出把柄，${backing.elderTitle}颜面扫地赔礼息事：灵石 +${rew.stones.toLocaleString()}，声望 +${Math.round(rew.rep * 1.2)}，悟性 +1。`);
         return finalizeFaceSlap(game, {
-          text: `你神色从容，当着${sc.crowd}的面将方才${fs.provokerName}倚势压人、私吞灵资的丑事一字不差道出。人群顿时哗然议论。${backing.elderTitle}脸色青一阵白一阵，怕把事情闹到上头耳朵里，当众甩了${fs.provokerName}一记耳光，塞给你一袋封口灵石匆匆离去。`,
+          text: `你神色从容，当着${sc.crowd}把方才${fs.provokerName}倚势压人、私吞灵资的丑事一字不差道出。人群顿时议论四起。${backing.elderTitle}脸色青白不定，怕事情捅到上头耳中，当众甩了${fs.provokerName}一记耳光，塞给你一袋封口灵石匆匆退走。`,
           lines,
           fx: 'alchemy',
           victory: true,
@@ -1091,13 +1091,13 @@ export function resolveFaceSlapChoice(game, tactic) {
         s.counters.elder_slaps = (s.counters.elder_slaps || 0) + 1;
         lines.push(`亮明尊位，对方连声告罪退去：灵石 +${Math.round(rew.stones * 0.85).toLocaleString()}，声望 +${rew.rep}。`);
         return finalizeFaceSlap(game, {
-          text: `你冷哼一声，随手抛出一枚沉甸甸的身份令牌。${backing.elderTitle}接过一看，瞳孔猛地一缩，刚才的滔天气焰顷刻散尽，当即把${fs.provokerName}按着头向你鞠躬赔罪，双手奉上厚礼。`,
+          text: `你随手抛出一枚沉甸甸的身份令牌。${backing.elderTitle}接过细看，神色陡然大变，方才那股盛气顷刻散个干净，当即按着${fs.provokerName}的肩向你躬身赔罪，双手奉上厚礼。`,
           lines,
           fx: 'breakthrough',
           victory: true,
         });
       }
-      return launchFaceSlapCombat(game, fs, sc, backing, true, [`${backing.elderTitle}扫了一眼令牌，阴冷道：「少拿外头名号吓人，今日照拿不误。」`]);
+      return launchFaceSlapCombat(game, fs, sc, backing, true, [`${backing.elderTitle}扫了一眼令牌，阴沉道：「少拿外头名号吓人，今日照拿不误。」`]);
     }
 
     if (tactic === 'elder_gf') {
@@ -1105,7 +1105,7 @@ export function resolveFaceSlapChoice(game, tactic) {
       if (!gfC) return launchFaceSlapCombat(game, fs, sc, backing, true);
       const gfP = { much_higher: 1, higher: 0.95, equal: 0.75, lower: 0.45 }[eTier] ?? 0.75;
       if (!game.rng.chance(clamp(gfP + dreadEdge * 0.5, 0.35, 1))) {
-        return launchFaceSlapCombat(game, fs, sc, backing, true, [`你亮出压箱底牌，却被见多识广的${backing.elderTitle}硬生生挡下，对方冷笑着欺身压来。`]);
+        return launchFaceSlapCombat(game, fs, sc, backing, true, [`你亮出底牌，却被见多识广的${backing.elderTitle}硬生生挡下，对方欺身压来。`]);
       }
       const text = interp(gfC.successLines[eTier] || gfC.successLines.equal, vars);
       c.stones += Math.round(rew.stones * (gfC.bonus?.stonesMult || 1));
@@ -1119,7 +1119,7 @@ export function resolveFaceSlapChoice(game, tactic) {
       const loot = maybeLootItem(game, fs, 0.5);
       lines.push(`底牌镇服护短长老：灵石 +${Math.round(rew.stones * (gfC.bonus?.stonesMult || 1)).toLocaleString()}，声望 +${rew.rep + (gfC.bonus?.reputation || 10)}，修为 +${gotExp.toLocaleString()}${loot ? `，获得「${loot}」×1` : ''}。`);
       return finalizeFaceSlap(game, {
-        text: `${text}\n\n${interp(gfC.crowdReact, vars)} ${backing.elderTitle}见势不妙，哪还敢护短，赔了灵石带着小辈狼狈遁走。`,
+        text: `${text}\n\n${interp(gfC.crowdReact, vars)} ${backing.elderTitle}见势不对，哪还敢护短，赔了灵石带着小辈仓促退去。`,
         lines,
         fx: 'breakthrough',
         victory: true,
@@ -1140,7 +1140,7 @@ export function resolveFaceSlapChoice(game, tactic) {
     s.counters.flex_wins = (s.counters.flex_wins || 0) + 1;
     lines.push(`【清理门户】你亮明本门「${vars.rank}」身份，对方当场瘫软：灵石 +${rew.stones.toLocaleString()}，声望 +${Math.round(rew.rep * 1.15)}，门户贡献 +${80 + (c.sectRank || 0) * 40}。`);
     return finalizeFaceSlap(game, {
-      text: `你没有动怒，只慢条斯理从腰间解下「${vars.sect}·${vars.rank}」的纯金印信拍在桌上：「拿我${vars.sect}的招牌在外面欺男霸女，谁给你的胆子？」\n\n${fs.provokerName}看清印信品阶，脸色瞬间惨白如纸，扑通一声跪倒在地，把方才讹诈旁人的灵石全数吐了出来。四周${sc.crowd}一片叫好。`,
+      text: `你并不动怒，自腰间解下「${vars.sect}·${vars.rank}」纯金印信拍在桌上：「拿我${vars.sect}的招牌在外头欺男霸女，谁给你的胆子？」\n\n${fs.provokerName}看清印信品阶，血色尽褪，屈膝跪倒在地，把方才讹诈旁人的灵石全数吐了出来。四周${sc.crowd}一片叫好。`,
       lines,
       fx: 'breakthrough',
       victory: true,
@@ -1158,7 +1158,7 @@ export function resolveFaceSlapChoice(game, tactic) {
     s.counters.flex_wins = (s.counters.flex_wins || 0) + 1;
     lines.push(`【闻风丧胆】报出「${c.name}」名号不战而屈：灵石 +${rew.stones.toLocaleString()}，声望 +${rew.rep}。`);
     return finalizeFaceSlap(game, {
-      text: `你轻笑一声，淡淡报出名号：「${c.name}。」\n\n短短二字落地，${fs.provokerName}如遭五雷轰顶——「${backing.name}」内部早已把你的画像传遍，千叮万嘱见了你立刻绕道。那人腿软得站都站不稳，颤抖着奉上一袋压惊灵石，连滚带爬逃出十丈开外。`,
+      text: `你抬眼望他，平静报出名号：「${c.name}。」\n\n二字落地，${fs.provokerName}整个人僵在原地——「${backing.name}」早已把你的画像传遍上下，千叮万嘱见了立刻绕道。那人腿软站立不稳，手抖着捧上一袋压惊灵石，跌跌撞撞退开十丈外。`,
       lines,
       fx: 'breakthrough',
       victory: true,
@@ -1170,14 +1170,14 @@ export function resolveFaceSlapChoice(game, tactic) {
     if (rTier === 'much_higher' || rTier === 'higher') {
       lines.push('你不屑与井蛙纠缠，拂袖而去，道心 +1。');
       return finalizeFaceSlap(game, {
-        text: `你看了${fs.provokerName}一眼，像看一只在靴尖乱蹦的蚂蚱，轻轻摇头转身离开。人群中有几位眼毒的老修士却猛地一凛，暗暗记下了你方才那一闪而逝的深不可测。`,
+        text: `你瞥了${fs.provokerName}一眼，不置一词，转身拂袖而去。人群里有几位眼毒的老修士却神色微凛，暗暗记下了你方才不经意露出的深厚底气。`,
         lines,
       });
     }
     const gEntry = recordGrudge(s, fs, '昔日暂避锋芒');
     lines.push(`审时度势暂避锋芒，道心 +1。${gEntry ? `已将「${fs.provokerName}」记入恩怨簿，来日可登门清算。` : ''}`);
     return finalizeFaceSlap(game, {
-      text: `你压下心头火气，淡然退后一步转身离去。身后传来${fs.provokerName}的嗤笑，你把这张脸与「${backing.name}」一并记入恩怨簿——修行路长，来日方长。`,
+      text: `你压下心头火气，退开半步转身离去。身后传来${fs.provokerName}的讥笑，你把这张脸与「${backing.name}」一并记入恩怨簿——修行路长，来日方长。`,
       lines,
     });
   }
@@ -1222,7 +1222,7 @@ export function resolveFaceSlapChoice(game, tactic) {
       s.counters.lowkey_wins = (s.counters.lowkey_wins || 0) + 1;
       lines.push(`【藏锋智取】示弱套出对方破绽反客为主：灵石 +${rew.stones.toLocaleString()}，声望 +${Math.round(rew.rep * 0.85)}，悟性 +1，神识 +1。`);
       return finalizeFaceSlap(game, {
-        text: `你故意露出一副怯懦模样，几句话便哄得自负的${fs.provokerName}洋洋得意，竟当着${sc.crowd}把自家私下克扣、违规越界的话全秃噜了出来。你随即淡笑着收好话柄与赌注，气得他脸色铁青却投鼠忌器，只能眼睁睁看着你满载而归。`,
+        text: `你故意装出怯懦之态，几句话哄得自负的${fs.provokerName}得意忘形，当着${sc.crowd}把私下克扣、违规越界的底细全漏了个干净。你顺势收好话柄与赌注，气得他脸色发青却投鼠忌器，只能眼睁睁看你满载而归。`,
         lines,
         fx: 'alchemy',
         victory: true,
@@ -1232,7 +1232,7 @@ export function resolveFaceSlapChoice(game, tactic) {
     recordGrudge(s, fs, '套话未成');
     lines.push('对方老奸巨猾识破了你的试探，你顺势抽身退走，道心 +2。');
     return finalizeFaceSlap(game, {
-      text: `${fs.provokerName}虽狂却不傻，察觉你在套话，冷哼一声拂袖作罢。你虽未讨到彩头，却把他的功法路数与名字暗暗记了下来。`,
+      text: `${fs.provokerName}虽狂却不傻，察觉你在套话，沉着脸拂袖作罢。你虽未讨到彩头，却把他的功法路数与名字暗暗记下。`,
       lines,
     });
   }
@@ -1249,7 +1249,7 @@ export function resolveFaceSlapChoice(game, tactic) {
       const loot = maybeLootItem(game, fs, 0.35);
       const shouldEscalate = sc.canEscalate && !fs.isGrudge && escalateRoll(game, fs, 0.45);
       lines.push(`【绝对威压】全场跪服赔礼：灵石 +${rew.stones.toLocaleString()}，声望 +${Math.round(rew.rep * 1.25)}，道心 +1${loot ? `，赔礼「${loot}」×1` : ''}。`);
-      game.pushRumor(`【五域风闻】${fs.loc}有不长眼之辈冲撞了${realmLabel(c)}大修「${c.name}」，仅凭一缕威压便跪地求饶。`);
+      game.pushRumor(`【五域风闻】${fs.loc}有不长眼之辈冲撞了${realmLabel(c)}大修「${c.name}」，仅凭威压便被震得跪地求饶。`);
       return finalizeFaceSlap(game, {
         text: interp(sc.showWin.much_higher, vars),
         lines,
@@ -1267,7 +1267,7 @@ export function resolveFaceSlapChoice(game, tactic) {
       s.counters.flex_wins = (s.counters.flex_wins || 0) + 1;
       const loot = maybeLootItem(game, fs, 0.35);
       const shouldEscalate = sc.canEscalate && !fs.isGrudge && escalateRoll(game, fs, 0.4);
-      lines.push(`【高境压制】对方脸色剧变赔礼退让：灵石 +${rew.stones.toLocaleString()}，声望 +${rew.rep}，修为 +${gotExp.toLocaleString()}${loot ? `，获得「${loot}」×1` : ''}。`);
+      lines.push(`【高境压制】对方变色赔礼退让：灵石 +${rew.stones.toLocaleString()}，声望 +${rew.rep}，修为 +${gotExp.toLocaleString()}${loot ? `，获得「${loot}」×1` : ''}。`);
       return finalizeFaceSlap(game, {
         text: interp(sc.showWin.higher, vars),
         lines,
@@ -1296,7 +1296,7 @@ export function resolveFaceSlapChoice(game, tactic) {
           victory: true,
         });
       }
-      return launchFaceSlapCombat(game, fs, sc, backing, false, [`双方同境气势相撞，势均力敌。${fs.provokerName}冷笑拔兵，当场要与你手底下见真章。`]);
+      return launchFaceSlapCombat(game, fs, sc, backing, false, [`双方同境气势相撞，势均力敌。${fs.provokerName}横眉拔兵，当场要与你手底下见真章。`]);
     }
     if (fScore >= 65 && game.rng.chance(0.45 + dreadEdge)) {
       const rew = rewardScale(game, fs, 1.1);
@@ -1306,7 +1306,7 @@ export function resolveFaceSlapChoice(game, tactic) {
       s.counters.underdog_slaps = (s.counters.underdog_slaps || 0) + 1;
       lines.push(`【以弱慑强】你虽低一境，却凭惊人根基与道心震慑对方生疑：声望 +${rew.rep}，道心 +3。`);
       return finalizeFaceSlap(game, {
-        text: `你明知境界不如对方，却毫不退缩地放出${realmLabel(c)}气息。${fs.provokerName}刚要嗤笑，忽然被你气息中那股远超同阶的凝练杀意刺得心头一跳——以为你身怀绝世秘宝或大能护道，竟硬生生刹住脚步，丢下一句场面话灰溜溜退了出去。`,
+        text: `你明知境界不如人，却寸步不让地放出${realmLabel(c)}气息。${fs.provokerName}刚要嘲弄，忽然被你气息里那股远超同阶的凝练杀意惊得心头一跳——疑心你身怀秘宝或大能护道，硬生生收住脚步，丢下一句场面话转身离去。`,
         lines,
         fx: 'breakthrough',
         victory: true,
@@ -1351,7 +1351,7 @@ export function resolveFaceSlapChoice(game, tactic) {
     if (!gc) return launchFaceSlapCombat(game, fs, sc, backing, false);
     const gfP = { much_higher: 1, higher: 0.95, equal: 0.8, lower: 0.5 }[rTier] ?? 0.8;
     if (!game.rng.chance(clamp(gfP + dreadEdge * 0.5, 0.35, 1))) {
-      return launchFaceSlapCombat(game, fs, sc, backing, false, ['你亮出了压箱底牌，对方却仗着修为不吃这一套，冷笑着直接动手。']);
+      return launchFaceSlapCombat(game, fs, sc, backing, false, ['你亮出底牌，对方却仗着修为不吃这一套，横眉直接动手。']);
     }
     const rew = rewardScale(game, fs, gc.bonus?.stonesMult || 1.2);
     c.stones += rew.stones;
@@ -1388,13 +1388,13 @@ export function resolveFaceSlapChoice(game, tactic) {
       s.counters.flex_wins = (s.counters.flex_wins || 0) + 1;
       lines.push(`【身份压场】对方听闻你的名号当场怂了：灵石 +${rew.stones.toLocaleString()}，声望 +${rew.rep}。`);
       return finalizeFaceSlap(game, {
-        text: `你神色不变，随手亮出「${vars.sect}·${vars.rank}」的身份信物。${fs.provokerName}原本还拿「${backing.name}」压人，定睛一看你的令牌顿时腿脚一软，先前跟着起哄的随从更是齐齐后退两步，乖乖奉上赔礼灵石连声告罪。`,
+        text: `你神色不变，亮出「${vars.sect}·${vars.rank}」的身份信物。${fs.provokerName}原本还拿「${backing.name}」压人，看清令牌后双腿发软，方才跟着起哄的随从也齐齐退开两步，乖乖捧上赔礼灵石连声告罪。`,
         lines,
         fx: 'breakthrough',
         victory: true,
       });
     }
-    return launchFaceSlapCombat(game, fs, sc, backing, false, [`${fs.provokerName}不屑地哼了一声：「拿外头的虚名来压我？先接我一招再说。」`]);
+    return launchFaceSlapCombat(game, fs, sc, backing, false, [`${fs.provokerName}不屑道：「拿外头的虚名来压我？先接我一招再说。」`]);
   }
 
   recomputeDerived(c);

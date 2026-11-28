@@ -142,7 +142,7 @@ export function buildHub(game) {
   if (canBreakthrough(c) && bn.ok) {
     first = { id: 'breakthrough', label: '冲击境界', hint: '修为已满，可以冲关', action: 'breakthrough', effect: 'quick', urgent: true };
   } else if (c.realm >= 1) {
-    first = { id: 'long_seclusion', label: '闭关至下一件大事', hint: canBreakthrough(c) ? '等瓶颈解开，有事出关' : '跳过平淡岁月，有事出关', action: 'longSeclusion', effect: 'quick' };
+    first = { id: 'long_seclusion', label: '闭关至下一件大事', hint: canBreakthrough(c) ? '静候瓶颈松动，有事出关' : '潜心静修，逢大事自动出关', action: 'longSeclusion', effect: 'quick' };
   } else {
     first = { id: 'quick_cultivate', label: canBreakthrough(c) ? '修炼半年（瓶颈未解）' : '修炼半年', hint: '吐纳炼气，攒修为', action: 'cultivate', params: { months: 6 }, effect: 'quick' };
   }
@@ -150,8 +150,8 @@ export function buildHub(game) {
     first,
     {
       id: 'quick_explore',
-      label: `在${region.name}走走`,
-      hint: '三个月 · 会遇上人和事',
+      label: `游历${region.name}`,
+      hint: '三月 · 见闻奇遇、偶逢风波',
       action: 'regionExplore',
       params: { returnTo: 'hub' },
       effect: 'quick',
@@ -205,14 +205,17 @@ export function buildHub(game) {
     },
     {
       id: 'open_npc',
-      label: '故人',
-      hint: '论道、切磋、送礼',
+      label: '人脉交游',
+      hint: (() => {
+        const met = Object.keys(state.metNpcs || {}).length;
+        return met > 0 ? `已识 ${met} 人 · 拜访故交与当地寻访` : '寻访本域人物 · 结交同道';
+      })(),
       action: 'openNpcHub',
     },
     {
       id: 'fate',
       label: '此生履历',
-      hint: '这一世走到了哪里',
+      hint: '功过因果、生平一览',
       action: 'fate',
     },
   );

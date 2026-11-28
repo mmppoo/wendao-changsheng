@@ -95,7 +95,7 @@ function seedTitleMeta() {
   }
   const counts = meta
     ? `第 ${meta.cycle || 1} 世轮回 · 结局 ${(meta.unlockedEndings || []).length}/${ENDINGS.length} · 成就 ${Object.keys(meta.achievements || {}).length}/${ACHIEVEMENTS.length}`
-    : '初次入世？选一个出身与随身机缘，然后开启测灵阵。';
+    : '初入此世：择定出身与随身机缘，便可开启测灵阵。';
   $('title-meta').textContent = counts;
 }
 
@@ -178,8 +178,40 @@ function renderCreateChoices() {
   showJ();
 }
 
+const RAND_SURNAMES = ['陆', '林', '沈', '顾', '苏', '叶', '韩', '秦', '许', '江', '萧', '宁', '温', '谢', '方', '白', '楚', '孟', '柳', '程'];
+const RAND_GIVENS = {
+  女: ['清漪', '若雪', '素衣', '青禾', '知微', '映雪', '念初', '疏影', '云舒', '语嫣', '听澜', '明月', '书瑶', '微凉', '景澄', '枕霜'],
+  男: ['长青', '景行', '怀瑾', '知远', '临川', '慕白', '承舟', '清晏', '子渊', '惊鸿', '明诚', '归尘', '松年', '止戈', '彦舟', '闻溪'],
+};
+const RESERVED_NAMES = new Set(['宋宜', '顾淮', '徐娘', '沈砚', '韩彪', '阿衡', '石泉', '秦铸', '陆清', '林照', '清虚']);
+
+function rollDaoName(gender, current = '') {
+  const givs = RAND_GIVENS[gender] || RAND_GIVENS['男'];
+  for (let i = 0; i < 16; i++) {
+    const sur = RAND_SURNAMES[Math.floor(Math.random() * RAND_SURNAMES.length)];
+    const giv = givs[Math.floor(Math.random() * givs.length)];
+    const full = sur + giv;
+    if (full !== current && !RESERVED_NAMES.has(full)) return full;
+  }
+  return RAND_SURNAMES[0] + givs[0];
+}
+
 function initCreate() {
   renderCreateChoices();
+
+  const diceBtn = $('btn-rand-name');
+  if (diceBtn) {
+    diceBtn.innerHTML = PIXEL_ICONS.dice;
+    diceBtn.addEventListener('click', () => {
+      const inp = $('input-name');
+      if (!inp) return;
+      inp.value = rollDaoName(ui.gender, inp.value.trim());
+      sfx.play('click');
+      diceBtn.classList.remove('is-rolling');
+      void diceBtn.offsetWidth;
+      diceBtn.classList.add('is-rolling');
+    });
+  }
 
   document.querySelectorAll('.seg').forEach((seg) => {
     seg.addEventListener('click', () => {
@@ -389,10 +421,7 @@ function gradeColor(grade) {
 function acceptRoot() {
   if (!ui.rolledRoot) return;
   $('roll-overlay').hidden = true;
-  // 没填道号就随机起一个，免得开场写成「你叫无名」
-  const SUR = '陆林沈顾苏叶韩秦许江萧宁温谢方白';
-  const GIV = ui.gender === '女' ? ['清漪', '若雪', '晚晴', '素衣', '青禾', '知微', '映雪', '念初'] : ['长青', '景行', '怀瑾', '砚秋', '知远', '临川', '慕白', '承舟'];
-  const name = $('input-name').value.trim() || (SUR[Math.floor(Math.random() * SUR.length)] + GIV[Math.floor(Math.random() * GIV.length)]);
+  const name = $('input-name').value.trim() || '无名';
   startRun({
     name,
     gender: ui.gender,
@@ -429,7 +458,7 @@ function continueGame() {
   setMobileTab('story');
   showScreen('game');
   renderAll();
-  if (game.state.scene.id === 'hub') toast('接着上次的时辰。');
+  if (game.state.scene.id === 'hub') toast('旧梦重续，接回前番时辰。');
 }
 
 function snapshotChar() {
@@ -525,8 +554,8 @@ function renderSubhubBar() {
     fairHub: { icon: 'city', title: '坊间盛会', badge: `灵石 ${formatNum(c.stones)}`, cls: '', back: 'cityHub', backLabel: '← 市集' },
     grudgeBook: { icon: 'fate', title: '恩怨簿', badge: `待报 ${(s.grudges || []).filter((g) => g.status === 'owe').length} 笔`, cls: 'jade', back: 'cityHub', backLabel: '← 市集' },
     tianji: { icon: 'fate', title: '坊间名录', badge: `声望 ${c.reputation}`, cls: 'jade', back: 'cityHub', backLabel: '← 市集' },
-    npcHub: { icon: 'npc', title: '故人', badge: `${NPCS.length} 位`, cls: 'jade', back: 'hub', backLabel: '← 主界' },
-    npcDetail: { icon: 'npc', title: '故人', badge: `灵石 ${formatNum(c.stones)}`, cls: 'jade', back: 'npcHub', backLabel: '← 故人' },
+    npcHub: { icon: 'npc', title: '人脉交游', badge: `已识 ${Object.keys(s.metNpcs || {}).length} 人`, cls: 'jade', back: 'hub', backLabel: '← 主界' },
+    npcDetail: { icon: 'npc', title: '人脉交游', badge: `灵石 ${formatNum(c.stones)}`, cls: 'jade', back: 'npcHub', backLabel: '← 人脉' },
   }[id];
   if (!meta || s.scene.result) {
     bar.innerHTML = '';
@@ -662,7 +691,7 @@ function kickerFor(node) {
   if (id === 'cityHub' || id === 'tianji' || id === 'techShop' || id === 'arena') return '市集坊间';
   if (id === 'fairHub') return '坊间盛会';
   if (id === 'grudgeBook') return '恩怨簿';
-  if (id === 'npcHub' || id === 'npcDetail') return '故人';
+  if (id === 'npcHub' || id === 'npcDetail') return '人脉交游';
   if (id === 'combat') return '斗法';
   if (id === 'tribulation') return '天劫';
   if (id === 'breakthrough') return '叩关破境';
@@ -781,7 +810,8 @@ function renderCharPanel() {
       <div class="stat-line"><span>攻 / 术 / 防</span><b style="color:var(--gold)">${formatNum(game.playerAtk())} / ${formatNum(game.playerSpellAtk())} / ${formatNum(game.playerDef())}</b></div>
             <div class="stat-line"><span>在用功法</span><b style="${conflict.conflict ? 'color:#ff7163' : ''}">${activeSet.size} / ${maxTechSlots(c.realm)} 部${conflict.conflict ? '（正邪相冲）' : ''}</b></div>
       <div class="stat-line"><span>洞府</span><b>${c.caveLevel || 1} 阶（修炼加快 ${Math.round(((c.caveLevel || 1) - 1) * 18)}%）</b></div>
-      <div class="stat-line"><span>气机姿态</span><b style="display:flex;align-items:center;gap:0.35rem">${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.name || '顺其自然')}${c.auraStance === 'hide' ? `（显${escapeHtml(perceivedRealmLabel(c))}）` : ''}<button type="button" class="bag-use-btn" data-cycle-stance="1" style="padding:0.08rem 0.35rem;font-size:0.72rem">切换</button></b></div>
+      <div class="stat-line" title="${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.desc || '')}"><span>气机姿态</span><b style="display:flex;align-items:center;gap:0.35rem">${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.name || '顺其自然')}${c.auraStance === 'hide' ? `（显${escapeHtml(perceivedRealmLabel(c))}）` : ''}<button type="button" class="bag-use-btn" data-cycle-stance="1" style="padding:0.08rem 0.35rem;font-size:0.72rem">切换</button></b></div>
+      <div class="stat-note">${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.desc || '')}</div>
       ${daoBase ? `<div class="stat-line"><span>道基品质</span><b style="color:var(--jade)">${daoBase.name}</b></div>` : ''}
       ${goldCore ? `<div class="stat-line"><span>结丹品阶</span><b style="color:var(--gold)">${goldCore.name}</b></div>` : ''}
       <div class="stat-line"><span>所在地</span><b>${escapeHtml(region.name)}（${regionProg}%）</b></div>
@@ -884,10 +914,18 @@ function renderStory(deltas = []) {
 
   const el = $('scene-text');
   // 按段落排：段与段之间留半行，不再用整行空白隔开
-  el.innerHTML = String(text || '').split(/\n{2,}/).filter((para) => para.trim()).map((para) => `<p>${escapeHtml(para)}</p>`).join('');
+  const rawText = String(text || '');
+  el.innerHTML = rawText.split(/\n{2,}/).filter((para) => para.trim()).map((para) => `<p>${escapeHtml(para)}</p>`).join('');
   // 子菜单没有正文时不留空框（标题已在上方导航条里）
-  const empty = !String(text || '').trim() && !(game.state.scene.result?.lines || []).length && !deltas.length;
+  const empty = !rawText.trim() && !(game.state.scene.result?.lines || []).length && !deltas.length;
   $('story-scroll').classList.toggle('is-empty', empty);
+  // 剧情/事件/结果阅读态：压缩上方横幅并限制选项区高度，把充足视野留给正文阅读
+  const isReading = !empty && (
+    Boolean(game.state.scene.result)
+    || (!node?.hub && !node?.subhub && (rawText.length >= 80 || node?.id === 'faceSlap' || node?.id === 'combat'))
+    || (node?.id === 'cave' && rawText.length >= 140)
+  );
+  document.querySelector('.story')?.classList.toggle('is-reading', isReading);
   el.classList.remove('is-reveal');
   void el.offsetWidth;
   el.classList.add('is-reveal');
@@ -906,7 +944,7 @@ function choiceIconFor(ch) {
     sectVein: 'vein', openSectPromote: 'promote', sectPromote: 'promote',
     openCity: 'city', market: 'city', buyItem: 'city', sellMenu: 'city', sellItem: 'city', sellBulkLow: 'treasury', openTechShop: 'book', buyWorldTech: 'book', auction: 'treasury', bidItem: 'treasury', openArena: 'sword', arenaFight: 'sword', openTianji: 'fate',
     cityEncounter: 'city', openFair: 'treasury', fairPlay: 'treasury', openGrudgeBook: 'fate', grudgeRevenge: 'sword', cycleAuraStance: 'guard', faceSlapResolve: 'sword',
-    openNpcHub: 'npc', openNpc: 'npc', npcChat: 'npc', npcGift: 'treasury', npcSpar: 'sword', npcTeach: 'book', npcBond: 'npc',
+    openNpcHub: 'npc', meetNpc: 'npc', openNpc: 'npc', npcChat: 'npc', npcGift: 'treasury', npcSpar: 'sword', npcTeach: 'book', npcBond: 'npc',
     fate: 'fate',
     combatAttack: 'sword', combatSpell: 'spell', combatArt: 'art', combatGuard: 'guard', combatTalisman: 'spell', combatDomain: 'breakthrough', combatPill: 'pill', combatFlee: 'flee',
   };
@@ -918,13 +956,14 @@ function renderChoices() {
   const wrap = $('choices');
   wrap.innerHTML = '';
   let list = game.choices();
-  const gridScenes = new Set(['hub', 'cave', 'regionHub', 'sectHall', 'cityHub', 'npcHub', 'combat']);
+  const gridScenes = new Set(['hub', 'cave', 'regionHub', 'sectHall', 'cityHub', 'npcHub', 'recruit', 'combat']);
   // 上方导航条已有「← 主界」时，列表里重复的「回主界 / 出洞府」不再显示
   const backOnBar = !game.state.scene.result && $('subhub-bar')?.querySelector('[data-subhub-back="hub"]');
   if (backOnBar) list = list.filter((ch) => ch.action !== 'backHub');
   const isHubGrid = gridScenes.has(game.state.scene.id) && !game.state.scene.result && list.length > 3;
   wrap.classList.toggle('is-hub-grid', isHubGrid);
   wrap.classList.toggle('is-dense', isHubGrid && list.length > 8);
+  wrap.classList.toggle('is-many', !isHubGrid && list.length >= 5);
   list.forEach((ch, i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -1030,7 +1069,7 @@ function startReincarnation(meta) {
   showScreen('create');
   sfx.play('breakthrough');
   renderCreateChoices();
-  toast('魂识回到第一年的河湾渡口。前世手札还在。', 'gold');
+  toast('魂识重归第一年青石渡口，前世手札仍在。', 'gold');
 }
 
 /* ---------------------------------- 移动端导航 / 储物使用 ---------------------------------- */
@@ -1278,16 +1317,16 @@ function wireOverlays() {
   });
   $('menu-help').addEventListener('click', () => {
     $('menu-body').innerHTML = `
-      <h4>这一世怎么过</h4>
-      <p><b>世事</b>：天下大事按年份发生，不等你。你人在当地，就能亲眼看见、亲自参与；不在，就只听到风声。<br>
-      <b>前世手札</b>：死后魂识回到第一年的青石镇。亲历或听闻的大事都记进手札，下一世到了年份会应验，事件里会多出「先知」的选项。改变了默认走向，就记一笔「历史已改写」。<br>
-      <b>灵气与境界</b>：天地灵气随年代起落，顶栏写着眼下是足是薄。灵气足的年月修得快；灵气不够，高境界冲不上去。没有飞升，境界再高，人也还在这片天地里。<br>
-      <b>门户与故人</b>：玄衡宗、青崖宗、观星台、北境边军、通远商会……投身一处，得其差事与传承；与故人论道、切磋、赠礼。<br>
-      <b>快进与了结</b>：筑基以上可「闭关至下一件大事」，遇身边大事、寿元告急自动出关；也可随时了结此生（结丹以上叫「兵解入轮回」），按此生作为结算。</p>
-      <h4>斗法</h4>
-      <p>敌手每回合预告意图：蓄力重击时以「守势」化解可触发反击；可祭符破招、展开法则领域。越阶斩杀得重赏，境界压制时一招可毙。</p>
-      <h4>操作</h4>
-      <p>电脑：1–9 选择、空格继续、S/L 存读档、C 图鉴。手机：底部五个按钮切换问道、道躯、储物、行止、图鉴。</p>
+      <h4>修行指引</h4>
+      <p><b>世事变迁</b>：五域大事依年而至。身在当地可亲历干预；身处他乡则只闻风声。<br>
+      <b>前世手札</b>：身陨之后魂识重返第一年青石镇。前世亲历或闻听的大事皆录入手札，来世逢期可凭先知另辟蹊径，改写史册走向。<br>
+      <b>灵气与境界</b>：天地灵气随年代盛衰，顶栏可见盈亏。灵气充沛则进境迅疾；灵气枯竭时，高阶关隘难以强破。此世无飞升，纵成真仙，亦仍在五域之中。<br>
+      <b>门户与故人</b>：玄衡宗、青崖宗、观星台、北境边军、通远商会各有所长，投身可得差事与传承；亦可结交五域故人，论道切磋。<br>
+      <b>闭关与了结</b>：筑基起可「闭关至下一件大事」，遇当地大事或寿元告急自动出关；随时亦可了结此生（结丹以上为「兵解入轮回」），依生平结算。</p>
+      <h4>斗法要诀</h4>
+      <p>敌手每回合皆露意图：遇蓄力重击以「守势」化解，可蓄势反击；善用战符破招、法则领域压场。越阶克敌赏格丰厚，境界悬殊亦可一招制敌。</p>
+      <h4>键位与触控</h4>
+      <p>桌面端：1–9 选定、空格继续、S/L 存读档、C 开图鉴。移动端：底栏五键切换问道、道躯、储物、行止与图鉴。</p>
     `;
   });
   $('menu-about').addEventListener('click', () => {

@@ -645,7 +645,7 @@ export const REGION_EXPANSION = [
     weight: 7,
     minRealm: 1,
     maxRealm: 4,
-    text: '腐叶铺满墨绿毒潭，紫黑瘴气贴着水面翻涌。潭心枯木上生着一株通体赤红的灵草，水面忽起巨浪，一条水桶粗的毒蟒缓缓昂首，碧绿毒涎滴落处连岩石都冒起白烟。',
+    text: '腐叶铺满墨绿毒潭，紫黑瘴气贴着水面翻涌。潭心枯木上生着一株通体赤红的灵草，水面忽起巨浪，一条水桶粗的毒蟒昂首吐信，碧绿毒涎滴落处连岩石都冒起白烟。',
     choices: [
       {
         label: '迎瘴而上，与毒蟒相斗',
@@ -669,7 +669,7 @@ export const REGION_EXPANSION = [
           p: 0.55,
           attrs: { 神识: 0.012, 气运: 0.01 },
           success: {
-            text: '剑气精准斩断枯木根茎，你袖风一卷将赤草摄回掌中，不等毒蟒扑岸便已退入高枝。',
+            text: '一道剑气利落斩断枯木根茎，你袖风一卷将赤草摄回掌中，不等毒蟒扑岸便已退入高枝。',
             effects: { items: ['qiannian_lingcao'], expPct: 0.16 },
           },
           fail: {
@@ -845,7 +845,7 @@ export const REGION_EXPANSION = [
     choices: [
       {
         label: '拔剑斗海夜叉，去夺鼎中真宝',
-        hint: '战海夜叉 · 得龙血精与结金丹',
+        hint: '战海夜叉 · 得龙血精与凝丹散',
         combat: {
           enemy: 'sea_yaksha', displayName: '海夜叉',
           win: {
@@ -859,7 +859,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '借暗潮掩护，悄然摄取鼎畔灵粹即遁',
+        label: '借暗潮掩护，暗中摄取鼎畔灵粹即遁',
         hint: '神识与气运检定 · 避战夺材',
         roll: {
           p: 0.6,
@@ -1327,7 +1327,7 @@ export const REGION_EXPANSION = [
     weight: 6,
     minRealm: 4,
     maxRealm: 8,
-    text: '中州天柱峰绝顶立着半截焦黑古碑，碑面无字，唯流动着数道仿若割裂虚空的淡金裂纹。\n\n寻常修士离碑十丈便头痛欲裂，唯有神魂足够凝练者，方能窥见裂纹背后的天地纹理。',
+    text: '中州天柱峰绝顶立着半截焦黑古碑，碑面无字，只游走着数道如割虚空的淡金裂纹。\n\n寻常修士离碑十丈便头痛欲裂，唯有神魂足够凝练者，方能窥见裂纹背后的天地纹理。',
     choices: [
       {
         label: '放开神识，强行拓印一道太古法则',
@@ -1337,7 +1337,7 @@ export const REGION_EXPANSION = [
           p: 0.56,
           attrs: { 悟性: 0.012, 神识: 0.012 },
           success: {
-            text: '神识如刀刻入虚空，一道淡金法则纹路自碑面剥离，凝成残片落入你掌心。你周身灵气瞬间与天地呼应。',
+            text: '神识如刀刻入虚空，一道淡金法则纹路自碑面剥离，凝成残片落入你掌心。你周身灵气立时与天地相合。',
             effects: { items: ['faze_canpian'], attrs: { 悟性: 6, 神识: 6 }, expPct: 0.42 },
           },
           fail: {
@@ -1406,13 +1406,13 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '冷眼旁观，暗中向商行兜售各家底牌情报',
+        label: '冷眼旁观，暗中向商行售卖各家虚实底细',
         hint: '魅力与神识检定 · 坐收渔利',
         roll: {
           p: 0.6,
           attrs: { 魅力: 0.012, 神识: 0.012 },
           success: {
-            text: '你仅凭几句传音波动便摸清两家世家的灵石上限，转手卖与天宝轩管事，轻松赚得盆满钵满。',
+            text: '你仅凭几缕传音波动便摸清两家世家能出的最高价码，转手卖与天宝轩管事，大赚了一笔。',
             effects: { stones: 2200, attrs: { 神识: 3 } },
           },
           fail: {

@@ -386,6 +386,41 @@ button { cursor: pointer; }
 }
 .field input:focus { border-color: var(--gold); }
 
+.name-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+.name-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+.dice-btn {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid var(--line);
+  background: var(--ink-2);
+  border-radius: var(--radius);
+  box-shadow: inset 1px 1px 0 rgba(255, 240, 200, 0.08), 0 2px 0 #05070c;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, transform 0.08s;
+}
+.dice-btn:hover { border-color: var(--gold); background: var(--ink-3); }
+.dice-btn:active { transform: translateY(2px); box-shadow: none; }
+.dice-btn svg { width: 20px; height: 20px; display: block; image-rendering: pixelated; }
+.dice-btn.is-rolling svg { animation: diceRoll 0.28s steps(4); }
+@keyframes diceRoll {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-16deg) scale(1.12); }
+  50% { transform: rotate(16deg) scale(0.95); }
+  75% { transform: rotate(-8deg) scale(1.06); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
 .segmented { display: flex; border: 2px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .seg {
   background: var(--ink-0);
@@ -1764,12 +1799,22 @@ button { cursor: pointer; }
   .tab { padding: 0.62rem 0.7rem; letter-spacing: 0.08em; }
 }
 
-/* 电脑：同样让场景吃掉空余高度，文字框按内容伸缩 */
+/* 电脑：同样让场景吃掉空余高度，文字框按内容伸缩；阅读态把视野还给正文 */
 @media (min-width: 1100px) {
   .story { display: flex; flex-direction: column; min-height: 0; }
-  .scene-banner { flex: 1 1 0; height: auto; min-height: 170px; }
+  .scene-banner { flex: 1 1 0; height: auto; min-height: 160px; }
   .story-scroll { flex: 0 1 auto; min-height: 0; }
-  .story-dock { flex-shrink: 0; }
+  .story-dock { flex-shrink: 0; max-height: 44%; }
+  .story.is-reading .scene-banner { flex: 0 0 auto; height: 126px; min-height: 126px; }
+  .story.is-reading .scene-banner.has-hud { height: 156px; min-height: 156px; }
+  .story.is-reading .story-scroll { flex: 1 1 0; min-height: 220px; }
+  .story.is-reading .story-dock { max-height: 36%; }
+  .choices.is-many {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.36rem;
+  }
+  .choices.is-many .choice { min-height: 40px; padding: 0.4rem 0.64rem; }
 }
 /* 格子按钮的说明最多两行，不再用省略号截断 */
 .choices.is-hub-grid .choice .hint {
@@ -1780,12 +1825,43 @@ button { cursor: pointer; }
   overflow: hidden;
   text-overflow: clip;
 }
-/* 按钮超过八个（洞府等）：手机上只显示名字，格子更矮 */
+/* 手机端比例：主界/菜单保留清晰说明，阅读态给正文留足大视窗、限制底部选项区高度 */
 @media (max-width: 1099px) {
-  .story-dock { max-height: 64%; }
+  .story-dock { max-height: 56%; }
+  .story-scroll:not(.is-empty) { min-height: 88px; }
+  .story.is-reading .scene-banner { flex: 0 0 auto; height: 82px; min-height: 82px; }
+  .story.is-reading .scene-banner.has-hud { height: 114px; min-height: 114px; }
+  .story.is-reading .story-scroll { flex: 1 1 0; min-height: 175px; }
+  .story.is-reading .story-dock { max-height: 36%; }
+  .choices.is-many .choice { min-height: 38px; padding: 0.36rem 0.56rem; gap: 0.44rem; }
+  .choices.is-many .choice .label { font-size: 0.84rem; }
+  .choices.is-many .choice .hint { font-size: 0.64rem; }
   .choices.is-hub-grid.is-dense .choice { min-height: 40px; padding: 0.3rem 0.5rem; }
   .choices.is-hub-grid.is-dense .choice .hint { display: none; }
   .choices.is-hub-grid.is-dense .choice .label { font-size: 0.82rem; }
+}
+@media (max-width: 1099px) and (max-height: 700px) {
+  .scene-banner { min-height: 74px; }
+  .story-scroll:not(.is-empty) { min-height: 96px; margin: 0.2rem 0.45rem; padding-bottom: 0.35rem; }
+  .scene-body { padding: 0.36rem 0.56rem 0; }
+  .scene-head { margin-bottom: 0.24rem; padding-bottom: 0.16rem; }
+  .scene-title { font-size: 1.02rem; }
+  .scene-text { font-size: 0.82rem; line-height: 1.56; }
+  .story-dock { padding: 0.28rem 0.45rem 0.32rem; max-height: 54%; }
+  .choices.is-hub-grid { gap: 0.26rem; }
+  .choices.is-hub-grid .choice { min-height: 44px; padding: 0.26rem 0.42rem; gap: 0.36rem; }
+  .choices.is-hub-grid .choice .label { font-size: 0.84rem; }
+  .choices.is-hub-grid .choice .hint { -webkit-line-clamp: 1; font-size: 0.62rem; line-height: 1.25; }
+  .story.is-reading .scene-banner { height: 70px; min-height: 70px; }
+  .story.is-reading .scene-banner.has-hud { height: 104px; min-height: 104px; }
+  .story.is-reading .story-scroll { min-height: 145px; }
+  .story.is-reading .story-dock { max-height: 35%; }
+}
+.stat-note {
+  margin: -0.15rem 0 0.35rem;
+  font-size: 0.68rem;
+  line-height: 1.45;
+  color: var(--paper-faint);
 }
 .rumor-bar[hidden] { display: none !important; }
 

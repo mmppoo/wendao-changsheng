@@ -14,7 +14,7 @@ export const SECT_DEEP_EXPANSION = [
     id: 'sd_taixuan_1', title: '太玄 · 剑冢古剑', pool: 'sect', tier: 4, weight: 7, minRealm: 1,
     require: 'char.sectId === "taixuan"',
     once: true,
-    text: '秋夜值守剑冢深处，万柄铁剑忽然齐声低鸣。荒草尽头，一柄半截没入青石的无鞘古剑微微震颤，剑脊霜纹似在呼吸。\n\n守冢石碑刻着旧训：「凡古剑自鸣者，三百年不出其一，择主则生，逆锋则折。」风卷落叶，剑意正朝你眉心缓缓压来。',
+    text: '秋夜值守剑冢深处，万柄铁剑忽然齐声低鸣。荒草尽头，一柄半截没入青石的无鞘古剑轻颤不止，剑脊霜纹如呼吸般明灭。\n\n守冢石碑刻着旧训：「凡古剑自鸣者，三百年不出其一，择主则生，逆锋则折。」风卷落叶，一股冷冽剑意直逼你眉心而来。',
     choices: [
       {
         label: '徒手按上剑柄，任剑意入脉', hint: '根骨与道心检定 · 古剑认主',
@@ -39,7 +39,7 @@ export const SECT_DEEP_EXPANSION = [
         combat: {
           enemy: 'sword_phantom',
           win: {
-            text: '三尺剑光劈碎残影，古剑低鸣一声，向你微微倾身。山道尽头，剑宗长老负手停步，目光落在你尚未归鞘的剑尖上。',
+            text: '三尺剑光劈碎残影，古剑低鸣一声，剑尖向你一垂。山道尽头，剑宗长老负手停步，目光落在你尚未归鞘的剑尖上。',
             effects: { expPct: 0.25, attrs: { 根骨: 5 }, contribution: 240, reputation: 35, flag: { 古剑认主: true }, counter: { sect_deep: 1 } },
             goto: 'sd_taixuan_2',
           },
@@ -52,7 +52,7 @@ export const SECT_DEEP_EXPANSION = [
       {
         label: '肃立三拜，不扰古剑清眠', hint: '守礼 · 道心稳固',
         outcome: {
-          text: '你敛息退回石碑之外。万剑之鸣渐渐平息，夜雾里只剩松涛声。你觉出丹田剑气比往日沉静了几分。',
+          text: '你敛息退回石碑之外。万剑之鸣渐渐平息，夜雾里只剩松涛声，丹田剑气也比往日沉静不少。',
           effects: { attrs: { 道心: 4 }, demon: -6, contribution: 80 },
         },
       },
@@ -289,7 +289,7 @@ export const SECT_DEEP_EXPANSION = [
         roll: {
           p: 0.55, attrs: { 道心: 0.014, 神识: 0.008 },
           success: {
-            text: '舍利微光照见你过往所有贪念与悔恨。你既不辩解，也不逃避，只在钟声里静坐七日。魔窟怨气竟随你诵经声悄然平息。',
+            text: '舍利微光照见你过往所有贪念与悔恨。你不辩不避，只在钟声里静坐七日。魔窟怨气竟随诵经声渐渐平息。',
             effects: { attrs: { 道心: 10, 神识: 5 }, demon: -30, expPct: 0.35, contribution: 350, lifespan: 25, title: '听钟行者', flag: { 舍利问心: true } },
           },
           fail: {
@@ -337,7 +337,7 @@ export const SECT_DEEP_EXPANSION = [
         combat: {
           enemy: 'void_fiend',
           win: {
-            text: '你迎着错乱的星风杀入黑痕边缘，剑光斩断魔影触须，天幕裂口随之缓缓愈合。先生们向你行了一记古礼。',
+            text: '你迎着错乱的星风杀入黑痕边缘，剑光斩断魔影触须，天幕裂口随之合拢。先生们向你行了一记古礼。',
             effects: { items: ['xingchen_sha', 'xukong_jing'], expPct: 0.4, contribution: 450, reputation: 75, attrs: { 根骨: 4, 神识: 4 }, flag: { 观星破魔: true } },
           },
           lose: {
@@ -722,7 +722,7 @@ export const SECT_DEEP_EXPANSION = [
     id: 'sd_sanxiu_1', title: '散修 · 无名酒肆盟会', pool: 'sect', tier: 3, weight: 8, minRealm: 1,
     require: 'char.sectId === "sanxiu"',
     once: true,
-    text: '荒漠边城的无名酒肆，今夜挂出三盏青灯。大堂里挤满七十余名散修，刀剑横在长凳上，谁也没动桌上的浊酒。\n\n只因三大宗门联手圈占了西野最后三条野灵脉，贴出告示：凡散修擅入者，格杀勿论。断臂老修一拍桌子：「今夜要嘛散伙认命，要嘛立个盟，讨条活路！」',
+    text: '荒漠边城的无名酒肆，今夜挂出三盏青灯。大堂里挤满七十余名散修，刀剑横在长凳上，谁也没动桌上的浊酒。\n\n只因三大宗门联手圈占了西野最后三条野灵脉，贴出告示：凡散修擅入者，格杀勿论。断臂老修一拍桌子：「散伙认命，还是立个盟讨条活路，今夜给个痛快话！」',
     choices: [
       {
         label: '拔剑登桌，愿为先驱破大宗封脉令', hint: '战斗 · 宗门巡脉执事',
@@ -1353,7 +1353,7 @@ export const SECT_DEEP_EXPANSION = [
   {
     id: 'sd_law_3', title: '炼虚合道 · 虚空行道', pool: 'inner', tier: 6, weight: 7, minRealm: 5,
     once: true,
-    text: '炼虚之境，肉身与神魂半隐太虚。入定深处，你一步迈出山河界壁，落入无光无声的太虚夹层。\n\n脚下没有大地，头顶没有星辰，只有破碎的古界残片与游弋的混沌魔影。炼虚合道，便要在这片虚无里，走出一条只属于自己的路。',
+    text: '炼虚之境，肉身与神魂半隐太虚。入定深处，你一步迈出山河界壁，落入无光无声的太虚夹层。\n\n脚下空无依凭，四顾皆是破碎的古界残片与游弋的混沌魔影。炼虚合道，便要在这片虚无里走出一条属于自己的路。',
     choices: [
       {
         label: '在太虚深处刻下己道真名，迎战来犯虚空魔', hint: '死战 · 虚空魔影 · 合道根基',
@@ -1376,7 +1376,7 @@ export const SECT_DEEP_EXPANSION = [
         combat: {
           enemy: 'chaos_beast',
           win: {
-            text: '巨兽哀鸣遁入鸿蒙深处，留下一缕凝如白玉的混沌真气。你将其炼入元神，肉身隐隐生出几分不朽仙韵。',
+            text: '巨兽哀鸣遁入鸿蒙深处，留下一缕凝如白玉的混沌真气。你将其炼入元神，肉身渐生不朽道韵。',
             effects: { items: ['xianling_dan', 'dao_fruit'], expPct: 0.55, attrs: { 根骨: 10, 神识: 8 }, lifespan: 120, title: '太虚行者', flag: { 虚空行道: true } },
           },
           lose: {

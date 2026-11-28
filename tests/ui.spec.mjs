@@ -187,7 +187,7 @@ async function main() {
 
   const goto = async (targetUrl) => {
     await client.send('Page.navigate', { url: targetUrl });
-    await waitFor(() => client.eval('document.readyState === "complete"'));
+    await waitFor(() => client.eval('typeof window.render_game_to_text === "function"'), 12000);
     await sleep(250);
   };
   const setViewport = (width, height, mobile = false) =>
@@ -222,15 +222,52 @@ async function main() {
 
     await click('#btn-new');
     await sleep(200);
-    await check('建角页出身卡、9大网文金手指与按钮状态', async () => {
+    await check('建角页出身卡、随身机缘、道号默认无名与像素骰子起名', async () => {
       const n = await client.eval('document.querySelectorAll(".origin-card").length');
       const gfs = await client.eval('document.querySelectorAll(".gf-card").length');
       const disabled = await client.eval('document.getElementById("btn-roll").disabled');
-      if (n < 11 || gfs < 9 || disabled) throw new Error(`n=${n}, gfs=${gfs}, disabled=${disabled}`);
+      const ph = await client.eval('document.getElementById("input-name")?.placeholder || ""');
+      const hasDiceIcon = await client.eval('Boolean(document.querySelector("#btn-rand-name svg.px-icon"))');
+      if (n < 11 || gfs < 9 || disabled || ph !== '无名' || !hasDiceIcon) {
+        throw new Error(`n=${n}, gfs=${gfs}, disabled=${disabled}, ph=${ph}, dice=${hasDiceIcon}`);
+      }
+      await click('#btn-rand-name');
+      const rolled1 = await client.eval('document.getElementById("input-name").value.trim()');
+      await click('#btn-rand-name');
+      const rolled2 = await client.eval('document.getElementById("input-name").value.trim()');
+      if (!rolled1 || !rolled2 || rolled1 === rolled2) {
+        throw new Error(`骰子起名异常 rolled1=${rolled1}, rolled2=${rolled2}`);
+      }
       await click('.gf-card[data-gf="gf_sword_elder"]');
-      return `${n}出身 · ${gfs}金手指`;
+      await sleep(120);
+      await client.screenshot(path.join(ART, '01b-create-desktop.jpg'));
+      // 测试留空默认「无名」：直接校验 acceptRoot 回落逻辑并恢复自定义名「沈砚」
+      await client.eval('document.getElementById("input-name").value = ""');
+      await click('.origin-card[data-origin="fallen_clan"]');
+      await click('.seg[data-gender="男"]');
+      return `${n}出身 · ${gfs}机缘 · 骰子起名(${rolled1}→${rolled2}) · 留空占位=${ph}`;
     });
 
+    // 先验证留空道号开局落为「无名」
+    await click('#btn-roll');
+    await waitFor(() => client.eval(`(() => {
+      const el = document.getElementById('roll-result');
+      return el && el.textContent && el.textContent !== '……' && !el.classList.contains('spinning');
+    })()`));
+    await click('button[data-act="accept"]');
+    await waitFor(() => client.eval('!document.getElementById("game-screen").hidden'));
+    await check('道号留空默认「无名」', async () => {
+      const s = await state();
+      if (s.char.name !== '无名') throw new Error(`留空应为「无名」，实际为 ${s.char.name}`);
+      return `默认道号=${s.char.name}`;
+    });
+
+    // 回到建角页，再填自定义名「沈砚」继续完整链路测试
+    await client.eval('localStorage.clear()');
+    await goto(url);
+    await click('#btn-new');
+    await sleep(150);
+    await click('.gf-card[data-gf="gf_sword_elder"]');
     await click('.origin-card[data-origin="fallen_clan"]');
     await client.eval('document.getElementById("input-name").value = "沈砚"');
     await click('.seg[data-gender="男"]');
@@ -424,13 +461,14 @@ async function main() {
       const sectText = await client.eval('document.getElementById("codex-body").textContent');
       await click('#codex-tabs .tab[data-tab="techniques"]');
       const techSum = await client.eval('document.getElementById("codex-summary").textContent');
+      const techTotal = Number((techSum.match(/\/\s*(\d+)/) || [])[1] || 0);
       await click('#codex-tabs .tab[data-tab="regions"]');
       const regText = await client.eval('document.getElementById("codex-body").textContent');
-      if (tabs < 6 || !body.includes('？？？') || !sectText.includes('玄衡宗') || !techSum.includes('142') || !regText.includes('玉门与沙州')) {
+      if (tabs < 6 || !body.includes('？？？') || !sectText.includes('玄衡宗') || !sectText.includes('紫霄剑阁') || techTotal < 180 || !regText.includes('玉门与沙州')) {
         throw new Error(`图鉴内容异常 tabs=${tabs} techSum=${techSum}`);
       }
       await click('[data-close="codex-overlay"]');
-      return `${tabs}栏图鉴(含前世手札/142功法/五域) + 隐藏遮蔽正常`;
+      return `${tabs}栏图鉴(含前世手札/${techTotal}功法/21宗门/五域) + 隐藏遮蔽正常`;
     });
 
     // ---------------- 移动端 390×844 适配验证 ----------------
@@ -438,6 +476,15 @@ async function main() {
     await goto(url);
     await sleep(250);
     await client.screenshot(path.join(ART, '07-title-mobile.jpg'));
+    await click('#btn-new');
+    await sleep(200);
+    await click('#btn-rand-name');
+    await sleep(120);
+    await client.screenshot(path.join(ART, '07b-create-mobile.jpg'));
+    const createMobOverflow = await client.eval('document.documentElement.scrollWidth > window.innerWidth');
+    if (createMobOverflow) throw new Error('移动端建角页横向溢出');
+    await click('#btn-back-title');
+    await sleep(150);
     await click('#btn-continue');
     await sleep(220);
     // 回到洞府主界面截一张无滚动双列固定屏截图
@@ -459,6 +506,25 @@ async function main() {
       if (!m1.hud || m1.mhudBars !== 3 || !m1.nav || m1.pxIcons < 4 || !m1.hubGrid || m1.overflowX || m1.overflowY || !m1.textReady) {
         throw new Error(JSON.stringify(m1));
       }
+      // 进入洞府与遇事场景，验证阅读态正文视窗不被底部多选项挤压
+      await client.eval('window.__game.act_openCave(); window.__render();');
+      await sleep(160);
+      await client.screenshot(path.join(ART, '08c-cave-mobile.jpg'));
+      await client.eval('window.__game.act_cityEncounter(); window.__render();');
+      await sleep(160);
+      await client.screenshot(path.join(ART, '08d-faceslap-mobile.jpg'));
+      const readBox = await client.eval(`(() => ({
+        isReading: document.querySelector('.story')?.classList.contains('is-reading'),
+        scrollH: document.getElementById('story-scroll')?.getBoundingClientRect().height || 0,
+        dockH: document.getElementById('story-dock')?.getBoundingClientRect().height || 0,
+        overflowY: document.documentElement.scrollHeight > window.innerHeight + 2
+      }))()`);
+      if (!readBox.isReading || readBox.scrollH < 170 || readBox.overflowY) {
+        throw new Error('移动端阅读区仍被挤压: ' + JSON.stringify(readBox));
+      }
+      await client.eval('window.__game.state.faceSlap = null; window.__game.act_backHub(); window.__render();');
+      await sleep(120);
+
       // 进入仙门大殿验证移动端面包屑与 8 州域像素画布
       await client.eval('window.__game.act_openSectHall(); window.__render();');
       await sleep(160);

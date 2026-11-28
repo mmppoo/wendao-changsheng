@@ -307,6 +307,29 @@ export const PIXEL_ICONS = {
     '<rect x="7" y="9" width="2" height="6" fill="#e6b95c"/>' +
     '<rect x="4" y="12" width="8" height="1" fill="#58b98a"/>'
   ),
+
+  // 骨骰：象牙白像素骰子，中心朱砂一点
+  dice: pxSvg(
+    '<rect x="3" y="1" width="10" height="1" fill="#18120c"/>' +
+    '<rect x="2" y="2" width="1" height="1" fill="#18120c"/>' +
+    '<rect x="13" y="2" width="1" height="1" fill="#18120c"/>' +
+    '<rect x="1" y="3" width="1" height="10" fill="#18120c"/>' +
+    '<rect x="14" y="3" width="1" height="10" fill="#18120c"/>' +
+    '<rect x="2" y="13" width="1" height="1" fill="#18120c"/>' +
+    '<rect x="13" y="13" width="1" height="1" fill="#18120c"/>' +
+    '<rect x="3" y="14" width="10" height="1" fill="#18120c"/>' +
+    '<rect x="3" y="2" width="10" height="12" fill="#f5ead2"/>' +
+    '<rect x="2" y="3" width="12" height="10" fill="#f5ead2"/>' +
+    '<rect x="3" y="2" width="9" height="1" fill="#fffaf0"/>' +
+    '<rect x="2" y="3" width="1" height="9" fill="#fffaf0"/>' +
+    '<rect x="3" y="13" width="10" height="1" fill="#bfa67e"/>' +
+    '<rect x="13" y="3" width="1" height="10" fill="#bfa67e"/>' +
+    '<rect x="4" y="4" width="2" height="2" fill="#262c3a"/>' +
+    '<rect x="10" y="4" width="2" height="2" fill="#262c3a"/>' +
+    '<rect x="7" y="7" width="2" height="2" fill="#d44d38"/>' +
+    '<rect x="4" y="10" width="2" height="2" fill="#262c3a"/>' +
+    '<rect x="10" y="10" width="2" height="2" fill="#262c3a"/>'
+  ),
 };
 
 export const SCENE_THEMES = {

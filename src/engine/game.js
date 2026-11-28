@@ -40,7 +40,7 @@ import {
   SECT_LIBRARIES, SECT_TREASURY, SECT_MISSIONS, SECT_PROMOTION_TRIALS,
 } from '../data/sectContent.js';
 import { WORLD_TECHNIQUES, WORLD_TECH_BY_ID } from '../data/techniques.js';
-import { NPCS, NPC_BY_ID } from '../data/npcs.js';
+import { NPCS, NPC_BY_ID, npcSnapshot } from '../data/npcs.js';
 
 const MONTHS = 1;
 const ARTIFACT_TIERS = [
@@ -512,9 +512,9 @@ export class Game {
         action: 'breakthrough',
         effect: 'primary',
       }] : []),
-      { id: 'cultivate', label: '吐纳炼气', hint: '半年 · 稳妥，无心魔', action: 'cultivate', params: { months: 6, returnTo: 'cave' }, effect: 'quiet' },
-      { id: 'deep', label: '闭关苦修', hint: `两年 · 进境快，有心魔${c.rootId === 'taiyin' ? ' · 太阴加成' : ''}`, action: 'cultivate', params: { months: 24, demonRisk: true, returnTo: 'cave' } },
-      { id: 'smart_cult', label: '闭关到修为满', hint: '至多五年 · 有事自动出关', action: 'smartCultivate', effect: canBreakthrough(c) ? '' : 'quiet' },
+      { id: 'cultivate', label: '吐纳炼气', hint: '半年 · 稳妥零心魔，顺带调息回血回灵 20%', action: 'cultivate', params: { months: 6, returnTo: 'cave' }, effect: 'quiet' },
+      { id: 'deep', label: '闭关苦修', hint: `两年 · 进境 +15%，偶有悟道奇遇，但有心魔风险${c.rootId === 'taiyin' ? ' · 太阴另 +30%' : ''}`, action: 'cultivate', params: { months: 24, demonRisk: true, returnTo: 'cave' } },
+      { id: 'smart_cult', label: '闭关到修为满', hint: '至多五年 · 连续稳妥吐纳（零心魔），修满/遇事/寿警自动出关', action: 'smartCultivate', effect: canBreakthrough(c) ? '' : 'quiet' },
       { id: 'comprehend', label: `参悟${law?.name || '大道'}`, hint: `半年 · 长悟性道心 · ${LAW_STAGES[lawLvl]}`, action: 'comprehend', params: { returnTo: 'cave' } },
       {
         id: 'tech_equip',
@@ -526,10 +526,10 @@ export class Game {
         id: 'aura_stance',
         label: `气机姿态 · ${AURA_STANCES[c.auraStance || 'normal']?.name || '顺其自然'}`,
         hint: c.auraStance === 'hide'
-          ? `对外仅显「${perceivedRealmLabel(c)}」· 点此切换（扮猪吃虎/如常/威压外放）`
+          ? `对外压低显「${perceivedRealmLabel(c)}」，易引眼拙挑衅（扮猪吃虎）· 点此切换`
           : c.auraStance === 'show'
-            ? '威压外放：闲逛少遇挑衅和野怪，敢来的多是同阶以上 · 点此切换'
-            : '如实显露当前境界 · 点此切换为敛息藏锋或威压外放',
+            ? '灵压外放，弱怪宵小望风避让，来犯多为同阶以上强敌 · 点此切换'
+            : '如实显露修为，按常态游历遇事 · 点此切换（藏锋 / 如常 / 外放）',
         action: 'cycleAuraStance',
       },
       { id: 'open_alchemy', label: '开炉炼丹', hint: '照丹方炼破境、疗伤丹', action: 'openAlchemy' },
@@ -602,7 +602,7 @@ export class Game {
       });
     }
     if (c.realm >= 1) {
-      choices.push({ id: 'long_seclusion', label: '闭关至下一件大事', hint: '跳过平淡岁月，有事出关', action: 'longSeclusion', effect: 'quiet' });
+      choices.push({ id: 'long_seclusion', label: '闭关至下一件大事', hint: '潜心静修，逢大事自动出关', action: 'longSeclusion', effect: 'quiet' });
     }
     choices.push(c.realm >= 2
       ? { id: 'bingjie', label: '兵解入轮回', hint: '了结此生，回到第一年', action: 'bingjie' }
@@ -611,10 +611,16 @@ export class Game {
 
     const needText = Number.isFinite(needExp(c)) ? needExp(c).toLocaleString() : '∞';
     const life = lifespanAlert(c);
+    const curStance = AURA_STANCES[c.auraStance || 'normal'] || AURA_STANCES.normal;
+    const stanceNote = c.auraStance === 'hide'
+      ? `敛息藏锋（对外显「${perceivedRealmLabel(c)}」）：易引眼拙之辈挑衅，适合扮猪吃虎。`
+      : c.auraStance === 'show'
+        ? '威压外放：低阶宵小与弱怪望风退避，敢来挑衅的多为同阶以上强敌。'
+        : '顺其自然：如实显露修为，按常态游历遇事。';
     return {
       id: 'cave',
       title: `洞府静室 · ${cLvl}阶灵脉`,
-      text: `静室里只有一盏灯。${life.level !== 'ok' ? `\n\n【${life.level === 'critical' ? '大限将至' : '寿元不多'}】${life.text}` : ''}\n\n修为 ${Math.floor(c.exp).toLocaleString()} / ${needText}　·　每月 +${monthlyExp(s).toLocaleString()}${conflict.conflict ? '\n【功法相冲】正邪功法同修，需要调整' : ''}`,
+      text: `静室灯火静燃。修为 ${Math.floor(c.exp).toLocaleString()} / ${needText}（月修 +${monthlyExp(s).toLocaleString()}）${life.level !== 'ok' ? `\n\n【${life.level === 'critical' ? '大限将至' : '寿元不多'}】${life.text}` : ''}${conflict.conflict ? '\n【功法相冲】正邪功法同修，闭关易生心魔、破境变难，请先调整在用功法。' : ''}\n\n【修炼区别】吐纳炼气（半年）：零心魔且回血回灵 20%；闭关苦修（两年）：进境 +15% 并易悟道，但约二成五几率生心魔；闭关到修为满：连续稳妥吐纳至满层，遇事或寿元告警自动出关。\n【当前气机 · ${curStance.name}】${stanceNote}`,
       choices,
       subhub: true,
     };
@@ -2095,12 +2101,12 @@ export class Game {
       return info;
     }
     const detail = next === 'hide'
-      ? `你运起敛息之法，将真实修为深藏于丹田。此刻在外人眼中，你只显露「${perceivedRealmLabel(c)}」的气机——更容易引来不长眼之辈主动挑衅，正合扮猪吃虎。`
+      ? `你运起敛息之法，将真实修为深藏丹田。此刻在外人眼中仅显「${perceivedRealmLabel(c)}」气机——游历坊市更易引来眼拙之辈挑衅，适合扮猪吃虎、借机立威获利。`
       : next === 'show'
-        ? `你不再收敛周身灵压，${realmLabel(c)}的气机透体而出。低阶宵小多半不敢轻犯，但也更容易引来同阶天骄与护短长老试探锋芒。`
-        : `你收起刻意造作，气机顺其自然，如实显露「${realmLabel(c)}」之境。`;
+        ? `你放开周身灵压，${realmLabel(c)}气象毫无遮掩。闲逛时低阶宵小与寻常野怪望风退避，敢迎上来的多是同阶强敌或高阶老怪。`
+        : `你收起刻意造作，气机顺其自然，如实显露「${realmLabel(c)}」之境，不刻意引战，也不主动以势压人。`;
     s.scene.result = {
-      text: detail,
+      text: `${detail}\n\n【三档姿态对照】\n· 敛息藏锋：对外压低 1–2 境，易遇挑衅，适合扮猪吃虎\n· 顺其自然：如实显露修为，按常态遇事\n· 威压外放：大幅减少弱怪杂鱼拦路，来犯多为同阶以上强敌`,
       lines: [`气机姿态已切换为【${info.name}】`],
       returnTo: s.scene.id === 'cave' ? 'cave' : null,
     };
@@ -2323,34 +2329,125 @@ export class Game {
   buildNpcHubNode() {
     const s = this.state;
     const c = s.char;
-    // 只列出现在见得到、以及下一个境界就能见到的故人；更远的留作以后的惊喜
-    const choices = NPCS.filter((npc) => npc.minRealm <= c.realm + 1).map((npc) => {
+    const yr = worldYear(s);
+    s.metNpcs = s.metNpcs || {};
+    const isMet = (npc) => Boolean(s.metNpcs[npc.id] || (c.relations?.[npc.relationKey] || 0) !== 0 || c.spouseNpcId === npc.id);
+    const isSpouseOf = (npc) => c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+
+    const metList = NPCS.filter((npc) => isMet(npc));
+    const localUnmet = NPCS.filter((npc) => !isMet(npc) && npc.region === c.regionId && c.realm >= npc.minRealm);
+    const localLocked = NPCS.filter((npc) => !isMet(npc) && npc.region === c.regionId && c.realm < npc.minRealm);
+    const remoteUnmet = NPCS.filter((npc) => !isMet(npc) && npc.region !== c.regionId && npc.minRealm <= c.realm + 1);
+
+    const choices = [];
+    for (const npc of metList) {
+      const sp = isSpouseOf(npc);
+      const snap = npcSnapshot(npc, yr, sp);
       const rel = c.relations?.[npc.relationKey] || 0;
-      const unlocked = c.realm >= npc.minRealm;
       const regName = REGION_BY_ID[npc.region]?.name || '五域';
-      return {
+      const metYear = s.metNpcs[npc.id]?.metYear || 1;
+      const knownYears = Math.max(0, yr - metYear);
+      const yearsTag = snap.agedOut
+        ? `故人已逝 · 后人接掌`
+        : sp
+          ? '道侣'
+          : knownYears >= 15
+            ? `相识${knownYears}年`
+            : knownYears > 0
+              ? `识${knownYears}年`
+              : '初识';
+      choices.push({
         id: `npc_${npc.id}`,
-        label: `${npc.name}${rel ? ` · 好感 ${rel}` : ''}`,
-        hint: unlocked ? `${npc.title} · ${regName}` : `${REALMS[npc.minRealm]?.name}以后才见得到`,
+        label: `${snap.name}${rel ? ` · 好感 ${rel}` : ''}`,
+        hint: `${snap.title} · ${regName} · ${yearsTag}`,
         action: 'openNpc',
         params: { npcId: npc.id },
-        disabled: !unlocked,
-        reason: '',
-      };
-    });
+      });
+    }
+    for (const npc of localUnmet) {
+      const snap = npcSnapshot(npc, yr, false);
+      choices.push({
+        id: `meet_${npc.id}`,
+        label: `寻访结识 · ${snap.name}`,
+        hint: `一月 · 本地人物（${snap.title}）`,
+        action: 'meetNpc',
+        params: { npcId: npc.id },
+        effect: 'primary',
+      });
+    }
+    for (const npc of localLocked) {
+      const snap = npcSnapshot(npc, yr, false);
+      choices.push({
+        id: `meet_lock_${npc.id}`,
+        label: `本地闻人 · ${snap.name}`,
+        hint: `${snap.title} · 需${REALMS[npc.minRealm]?.name}境方可登门拜见`,
+        action: 'meetNpc',
+        params: { npcId: npc.id },
+        disabled: true,
+        reason: `需${REALMS[npc.minRealm]?.name}境`,
+      });
+    }
     choices.push({ id: 'back_hub', label: '回主界', hint: '', action: 'backHub' });
+
+    const curRegName = REGION_BY_ID[c.regionId]?.name || c.location || '本地';
+    const parts = [];
+    if (metList.length) {
+      parts.push(`你在五域已结识 ${metList.length} 位相知之人，可随时登门论道、切磋、赠礼。岁月流转，凡俗故人会渐渐老去，百年后多由后人或传人接掌旧业。`);
+    } else {
+      parts.push(`你初来${curRegName}，眼下尚未结交深交故人。可先在当地寻访人物，或游历他域结识五域贤达。`);
+    }
+    if (remoteUnmet.length) {
+      const byReg = new Map();
+      for (const npc of remoteUnmet) {
+        const rn = REGION_BY_ID[npc.region]?.name || '他域';
+        const snap = npcSnapshot(npc, yr, false);
+        if (!byReg.has(rn)) byReg.set(rn, []);
+        byReg.get(rn).push(`${snap.name}（${snap.title}${npc.minRealm > c.realm ? `，需${REALMS[npc.minRealm]?.name}` : ''}）`);
+      }
+      const rumors = [...byReg.entries()].slice(0, 3).map(([rn, arr]) => `· ${rn}：${arr.join('、')}`);
+      parts.push(`【他乡传闻（前往当地可寻访结识）】\n${rumors.join('\n')}`);
+    }
     return {
       id: 'npcHub',
-      title: '故人',
-      text: '与五域故人往来：论道、切磋、赠礼。交情深了，对方会传你压箱底的本事，也可能结为道侣。',
+      title: `人脉交游 · 第${yr}年`,
+      text: parts.join('\n\n'),
       choices,
       subhub: true,
     };
   }
 
+  act_meetNpc(ch) {
+    const s = this.state;
+    const c = s.char;
+    const npc = NPC_BY_ID[ch.params?.npcId];
+    if (!npc) return;
+    if (c.realm < (npc.minRealm || 0)) return { error: `需达${REALMS[npc.minRealm]?.name}境方可登门拜见` };
+    const yr = worldYear(s);
+    const snap = npcSnapshot(npc, yr, false);
+    const lines = advanceMonths(s, 1, this.rng);
+    s.metNpcs = s.metNpcs || {};
+    s.metNpcs[npc.id] = { metYear: yr, note: `${REGION_BY_ID[npc.region]?.name || c.location}初识` };
+    c.relations[npc.relationKey] = Math.max(c.relations[npc.relationKey] || 0, 5);
+    lines.push(`已结识「${snap.name}」（${snap.title}），初始好感 5。日后可在「人脉交游」中随时登门往来。`);
+    const intro = snap.agedOut
+      ? `你在${REGION_BY_ID[npc.region]?.name || c.location}寻访旧迹，得知${npc.name}早已故去多年，如今当家的是${snap.name}（${snap.title}）。一番寒暄后，彼此颇为投缘，就此结识。`
+      : (npc.meetIntro || `你在${REGION_BY_ID[npc.region]?.name || c.location}登门拜访${snap.name}，寒暄叙话后就此相识。`);
+    s.scene.result = {
+      text: intro,
+      lines,
+      returnTo: 'npcDetail',
+      returnMeta: { npcId: npc.id },
+    };
+    this.pushLog(`结识${snap.name}`);
+    this.afterAction();
+    this.emit();
+  }
+
   act_openNpc(ch) {
     const npcId = ch.params?.npcId;
     if (!NPC_BY_ID[npcId]) return;
+    this.state.metNpcs = this.state.metNpcs || {};
+    if (!this.state.metNpcs[npcId]) this.state.metNpcs[npcId] = { metYear: worldYear(this.state), note: '结识' };
     this.state.scene = { id: 'npcDetail', npcId, result: null };
     this.emit();
   }
@@ -2359,6 +2456,9 @@ export class Game {
     const s = this.state;
     const c = s.char;
     const npc = NPC_BY_ID[s.scene.npcId] || NPCS[0];
+    const yr = worldYear(s);
+    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const snap = npcSnapshot(npc, yr, isSpouse);
     const rel = c.relations?.[npc.relationKey] || 0;
     const likeNames = npc.likeItems.map((id) => ITEM_BY_ID[id]?.name || id).join(' / ');
     // 展示储物袋中所有对方喜爱的物品（按价值由高到低排序），任君挑选不再锁死首项
@@ -2393,7 +2493,7 @@ export class Game {
         reason: rel >= 100 ? '好感已至生死之交（100）' : `无对方喜好之物（${likeNames}）`,
       });
     }
-    choices.push({ id: 'npc_spar', label: '切磋试剑', hint: '一月 · 与对方点到为止地过招', action: 'npcSpar', params: { npcId: npc.id } });
+    choices.push({ id: 'npc_spar', label: '切磋过招', hint: '一月 · 与对方点到为止地过招', action: 'npcSpar', params: { npcId: npc.id } });
     const teachTech = npc.teachTechId ? WORLD_TECH_BY_ID[npc.teachTechId] : null;
     if (teachTech && rel >= 35 && !c.techniques.some((t) => t.id === teachTech.id)) {
       choices.push({
@@ -2406,22 +2506,23 @@ export class Game {
       });
     }
     const bondThreshold = npc.id === 'npc_su' ? 40 : 60;
-    if (ROMANCEABLE_NPCS.has(npc.id) && rel >= bondThreshold && !s.flags['道侣']) {
+    if (ROMANCEABLE_NPCS.has(npc.id) && !snap.agedOut && rel >= bondThreshold && !s.flags['道侣']) {
       choices.push({
         id: 'npc_bond',
         label: '结为道侣',
-        hint: '此后同行（一生只能结一次）',
+        hint: '此后同行，不计凡寿（一生只能结一次）',
         action: 'npcBond',
         params: { npcId: npc.id },
         effect: 'primary',
       });
     }
     choices.push({ id: 'back_npc', label: '告辞离去', hint: '', action: 'openNpcHub' });
-    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const metInfo = s.metNpcs?.[npc.id];
+    const metText = metInfo ? `（第${metInfo.metYear}年结识${metInfo.note ? ` · ${metInfo.note}` : ''}）` : '';
     return {
       id: 'npcDetail',
-      title: `${npc.name} · ${npc.title}`,
-      text: `${npc.desc}\n\n当前好感：${rel} / 100${isSpouse ? '（道侣）' : ''}\n喜好之物：${likeNames}\n羁绊之益：${npc.perkDesc}`,
+      title: `${snap.name} · ${snap.title}`,
+      text: `${snap.desc}\n\n近况：${snap.statusTag}${metText}\n当前交情：${rel} / 100${isSpouse ? '（道侣）' : ''}\n喜好之物：${likeNames}\n往来之益：${npc.perkDesc}`,
       choices,
     };
   }
@@ -2438,13 +2539,15 @@ export class Game {
     const c = s.char;
     const npc = NPC_BY_ID[ch.params?.npcId];
     if (!npc) return;
+    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const snap = npcSnapshot(npc, worldYear(s), isSpouse);
     const lines = advanceMonths(s, 2, this.rng);
     const charmMult = 1 + (s.buffs?.npcAffinity || 0) + (sectPerks(c).charm ? 0.25 : 0);
     const addRel = Math.round(6 * charmMult);
     c.relations[npc.relationKey] = clamp((c.relations[npc.relationKey] || 0) + addRel, -100, 100);
     const rel = c.relations[npc.relationKey];
-    const line = this.rng.pick(npc.chatLines);
-    lines.push(`与${npc.name}对坐论道，好感 +${addRel}（当前 ${rel}/100）。`);
+    const line = this.rng.pick(snap.chatLines);
+    lines.push(`与${snap.name}对坐论道，交情 +${addRel}（当前 ${rel}/100）。`);
 
     // 审计修复：论道无冷却无上限可无限刷属性。同一人一年只有一次真正的「论道所得」，一世至多十二次
     const cdKey = `论道冷却:${npc.id}`;
@@ -2454,7 +2557,7 @@ export class Game {
     const minRealm = npc.minRealm || 0;
     if (onCooldown || exhausted || c.realm < minRealm) {
       lines.push(exhausted ? '该说的话都已说尽，此番只是叙旧。' : (c.realm < minRealm ? '对方境界远在你之上，只当寻常晚辈招待。' : '一年之内已论过一回，此番只是叙旧。'));
-      s.scene.result = { text: `${npc.name}与你闲谈片刻。\n\n${line}`, lines, returnTo: 'npcDetail', returnMeta: { npcId: npc.id } };
+      s.scene.result = { text: `${snap.name}与你闲谈片刻。\n\n${line}`, lines, returnTo: 'npcDetail', returnMeta: { npcId: npc.id } };
       this.afterAction();
       this.emit();
       return;
@@ -2535,7 +2638,7 @@ export class Game {
     }
 
     s.scene.result = {
-      text: `${npc.name}与你对坐，说起近来的事：\n\n${line}`,
+      text: `${snap.name}与你对坐，说起近来的事：\n\n${line}`,
       lines,
       returnTo: 'npcDetail',
       returnMeta: { npcId: npc.id },
@@ -2550,17 +2653,19 @@ export class Game {
     const npc = NPC_BY_ID[ch.params?.npcId];
     const itemId = ch.params?.itemId;
     if (!npc || !itemId || !removeItem(s, itemId, 1)) return { error: '储物袋中无此物' };
+    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const snap = npcSnapshot(npc, worldYear(s), isSpouse);
     const def = ITEM_BY_ID[itemId];
     const gain = this.giftAffinityGain(def);
     const lines = advanceMonths(s, 1, this.rng);
     c.relations[npc.relationKey] = clamp((c.relations[npc.relationKey] || 0) + gain, -100, 100);
-    lines.push(`赠出 ${def?.name || itemId}（估价 ${def?.price || 0} 石），${npc.name}好感 +${gain}（当前 ${c.relations[npc.relationKey]}/100）。`);
+    lines.push(`赠出 ${def?.name || itemId}（估价 ${def?.price || 0} 石），${snap.name}交情 +${gain}（当前 ${c.relations[npc.relationKey]}/100）。`);
     if (npc.id === 'npc_yao') {
       c.attrs.悟性 += 1;
-      lines.push(`${npc.name}收下礼，顺手指点了几句（悟性 +1）。`);
+      lines.push(`${snap.name}收下礼，顺手指点了几句药理（悟性 +1）。`);
     }
     s.scene.result = {
-      text: `${npc.name}接过「${def?.name}」，神色微霁：「你倒是有心了。这份情谊，我记下。」`,
+      text: `${snap.name}接过「${def?.name}」，拱手道：「你倒是有心了。这份情谊，我记下。」`,
       lines,
       fx: 'heal',
       returnTo: 'npcDetail',
@@ -2575,6 +2680,8 @@ export class Game {
     const c = s.char;
     const npc = NPC_BY_ID[ch.params?.npcId];
     if (!npc) return;
+    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const snap = npcSnapshot(npc, worldYear(s), isSpouse);
     const lines = advanceMonths(s, 1, this.rng);
     const sparLaw = WORLD_TECH_BY_ID[npc.teachTechId]?.lawId || 'sword';
     const expGain = Math.round(monthlyExp(s) * (1.8 + npc.minRealm * 0.25));
@@ -2590,13 +2697,13 @@ export class Game {
     return this.startCombat({
       enemy: sparEnemyId,
       matchRealm: targetRealm,
-      displayName: npc.name,
+      displayName: snap.name,
       win: {
-        text: `收剑归鞘，${npc.name}抚掌大笑：「好俊的功夫，此战痛快！」${fresh ? '' : '（一年内再战，所得有限）'}`,
+        text: `收招罢手，${snap.name}抚掌笑道：「好俊的功夫，此战痛快。」${fresh ? '' : '（一年内再战，所得有限）'}`,
         effects: winEffects,
         returnTo: 'npcDetail',
         returnMeta: { npcId: npc.id },
-        log: `与${npc.name}切磋获胜`,
+        log: `与${snap.name}切磋获胜`,
       },
       lose: {
         text: `${npc.name}及时收招点到为止，将你扶起：「招式仍有破绽，回去再悟三日罢。」`,
@@ -2668,11 +2775,23 @@ export class Game {
   act_cultivate(ch = {}) {
     const s = this.state;
     const months = ch.params?.months || MONTHS;
+    const isDeep = Boolean(ch.params?.demonRisk && months >= 24);
+    const deepMult = isDeep ? 1.15 : 1;
     const taiyinMult = (s.char.rootId === 'taiyin' && months >= 24) ? 1.3 : 1;
-    const gain = Math.round(monthlyExp(s) * months * taiyinMult);
+    const gain = Math.round(monthlyExp(s) * months * deepMult * taiyinMult);
     const got = gainExp(s, gain);
     s.counters.night_cultivate = (s.counters.night_cultivate || 0) + Math.max(1, Math.round(months / 3));
-    const lines = [`闭关${months}月${taiyinMult > 1 ? '（太阴月华 +30%）' : ''}，修为 +${got.toLocaleString()}。`];
+    const bonusTag = `${isDeep ? '（闭关苦修 +15%' : ''}${taiyinMult > 1 ? `${isDeep ? '、' : '（'}太阴月华 +30%` : ''}${isDeep || taiyinMult > 1 ? '）' : ''}`;
+    const lines = [`${isDeep ? '闭关苦修' : '吐纳炼气'}${months}月${bonusTag}，修为 +${got.toLocaleString()}。`];
+    if (!isDeep && months >= 6) {
+      const healHp = Math.round(s.char.maxHp * 0.2);
+      const healMp = Math.round(s.char.maxMp * 0.2);
+      const hpAdd = Math.min(s.char.maxHp - s.char.hp, healHp);
+      const mpAdd = Math.min(s.char.maxMp - s.char.mp, healMp);
+      s.char.hp = Math.min(s.char.maxHp, s.char.hp + healHp);
+      s.char.mp = Math.min(s.char.maxMp, s.char.mp + healMp);
+      if (hpAdd > 0 || mpAdd > 0) lines.push(`稳妥调息：气血 +${Math.round(hpAdd)}，灵力 +${Math.round(mpAdd)}（零心魔）。`);
+    }
     if (s.char.goldenFingerId === 'gf_bottle' && this.rng.chance(months >= 24 ? 0.72 : 0.35)) {
       const herb = s.char.realm >= 2 ? 'qiannian_lingcao' : 'lingcao';
       addItem(s, herb, 1);
@@ -3030,7 +3149,7 @@ export class Game {
     this.pushRumor(`【通远商会】「${c.name}」以 ${price.toLocaleString()} 灵石拍得「${name}」。`);
     if (ch.params.highValue && c.goldenFingerId !== 'gf_stealth' && c.goldenFingerId !== 'gf_karma_mirror' && this.rng.chance(0.35)) {
       s.scene.result = {
-        text: `你一锤定音拍下【${name}】，满场哗然。刚出侧门，便觉三道冰冷杀意如芒在背。`,
+        text: `你一锤定音拍下【${name}】，满场哗然。刚出侧门，暗巷里已盯上来三道不善的气机。`,
         lines: [`拍得 ${name}（-${price.toLocaleString()} 灵石）`, '【财不露白】遭遇暗中尾随。'],
         goto: 'wn_ambush_1',
         fx: 'alchemy',
@@ -4449,16 +4568,17 @@ export class Game {
     const inCooldown = Boolean(c.sectLeaveUntil && c.age < c.sectLeaveUntil);
     const cooldownY = inCooldown ? Math.ceil((c.sectLeaveUntil - c.age) / 12) : 0;
     const entryRank = this.entryRankForRealm(c.realm);
-        const eligible = SECTS.filter((sect) => {
+    const alignOrder = { 正: 0, 中: 1, 邪: 2, 散: 3 };
+    const eligible = SECTS.filter((sect) => {
       if (sect.id === 'sanxiu') return true;
       try { return compileCondition(sect.requireExpr || 'true')(ctx); } catch { return true; }
-    });
+    }).sort((a, b) => (alignOrder[a.align] ?? 9) - (alignOrder[b.align] ?? 9));
     const choices = eligible.map((sect) => {
       const banned = Boolean(c.sectBlacklist?.[sect.id]);
       const karmaBlocked = sect.align === '正' && c.karma <= -150;
       return {
         label: `${sect.name}（${sect.align}）${banned ? ' [已除名]' : ''}`,
-        hint: banned ? '曾叛离此处，永不录用' : karmaBlocked ? '恶行太多，正道不收' : `入门即为「${sectRankName(sect.id, entryRank)}」 · ${sect.technique}`,
+        hint: banned ? '曾叛离此处，永不录用' : karmaBlocked ? '恶行太多，正道不收' : `${sect.seat.split('·')[0]} · 入门「${sectRankName(sect.id, entryRank)}」· ${sect.technique}`,
         action: 'joinSect',
         sectId: sect.id,
         disabled: banned || karmaBlocked || inCooldown,
@@ -4468,8 +4588,8 @@ export class Game {
     choices.push({ id: 'recruit_later', label: '暂不投身', hint: '以后再说', action: 'backHub' });
     return {
       id: 'recruit',
-      title: '投身门户',
-      text: `以下门户可以投身。${entryRank > 0 ? `以你${realmLabel(c)}的修为，入门可破格录用。` : '入门后从最低一级做起。'}${inCooldown ? `\n\n叛离原门户未满五年，还需 ${cooldownY} 年才能再投身。` : ''}`,
+      title: `投身宗门（合条件 ${eligible.length}/${SECTS.length}）`,
+      text: `五域大小仙宗与地方势力林立，以下门户眼下愿收你入门。${entryRank > 0 ? `以你${realmLabel(c)}的修为，入门可破格录用。` : '入门后须从最底层做起，凭功劳与考核逐级晋升。'}${inCooldown ? `\n\n叛离原门户未满五年，还需 ${cooldownY} 年才能再投身。` : ''}`,
       choices,
     };
   }

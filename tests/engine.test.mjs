@@ -1260,3 +1260,48 @@ test('v8.2 逻辑审查：高境界不碰凡人伤人事件、低阶挑衅必有
   const live = STORY_TRIGGERS.filter((t) => t.id.startsWith('cb_') && compileCondition(t.when)(ctx)).map((t) => t.id);
   assert.deepEqual(live, ['cb_late']);
 });
+
+test('v8.3 人脉结识与故人随岁月老去接棒、21宗门与新卒职阶、洞府修炼区别', async () => {
+  const { SECTS, sectRankName } = await import('../src/data/sects.js');
+  const { NPC_BY_ID, npcSnapshot } = await import('../src/data/npcs.js');
+
+  // 1. 扩充至 21 处宗门势力，且北境边军入门为「新卒」而非「伍长」
+  assert.ok(SECTS.length >= 21, `宗门总数应≥21，当前 ${SECTS.length}`);
+  assert.equal(sectRankName('hanshan', 0), '新卒');
+  assert.equal(sectRankName('hanshan', 1), '伍长');
+  assert.equal(sectRankName('wanxiang', 0), '门下清客');
+  assert.ok(SECTS.some((s) => s.id === 'zixiao_jian' && s.name === '紫霄剑阁'));
+
+  // 2. 初入此世的穿越者/皇子开局零熟人，不能把五域陌生人全叫成「故人」；寻访本地人物后才纳入已识名单
+  const gOut = fresh({ originId: 'outsider' });
+  assert.equal(Object.keys(gOut.state.metNpcs || {}).length, 0, '穿越者开局不应平白有故人');
+  gOut.act_openNpcHub();
+  const hubChoices = gOut.choices();
+  assert.ok(hubChoices.some((c) => c.action === 'meetNpc'), '在青石镇应可寻访本地人物结识');
+  const meetChoice = hubChoices.find((c) => c.action === 'meetNpc' && !c.disabled);
+  gOut.choose(meetChoice.index);
+  assert.equal(Object.keys(gOut.state.metNpcs).length, 1, '寻访后应记入已结识名单');
+
+  // 3. 岁月推进：凡俗人物寿尽后自然转为后人接掌；若结为道侣则同行不老
+  const xu = NPC_BY_ID.npc_yao;
+  assert.equal(npcSnapshot(xu, 1, false).agedOut, false);
+  const xuLater = npcSnapshot(xu, 120, false);
+  assert.equal(xuLater.agedOut, true);
+  assert.equal(xuLater.name, '徐清荷');
+  const suSpouse = npcSnapshot(NPC_BY_ID.npc_su, 300, true);
+  assert.equal(suSpouse.agedOut, false, '结为道侣者应同行不计凡寿');
+
+  // 4. 洞府修炼区别：闭关苦修(+15%) 单月修为高于吐纳炼气；吐纳炼气稳妥且回血回灵
+  const g1 = fresh({ seed: 777 });
+  const g2 = fresh({ seed: 777 });
+  g1.state.char.hp = 10;
+  g1.act_cultivate({ params: { months: 6, returnTo: 'cave' } });
+  const rateNormal = g1.state.char.exp / 6;
+  assert.ok(g1.state.char.hp > 10, '吐纳炼气应顺带回复气血');
+  g2.act_cultivate({ params: { months: 24, demonRisk: true, returnTo: 'cave' } });
+  const rateDeep = g2.state.char.exp / 24;
+  assert.ok(rateDeep > rateNormal * 1.1, `闭关苦修月效(${rateDeep})应明显高于吐纳炼气(${rateNormal})`);
+  g1.act_openCave();
+  const caveText = g1.currentNode().text;
+  assert.ok(caveText.includes('修炼区别') && caveText.includes('当前气机'), '洞府正文应讲清修炼与姿态区别');
+});

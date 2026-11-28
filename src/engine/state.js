@@ -5,6 +5,7 @@ import {
 } from '../data/realms.js';
 import { ROOT_BY_ID } from '../data/roots.js';
 import { ORIGIN_BY_ID } from '../data/origins.js';
+import { ORIGIN_INITIAL_MET_NPCS } from '../data/npcs.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { SECT_BY_ID, SECT_RANKS, PLAYER_SECT_TEMPLATE, sectRank } from '../data/sects.js';
 import { TALENT_BY_ID } from '../data/talents.js';
@@ -559,6 +560,7 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     factionDread: {},
     factionTributeAt: {},
     fairCooldowns: {},
+    metNpcs: JSON.parse(JSON.stringify(ORIGIN_INITIAL_MET_NPCS[origin.id] || {})),
     sectBoard: null,
     scene: { id: 'hub', result: null },
     log: [],
