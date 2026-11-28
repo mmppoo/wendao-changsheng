@@ -36,7 +36,7 @@ const checkExpr = (src, where) => {
 };
 
 const VALID_EFFECT_KEYS = new Set([
-  'exp', 'expPct', 'stones', 'hp', 'hpPct', 'mp', 'mpPct', 'lawExp', 'lawId', 'attrs',
+  'exp', 'expPct', 'stones', 'hp', 'hpPct', 'hpStd', 'mp', 'mpPct', 'mpStd', 'lawExp', 'lawId', 'attrs',
   'lifespan', 'reputation', 'contribution', 'karma', 'demon', 'pet', 'injury', 'heal',
   'items', 'removeItems', 'techniques', 'title', 'flag', 'counter', 'breakBonus',
   'shield', 'escape', 'buff', 'relation', 'sect', 'realmSet', 'layerSet', 'time', 'achievements',

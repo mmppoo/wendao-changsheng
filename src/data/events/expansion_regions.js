@@ -601,7 +601,7 @@ export const REGION_EXPANSION = [
         label: '拔剑斩断其去路，以战立威',
         hint: '战筑基修士 · 夺其储物袋',
         combat: {
-          enemy: 'cultivator', displayName: '灰袍散修',
+          enemy: 'cultivator', matchRealm: 1, displayName: '灰袍散修',
           win: {
             text: '林间剑气纵横，灰袍散修护体灵罩碎裂，吐血倒飞。你收剑入鞘，清点其遗留灵石后从容出森。',
             effects: { stones: 340, reputation: 35, expPct: 0.2, counter: { secrets: 1 } },

@@ -8,6 +8,7 @@ import { REALMS } from '../data/realms.js';
 import { PET_BY_ID } from '../data/golden_fingers.js';
 import { clamp } from './rng.js';
 import { markRewrite } from './history.js';
+import { standardOf } from '../data/powerCurve.js';
 
 /**
  * 统一效果结算。所有剧情、物品、事件都只描述 effects，不直接改状态。
@@ -34,14 +35,16 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     c.stones = Math.max(0, c.stones + effects.stones);
     out.push(`灵石 ${effects.stones > 0 ? '+' : ''}${effects.stones}`);
   }
-  if (effects.hp || effects.hpPct) {
-    const raw = (effects.hp || 0) + Math.round(c.maxHp * (effects.hpPct || 0));
+  if (effects.hp || effects.hpPct || effects.hpStd) {
+    const raw = (effects.hp || 0) + Math.round(c.maxHp * (effects.hpPct || 0))
+      + Math.round((effects.hpStd || 0) * standardOf(c.realm).hp / standardOf(0).hp);
     const delta = raw > 0 && c.rootId === 'mu' ? Math.round(raw * 1.5) : raw;
     c.hp = clamp(c.hp + delta, 0, c.maxHp);
     if (delta) out.push(`气血 ${delta > 0 ? '+' : ''}${delta}`);
   }
-  if (effects.mp || effects.mpPct) {
-    const raw = (effects.mp || 0) + Math.round(c.maxMp * (effects.mpPct || 0));
+  if (effects.mp || effects.mpPct || effects.mpStd) {
+    const raw = (effects.mp || 0) + Math.round(c.maxMp * (effects.mpPct || 0))
+      + Math.round((effects.mpStd || 0) * (REALMS[c.realm]?.powerMult || 1));
     c.mp = clamp(c.mp + raw, 0, c.maxMp);
     if (raw) out.push(`灵力 ${raw > 0 ? '+' : ''}${raw}`);
   }

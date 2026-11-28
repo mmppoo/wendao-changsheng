@@ -14,6 +14,7 @@ import { ERA1_CHAPTERS, chapterForYear } from '../data/history/chronicle.js';
 import { freshCentury1World } from '../data/history/index.js';
 import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
 import { REGIONS, REGION_BY_ID } from '../data/regions.js';
+import { toStandard } from '../data/powerCurve.js';
 
 export const SAVE_VERSION = 8; // v8：世界换成宁朝五域，v7 及以前的「进行中的一世」不再载入（跨世进度保留）
 export const START_AGE_MONTHS = 16 * 12;
@@ -740,7 +741,7 @@ export function recomputeDerived(char) {
   const lawHpMult = 1 + lawBonusSum(char, 'hp');
   const lawMpMult = 1 + lawBonusSum(char, 'mp');
 
-  char.maxHp = Math.round((120 + char.attrs.根骨 * 16) * pm * layerMult * qMult * bodyBonus * lawHpMult);
+  char.maxHp = toStandard((120 + char.attrs.根骨 * 16) * pm * layerMult * qMult * bodyBonus * lawHpMult, char.realm, char.layer, 'hp');
   char.maxMp = Math.round((80 + char.attrs.神识 * 14) * pm * layerMult * qMult * lawMpMult + equipMp * Math.sqrt(pm));
 
   const baseYears = 80

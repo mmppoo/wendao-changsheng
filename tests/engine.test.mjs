@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/engine/game.js';
-import { createRun, canBreakthrough, needExp, breakthroughChance, monthlyExp } from '../src/engine/state.js';
+import { createRun, canBreakthrough, needExp, breakthroughChance, monthlyExp, recomputeDerived } from '../src/engine/state.js';
 import { parseExpression, evaluate, buildContext } from '../src/engine/expr.js';
 import { RNG } from '../src/engine/rng.js';
 import { ROOTS } from '../src/data/roots.js';
@@ -232,6 +232,9 @@ test('宗门：可加入并累积贡献、通过试炼晋升', () => {
   g.state.char.attrs.根骨 = 80;
   g.state.char.contribution = 600;
   g.state.char.sectRank = 0;
+  recomputeDerived(g.state.char);
+  g.state.char.hp = g.state.char.maxHp;
+  g.state.char.mp = g.state.char.maxMp;
   g.act_sectTask({});
   assert.ok(g.state.char.contribution > 600);
   g.act_sectPromote();

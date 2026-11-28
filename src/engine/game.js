@@ -30,6 +30,7 @@ import { ITEM_BY_ID, ALCHEMY_RECIPES, ALCHEMY_RECIPE_BY_ID } from '../data/items
 import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID } from '../data/achievements.js';
 import { ENDINGS, ENDING_BY_ID, pickEnding } from '../data/endings.js';
 import { ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
+import { toStandard, enemyGrowth, realmSuppression, standardOf } from '../data/powerCurve.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './history.js';
 import { NEMESIS_ARCHETYPES } from '../data/events/nemesis.js';
 import { freshCentury1World } from '../data/history/index.js';
@@ -289,7 +290,7 @@ export class Game {
 
     const combatSpec = outcome?.combat || ch.combat;
     if (combatSpec) {
-      return this.startCombat(combatSpec, { lines });
+      return this.startCombat(this.fitEventEnemy(combatSpec), { lines });
     }
 
     const months = cost.month || ch.months || 0;
@@ -3597,17 +3598,37 @@ export class Game {
     // v8：天劫要有真风险（原先成算 88%、连败三次才会死，等于必过）
     const jPen = jieshuMods(s.char.jieshu || 0).breakPenalty / 100;
     const p = clamp(0.8 - s.char.realm * 0.03 + Math.min(s.char.attrs.道心, 100) * 0.0015 + lawResist - s.char.demon * 0.003 - jPen, 0.25, 0.95);
+    const est = (mode) => this.tribulationHit(t.stage, t.total, mode).toLocaleString();
     return {
       id: 'tribulation',
       title: `天劫 · 第${t.stage}重`,
-      text: `天色骤暗，墨云压顶，紫霄神雷在云海翻滚。${realm.name}之劫，既是天道拷问，亦是脱凡洗礼。\n\n第${t.stage}重天雷正在凝聚。${t.logs?.length ? `\n\n${t.logs.slice(-2).join('\n')}` : ''}`,
+      text: `天色骤暗，墨云压顶，紫霄神雷在云海翻滚。${realm.name}之劫，既是天道拷问，亦是脱凡洗礼。\n\n此劫共${['', '一', '二', '三', '四', '五'][t.total] || t.total}重，第${t.stage}重天雷正在凝聚。气血 ${Math.round(s.char.hp).toLocaleString()} / ${s.char.maxHp.toLocaleString()}。${t.logs?.length ? `\n\n${t.logs.slice(-2).join('\n')}` : ''}`,
       choices: [
-        { label: '以肉身硬抗', hint: `成算 ${Math.round(p * 100)}% · 淬炼道体但气血消耗重`, action: 'tribulationStage', params: { p, mode: 'body' } },
-        { label: '祭出本命法宝抵御', hint: '耗三成灵力，成算 +6%，护身减伤', action: 'tribulationStage', params: { p: Math.min(0.95, p + 0.06), mode: 'artifact' }, require: 'char.mp >= char.maxMp * 0.3', requireHint: '灵力不足以御使法宝' },
-        { label: '吞服天劫丹', hint: '消耗天劫丹，成算 +30%', action: 'tribulationStage', params: { p: Math.min(0.98, p + 0.3), mode: 'pill' }, require: 'has("tianjie_dan")', requireHint: '没有天劫丹' },
+        { label: '以肉身硬抗', hint: `稳住心神 ${Math.round(p * 100)}% · 约伤气血 ${est('body')}`, action: 'tribulationStage', params: { p, mode: 'body' } },
+        { label: '祭出本命法宝抵御', hint: `耗三成灵力 · 稳住心神 ${Math.round(Math.min(0.95, p + 0.06) * 100)}% · 约伤气血 ${est('artifact')}`, action: 'tribulationStage', params: { p: Math.min(0.95, p + 0.06), mode: 'artifact' }, require: 'char.mp >= char.maxMp * 0.3', requireHint: '灵力不足以御使法宝' },
+        { label: '吞服天劫丹', hint: `消耗天劫丹 · 稳住心神 ${Math.round(Math.min(0.98, p + 0.3) * 100)}% · 约伤气血 ${est('pill')}`, action: 'tribulationStage', params: { p: Math.min(0.98, p + 0.3), mode: 'pill' }, require: 'has("tianjie_dan")', requireHint: '没有天劫丹' },
         { label: '散功求生', hint: '放弃此劫，境界跌落，保住性命', action: 'tribulationFlee' },
       ],
     };
+  }
+
+  /**
+   * 天劫雷威：按所渡境界的标准气血定，与你自身气血多少无关；越往后一重越重。
+   * 中等根基的修士全程稳住心神、肉身硬抗，大约耗去六成气血；根基薄的要靠法宝、丹药，否则可能身死道消。
+   * 你的防御、本命法宝、天劫丹、雷灵根与雷法可以减伤。
+   */
+  tribulationHit(stage, total, mode, failed = false) {
+    const c = this.state.char;
+    const std = standardOf(c.realm).hp;
+    const weights = Array.from({ length: total }, (_, i) => 1 + 0.25 * i);
+    const sum = weights.reduce((x, y) => x + y, 0);
+    let thunder = std * 0.75 * (weights[Math.min(total, stage) - 1] || 1) / sum;
+    if (failed) thunder *= 1.7;
+    const lawResist = clamp(lawBonusSum(c, 'tribulationResist') + (petBonuses(c).tribResist || 0), 0, 0.5);
+    const rootMult = c.rootId === 'lei' ? 0.7 : c.rootId === 'hundun' ? 1.3 : 1;
+    const modeMult = mode === 'artifact' ? 1 - Math.min(0.5, 0.15 + (c.artifactLevel || 0) * 0.04) : mode === 'pill' ? 0.5 : 1;
+    const afterDef = Math.max(thunder * 0.4, thunder - this.playerDef() * 0.6);
+    return Math.max(1, Math.round(afterDef * rootMult * (1 - lawResist) * modeMult));
   }
 
   act_tribulationStage(ch) {
@@ -3615,16 +3636,17 @@ export class Game {
     const t = s.tribulation;
     const mode = ch.params.mode;
     if (mode === 'pill' && hasItem(s, 'tianjie_dan')) { removeItem(s, 'tianjie_dan'); s.stats.pills = (s.stats.pills || 0) + 1; }
-    const lawResist = clamp(lawBonusSum(s.char, 'tribulationResist') + (petBonuses(s.char).tribResist || 0), 0, 0.5);
-    const rootDmgMult = (s.char.rootId === 'lei' ? 0.7 : s.char.rootId === 'hundun' ? 1.3 : 1) * (1 - lawResist);
+    if (mode === 'artifact') s.char.mp = Math.max(0, s.char.mp - Math.round(s.char.maxMp * 0.3));
     const ok = this.rng.chance(ch.params.p);
+    // 心神没稳住，这一重雷整个落在身上；稳住了也要实打实挨一下，只是不至于伤到根本
+    const dmg = Math.round(this.tribulationHit(t.stage, t.total, mode, !ok) * (0.9 + this.rng.next() * 0.2));
+    s.char.hp = Math.max(0, s.char.hp - dmg);
     if (!ok) {
-      s.char.hp = Math.max(0, s.char.hp - Math.round(s.char.maxHp * 0.5 * rootDmgMult));
       s.char.injuries = (s.char.injuries || 0) + 2;
       s.char.demon = clamp(s.char.demon + 6, 0, 100);
       s.char.bonusLifespan = (s.char.bonusLifespan || 0) - 120;
       recomputeDerived(s.char);
-      t.logs.push(`第${t.stage}重紫雷劈落。你半边身躯焦黑，受创极重。`);
+      t.logs.push(`第${t.stage}重紫雷劈落，你心神一乱没能化开，气血 -${dmg.toLocaleString()}，受创极重。`);
       s.scene.fx = 'tribulation_hit';
       if (s.char.hp <= 0) {
         s.flags['渡劫失败'] = true;
@@ -3642,12 +3664,16 @@ export class Game {
       this.emit();
       return;
     }
-    const baseDmg = mode === 'body' ? 0.22 : 0.1;
-    const dmg = Math.round(s.char.maxHp * baseDmg * rootDmgMult);
-    s.char.hp = Math.max(1, s.char.hp - dmg);
-    if (mode === 'artifact') s.char.mp = Math.max(0, s.char.mp - Math.round(s.char.maxMp * 0.3));
-    if (mode === 'body' && dmg > s.char.maxHp * 0.25) s.char.injuries = (s.char.injuries || 0) + 1;
-    t.logs.push(`第${t.stage}重神雷为你硬生生震散。${s.char.rootId === 'lei' ? '雷灵根鲸吞余电，反淬经脉。' : ''}`);
+    if (s.char.hp <= 0) {
+      s.flags['渡劫失败'] = true;
+      return this.finishEnding(this.pickNaturalEnding());
+    }
+    if (mode === 'body') {
+      // 肉身硬抗，雷火淬体
+      s.char.attrs.根骨 += 1;
+      if (dmg > s.char.maxHp * 0.25) s.char.injuries = (s.char.injuries || 0) + 1;
+    }
+    t.logs.push(`第${t.stage}重神雷为你硬生生震散，气血 -${dmg.toLocaleString()}。${mode === 'body' ? '雷火淬体，根骨 +1。' : ''}${s.char.rootId === 'lei' ? '雷灵根鲸吞余电，反淬经脉。' : ''}`);
     s.scene.fx = 'tribulation_pass';
     t.stage++;
     if (t.stage > t.total) {
@@ -3667,7 +3693,7 @@ export class Game {
         addItem(s, 'pozhang_dan', 1);
         extraTrib.push(`【${GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘'}】破境所得：灵石 +${bonusStones.toLocaleString()}，破障丹 ×1`);
       }
-      this.pushRumor(`【五域风闻】「${s.char.name}」渡过三重天雷，踏入${REALMS[s.char.realm].name}之境。`);
+      this.pushRumor(`【五域风闻】「${s.char.name}」渡过${['', '一', '二', '三', '四', '五'][t.total] || t.total}重天雷，踏入${REALMS[s.char.realm].name}之境。`);
       s.scene = {
         id: 'hub',
         result: {
@@ -3720,6 +3746,26 @@ export class Game {
     return { kind: 'strike', label: '常规攻伐', mult: 1.0 };
   }
 
+  /**
+   * 遇事里的对手多半只是借个敌人模板起名（「角兽」「擂台光头」），并非有意让你越大境界：
+   * 模板境界比你高时按你的境界换算，比同境稍强一些，斗法标题也写你的境界。
+   * 明写了境界（matchRealm / customRealm / preserveEnemyRealm）和宿敌照旧。
+   */
+  fitEventEnemy(spec) {
+    const sp = typeof spec === 'string' ? { enemy: spec } : spec;
+    const def = ENEMY_BY_ID[sp?.enemy];
+    const r = this.state.char.realm || 0;
+    if (!def || def.isRival || def.special || sp.preserveEnemyRealm || sp.matchRealm != null || sp.customRealm != null) return spec;
+    if ((def.realm || 0) <= r) return spec;
+    const out = { ...sp, matchRealm: r, scaleMult: (sp.scaleMult || 1) * 1.1 };
+    // 模板名里带着更高的境界（「筑基修士」「结丹长老」），换算后把境界字样去掉，免得写成「筑基修士（炼气）」
+    if (!sp.displayName) {
+      const higher = REALMS.slice(r + 1).map((x) => x.name).find((n) => def.name.includes(n));
+      if (higher) { out.displayName = def.name.replace(higher, '') || '修士'; out.desc = `${out.displayName}拦在你面前，气息与你相仿。`; }
+    }
+    return out;
+  }
+
   bestCombatTalisman() {
     return COMBAT_TALISMAN_IDS.find((id) => hasItem(this.state, id)) || null;
   }
@@ -3755,6 +3801,11 @@ export class Game {
     // 显示用的境界写法（如「炼气三层」「凡人」），不影响数值
     if (typeof spec === 'object' && spec.realmLabel) enemy.realmLabel = spec.realmLabel;
     if (typeof spec === 'object' && spec.mortal) enemy.mortal = true;
+    // 按境界标准表补齐境界成长（凡人不补）
+    if (!enemy.mortal) {
+      const eg = enemyGrowth(enemy.realm || 0);
+      enemy = { ...enemy, hp: Math.round(enemy.hp * eg.hp), atk: Math.round(enemy.atk * eg.atk), def: Math.round(enemy.def * eg.def) };
+    }
     const jm = jieshuMods(s.char.jieshu || 0);
     if (jm.enemyMult > 1) {
       enemy.hp = Math.round(enemy.hp * jm.enemyMult);
@@ -3794,6 +3845,8 @@ export class Game {
     const realmTag = e.realmLabel || (e.mortal ? '凡人' : (REALMS[e.realm]?.name || '炼气'));
     if (!cb.intent) cb.intent = this.rollEnemyIntent(e, cb.turn || 1, cb.hp / Math.max(1, cb.maxHp));
     const statusTags = [];
+    const gapUp = (e.mortal ? 0 : (e.realm || 0)) - (c.realm || 0);
+    if (gapUp > 0) statusTags.push(`【境界压制：对方高你${gapUp === 1 ? '一' : gapUp === 2 ? '两' : '数'}个大境界，你出手威力大减，受创更重】`);
     if (cb.counterReady) statusTags.push('【可反击：下一击必中要害】');
     if (cb.domainTurns > 0) statusTags.push(`【领域：余 ${cb.domainTurns} 合】`);
     const talismanId = this.bestCombatTalisman();
@@ -3889,10 +3942,9 @@ export class Game {
     const lawAtk = lawBonusSum(c, 'atk');
     const domainMult = (this.state.combat?.domainTurns || 0) > 0 ? 1.3 : 1;
     const statTerm = Math.min(c.attrs.根骨, 160) * 0.65;
-    return Math.round(
-      (14 + statTerm + best * 0.35) * pm * layerMult * qMult * artifactMult * domainMult
-      * (1 + sectAtk + techAtk + rootAtk + gfAtk + petAtk + titleAtk + lawAtk),
-    );
+    const raw = (14 + statTerm + best * 0.35) * pm * layerMult * qMult * artifactMult
+      * (1 + sectAtk + techAtk + rootAtk + gfAtk + petAtk + titleAtk + lawAtk);
+    return Math.round(toStandard(raw, c.realm, c.layer, 'atk') * domainMult);
   }
 
   playerSpellAtk() {
@@ -3909,7 +3961,8 @@ export class Game {
     const rootSpell = c.rootId === 'jin' ? 0.2 : 0;
     const domainMult = (this.state.combat?.domainTurns || 0) > 0 ? 1.3 : 1;
     const statTerm = Math.min(c.attrs.神识, 160) * 0.8;
-    return Math.round((16 + statTerm) * pm * layerMult * qMult * artifactMult * domainMult * (1 + techAtk * 0.75 + lawAtk + titleAtk + arrayBoost + rootSpell));
+    const raw = (16 + statTerm) * pm * layerMult * qMult * artifactMult * (1 + techAtk * 0.75 + lawAtk + titleAtk + arrayBoost + rootSpell);
+    return Math.round(toStandard(raw, c.realm, c.layer, 'spell') * domainMult);
   }
 
   playerDef() {
@@ -3926,7 +3979,8 @@ export class Game {
     const titleDef = titleBonuses(c).def || 0;
     const domainMult = (this.state.combat?.domainTurns || 0) > 0 ? 1.3 : 1;
     const statTerm = Math.min(c.attrs.根骨, 160) * 0.32;
-    return Math.round((4 + statTerm + bestDef * 0.4) * pm * layerMult * qMult * artifactMult * domainMult * (1 + sectDef + techDef + lawDef + titleDef));
+    const raw = (4 + statTerm + bestDef * 0.4) * pm * layerMult * qMult * artifactMult * (1 + sectDef + techDef + lawDef + titleDef);
+    return Math.round(toStandard(raw, c.realm, c.layer, 'def') * domainMult);
   }
 
   act_combatAttack() { return this.combatRound('attack'); }
@@ -4037,6 +4091,7 @@ export class Game {
     const critChance = clamp(0.08 + (c.attrs.气运 + (petBonuses(c).luck || 0)) * 0.004 + lawBonusSum(c, 'crit') + bestEquipCrit + eraCrit, 0.05, 0.72);
     const lifesteal = lawBonusSum(c, 'lifesteal');
     let dealt = 0;
+    const sup = realmSuppression(c.realm, e.realm);
 
     if (mode === 'attack') {
       const counter = cb.counterReady;
@@ -4046,7 +4101,7 @@ export class Game {
       } else {
         const crit = counter || this.rng.chance(critChance);
         const cMult = counter ? 1.55 : 1;
-        const dmg = Math.max(1, Math.round(this.playerAtk() * sunMult * cMult * (crit ? 1.75 : 1) - e.def * (counter ? 0.2 : 0.45) * armorMult));
+        const dmg = Math.max(1, Math.round(Math.max(1, Math.round(this.playerAtk() * sunMult * cMult * (crit ? 1.75 : 1) - e.def * (counter ? 0.2 : 0.45) * armorMult)) * sup.dealt));
         cb.hp -= dmg;
         dealt = dmg;
         s.scene.fx = 'combat_slash';
@@ -4057,7 +4112,7 @@ export class Game {
       cb.counterReady = false;
       const cost = Math.round(c.maxMp * 0.24);
       c.mp = Math.max(0, c.mp - cost);
-      const dmg = Math.max(2, Math.round((this.playerAtk() * 1.7 + this.playerSpellAtk() * 0.45) * sunMult * (counter ? 1.35 : 1) - e.def * 0.15));
+      const dmg = Math.max(1, Math.round(Math.max(2, Math.round((this.playerAtk() * 1.7 + this.playerSpellAtk() * 0.45) * sunMult * (counter ? 1.35 : 1) - e.def * 0.15)) * sup.dealt));
       cb.hp -= dmg;
       dealt = dmg;
       if (intent.kind === 'heal') interrupted = true;
@@ -4067,7 +4122,7 @@ export class Game {
       const cost = Math.round(c.maxMp * 0.12);
       if (c.mp >= cost) {
         c.mp -= cost;
-        const dmg = Math.max(1, Math.round(this.playerSpellAtk() * sunMult - e.def * 0.25));
+        const dmg = Math.max(1, Math.round(Math.max(1, Math.round(this.playerSpellAtk() * sunMult - e.def * 0.25)) * sup.dealt));
         cb.hp -= dmg;
         dealt = dmg;
         s.scene.fx = 'combat_spell';
@@ -4084,7 +4139,7 @@ export class Game {
         else if (tid === 'poxie_fu') { mult = e.isDemon ? 2.4 : 1.7; c.demon = Math.max(0, c.demon - 8); s.buffs.shield = (s.buffs.shield || 0) + 1; }
         else if (tid === 'jiuxiao_leifu') { mult = 2.6; s.buffs.shield = (s.buffs.shield || 0) + 1; }
         else if (tid === 'taiyi_hudaofu') { mult = 3.2; s.buffs.shield = (s.buffs.shield || 0) + 2; c.hp = Math.min(c.maxHp, c.hp + Math.round(c.maxHp * 0.35)); }
-        const dmg = Math.max(2, Math.round(Math.max(this.playerAtk(), this.playerSpellAtk()) * mult * sunMult - e.def * 0.1));
+        const dmg = Math.max(1, Math.round(Math.max(2, Math.round(Math.max(this.playerAtk(), this.playerSpellAtk()) * mult * sunMult - e.def * 0.1)) * sup.dealt));
         cb.hp -= dmg;
         dealt = dmg;
         interrupted = true;
@@ -4096,7 +4151,7 @@ export class Game {
       cb.domainTurns = 3;
       const mainLaw = LAW_BY_ID[defaultLawFor(c)];
       const lawLvl = Math.max(1, maxLawLevel(c));
-      const dmg = Math.max(2, Math.round((this.playerAtk() * 1.1 + this.playerSpellAtk() * 0.9) * (1 + lawLvl * 0.15) - e.def * 0.1));
+      const dmg = Math.max(1, Math.round(Math.max(2, Math.round((this.playerAtk() * 1.1 + this.playerSpellAtk() * 0.9) * (1 + lawLvl * 0.15) - e.def * 0.1)) * sup.dealt));
       cb.hp -= dmg;
       dealt = dmg;
       interrupted = true;
@@ -4138,7 +4193,7 @@ export class Game {
       s.stats.kills++;
       if (e.id === 'demon_king') s.flags['斩妖王'] = true;
       if (e.isDemon) s.counters.demons_slain = (s.counters.demons_slain || 0) + 1;
-      if (e.id === 'cultivator' && !c.inventory.some((it) => ITEM_BY_ID[it.id]?.equip)) s.flags['空手胜筑基'] = true;
+      if (e.id === 'cultivator' && (e.realm || 0) >= 1 && !c.inventory.some((it) => ITEM_BY_ID[it.id]?.equip)) s.flags['空手胜筑基'] = true;
       const eraLoot = 1 + (currentWorldEra(s).combatLoot || 0);
       // v8：越阶斩杀重赏；一招毙敌与境界压制单独播报
       const gap = (c.realm || 0) - (e.realm || 0);
@@ -4210,9 +4265,9 @@ export class Game {
     }
 
     const effectiveDef = this.playerDef() * defIgnore;
-    let edmg = Math.max(1, Math.round((e.atk * traitAtkMult * guardMult - effectiveDef * 0.55) * defMult));
+    let edmg = Math.max(1, Math.round((e.atk * traitAtkMult * guardMult - effectiveDef * 0.55) * defMult * sup.taken));
     if (e.trait === '毒煞' && mode !== 'guard' && !interrupted) {
-      const poison = Math.max(1, Math.round(c.maxHp * 0.045));
+      const poison = Math.max(1, Math.round(e.atk * 0.3 * sup.taken)); // 毒性看敌手道行，不看你血厚不厚
       edmg += poison;
       traitNote += '【毒煞蚀体】';
     }

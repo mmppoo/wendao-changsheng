@@ -177,7 +177,20 @@ const cleanChoices = (chs) => (Array.isArray(chs) ? chs : []).forEach((ch) => {
   if (typeof ch.hint === 'string') ch.hint = cleanHint(ch.hint);
   if ((ch.combat || ch.outcome?.combat) && !/斗法/.test(ch.hint || '')) ch.hint = ['斗法', ch.hint].filter(Boolean).join(' · ');
 });
+// 事件里写死的气血、灵力增减（如受伤 -50）是按炼气写的：改成「按当前境界的分量」结算，
+// 元婴挨的一刀和炼气挨的一刀都按各自境界的标准折算，根基厚的人占比自然就小
+const scaleEventVitals = (o) => {
+  if (!o || typeof o !== 'object') return;
+  if (Array.isArray(o)) { o.forEach(scaleEventVitals); return; }
+  const fx = o.effects;
+  if (fx && typeof fx === 'object') {
+    if (typeof fx.hp === 'number') { fx.hpStd = fx.hp; delete fx.hp; }
+    if (typeof fx.mp === 'number') { fx.mpStd = fx.mp; delete fx.mp; }
+  }
+  for (const v of Object.values(o)) if (v && typeof v === 'object') scaleEventVitals(v);
+};
 for (const ev of ALL_EVENTS) {
+  scaleEventVitals(ev);
   // 纪元史事件的提示是叙事句，本身不剧透，保持原样
   if (!/^(c\d|e\d|era\d)/.test(ev.id || '')) {
     cleanChoices(ev.choices);

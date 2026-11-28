@@ -307,12 +307,25 @@ function rollProvokerTier(char, rng, forceRelTier = null) {
     provokerRealmLabel = r === 0
       ? `炼气${REALMS[0].layerNames[clamp(layer, 0, 8)]}`
       : (r === 9 ? '同阶真仙' : `${REALMS[r].name}中期`);
+  } else if (r === 0 && layer <= 5) {
+    // 炼气前中期「比你强」的多是同在炼气、高你几层的人；筑基修士犯不着跟炼气小辈抢东西
+    provokerRealm = 0;
+    provokerRealmLabel = `炼气${REALMS[0].layerNames[Math.min(8, layer + 3)]}`;
   } else {
     provokerRealm = Math.min(9, r + 1);
     provokerRealmLabel = `${REALMS[provokerRealm].name}${provokerRealm === 9 ? '' : '初期'}`;
   }
 
   return { relTier, provokerRealm, provokerRealmLabel };
+}
+
+/** 从「炼气三层」「炼气后期」这类写法里读出炼气第几层（0 起）；读不出返回 null。 */
+function lianqiLayerOf(label) {
+  if (typeof label !== 'string' || !label.startsWith('炼气')) return null;
+  const rest = label.slice(2);
+  const i = REALMS[0].layerNames.indexOf(rest);
+  if (i >= 0) return i;
+  return { 初期: 1, 中期: 4, 后期: 6, 圆满: 8 }[rest] ?? null;
 }
 
 /** 比较主角与任意目标境界的相对档位。 */
@@ -635,7 +648,7 @@ function buildFaceSlapNodeRaw(game) {
       choices.push({
         id: 'fs_elder_gf',
         label: `【${gf?.name || '金手指'}】${gfCounter.label}`,
-        hint: eTier === 'lower' ? `以底牌应对${backing.elderTitle}（高一境有失手可能）` : `亮出底牌应对${backing.elderTitle}`,
+        hint: eTier === 'lower' ? `以底牌应对${backing.elderTitle} · 有风险` : `亮出底牌应对${backing.elderTitle}`,
         action: 'faceSlapResolve',
         params: { tactic: 'elder_gf' },
         effect: !sameBoss && eTier === 'lower' ? 'primary' : '',
@@ -654,7 +667,7 @@ function buildFaceSlapNodeRaw(game) {
       {
         id: 'fs_elder_fight',
         label: '与这位长辈动手',
-        hint: eTier === 'lower' ? `越阶硬战【${fs.elderRealmLabel}】· 胜则名震一域` : `实战交锋【${fs.elderRealmLabel}】· 彻底打服`,
+        hint: eTier === 'lower' ? '越阶斗法 · 有风险' : '斗法',
         action: 'faceSlapResolve',
         params: { tactic: 'elder_fight' },
       },
@@ -701,7 +714,7 @@ function buildFaceSlapNodeRaw(game) {
   if (fs.stance === 'hide') {
     if (rTier === 'lower') {
       stanceNote = c.goldenFingerId === 'gf_stealth'
-        ? `对方修为约在【${fs.provokerRealmLabel}】（高你一境），凭「龟息藏锋诀」却瞒过了他大半神识，只当你是【${fs.seenRealm}】的寻常散修。`
+        ? `对方修为约在【${fs.provokerRealmLabel}】（高于你），凭「龟息藏锋诀」却瞒过了他大半神识，只当你是【${fs.seenRealm}】的寻常散修。`
         : `你虽开启了「敛息藏锋」，但对方【${fs.provokerRealmLabel}】高你一筹，一眼便看穿了你的底细。`;
     } else {
       stanceNote = `你此刻「敛息藏锋」，外人眼中只见【${fs.seenRealm}】的微弱气机。对方真实修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}）。`;
@@ -802,7 +815,7 @@ function buildFaceSlapNodeRaw(game) {
     choices.push({
       id: 'fs_gf',
       label: `【${gf?.name || '机缘'}】${gfCounter.label}`,
-      hint: rTier === 'lower' ? `${gfCounter.hint}（高一境约半数压得住，失手转斗法）` : gfCounter.hint,
+      hint: rTier === 'lower' ? `${gfCounter.hint} · 有风险` : gfCounter.hint,
       action: 'faceSlapResolve',
       params: { tactic: 'gf' },
       effect: !sameBoss && rTier === 'lower' ? 'primary' : '',
@@ -828,11 +841,7 @@ function buildFaceSlapNodeRaw(game) {
     {
       id: 'fs_fight',
       label: rTier === 'much_higher' ? '不必多言，随手一招打发他' : rTier === 'lower' ? '不服便战，越阶一搏' : '不多废话，动手',
-      hint: rTier === 'much_higher'
-        ? `实战碾压【${fs.provokerRealmLabel}】· 几乎一招毙敌`
-        : rTier === 'lower'
-          ? `高危越阶斗法【${fs.provokerRealmLabel}】· 胜则轰动全场`
-          : `进入斗法【${fs.provokerRealmLabel}】· 胜夺彩头`,
+      hint: rTier === 'lower' ? '越阶斗法 · 有风险' : '斗法',
       action: 'faceSlapResolve',
       params: { tactic: 'fight' },
     },
@@ -913,11 +922,19 @@ function launchFaceSlapCombat(game, fs, sc, backing, isElder = false, introLines
   const baseEnemyId = isElder ? (backing.enemyId || 'jindan_elder') : (sc.enemyId || 'cultivator');
   const displayName = isElder ? `${backing.name}·${backing.elderTitle}` : `${fs.provokerTitle}·${fs.provokerName}`;
 
+  // 对手强弱跟着他的境界走：高你一个大境界就是真打不过，不再把对手悄悄削弱到六成
+  const shownLabel = isElder ? fs.elderRealmLabel : fs.provokerRealmLabel;
+  const lqLayer = targetRealm === 0 ? lianqiLayerOf(shownLabel) : null;
   let scaleMult = 1.0;
-  if (relTier === 'much_higher') scaleMult = c.realm === 0 ? 0.55 : 0.72;
+  if (lqLayer != null) {
+    // 炼气对手按层数算：同层与你相当，每高一层强约两成，每低一层弱约两成
+    const gap = clamp(lqLayer - (c.realm === 0 ? (c.layer || 0) : 8), -4, 4);
+    scaleMult = (1 + 0.1 * (c.realm === 0 ? (c.layer || 0) : 8)) * 1.18 ** gap;
+  }
+  else if (relTier === 'much_higher') scaleMult = c.realm === 0 ? 0.55 : 0.72;
   else if (relTier === 'higher') scaleMult = 0.88;
   else if (relTier === 'equal') scaleMult = 1.02;
-  else if (relTier === 'lower') scaleMult = 0.62;
+  else if (relTier === 'lower') scaleMult = isElder ? 1.0 : 0.9;
 
   const rew = rewardScale(game, fs, isElder ? 1.2 : 1.0);
   const shouldEscalate = !isElder && sc.canEscalate && !fs.isGrudge && escalateRoll(game, fs, 0.42);
