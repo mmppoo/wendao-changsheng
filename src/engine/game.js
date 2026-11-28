@@ -3637,6 +3637,7 @@ export class Game {
     const mode = ch.params.mode;
     if (mode === 'pill' && hasItem(s, 'tianjie_dan')) { removeItem(s, 'tianjie_dan'); s.stats.pills = (s.stats.pills || 0) + 1; }
     if (mode === 'artifact') s.char.mp = Math.max(0, s.char.mp - Math.round(s.char.maxMp * 0.3));
+    if (mode !== 'body') t.notBodyOnly = true;
     const ok = this.rng.chance(ch.params.p);
     // 心神没稳住，这一重雷整个落在身上；稳住了也要实打实挨一下，只是不至于伤到根本
     const dmg = Math.round(this.tribulationHit(t.stage, t.total, mode, !ok) * (0.9 + this.rng.next() * 0.2));
@@ -3668,17 +3669,15 @@ export class Game {
       s.flags['渡劫失败'] = true;
       return this.finishEnding(this.pickNaturalEnding());
     }
-    if (mode === 'body') {
-      // 肉身硬抗，雷火淬体
-      s.char.attrs.根骨 += 1;
-      if (dmg > s.char.maxHp * 0.25) s.char.injuries = (s.char.injuries || 0) + 1;
-    }
-    t.logs.push(`第${t.stage}重神雷为你硬生生震散，气血 -${dmg.toLocaleString()}。${mode === 'body' ? '雷火淬体，根骨 +1。' : ''}${s.char.rootId === 'lei' ? '雷灵根鲸吞余电，反淬经脉。' : ''}`);
+    if (mode === 'body' && dmg > s.char.maxHp * 0.25) s.char.injuries = (s.char.injuries || 0) + 1;
+    t.logs.push(`第${t.stage}重神雷为你硬生生震散，气血 -${dmg.toLocaleString()}。${s.char.rootId === 'lei' ? '雷灵根鲸吞余电，反淬经脉。' : ''}`);
     s.scene.fx = 'tribulation_pass';
     t.stage++;
     if (t.stage > t.total) {
       s.tribulation = null;
       s.char.attrs.道心 += s.char.rootId === 'hundun' ? 10 : 5;
+      const bodyTempered = !t.notBodyOnly;
+      if (bodyTempered) s.char.attrs.根骨 += 2; // 整场天劫全凭肉身扛下，雷火淬体
       if (s.char.rootId === 'hundun') {
         s.char.attrs.根骨 += 2;
         s.char.attrs.悟性 += 2;
@@ -3686,7 +3685,7 @@ export class Game {
       recomputeDerived(s.char);
       s.char.hp = s.char.maxHp;
       s.char.mp = s.char.maxMp;
-      const extraTrib = [`渡劫圆满：踏入 ${realmLabel(s.char)}`];
+      const extraTrib = [`渡劫圆满：踏入 ${realmLabel(s.char)}`, ...(bodyTempered ? ['全凭肉身扛过天雷，雷火淬体：根骨 +2'] : [])];
       if (s.char.goldenFingerId === 'gf_signin') {
         const bonusStones = Math.round(450 * Math.pow(REALMS[s.char.realm].powerMult, 0.55));
         s.char.stones += bonusStones;

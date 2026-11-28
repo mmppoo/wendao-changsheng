@@ -3,7 +3,7 @@ import { REALMS } from './realms.js';
 /**
  * 每个大境界「标准修士」初期的数值：属性中等，功法、法宝、法则都是这个境界该有的水平。
  * 主角和敌人都以这张表为准：
- *  - 主角：自身养成（属性、功法、法宝、法则、宗门……）算出的原始值，与本境界标准值各占一半取几何平均。
+ *  - 主角：自身养成（属性、功法、法宝、法则、宗门……）算出的原始值，按 0.45 : 0.55 与本境界标准值取几何平均。
  *    养得好的比标准强一截，养得差的弱一截，但同一境界里强弱差距不会拉到十倍以上。
  *  - 敌人：模板数值原本只按境界倍率（powerMult）给，这里再按本表补上境界之间实际的成长。
  * 每高一层（小境界）再乘 1 + 0.1 × 层数（炼气九层，其余四层）。
@@ -39,7 +39,7 @@ export function standardOf(realm) {
   return REALM_STANDARD[Math.max(0, Math.min(REALM_STANDARD.length - 1, realm | 0))];
 }
 
-/** 把原始值收拢到本境界标准附近：标准^(1-w) × 原始^w（w=0.5 即两者相乘开方）；原始值已含层数加成，标准值这里也乘上。 */
+/** 把原始值收拢到本境界标准附近：标准^(1-w) × 原始^w（w=0.45）；原始值已含层数加成，标准值这里也乘上。 */
 export function toStandard(raw, realm, layer, key) {
   const std = standardOf(realm)[key] * (1 + (layer || 0) * 0.1);
   if (!(raw > 0)) return Math.max(1, Math.round(std * 0.5));
