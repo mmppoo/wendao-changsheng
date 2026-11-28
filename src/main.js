@@ -389,7 +389,10 @@ function gradeColor(grade) {
 function acceptRoot() {
   if (!ui.rolledRoot) return;
   $('roll-overlay').hidden = true;
-  const name = $('input-name').value.trim() || '无名';
+  // 没填道号就随机起一个，免得开场写成「你叫无名」
+  const SUR = '陆林沈顾苏叶韩秦许江萧宁温谢方白';
+  const GIV = ui.gender === '女' ? ['清漪', '若雪', '晚晴', '素衣', '青禾', '知微', '映雪', '念初'] : ['长青', '景行', '怀瑾', '砚秋', '知远', '临川', '慕白', '承舟'];
+  const name = $('input-name').value.trim() || (SUR[Math.floor(Math.random() * SUR.length)] + GIV[Math.floor(Math.random() * GIV.length)]);
   startRun({
     name,
     gender: ui.gender,

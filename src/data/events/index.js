@@ -172,10 +172,14 @@ const TITLE_BY_TEXT = {
   '冰川半截杀伐剑': '半截剑',
   '洪荒异兽饮星潭': '异兽饮星',
 };
-const cleanChoices = (chs) => (Array.isArray(chs) ? chs : []).forEach((ch) => { if (typeof ch.hint === 'string') ch.hint = cleanHint(ch.hint); });
+// 要动手的选项一律标「斗法」，其余提示只留花费、耗时、检定
+const cleanChoices = (chs) => (Array.isArray(chs) ? chs : []).forEach((ch) => {
+  if (typeof ch.hint === 'string') ch.hint = cleanHint(ch.hint);
+  if ((ch.combat || ch.outcome?.combat) && !/斗法/.test(ch.hint || '')) ch.hint = ['斗法', ch.hint].filter(Boolean).join(' · ');
+});
 for (const ev of ALL_EVENTS) {
   // 纪元史事件的提示是叙事句，本身不剧透，保持原样
-  if (!/^(c\d|e\d)/.test(ev.id || '')) {
+  if (!/^(c\d|e\d|era\d)/.test(ev.id || '')) {
     cleanChoices(ev.choices);
     for (const n of Object.values(ev.nodes || {})) cleanChoices(n.choices);
   }

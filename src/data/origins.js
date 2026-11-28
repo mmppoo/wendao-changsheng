@@ -6,7 +6,7 @@
 export const ORIGINS = [
   {
     id: 'fallen_clan', name: '没落世家少主', weight: 14,
-    desc: '青石镇一户没落修仙世家的独子。原身曾是镇上的天才，如今修为跌回炼气一层，家里早已撑不起门面。',
+    desc: '青石镇一户没落修仙世家的独子。曾是镇上有名的天才，如今修为跌回炼气一层，家里早已撑不起门面。',
     attrs: { 悟性: 6, 神识: 3, 道心: 3 },
     stones: 300, items: ['yinqi_dan'], flags: { 家族血仇: true, 退婚流: true, 重生停滞: true },
   },
@@ -18,13 +18,13 @@ export const ORIGINS = [
   },
   {
     id: 'royal', name: '失宠皇子', weight: 7,
-    desc: '宁朝皇帝的第七子。宫里都当你是个庸人，正要把你打发去南泽看守别院。',
+    desc: '宁朝皇帝的第七子。宫里都当他是个庸人，正要打发他去南泽看守别院。',
     attrs: { 悟性: 3, 气运: 5, 魅力: 10 },
     stones: 1200, items: ['yinqi_dan', 'yinqi_dan'], flags: { 皇室: true, 废太子流: true, 重生停滞: true },
   },
   {
     id: 'merchant', name: '药商少东家', weight: 9,
-    desc: '青石镇三代药商的独子。家里的铺子如今被二叔把持，满街都笑你是个草包。',
+    desc: '青石镇三代药商的独子。家里的铺子如今被二叔把持，满街都笑他是个草包。',
     attrs: { 悟性: 4, 神识: 5 },
     stones: 500, items: ['huiling_dan', 'lingcao'], flags: { 商道: true, 鉴宝流: true, 重生停滞: true },
   },
@@ -60,7 +60,7 @@ export const ORIGINS = [
   },
   {
     id: 'artifact_spirit', name: '剑灵化人', weight: 4,
-    desc: '你本是一柄古剑的器灵，醒来成了青石镇铁匠铺的学徒，刚学会用这副血肉引气。',
+    desc: '本是一柄古剑的器灵，醒来成了青石镇铁匠铺的学徒，刚学会用这副血肉引气。',
     attrs: { 神识: 12, 悟性: 6, 道心: 2 },
     stones: 0, items: ['canjian'], flags: { 器灵: true, 器灵流: true, 重生停滞: true },
   },

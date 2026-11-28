@@ -146,7 +146,7 @@ export const BACKING_FACTIONS = [
 
 export const ORIGIN_COUNTERS = {
   fallen_clan: {
-    label: '冷笑立约 · 昔日天才的底气',
+    label: '当众与他立下赌约',
     hint: '亮出没落旧族风骨与当年十四岁炼气八层的底蕴，逼对方立下赌约，当场打烂其气焰',
     attrKey: '道心',
     successLines: {
@@ -161,7 +161,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   farmer: {
-    label: '冷静算账 · 借势反制',
+    label: '把账目和人证摆上桌',
     hint: '不与对方逞口舌之快，把人证、账目与官府地头规矩摊在桌面，让对方当众吃瘪',
     attrKey: '道心',
     successLines: {
@@ -176,7 +176,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   royal: {
-    label: '亮宁朝宫禁玉牌压场',
+    label: '亮出宫中玉牌',
     hint: '取出随身珍藏的宁朝内廷腰牌，以皇室威仪与朝纲规矩直压门阀宵小',
     attrKey: '魅力',
     successLines: {
@@ -191,7 +191,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   merchant: {
-    label: '慧眼鉴假 · 当众比身家',
+    label: '当众验他身上的货',
     hint: '一眼拆穿对方身上丹药法器的掺假暗伤，再顺手拍出灵石砸得对方颜面扫地',
     attrKey: '神识',
     successLines: {
@@ -206,7 +206,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   orphan: {
-    label: '狠辣设套 · 绝不留患',
+    label: '顺着他的话设个套',
     hint: '顺着对方话头诱其先越底线，借旁人作证反手扣下彩头，叫对方赔了夫人又折兵',
     attrKey: '气运',
     successLines: {
@@ -221,7 +221,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   scholar: {
-    label: '浩然文气 · 字字诛心',
+    label: '引经据典驳他',
     hint: '引经据典逐字驳斥对方丑态，一缕浩然文气随唇齿落下，震得对方道心发颤',
     attrKey: '悟性',
     successLines: {
@@ -236,7 +236,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   hunter: {
-    label: '亮出筋骨 · 一力降十会',
+    label: '亮一亮筋骨',
     hint: '不废话也不讲花架子，纯凭熬炼多年的铁骨血气震慑全场',
     attrKey: '根骨',
     successLines: {
@@ -251,7 +251,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   wanderer: {
-    label: '剑不出鞘 · 以剑意立威',
+    label: '剑不出鞘，只放一缕剑意',
     hint: '拇指顶开半寸剑格，一缕寒锋透鞘而出，悄无声息斩落对方衣襟发带',
     attrKey: '悟性',
     successLines: {
@@ -266,7 +266,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   demon_child: {
-    label: '放出一缕魔尊煞气',
+    label: '放出一缕煞气',
     hint: '眼底掠过前世尸山血海的森冷杀意，只泄出一丝神识煞压便叫蝼蚁双腿发软',
     attrKey: '神识',
     successLines: {
@@ -281,7 +281,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   artifact_spirit: {
-    label: '点破对方佩剑的锻造暗伤',
+    label: '点破他佩剑的暗伤',
     hint: '看穿对方随身兵刃锻造时的火候暗隙，隔空一弹指，震得其法器哀鸣失灵',
     attrKey: '神识',
     successLines: {
@@ -296,7 +296,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   outsider: {
-    label: '看破套路 · 反客为主',
+    label: '抢先说破他的后手',
     hint: '抢先念出对方准备好的狠话，顺手点破其袖中藏着的阴毒暗器，叫对方的后手全落了空',
     attrKey: '气运',
     successLines: {
@@ -313,7 +313,7 @@ export const ORIGIN_COUNTERS = {
 
 export const GF_COUNTERS = {
   gf_bottle: {
-    label: '随手拍出千年药龄极品灵草',
+    label: '拿出小绿瓶催熟的灵草',
     hint: '借掌天小绿瓶催熟的极品灵草与浓郁丹香砸场，叫有眼无珠之辈当场失声',
     successLines: {
       much_higher: '你懒得与对方争辩，只从储物袋里随手取出一个青玉匣往案上一放。匣盖微启的刹那，清冽醇厚的千年药香瞬间漫遍整条长街，匣中那株灵草晶莹剔透、药气成雾。满堂鸦雀无声，方才炫富叫嚣之人盯着玉匣双眼发直，连一句硬话也说不出来了。',
@@ -326,7 +326,7 @@ export const GF_COUNTERS = {
   },
 
   gf_sword_elder: {
-    label: '老祖传音点破罩门 · 剑意压场',
+    label: '听老祖传音，点他罩门',
     hint: '指间旧戒微热，戒中老祖冷哼点破对方破绽，并借出一丝上古太虚剑意镇压全场',
     successLines: {
       much_higher: '指间旧戒微微一颤，戒中老祖的毒舌传音在识海响起：「蠢货，这小子左肋三寸灵力虚浮得像漏风的破窑。」你依言拂袖，借出一缕苍茫高远的上古太虚剑意压落。对方护体灵光如纸糊般寸寸崩解，整个人被压得单膝跪碎青砖，满脸骇然。',
@@ -339,7 +339,7 @@ export const GF_COUNTERS = {
   },
 
   gf_panel: {
-    label: '圆满基础功法 · 返璞震场',
+    label: '使一招练到圆满的基础功法',
     hint: '面板上苦修至圆满化境的基础凡品法诀信手拈来，以最拙朴一招硬生生震碎对方精妙术法',
     successLines: {
       much_higher: '你眼皮都没抬，只打出最普通的一记炼气基础《引气掌》。可在面板上数千次苦修的叠加下，这一掌早已化腐朽为神奇、返璞归真。掌风轻推，对方引以为傲的秘传法术竟如泡沫般一触即溃，连人带椅滑出三丈，满堂寂静无声。',
@@ -352,7 +352,7 @@ export const GF_COUNTERS = {
   },
 
   gf_karma_mirror: {
-    label: '古镜照破假宝与袖中暗算',
+    label: '以古镜照他一照',
     hint: '袖中天机因果镜微震，三息吉凶与器物成色纤毫毕现，当众揭穿对方假货与阴谋',
     successLines: {
       much_higher: '袖中天机因果镜泛起一层微不可察的清辉，对方周身的虚实与三息后的暗手瞬间映入心底。你轻笑一声，侧身避开对方尚未出手的暗算，反手将其身上那件以假乱真的镇场宝物与背后龌龊勾当尽数揭穿。全场哗然，对方呆若木鸡。',
@@ -365,7 +365,7 @@ export const GF_COUNTERS = {
   },
 
   gf_stealth: {
-    label: '再压两分气机 · 录证借刀',
+    label: '再敛两分气机，套他的话',
     hint: '运转龟息藏锋诀再敛两分气机，套出对方狂言罪证留影，顺手摸走彩头反手借刀杀人',
     successLines: {
       much_higher: '你不动声色地把龟息藏锋诀又往下压了两分，扮出一副唯唯诺诺的模样，三两句话便套得对方得意忘形，把强抢民产、私吞宗门矿税的腌臜事全抖了出来。待你亮出录影玉简、轻轻散去匿息法门那一刻，对方看着你骤然暴涨的恐怖修为，直接吓晕了过去。',
@@ -378,7 +378,7 @@ export const GF_COUNTERS = {
   },
 
   gf_signin: {
-    label: '引动五域道碑虚影压堂',
+    label: '引出道碑虚影',
     hint: '识海无字道碑微鸣，游历五域积攒的山河道纹化作半缕碑影悬于身后，重若千钧',
     successLines: {
       much_higher: '你向前迈出一步，识海深处的万界道碑轻轻一震。游历各地铭刻下的道纹化作半缕苍古石碑虚影，在你身后一闪而过。那股镇压山河般的苍茫道韵瞬间笼罩全场，对方双膝砸地，半晌爬不起来。',
@@ -391,7 +391,7 @@ export const GF_COUNTERS = {
   },
 
   gf_devour: {
-    label: '暗引吞噬漩涡抽干灵光',
+    label: '暗运吞天魔功',
     hint: '袖底悄然运转吞天魔功，无声无息抽干对方护体灵光与法器灵气，叫其当众出丑',
     successLines: {
       much_higher: '你站在原地纹丝不动，宽大袖袍底下却悄然张开一道无形吞噬漩涡。对方刚欲催动法宝耀武扬威，周身灵光却如决堤洪水般倒灌入你掌心，整个人瞬间脸色煞白、法器灵光全灭，软绵绵跌坐在地，惊恐万分地指着你却说不出话。',
@@ -404,7 +404,7 @@ export const GF_COUNTERS = {
   },
 
   gf_beast: {
-    label: '青鸾清鸣 · 血脉震慑',
+    label: '让青鸾叫一声',
     hint: '肩头伴生青鸾舒展风雷尾羽发出一声清鸣，上古血脉威压瞬间吓瘫对方坐骑与护卫',
     successLines: {
       much_higher: '你轻轻拍了拍肩头灵宠。伴生青鸾舒展泛着风雷光泽的尾羽，昂首发出一声清越穿云的鸣啸。血脉威压荡开百步，对方座下的高头异兽与随行灵犬瞬间四肢发软、伏地哀鸣，把不可一世的主人直接甩了个狗啃泥。',
@@ -417,7 +417,7 @@ export const GF_COUNTERS = {
   },
 
   gf_none: {
-    label: '孤勇本心 · 硬撼强敌',
+    label: '凭本心上前一步',
     hint: '不借异宝，不托残魂，只凭一颗赤手问道的纯粹道心向前一步，气节令满堂折服',
     successLines: {
       much_higher: '你没有祭出任何法宝，也没有借任何外势，只是向前平平踏出一步。这些年千锤百炼、不假外物的纯粹道心轰然倾泻，如清风拂山岗、明月照大江。对方在这股堂堂正正的威压下心虚胆寒，竟不由自主弯腰退避，连直视你的勇气都没有。',

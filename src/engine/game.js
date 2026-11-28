@@ -3633,6 +3633,9 @@ export class Game {
       enemy.name = spec.displayName;
       enemy.desc = spec.desc || `${spec.displayName}拦在你面前。`;
     }
+    // 显示用的境界写法（如「炼气三层」「凡人」），不影响数值
+    if (typeof spec === 'object' && spec.realmLabel) enemy.realmLabel = spec.realmLabel;
+    if (typeof spec === 'object' && spec.mortal) enemy.mortal = true;
     const jm = jieshuMods(s.char.jieshu || 0);
     if (jm.enemyMult > 1) {
       enemy.hp = Math.round(enemy.hp * jm.enemyMult);
@@ -3669,7 +3672,7 @@ export class Game {
     const e = cb.enemy;
     const artName = this.bestSignatureArt();
     const traitTag = e.trait ? `【特性：${e.trait}】` : '';
-    const realmTag = e.mortal ? '凡人' : (REALMS[e.realm]?.name || '炼气');
+    const realmTag = e.realmLabel || (e.mortal ? '凡人' : (REALMS[e.realm]?.name || '炼气'));
     if (!cb.intent) cb.intent = this.rollEnemyIntent(e, cb.turn || 1, cb.hp / Math.max(1, cb.maxHp));
     const statusTags = [];
     if (cb.counterReady) statusTags.push('【可反击：下一击必中要害】');

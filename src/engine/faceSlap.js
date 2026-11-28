@@ -296,7 +296,8 @@ function rollProvokerTier(char, rng, forceRelTier = null) {
   } else if (relTier === 'higher') {
     if (r === 0) {
       provokerRealm = 0;
-      provokerRealmLabel = layer >= 3 ? `炼气${['一', '二', '三', '四', '五'][Math.max(0, layer - 2)] || '二'}层` : '炼气一层';
+      // 炼气一层往下没有更低的炼气层，对手只能是凡俗武夫；否则比你低一到两层
+      provokerRealmLabel = layer === 0 ? '凡俗武夫' : `炼气${REALMS[0].layerNames[Math.max(0, layer - (layer >= 3 ? 2 : 1))]}`;
     } else {
       provokerRealm = r - 1;
       provokerRealmLabel = `${REALMS[provokerRealm].name}${provokerRealm === 0 ? '圆满' : '后期'}`;
@@ -652,7 +653,7 @@ function buildFaceSlapNodeRaw(game) {
     choices.push(
       {
         id: 'fs_elder_fight',
-        label: '连老的一块教训 · 直接动手',
+        label: '与这位长辈动手',
         hint: eTier === 'lower' ? `越阶硬战【${fs.elderRealmLabel}】· 胜则名震一域` : `实战交锋【${fs.elderRealmLabel}】· 彻底打服`,
         action: 'faceSlapResolve',
         params: { tactic: 'elder_fight' },
@@ -826,7 +827,7 @@ function buildFaceSlapNodeRaw(game) {
   choices.push(
     {
       id: 'fs_fight',
-      label: rTier === 'much_higher' ? '懒得多言，反手一招教他做人' : rTier === 'lower' ? '不服便战，越阶一搏' : '废话少说，手底下见真章',
+      label: rTier === 'much_higher' ? '不必多言，随手一招打发他' : rTier === 'lower' ? '不服便战，越阶一搏' : '不多废话，动手',
       hint: rTier === 'much_higher'
         ? `实战碾压【${fs.provokerRealmLabel}】· 几乎一招毙敌`
         : rTier === 'lower'
@@ -837,7 +838,7 @@ function buildFaceSlapNodeRaw(game) {
     },
     {
       id: 'fs_walk',
-      label: rTier === 'much_higher' || rTier === 'higher' ? '淡然一笑，懒得与蝼蚁置气' : '暂避锋芒，记入恩怨簿转身离去',
+      label: rTier === 'much_higher' || rTier === 'higher' ? '一笑置之，不与他计较' : '暂避锋芒，记入恩怨簿转身离去',
       hint: rTier === 'much_higher' || rTier === 'higher' ? '不动干戈 · 稳固道心' : '记下此人姓名与靠山，来日破境登门清算',
       action: 'faceSlapResolve',
       params: { tactic: 'walk' },
@@ -930,9 +931,12 @@ function launchFaceSlapCombat(game, fs, sc, backing, isElder = false, introLines
   // 严格遵守 v8.1.1 属性大境总额度（FS_ATTR_BUDGET = 8）
   const winDaoxin = relTier === 'lower' ? Math.min(2, remainingAttrBudget(s)) : 0;
 
+  const shownRealm = isElder ? fs.elderRealmLabel : fs.provokerRealmLabel;
   return game.startCombat({
     enemy: baseEnemyId,
     matchRealm: targetRealm,
+    realmLabel: shownRealm === '凡俗武夫' ? '凡人' : shownRealm,
+    mortal: shownRealm === '凡俗武夫',
     scaleMult,
     displayName,
     win: {
