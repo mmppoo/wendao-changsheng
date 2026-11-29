@@ -223,17 +223,27 @@ export function buildLifeReview(state, cause) {
   const review = { cause, causeLabel: causeLabel(cause), lines, total, grade, epithet: epithetOf(lines, state, total, cause) };
   const t = state.lifeTrack || { nodes: [] };
   const rewrites = (state.rewrites || []).map((r) => ({ year: r.year, kind: 'rewrite', text: r.text }));
-  // 生平最多列 12 条：境界、道侣、开宗、门户优先，其次改写的大事，称号最后；末尾补上这一世怎么走的
-  const PRI = { realm: 0, dao: 0, kaizong: 0, sect: 1, rewrite: 2, title: 3 };
-  const all = [...(t.nodes || []), ...rewrites].filter((n) => n && n.text);
-  const kept = all
-    .map((n, i) => ({ n, i }))
-    .sort((a, b) => (PRI[a.n.kind] ?? 2) - (PRI[b.n.kind] ?? 2) || a.i - b.i)
+  // 生平最多 11 条加临终一条。先保：改写的前三件大事、道侣、开宗、第一次和最后两次破境；
+  // 再放中间几次破境、拜入门户、其余改写；离开门户、称号排最后
+  const nodes = [...(t.nodes || []), ...rewrites].filter((n) => n && n.text).sort((a, b) => a.year - b.year);
+  const realmIdx = nodes.filter((n) => n.kind === 'realm');
+  const keyRealm = new Set([realmIdx[0], ...realmIdx.slice(-2)].filter(Boolean));
+  let rw = 0;
+  const pri = (n) => {
+    if (n.kind === 'rewrite') return rw++ < 3 ? 0 : 2;
+    if (n.kind === 'dao' || n.kind === 'kaizong' || keyRealm.has(n)) return 0;
+    if (n.kind === 'realm') return 1;
+    if (n.kind === 'sect') return /^离开/.test(n.text) ? 3 : 2;
+    return 3;
+  };
+  const kept = nodes
+    .map((n, i) => ({ n, i, p: pri(n) }))
+    .sort((a, b) => a.p - b.p || a.i - b.i)
     .slice(0, 11)
-    .map((x) => x.n)
-    .sort((a, b) => a.year - b.year);
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.n);
   review.year = yearOfAge(state.char.age);
-  kept.push({ year: review.year, kind: 'end', text: review.causeLabel });
+  kept.push({ year: review.year, kind: 'end', text: cause?.kind === 'event' || !review.causeLabel ? '辞世' : review.causeLabel });
   review.timeline = kept;
   review.age = Math.floor(state.char.age / 12);
   review.realm = realmLabel(state.char);

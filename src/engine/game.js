@@ -15,7 +15,7 @@ import {
 import { buildFairHubNode, resolveFairPlay } from './fair.js';
 import { applyEffects } from './effects.js';
 import {
-  EVENTS, buildRegistry, buildHub, choiceAvailable, markChoiceTaken, pickEvent,
+  EVENTS, buildRegistry, buildHub, choiceAvailable, markChoiceTaken, pickEvent, innerEventRate,
   formatText, contextOf, registerEvents,
   seclusionChoice,
 } from './narrative.js';
@@ -716,8 +716,8 @@ export class Game {
       }
       if (c.demon >= 45) { stopReason = `心魔涨到 ${Math.round(c.demon)}，先出关压一压`; break; }
       if (lifespanAlert(c).level !== 'ok' && totalMonths >= 12) { stopReason = '寿元不多了，出关想办法破境或延寿'; break; }
-      // 闭关两年以上，每年约一成的机会遇上一次内省奇遇（悟道、心魔、旧事）；这一世已经轮过一遍的，之后少见得多
-      if (totalMonths >= 24 && step % 2 === 1 && this.rng.chance(0.1 / (1 + 4 * (s.innerCycles || 0)))) {
+      // 闭关两年以上，每年约一成的机会遇上一次内省奇遇（悟道、心魔、旧事）；这一境已经轮过一遍的，之后少见得多
+      if (totalMonths >= 24 && step % 2 === 1 && this.rng.chance(0.1 * innerEventRate(s))) {
         const innerEv = pickEvent(s, this.rng, this, 'inner');
         if (innerEv) { this.openEvent(innerEv); this.afterAction(); this.emit(); return; }
       }
@@ -3246,8 +3246,8 @@ export class Game {
       lines.push('灵光一闪，你豁然贯通一道滞涩多年的道纹（道心额外 +2）。');
       c.attrs.道心 += 2;
     }
-    // 这一世内省奇遇已经轮过一遍的，之后少见得多
-    if (this.rng.chance(0.24 / (1 + 4 * (s.innerCycles || 0)))) {
+    // 这一境的内省奇遇已经轮过一遍的，之后少见得多
+    if (this.rng.chance(0.24 * innerEventRate(s))) {
       const innerEv = pickEvent(s, this.rng, this, 'inner');
       if (innerEv) {
         this.openEvent(innerEv);

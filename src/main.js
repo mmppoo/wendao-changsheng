@@ -967,9 +967,10 @@ function renderLifeReview(node) {
       </div>
     </div>
     <p class="lr-cause"><b>${escapeHtml(rv.causeLabel)}</b> · 第 ${rv.year} 年 · 享年 ${rv.age} 岁 · ${escapeHtml(rv.realm)}${bestNote ? `<span class="lr-best">${escapeHtml(bestNote)}</span>` : ''}</p>
-    <ul class="lr-lines">${rows}</ul>
     <div class="lr-sub">总评</div>
     <p class="lr-summary">${escapeHtml(rv.summary)}</p>
+    <div class="lr-sub">各项得分</div>
+    <ul class="lr-lines">${rows}</ul>
     ${timeline ? `<div class="lr-sub">生平</div><ol class="lr-timeline">${timeline}</ol>` : ''}
     ${last}
     <div class="lr-sub lr-ending-head">结局 · ${escapeHtml(node.title || '')}</div>`;

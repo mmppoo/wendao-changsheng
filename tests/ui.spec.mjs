@@ -448,10 +448,38 @@ async function main() {
     });
 
     await check('结局、轮回与图鉴（含轮回手札）', async () => {
-      await client.eval('window.__game.finishEnding("e_ascend"); window.__render();');
+      // 用测试机器人真实玩完一世（寿终、战死、心魔……哪种都行），走不到结局才强行收尾
+      const endInfo = await client.eval(`(async () => {
+        const { policy } = await import('/tests/bot.mjs');
+        window.__debugStart({ name: '沈砚', originId: 'fallen_clan', rootId: 'shuangling' });
+        const g = window.__game;
+        for (let n = 0; n < 40000; n++) {
+          const s = g.state;
+          if (s.flags.finished || s.scene.id === 'ending') break;
+          const chs = g.choices();
+          const p = policy(g);
+          let pick = (p && chs.find((c) => c.index === p.index)) || chs.find((c) => !c.disabled);
+          if (!pick) break;
+          if (pick.action === 'bingjie') pick = chs.find((c) => !c.disabled && c.action !== 'bingjie') || pick;
+          g.choose(pick.index);
+        }
+        if (!g.state.flags.finished) g.finishEnding('e_ascend', { kind: 'old_age' });
+        if (g.state.scene.result) g.proceed();
+        window.__render();
+        const ts = document.getElementById('toast-stack'); if (ts) ts.innerHTML = '';
+        const rv = g.currentNode().review;
+        return rv ? rv.total + '分 ' + rv.grade.name + ' · ' + rv.epithet + ' · ' + rv.causeLabel : '';
+      })()`);
       await finishTyping();
       await sleep(250);
+      const reviewText = await client.eval('document.getElementById("life-review").hidden ? "" : document.getElementById("life-review").textContent');
+      if (!endInfo || !reviewText.includes('总评') || !reviewText.includes('各项得分') || !reviewText.includes('生平')) throw new Error('结局没有一世评定：' + endInfo);
       await client.screenshot(path.join(ART, '06-ending-desktop.jpg'));
+      await setViewport(390, 844, true);
+      await sleep(400);
+      await client.screenshot(path.join(ART, '06b-ending-mobile.jpg'));
+      await setViewport(1440, 900);
+      await sleep(300);
       await click('#choices .choice.is-primary');
       await waitFor(() => client.eval('!document.getElementById("create-screen").hidden'));
       await click('#btn-back-title');
@@ -470,7 +498,7 @@ async function main() {
         throw new Error(`图鉴内容异常 tabs=${tabs} techSum=${techSum}`);
       }
       await click('[data-close="codex-overlay"]');
-      return `${tabs}栏图鉴(含轮回手札/${techTotal}功法/21宗门/五域) + 隐藏遮蔽正常`;
+      return `${endInfo} · ${tabs}栏图鉴(含轮回手札/${techTotal}功法/21宗门/五域) + 隐藏遮蔽正常`;
     });
 
     // ---------------- 移动端 390×844 适配验证 ----------------
@@ -528,7 +556,7 @@ async function main() {
       await sleep(120);
 
       // 进入仙门大殿验证移动端面包屑与 8 州域像素画布
-      await client.eval('window.__game.act_openSectHall(); window.__render();');
+      await client.eval('(() => { const c = window.__game.state.char; if (!c.sectId) { c.sectId = "taixuan"; c.sectRank = 0; } window.__game.act_openSectHall(); window.__render(); })()');
       await sleep(160);
       await client.screenshot(path.join(ART, '08b-sect-mobile.jpg'));
       const subVis = await client.eval('Boolean(document.querySelector("#subhub-bar .subhub-back"))');

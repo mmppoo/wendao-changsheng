@@ -94,6 +94,13 @@ export function markChoiceTaken(state, node, choice) {
 }
 
 /** 从事件池按条件、州域亲和度与权重抽取；regionId 优先当前州域专属奇遇。 */
+/** 内省奇遇的出现频率：这一境已经轮过一遍后少见得多。 */
+export function innerEventRate(state) {
+  const ic = state.innerCycles;
+  const n = ic && typeof ic === 'object' ? (ic[state.char.realm] || 0) : 0;
+  return 1 / (1 + 4 * n);
+}
+
 export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
   const ctx = contextOf(state, game);
   const curRegion = regionId || state.char.regionId || 'qingniu';
@@ -117,7 +124,14 @@ export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
   if (kind === 'inner') {
     const seen = Array.isArray(state.innerSeen) ? state.innerSeen : [];
     let fresh = pool.filter((ev) => !seen.includes(ev.id));
-    if (!fresh.length) { state.innerSeen = []; state.innerCycles = (state.innerCycles || 0) + 1; fresh = candidates; }
+    if (!fresh.length) {
+      // 按境界记「这一境的内省奇遇已经轮过几遍」，到了新境界、出了新奇遇，频率恢复
+      const ic = state.innerCycles && typeof state.innerCycles === 'object' ? state.innerCycles : {};
+      ic[state.char.realm] = (ic[state.char.realm] || 0) + 1;
+      state.innerCycles = ic;
+      state.innerSeen = [];
+      fresh = candidates;
+    }
     candidates = fresh;
   }
   const luck = 1 + state.char.attrs.气运 * 0.02;
