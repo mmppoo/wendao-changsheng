@@ -106,9 +106,9 @@ export const SECT_EXPANSION = [
     ],
   },
   {
-    id: 'ev_s_qingyun_cloud_sea', title: '通天峰的云', pool: 'sect', tier: 2, weight: 6, minRealm: 1,
+    id: 'ev_s_qingyun_cloud_sea', title: '观星台上的云', pool: 'sect', tier: 2, weight: 6, minRealm: 1,
     require: 'flag("入宗:qingyun") && char.sectId === "qingyun" && char.sectRank >= 1',
-    text: '通天峰顶终年压在云里。今日云开了一线，能看见山下三百里。\n\n同门都在看，有人指着一处说那是他家。你顺着看过去，只看见一片灰。值守的钟快响了。',
+    text: '观星台建在峰顶，终年压在云里。今日云开了一线，能看见山下三百里。\n\n同门都在看，有人指着一处说那是他家。你顺着看过去，只看见一片灰。值守的钟快响了。',
     choices: [
       {
         label: '多站一会儿，把那片灰看完',
@@ -275,23 +275,23 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_wanxiang_frozen_ink', title: '墨冻', pool: 'sect', tier: 1, weight: 7, minRealm: 0,
     require: 'flag("入宗:wanxiang") && char.sectId === "wanxiang"',
-    text: '书院弟子不练剑，练字。字成阵，阵杀人。\n\n你在观星台下写字，写到第十七个字，墨冻住了。北风从檐下穿过去，把纸掀起来，字迹散成一片星。先生站在你身后，已经站了很久。',
+    text: '客卿堂的人不靠剑，靠阵。阵纹画对了能护城，画错了能杀人。\n\n你在客卿堂的廊下画阵图，画到第十七笔，墨冻住了。北风从檐下穿过去，把纸掀起来，墨迹散成一片星。带你的老客卿站在你身后，已经站了很久。',
     choices: [
       {
         label: '重磨墨，从头写',
-        outcome: { text: '你写到天亮，写废四十张纸。先生只说了一句：「第十七笔，你手抖了。」然后走了。', effects: { contribution: 70, attrs: { 悟性: 3 }, hp: -10 } },
+        outcome: { text: '你画到天亮，画废四十张纸。老客卿只说了一句：「第十七笔，你手抖了。」然后走了。', effects: { contribution: 70, attrs: { 悟性: 3 }, hp: -10 } },
       },
       {
         label: '就着散开的字，补成一个阵', hint: '悟性检定',
         roll: {
           p: 0.4, attrs: { 悟性: 0.014 },
-          success: { text: '阵成了，很小，只够困住一只麻雀。先生看了很久，说：「野路子。留着。」', effects: { attrs: { 悟性: 4, 神识: 2 }, contribution: 150, exp: 100 } },
-          fail: { text: '阵反噬。纸烧起来，你的眉毛没了半边，观星台的檐角焦了一块。', effects: { hp: -30, contribution: -100 } },
+          success: { text: '阵成了，很小，只够困住一只麻雀。老客卿看了很久，说：「野路子。留着。」', effects: { attrs: { 悟性: 4, 神识: 2 }, contribution: 150, exp: 100 } },
+          fail: { text: '阵反噬。纸烧起来，你的眉毛没了半边，客卿堂的檐角焦了一块。', effects: { hp: -30, contribution: -100 } },
         },
       },
       {
         label: '把纸揉了，说：天太冷',
-        outcome: { text: '先生笑了一下。「冷是借口。」他把自己的砚台推过来，「用我的。下次别说冷。」', effects: { relation: { 书院先生: 20 }, attrs: { 悟性: 2 } } },
+        outcome: { text: '老客卿笑了一下。「冷是借口。」他把自己的砚台推过来，「用我的。下次别说冷。」', effects: { relation: { 书院先生: 20 }, attrs: { 悟性: 2 } } },
       },
     ],
   },
@@ -425,7 +425,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_wanshou_cub', title: '走失的幼崽', pool: 'sect', tier: 1, weight: 8, minRealm: 0,
     require: 'flag("入宗:wanshou") && char.sectId === "wanshou"',
-    text: '百兽谷丢了一头幼崽，三日的。母兽在谷口撞了一夜岩壁，血把石头染了一片。\n\n你的差事是找回来。山里下着雨，兽踪被冲得只剩半枚。',
+    text: '部里的兽栏丢了一头幼崽，才生三日。母兽在栏口撞了一夜木栅，血把石头染了一片。\n\n你的差事是找回来。山里下着雨，兽踪被冲得只剩半枚。',
     choices: [
       {
         label: '循着血味往深处找', hint: '神识检定',
@@ -436,14 +436,14 @@ export const SECT_EXPANSION = [
         },
       },
       {
-        label: '先回谷报信，请执事带人',
-        outcome: { text: '人来了，火把照亮半座山。幼崽第二天在溪边找到，已经僵了。执事在册子上写「雨大」，没写别的。', effects: { contribution: 80, attrs: { 道心: 1 } } },
+        label: '先回营报信，请长老带人',
+        outcome: { text: '人来了，火把照亮半座山。幼崽第二天在溪边找到，已经僵了。长老在册子上写「雨大」，没写别的。', effects: { contribution: 80, attrs: { 道心: 1 } } },
       },
       {
-        label: '吹兽哨，唤谷里的兽一起找', hint: '悟性检定',
+        label: '吹兽哨，唤营里的兽一起找', hint: '悟性检定',
         roll: {
           p: 0.45, attrs: { 悟性: 0.01 },
-          success: { text: '哨声一起，谷里三十几头兽都动了。它们比你懂这座山。天亮时一头老猿把幼崽叼了回来。', effects: { contribution: 250, attrs: { 悟性: 3, 根骨: 2 }, exp: 120, flag: { 兽哨: true } } },
+          success: { text: '哨声一起，营里三十几头兽都动了。它们比你懂这座山。天亮时一头老猿把幼崽叼了回来。', effects: { contribution: 250, attrs: { 悟性: 3, 根骨: 2 }, exp: 120, flag: { 兽哨: true } } },
           fail: { text: '哨声惊了兽群，踩塌半条山道。你被罚半年月例，肋骨还被顶了一下。', effects: { stones: -150, contribution: -80, injury: 1 } },
         },
       },
@@ -462,7 +462,7 @@ export const SECT_EXPANSION = [
         label: '偷偷在门上加一道栓', hint: '气运',
         roll: {
           p: 0.4, attrs: { 气运: 0.008 },
-          success: { text: '栓上了，什么也没发生。三月满，你过关，执事看你的眼神有点淡。', effects: { attrs: { 根骨: 2 }, contribution: 60 } },
+          success: { text: '栓上了，什么也没发生。三月满，你过关，长老看你的眼神有点淡。', effects: { attrs: { 根骨: 2 }, contribution: 60 } },
           fail: { text: '它撞开门，把你顶在墙上，獠牙离喉咙一寸。它没咬，只闻了闻，然后走了。', effects: { hp: -40, injury: 1, attrs: { 道心: 2 } } },
         },
       },
@@ -470,7 +470,7 @@ export const SECT_EXPANSION = [
         label: '拿灵草喂它', hint: '消耗百年灵草',
         require: 'has("lingcao")', requireHint: '没有灵草',
         cost: { item: 'lingcao' },
-        outcome: { text: '它吃了灵草，第一次让你摸背。三月里它胖了一圈。执事记你一笔「以物媚兽」，扣了贡献。', effects: { attrs: { 根骨: 2, 魅力: 1 }, contribution: -60, relation: { 妖猪: 30 } } },
+        outcome: { text: '它吃了灵草，第一次让你摸背。三月里它胖了一圈。长老记你一笔「以物媚兽」，扣了贡献。', effects: { attrs: { 根骨: 2, 魅力: 1 }, contribution: -60, relation: { 妖猪: 30 } } },
       },
     ],
   },
@@ -506,7 +506,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_jiguan_puppet', title: '失控的机关', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
     require: 'flag("入宗:jiguan") && char.sectId === "jiguan"',
-    text: '第七层的运货傀儡疯了，抱着半箱玄铁在廊道里横冲，已经撞断三个人的腿。\n\n它的后颈有一处手动闸，铜的，被撞得凹了进去。你手里只有一把凿子。',
+    text: '炉坊新造的运料傀儡失了控，抱着半箱玄铁在料场里横冲，已经撞断三个人的腿。\n\n它的后颈有一处手动闸，铜的，被撞得凹了进去。你手里只有一把凿子。',
     choices: [
       {
         label: '扑上去撬闸', hint: '根骨检定',
@@ -517,8 +517,8 @@ export const SECT_EXPANSION = [
         },
       },
       {
-        label: '撬开地砖，让它掉下去', hint: '破坏公物',
-        outcome: { text: '你撬了四块砖。傀儡掉下去，砸穿两层楼板。坊主没露面，只传下一句话：「修好。」你修了两年。', effects: { contribution: -300, attrs: { 悟性: 4 }, exp: 200 } },
+        label: '撬开地窖盖板，让它掉下去', hint: '破坏公物',
+        outcome: { text: '你撬开盖板。傀儡掉进地窖，砸塌了半边窖顶。坊主没露面，只传下一句话：「修好。」你修了两年。', effects: { contribution: -300, attrs: { 悟性: 4 }, exp: 200 } },
       },
       {
         label: '不动手，赶紧去报信',

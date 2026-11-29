@@ -256,7 +256,17 @@ export class Game {
         urgent: Boolean(ch.urgent),
       });
     });
+    // 兜底：事件里的选项全都点不了（比如每个都要花灵石而你钱不够），给一条退路，免得卡死
+    if (this.isStuckEvent(out)) {
+      out.push({ index: -1, id: 'leave_event', label: '作罢，离开', hint: '', disabled: false, reason: '', action: 'leaveEvent', effect: '', urgent: false });
+    }
     return out;
+  }
+
+  isStuckEvent(out) {
+    const s = this.state;
+    if (!this.registry.get(s.scene.id)) return false;
+    return !out.length || out.every((c) => c.disabled);
   }
 
   choose(index) {
@@ -264,6 +274,12 @@ export class Game {
     if (!node) return;
     const s = this.state;
     if (s.scene.result) return this.proceed();
+    if (index === -1) {
+      if (!this.isStuckEvent(this.choices().filter((c) => c.index !== -1))) return;
+      s.scene = { id: 'hub', result: null };
+      this.emit();
+      return;
+    }
     const ch = (node.choices || [])[index];
     if (!ch) return;
     const avail = choiceAvailable(s, node, ch, this);

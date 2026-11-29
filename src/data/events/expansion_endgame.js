@@ -127,7 +127,7 @@ export const ENDGAME_EXPANSION = [
   },
   {
     id: 'ev_e_old_friend', title: '旧友重逢', pool: 'world', tier: 4, weight: 6, minRealm: 3,
-    text: '酒肆里那个人背对着你，肩胛骨凸出来，像两片没收好的刀。他回头，先笑，笑得比二十年前慢。\n\n「你还活着。」他说，「我也活着。这就算成了。」他面前摆着两个碗，一个空的。',
+    text: '酒肆里那个人背对着你，肩胛骨凸出来，像两片没收好的刀。他回头，先笑。你想了一会儿才认出来：二十年前你们在路上搭伴走过一段，在一处酒肆同桌喝过一夜。\n\n「你还活着。」他说，「我也活着。这就算成了。」他面前摆着两个碗，一个空的。',
     choices: [
       {
         label: '陪他喝完这壶', hint: '一月 · 什么也不问',
@@ -143,7 +143,7 @@ export const ENDGAME_EXPANSION = [
         },
       },
       {
-        label: '装作不认识', hint: '走开',
+        label: '装作没认出他', hint: '走开',
         outcome: { text: '你从他身后走过去，走到门口，听见他叫了你的名字，很轻，像试探。你没有停。出门时风很大，你把领口拉紧了。', effects: { relation: { 旧友: -40 }, attrs: { 道心: -4 }, demon: 8 } },
       },
     ],
@@ -221,8 +221,8 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_old_friend_death', title: '故人之死', pool: 'world', tier: 4, weight: 4, minRealm: 5,
-    text: '他的死讯是一只纸鹤送来的。纸鹤飞到一半就散了，落下来的纸片上只剩两个字：已殁。\n\n你去的时候坟已经封了。坟前放着一柄剑，剑柄上刻着你的名字，是他替你刻的，刻得很深，像怕你不认。',
+    id: 'ev_e_old_friend_death', require: 'rel("旧友") > 0', title: '故人之死', pool: 'world', tier: 4, weight: 4, minRealm: 5,
+    text: '那位二十年前跟你搭伴走过一段、后来又在酒肆重逢的旧友死了。死讯是一只纸鹤送来的。纸鹤飞到一半就散了，落下来的纸片上只剩两个字：已殁。\n\n你去的时候坟已经封了。坟前放着一柄剑，剑柄上刻着你的名字，是他替你刻的，刻得很深，像怕你不认。',
     choices: [
       {
         label: '挖开坟看一眼', hint: '有风险 · 悟性',

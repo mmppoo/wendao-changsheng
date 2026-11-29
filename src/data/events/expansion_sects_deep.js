@@ -27,7 +27,7 @@ export const SECT_DEEP_EXPANSION = [
             goto: 'sd_taixuan_2',
           },
           fail: {
-            text: '剑意如秋霜割脉，你虎口崩血，被震退七步。古剑重归沉寂，剑鸣却惊动了后山巡夜的剑宗长老。',
+            text: '剑意如秋霜割脉，你虎口崩血，被震退七步。古剑重归沉寂，剑鸣却惊动了后山巡夜的长老。',
             effects: { hp: -45, attrs: { 根骨: 2 }, counter: { sect_deep: 1 } },
             goto: 'sd_taixuan_2',
           },
@@ -39,7 +39,7 @@ export const SECT_DEEP_EXPANSION = [
         combat: {
           enemy: 'sword_phantom',
           win: {
-            text: '三尺剑光劈碎残影，古剑低鸣一声，剑尖向你一垂。山道尽头，剑宗长老负手停步，目光落在你尚未归鞘的剑尖上。',
+            text: '三尺剑光劈碎残影，古剑低鸣一声，剑尖向你一垂。山道尽头，宗门长老负手停步，目光落在你尚未归鞘的剑尖上。',
             effects: { expPct: 0.25, attrs: { 根骨: 5 }, contribution: 240, reputation: 35, flag: { 古剑认主: true }, counter: { sect_deep: 1 } },
             goto: 'sd_taixuan_2',
           },
@@ -84,7 +84,7 @@ export const SECT_DEEP_EXPANSION = [
         combat: {
           enemy: 'jindan_elder',
           win: {
-            text: '灯火摇曳而未灭。你硬接他压境三剑，剑脊震得虎口发麻。长老收指微笑：「太玄后继有人。」',
+            text: '灯火摇曳而未灭。你硬接他压境三剑，剑脊震得虎口发麻。长老收指微笑：「玄衡后继有人。」',
             effects: { expPct: 0.4, contribution: 420, reputation: 60, attrs: { 根骨: 5, 悟性: 4 }, flag: { 问剑论道: true } },
           },
           lose: {
@@ -263,46 +263,46 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── 4. 天音寺 ───────────── */
   {
-    id: 'sd_tianyin_1', title: '天音 · 梵钟镇魔与舍利问心', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
+    id: 'sd_tianyin_1', title: '祠庙 · 古井镇魔', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
     require: 'char.sectId === "tianyin"',
     once: true,
-    text: '子夜大雷，梵钟崖下镇压了六百年的黑魔窟裂开一道石缝，漆黑怨气卷着铁链声漫上山阶。\n\n大殿中那口无佛古钟无风自响，钟顶悬出一枚温润的古佛舍利。老僧闭目合十：「魔出窟，心先动。{name}，你欲以力伏魔，还是以心印佛？」',
+    text: '子夜大雷，祠庙后院那口封了六百年的古井裂开一道石缝，漆黑怨气卷着铁链声漫上石阶。\n\n正殿那口旧铜钟无风自响，供桌上那枚镇了几百年的白玉珠亮了起来。守祠的老人拄着拐杖站在檐下：「井里的东西出来了。{name}，你是下去跟它打，还是在这儿守住自己的心？」',
     choices: [
       {
-        label: '独自下魔窟，镇压魔将', hint: '战斗 · 窟中魔将',
+        label: '独自下井，镇压井里的魔物', hint: '战斗 · 窟中魔将',
         cost: { month: 1 },
         combat: {
           enemy: 'demon_general', displayName: '窟中魔将',
           win: {
-            text: '钟声随你步步压入地底，魔将咆哮着退回漆黑石缝。你以金印重封崖壁，出窟时衣袂染血，古佛舍利却分出一缕清光没入你眉心。',
+            text: '钟声随你一步步压进井底，魔物咆哮着退回石缝。你用祠里的铜印重新封住井口，爬上来时衣袖染血，白玉珠分出一缕清光没入你眉心。',
             effects: { items: ['qingxin_dan', 'dao_fruit'], contribution: 420, reputation: 70, karma: 35, attrs: { 道心: 6, 根骨: 3 }, demon: -15, flag: { 镇魔梵钟: true } },
           },
           lose: {
-            text: '怨气蚀骨，你被魔掌震出崖口。大钟九响将魔影逼回，老僧扶你入禅房静养月余。',
+            text: '怨气蚀骨，你被魔掌震出井口。铜钟九响将魔影逼回，守祠老人扶你进偏房静养了一个多月。',
             effects: { hp: -80, injury: 2, demon: 6, attrs: { 道心: 3 } },
           },
         },
       },
       {
-        label: '坐到古钟下，让舍利照见自己的心', hint: '道心检定 · 涤尽心魔',
+        label: '坐到铜钟下，让玉珠照见自己的心', hint: '道心检定 · 涤尽心魔',
         cost: { month: 3 },
         roll: {
           p: 0.55, attrs: { 道心: 0.014, 神识: 0.008 },
           success: {
-            text: '舍利微光照见你过往所有贪念与悔恨。你不辩不避，只在钟声里静坐七日。魔窟怨气竟随诵经声渐渐平息。',
+            text: '玉珠微光照见你过往所有贪念与悔恨。你不辩不避，只在钟声里静坐七日。井里的怨气竟随着钟声渐渐平息。',
             effects: { attrs: { 道心: 10, 神识: 5 }, demon: -30, expPct: 0.35, contribution: 350, lifespan: 25, title: '听钟行者', flag: { 舍利问心: true } },
           },
           fail: {
-            text: '舍利光华太澄澈，照出你藏得最深的一段旧怨。你心口剧痛，吐出一口黑血，却也看清了自身枷锁所在。',
+            text: '玉珠的光太亮，照出你藏得最深的一段旧怨。你心口剧痛，吐出一口黑血，却也看清了自身枷锁所在。',
             effects: { hp: -40, demon: 10, attrs: { 道心: 4, 悟性: 3 } },
           },
         },
       },
       {
-        label: '守在山门，超度游荡的孤魂', hint: '慈悲稳妥 · 业力大增',
+        label: '守在祠门口，超度游荡的孤魂', hint: '慈悲稳妥 · 业力大增',
         cost: { month: 1 },
         outcome: {
-          text: '你一夜未眠，以《大音希声》安抚十里内惊扰的山灵与孤魂。天亮时晨雾散尽，山脚村落的灯火安稳如常。',
+          text: '你一夜未眠，敲着铜钟，安抚镇上被惊动的孤魂。天亮时晨雾散尽，镇上的灯火安稳如常。',
           effects: { karma: 40, reputation: 30, contribution: 200, attrs: { 道心: 4 }, demon: -10 },
         },
       },
@@ -311,10 +311,10 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── 5. 万象书院 ───────────── */
   {
-    id: 'sd_wanxiang_1', title: '万象 · 观星阵破域外魔影', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
+    id: 'sd_wanxiang_1', title: '客卿 · 补阵破魔', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
     require: 'char.sectId === "wanxiang"',
     once: true,
-    text: '霜降之夜，观星台二十八宿青石骤然失色。天幕东北角裂开一道无声黑痕，数缕域外魔影顺着星光垂落，所过之处，墨字成阵的护院石碑接连崩碎。\n\n三位白发先生以血墨稳住阵脚，回首望你：「星阵缺一笔，须用活人的神识当笔！」',
+    text: '霜降之夜，宁京客卿堂后院的护城阵台骤然失色。天幕东北角裂开一道无声黑痕，数缕魔影顺着星光垂落，所过之处，刻着阵纹的石碑接连崩碎。\n\n三位老客卿以血墨稳住阵脚，回首望你：「星阵缺一笔，须用活人的神识当笔！」',
     choices: [
       {
         label: '用神识当笔，凌空补阵', hint: '悟性/神识检定 · 阵破域外魔',
@@ -322,11 +322,11 @@ export const SECT_DEEP_EXPANSION = [
         roll: {
           p: 0.55, attrs: { 悟性: 0.012, 神识: 0.012 },
           success: {
-            text: '你踏入阵心，挥袖落笔，三百六十枚星辰古篆在夜空连成银网。域外魔影发出无声尖啸，被阵光炼作数捧璀璨星辰沙坠落石台。',
+            text: '你踏入阵心，挥袖落笔，三百六十枚星辰古篆在夜空连成银网。域外魔影发出无声尖啸，被阵光炼作几捧银黑的砂子，落在石台上。',
             effects: { items: ['xingchen_sha', 'faze_canpian'], attrs: { 悟性: 6, 神识: 6 }, expPct: 0.35, contribution: 420, reputation: 60, flag: { 观星破魔: true } },
           },
           fail: {
-            text: '域外寒意顺着神识倒灌，你眼角渗血，字阵歪了半寸。三位先生合力补笔封住裂隙，你卧床半月才缓过神魂。',
+            text: '域外寒意顺着神识倒灌，你眼角渗血，字阵歪了半寸。三位老客卿合力补笔封住裂隙，你卧床半月才缓过神魂。',
             effects: { hp: -55, demon: 8, attrs: { 神识: 3, 悟性: 2 }, contribution: 180 },
           },
         },
@@ -337,7 +337,7 @@ export const SECT_DEEP_EXPANSION = [
         combat: {
           enemy: 'void_fiend',
           win: {
-            text: '你迎着错乱的星风杀入黑痕边缘，剑光斩断魔影触须，天幕裂口随之合拢。先生们向你行了一记古礼。',
+            text: '你迎着错乱的星风杀入黑痕边缘，剑光斩断魔影触须，天幕裂口随之合拢。老客卿们向你拱了拱手。',
             effects: { items: ['xingchen_sha', 'xukong_jing'], expPct: 0.4, contribution: 450, reputation: 75, attrs: { 根骨: 4, 神识: 4 }, flag: { 观星破魔: true } },
           },
           lose: {
@@ -347,9 +347,9 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '先去保护书院的藏书楼', hint: '稳妥 · 贡献与悟性',
+        label: '先去保护户部的档案库', hint: '稳妥 · 贡献与悟性',
         outcome: {
-          text: '你展开小型聚灵阵护住三千架手抄孤本。待星台战毕，天色微白，经楼片纸未损。老山长拍了拍你的手背。',
+          text: '你布下小阵护住户部存放的三千卷田册账簿。阵台那边打完时天色微白，档案库片纸未损。客卿堂主事拍了拍你的肩膀。',
           effects: { contribution: 220, attrs: { 悟性: 3, 道心: 3 }, stones: 250 },
         },
       },

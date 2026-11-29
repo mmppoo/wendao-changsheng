@@ -30,7 +30,9 @@ export function buildRegistry(extra = []) {
 
 export function formatText(text, state) {
   if (!text) return '';
-  if (typeof text === 'function') return text(state);
+  // 函数正文也要替换 {name} 这类占位符
+  if (typeof text === 'function') text = text(state);
+  if (!text) return '';
   const c = state.char;
   const root = ROOT_BY_ID[c.rootId];
   const sect = c.sectId ? SECT_BY_ID[c.sectId] : null;
