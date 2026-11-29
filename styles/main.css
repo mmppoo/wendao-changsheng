@@ -1879,3 +1879,71 @@ button { cursor: pointer; }
   text-underline-offset: 4px;
 }
 .ui-switch:hover { color: var(--gold); }
+
+/* ───────── 一世评定（结局画面上方） ───────── */
+.life-review {
+  --lr-text: var(--ui-text, var(--paper));
+  --lr-dim: var(--ui-text-dim, var(--paper-faint));
+  --lr-accent: var(--ui-title, var(--gold));
+  --lr-seal: var(--ui-tag, var(--cinnabar));
+  --lr-seal-text: var(--ui-tag-text, #fff0d8);
+  --lr-rule: var(--ui-rule, var(--line));
+  --lr-track: var(--ui-lo, var(--ink-0));
+  margin: 0 0 1.1rem;
+  color: var(--lr-text);
+}
+.life-review[hidden] { display: none; }
+.lr-head { display: flex; align-items: center; gap: 1rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--lr-rule); }
+.lr-seal {
+  flex: 0 0 auto;
+  width: 4.4rem; height: 4.4rem;
+  display: grid; place-items: center;
+  background: var(--lr-seal);
+  color: var(--lr-seal-text);
+  font-family: var(--font-kai);
+  font-size: 2.6rem; line-height: 1;
+  box-shadow: inset 0 0 0 3px var(--lr-seal), inset 0 0 0 5px var(--lr-seal-text), var(--px-shadow-sm);
+  transform: rotate(-4deg);
+}
+.lr-head-main { min-width: 0; }
+.lr-kicker { font-size: 0.72rem; letter-spacing: 0.3em; color: var(--lr-dim); }
+.lr-score { display: flex; align-items: baseline; gap: 0.35rem; margin: 0.1rem 0; }
+.lr-score b { font-size: 2.6rem; line-height: 1; color: var(--lr-accent); font-weight: 400; font-variant-numeric: tabular-nums; }
+.lr-score span { font-size: 0.85rem; color: var(--lr-dim); }
+.lr-title { font-size: 1rem; color: var(--lr-text); letter-spacing: 0.08em; }
+.lr-cause { margin: 0.7rem 0 0.6rem; font-size: 0.82rem; color: var(--lr-dim); line-height: 1.6; }
+.lr-cause b { color: var(--lr-seal); font-weight: 400; }
+.lr-best { display: inline-block; margin-left: 0.6rem; color: var(--lr-accent); }
+.lr-lines { list-style: none; margin: 0 0 0.9rem; padding: 0; display: grid; gap: 0.38rem; }
+.lr-row { display: grid; grid-template-columns: 2.6rem minmax(5rem, 1fr) 3.4rem minmax(0, 1.4fr); align-items: center; gap: 0.6rem; font-size: 0.82rem; }
+.lr-name { color: var(--lr-text); letter-spacing: 0.1em; }
+.lr-bar { position: relative; height: 0.5rem; background: var(--lr-track); box-shadow: inset 0 0 0 1px var(--lr-rule); }
+.lr-bar i { position: absolute; inset: 0 auto 0 0; background: var(--lr-accent); }
+.lr-val { text-align: right; color: var(--lr-text); font-variant-numeric: tabular-nums; }
+.lr-val small { color: var(--lr-dim); font-size: 0.72rem; }
+.lr-fact { color: var(--lr-dim); font-size: 0.76rem; overflow-wrap: anywhere; }
+.lr-sub { margin: 0.9rem 0 0.35rem; font-size: 0.74rem; letter-spacing: 0.3em; color: var(--lr-accent); }
+.lr-summary { margin: 0; font-size: 0.9rem; line-height: 1.85; color: var(--lr-text); }
+.lr-timeline { list-style: none; margin: 0; padding: 0 0 0 0.8rem; border-left: 2px solid var(--lr-rule); display: grid; gap: 0.25rem; font-size: 0.82rem; }
+.lr-timeline li { display: grid; grid-template-columns: 5.6rem 1fr; gap: 0.5rem; }
+.lr-year { color: var(--lr-dim); font-variant-numeric: tabular-nums; }
+.lr-last p { margin: 0 0 0.4rem; font-size: 0.86rem; line-height: 1.8; color: var(--lr-text); }
+.lr-ending-head { margin-top: 1.1rem; padding-top: 0.8rem; border-top: 1px solid var(--lr-rule); }
+@media (max-width: 560px) {
+  .lr-seal { width: 3.4rem; height: 3.4rem; font-size: 2rem; }
+  .lr-score b { font-size: 2.1rem; }
+  .lr-row { grid-template-columns: 2.4rem 1fr 3rem; row-gap: 0.1rem; }
+  .lr-fact { grid-column: 2 / -1; }
+  .lr-timeline li { grid-template-columns: 4.8rem 1fr; }
+}
+/* 结局页：把版面让给一世评定，底部按钮排成两列、压低高度 */
+.story.is-ending .scene-banner { flex: 0 0 auto !important; height: 64px !important; min-height: 64px !important; }
+.story.is-ending .story-scroll { flex: 1 1 0 !important; min-height: 0 !important; }
+.story.is-ending .story-dock { max-height: 30% !important; overflow-y: auto; }
+.choices.is-ending-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.3rem; }
+.choices.is-ending-grid .choice { min-height: 0; padding: 0.3rem 0.5rem; }
+.choices.is-ending-grid .choice .hint { font-size: 0.66rem; }
+@media (max-width: 560px) {
+  .choices.is-ending-grid { grid-template-columns: 1fr; }
+  .story.is-ending .story-dock { max-height: 34% !important; }
+}

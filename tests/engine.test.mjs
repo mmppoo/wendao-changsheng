@@ -1304,3 +1304,74 @@ test('v8.3 人脉结识与故人随岁月老去接棒、21宗门与新卒职阶�
   assert.ok(caveIds.includes('cultivate') && caveIds.includes('seclusion'), '洞府应有修炼半年和闭关到修为满');
   assert.ok(!caveIds.includes('deep') && !caveIds.includes('smart_cult') && !caveIds.includes('long_seclusion'), '旧的修炼按钮应已去掉');
 });
+
+test('一世评定：每种死因都有评分、总评，结局与死因对得上，旧存档也能评', async () => {
+  const { ENDING_BY_ID } = await import('../src/data/endings.js');
+  const BAD = /undefined|NaN|\{name\}|\[object/;
+  const check = (g, kind, cls) => {
+    const rv = g.state.endingReport?.review;
+    assert.ok(rv, `${kind}：应有评定`);
+    assert.equal(rv.cause.kind, kind, `${kind}：死因应如实记下`);
+    const sum = Math.round(rv.lines.reduce((a, l) => a + l.score, 0));
+    assert.equal(rv.total, Math.max(0, Math.min(100, sum)), `${kind}：总分应等于各项之和`);
+    assert.ok(rv.total >= 0 && rv.total <= 100);
+    assert.ok(rv.lines.every((l) => l.score >= 0 && l.score <= l.max), `${kind}：每项分数应在 0 到满分之间`);
+    assert.ok(rv.summary && !BAD.test(rv.summary + rv.epithet + rv.causeLabel), `${kind}：总评不应有残留：${rv.summary}`);
+    const cond = String(ENDING_BY_ID[g.state.flags.endingId]?.condition || '');
+    if (cls) assert.ok(cls.test(cond), `${kind}：结局「${ENDING_BY_ID[g.state.flags.endingId]?.name}」应属于这种死法`);
+    g.state.scene = { id: 'ending', result: null };
+    const node = g.currentNode();
+    assert.ok(node.review && !BAD.test(g.currentText()), `${kind}：结局画面应能渲染`);
+    assert.ok(g.state.char.hp >= 0, '死后气血不应显示为负');
+  };
+  // 寿尽
+  let g = fresh(); g.state.char.realm = 2; g.state.char.age = g.state.char.lifespan + 1; g.afterAction();
+  check(g, 'old_age', null);
+  assert.ok(!/hp\s*<=\s*0|demon\s*>=\s*100|渡劫失败|bingjie/.test(String(ENDING_BY_ID[g.state.flags.endingId]?.condition)), '寿终不应拿到战死、心魔、渡劫、兵解类结局');
+  // 心魔
+  g = fresh(); g.state.char.demon = 100; g.afterAction();
+  check(g, 'demon', /demon\s*>=\s*100/);
+  // 伤重
+  g = fresh(); g.state.char.hp = -5; g.afterAction();
+  check(g, 'wound', /hp\s*<=\s*0/);
+  // 兵解
+  g = fresh(); g.act_bingjie();
+  check(g, 'bingjie', /bingjie/);
+  // 战死
+  g = fresh(); g.startCombat({ enemy: 'demon_general', displayName: '测试强敌', matchRealm: 3 }, { lines: [] }); g.state.char.hp = 1;
+  for (let i = 0; i < 30 && g.state.scene.id === 'combat'; i++) g.choose(g.choices().findIndex((c) => !c.disabled));
+  if (g.state.scene.result) g.proceed();
+  check(g, 'combat', /hp\s*<=\s*0/);
+  assert.equal(g.state.endingReport.review.cause.enemy, '测试强敌');
+  assert.ok(g.state.endingReport.review.lastScene?.text, '战死应交代临终那一幕');
+  // 旧存档：没有生平记录，也能评，且不编造境界年份
+  g = fresh(); g.state.char.realm = 4; g.state.char.age = 192 + 12 * 300; delete g.state.lifeTrack; g.state.lifeTrack = undefined;
+  const st = JSON.parse(JSON.stringify(g.serialize())); delete st.lifeTrack;
+  const g2 = new Game(); g2.setState(st); g2.state.char.age = g2.state.char.lifespan + 1; g2.afterAction();
+  check(g2, 'old_age', null);
+  assert.ok(!/第 \d+ 年筑基/.test(g2.state.endingReport.review.summary), '旧存档不应编造筑基年份');
+  // 生平按年份记下境界
+  g = fresh(); g.state.char.realm = 1; g.emit(); g.state.char.age += 120; g.state.char.realm = 2; g.emit();
+  assert.ok(g.state.lifeTrack.realmYears[1] < g.state.lifeTrack.realmYears[2], '筑基、结丹的年份应按先后记下');
+});
+
+test('心魔过重：主界首个按钮换成静养，闭关不再开始', () => {
+  const g = fresh();
+  g.state.char.demon = 60;
+  const first = g.choices()[0];
+  assert.equal(first.action, 'settle', '心魔过重时主界第一个按钮应是静养');
+  const before = g.state.char.age;
+  g.act_seclusion();
+  assert.equal(g.state.char.age, before, '心魔过重时闭关不应开始');
+});
+
+test('事件选项全部点不了时有退路', () => {
+  const g = fresh();
+  g.state.char.stones = 0;
+  g.state.scene = { id: 'wrl_lx_ghost_2', result: null };
+  const chs = g.choices();
+  const leave = chs.find((c) => c.index === -1);
+  assert.ok(leave, '应出现「作罢，离开」');
+  g.choose(-1);
+  assert.equal(g.state.scene.id, 'hub');
+});

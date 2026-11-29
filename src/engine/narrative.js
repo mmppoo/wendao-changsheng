@@ -164,6 +164,9 @@ export function buildHub(game) {
   let first;
   if (canBreakthrough(c) && bn.ok) {
     first = { id: 'breakthrough', label: '冲击境界', hint: '修为已满，可以冲关', action: 'breakthrough', effect: 'quick', urgent: true };
+  } else if ((c.demon || 0) >= 45) {
+    // 心魔过重时，闭关会被打断，先把静养摆到最前
+    first = { id: 'settle', label: '静养压心魔', hint: `心魔 ${Math.round(c.demon)}，到 100 会走火入魔而死 · 三个月，心魔降 5 到 11`, action: 'settle', effect: 'quick', urgent: c.demon >= 70 };
   } else {
     first = seclusionChoice(state, { effect: 'quick' });
   }

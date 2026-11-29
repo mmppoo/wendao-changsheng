@@ -114,6 +114,9 @@ export function activeDaoGoal(state) {
   if (life.level === 'critical') {
     return { label: '大限告急', detail: `余寿仅 ${life.remainYears} 年，需尽快破境或寻延寿丹药`, priority: 'critical' };
   }
+  if (c.demon >= 75) {
+    return { label: '心魔将要失控', detail: `心魔 ${Math.round(c.demon)}，到 100 会走火入魔而死。立刻静养或服清心丹`, priority: 'critical' };
+  }
   // v8：末法预警——按当前境界，灵气枯竭时寿元只剩四成，算出熬不熬得过去
   const yr = yearOf(state);
   if (c.realm >= 1 && yr < 4700) {

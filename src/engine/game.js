@@ -33,6 +33,7 @@ import { ENDINGS, ENDING_BY_ID, pickEnding } from '../data/endings.js';
 import { ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
 import { toStandard, enemyGrowth, realmSuppression, standardOf } from '../data/powerCurve.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './history.js';
+import { trackLife, buildLifeReview } from './lifeReview.js';
 import { NEMESIS_ARCHETYPES } from '../data/events/nemesis.js';
 import { freshCentury1World } from '../data/history/index.js';
 import { jieshuMods, chooseEnding, endingKarma, recordLifeStats, refreshUnlocks, legacyOptions, setLegacy } from './meta.js';
@@ -78,6 +79,16 @@ function stanceHint(c) {
 function nextStance(c) {
   const order = ['hide', 'normal', 'show'];
   return order[(order.indexOf(c.auraStance || 'normal') + 1) % order.length];
+}
+
+/** 结局按死因分类：只看条件里写的死法。 */
+function endingCauseClass(e) {
+  const c = String(e.condition || '');
+  if (/demon\s*>=\s*(9\d|100)/.test(c)) return 'demon';
+  if (/hp\s*<=\s*0/.test(c)) return 'killed';
+  if (/渡劫失败/.test(c)) return 'trib';
+  if (/bingjie/.test(c)) return 'bingjie';
+  return 'other';
 }
 
 export class Game {
@@ -166,7 +177,10 @@ export class Game {
   }
 
   emit() {
-    if (this.state) this.state.rngState = this.rng.getState();
+    if (this.state) {
+      this.state.rngState = this.rng.getState();
+      trackLife(this.state);
+    }
     if (this.onChange) this.onChange(this);
   }
 
@@ -406,9 +420,10 @@ export class Game {
       if (effects && Object.keys(effects).length) {
         lines.push(...applyEffects(s, effects, this.effectCtx()));
       }
-      const endingId = outcome.dynamicAscend ? this.pickNaturalEnding() : outcome.ending;
+      const cause = { kind: 'event' };
+      const endingId = outcome.dynamicAscend ? this.pickNaturalEnding(cause) : outcome.ending;
       s.scene.result = { text: formatText(outcome.text, s) || '', lines, ending: endingId, goto: null };
-      this.finishEnding(endingId);
+      this.finishEnding(endingId, cause);
       return;
     }
     if (effects && Object.keys(effects).length) {
@@ -660,6 +675,15 @@ export class Game {
       this.emit();
       return;
     }
+    if ((c.demon || 0) >= 45) {
+      s.scene.result = {
+        text: `心魔已到 ${Math.round(c.demon)}，这时闭关只会越坐越乱。先去洞府「静养」把心魔压下来（到 100 会走火入魔而死）。`,
+        lines: [],
+        returnTo: s.scene.id === 'cave' ? 'cave' : 'hub',
+      };
+      this.emit();
+      return;
+    }
     const waitingBottleneck = canBreakthrough(c);
     const startYear = worldYear(s);
     const taiyinMult = c.rootId === 'taiyin' ? 1.3 : 1;
@@ -718,7 +742,7 @@ export class Game {
     const s = this.state;
     s.flags.bingjie = true;
     this.pushLog(`第${worldYear(s)}年，兵解入轮回`);
-    return this.finishEnding(this.pickNaturalEnding());
+    return this.finishEnding(this.pickNaturalEnding({ kind: 'bingjie' }), { kind: 'bingjie' });
   }
 
   act_openTechEquip(ch = {}) {
@@ -3630,7 +3654,8 @@ export class Game {
       s.scene.fx = 'tribulation_hit';
       if (s.char.hp <= 0) {
         s.flags['渡劫失败'] = true;
-        return this.finishEnding(this.pickNaturalEnding());
+        const cause = { kind: 'tribulation', scene: { title: `天劫 · 第${t.stage}重`, text: (t.logs || []).slice(-3).join('\n\n') } };
+        return this.finishEnding(this.pickNaturalEnding(cause), cause);
       }
       t.stage++;
       if (t.stage > t.total) {
@@ -3646,7 +3671,8 @@ export class Game {
     }
     if (s.char.hp <= 0) {
       s.flags['渡劫失败'] = true;
-      return this.finishEnding(this.pickNaturalEnding());
+      const cause = { kind: 'tribulation', scene: { title: `天劫 · 第${t.stage}重`, text: [...(t.logs || []).slice(-2), `第${t.stage}重神雷落下，气血 -${dmg.toLocaleString()}，你没能扛住。`].join('\n\n') } };
+      return this.finishEnding(this.pickNaturalEnding(cause), cause);
     }
     if (mode === 'body' && dmg > s.char.maxHp * 0.25) s.char.injuries = (s.char.injuries || 0) + 1;
     t.logs.push(`第${t.stage}重神雷为你硬生生震散，气血 -${dmg.toLocaleString()}。${s.char.rootId === 'lei' ? '雷灵根鲸吞余电，反淬经脉。' : ''}`);
@@ -4276,6 +4302,7 @@ export class Game {
         return;
       }
       const onLose = cb.onLose;
+      const killer = cb.enemy?.name || '';
       s.combat = null;
       s.scene = { id: 'hub', result: null };
       if (onLose) {
@@ -4284,7 +4311,8 @@ export class Game {
         this.resolveOutcome(onLose, log);
         if (!onLose.ending && c.hp <= 0) c.hp = 1;
       } else {
-        this.finishEnding(this.pickNaturalEnding());
+        const cause = { kind: 'combat', enemy: killer, scene: { title: `斗法 · ${killer}`, text: [...log.slice(-4), '你没能再站起来。'].join('\n\n') } };
+        this.finishEnding(this.pickNaturalEnding(cause), cause);
       }
       this.emit();
       return;
@@ -4294,12 +4322,26 @@ export class Game {
 
   /* ---------------- 结局 / 成就（跨世死亡计数 + 成就换轮回点） ---------------- */
 
-  finishEnding(id) {
+  finishEnding(id, cause = null) {
     const s = this.state;
     const ending = ENDING_BY_ID[id] || ENDINGS[ENDINGS.length - 1];
     if (s.flags.finished) return;
+    // 生平评定在标记结束之前算（trackLife 结束后不再记）
+    const review = buildLifeReview(s, cause || { kind: s.char.hp <= 0 ? 'wound' : 'old_age' });
+    // 临终那一幕（事件结果、战报）别被结局画面吞掉，留到结局里先交代
+    const prev = s.scene || {};
+    const prevNode = prev.id && this.registry.get(prev.id);
+    const lastText = prev.result?.text ? formatText(prev.result.text, s) : '';
+    // 只有死在这一幕里（战死、伤重、渡劫、事件致死、心魔）才交代；寿终、兵解时上一件事和死无关
+    const diedHere = ['combat', 'wound', 'tribulation', 'event', 'demon'].includes(review.cause?.kind);
+    review.lastScene = cause?.scene?.text
+      ? { title: cause.scene.title || '', text: cause.scene.text }
+      : (diedHere && lastText ? { title: prevNode?.title || '', text: lastText } : null);
+    if (review.cause) delete review.cause.scene;
     s.flags.finished = true;
     s.flags.endingId = ending.id;
+    // 结局条件已经判过；人物栏别显示负的气血
+    s.char.hp = Math.max(0, s.char.hp);
     s.scene = { id: 'ending', result: null };
     const firstTime = !s.meta.unlockedEndings.includes(ending.id);
     if (firstTime) s.meta.unlockedEndings.push(ending.id);
@@ -4312,7 +4354,11 @@ export class Game {
     s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karma.total;
     recordLifeStats(s.meta, s);
     const unlocks = refreshUnlocks(s.meta);
-    s.endingReport = { firstTime, karma, unlocks };
+    s.endingReport = { firstTime, karma, unlocks, review };
+    // 历世最高分（只作展示）
+    const prevBest = s.meta.bestLifeScore || null;
+    review.prevBest = prevBest;
+    if (!prevBest || review.total > prevBest.total) s.meta.bestLifeScore = { total: review.total, cycle: s.meta.cycle || 1 };
     s.stats.deaths++;
     this.pushLog(`结局：${ending.name}`);
     this.checkAchievements();
@@ -4331,9 +4377,7 @@ export class Game {
     const lines = [
       formatText(ending.text, s),
       '',
-      `—— ${s.char.name}，殁于第一纪元第 ${year} 年，享年 ${Math.floor(s.char.age / 12)} 岁，${realmLabel(s.char)}。${rep.firstTime ? '（新收录结局）' : ''}`,
-      `此生：亲历大事 ${Object.values(s.history || {}).filter((h) => h.source === '亲历').length} 件 · 改写历史 ${rewrites.length} 件 · 突破 ${s.stats.breakthroughs} 次 · 斩敌 ${s.stats.kills}`,
-      ...rewrites.slice(-5).map((r) => `　第${r.year}年：${r.text}`),
+      rep.firstTime ? '（新收录结局）' : '',
       rep.karma ? `轮回点 +${rep.karma.total}${rep.karma.first ? `（其中新结局 ${rep.karma.first}）` : ''}` : '',
       rep.unlocks?.length ? `新解锁：${rep.unlocks.join('、')}` : '',
       `轮回手札已记 ${Object.keys(s.meta.handbook || {}).length} 件大事 · 结局 ${s.meta.unlockedEndings.length}/${ENDINGS.length}`,
@@ -4351,7 +4395,7 @@ export class Game {
     });
     choices.push({ label: '回到第一年重来', hint: '带着轮回手札和选好的遗物，从青石镇河湾渡口重新开始', action: 'reincarnate', effect: 'primary' });
     choices.push({ label: '回看此生', hint: '查看战力、法则与成就总览', action: 'fate' });
-    return { id: 'ending', title: ending.name, text: lines.join('\n'), choices };
+    return { id: 'ending', title: ending.name, text: lines.join('\n'), choices, review: rep.review || null, endingTier: ending.tier, endingSummary: ending.summary || '' };
   }
 
   act_pickLegacy(ch) {
@@ -4641,18 +4685,19 @@ export class Game {
     }
     const s = this.state;
     if (!s || s.flags.finished) return;
-    if (s.char.demon >= 100) return this.finishEnding(this.pickNaturalEnding());
+    if (s.char.demon >= 100) return this.finishEnding(this.pickNaturalEnding({ kind: 'demon' }), { kind: 'demon' });
     if (isDead(s)) {
-      return this.finishEnding(this.pickNaturalEnding());
+      const cause = s.char.hp <= 0 ? { kind: 'wound' } : { kind: 'old_age' };
+      return this.finishEnding(this.pickNaturalEnding(cause), cause);
     }
     this.checkAchievements();
     // v8：第一纪元终局（第 10000 年）落定后，此世随纪元一同终结（无尽纪元尚未开放）
     if (s.flags.e1d_end && !s.scene.result && worldYear(s) >= 10000) {
-      return this.finishEnding(this.pickNaturalEnding());
+      return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end' }), { kind: 'era_end' });
     }
     if (worldYear(s) > 10000 && !s.flags.e1d_end) {
       s.flags.e1d_end = 'era1_xiezuo';
-      return this.finishEnding(this.pickNaturalEnding());
+      return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end' }), { kind: 'era_end' });
     }
     // v8 大历史：到年份的大事——不在场则化为风闻，在场则亲历
     const hist = tickHistory(s, this.registry);
@@ -4697,12 +4742,20 @@ export class Game {
   }
 
   /** v8：在所有满足条件的结局里，优先落入尚未收录的那一个。 */
-  pickNaturalEnding() {
+  pickNaturalEnding(cause = null) {
     const s = this.state;
     const ctx = contextOf(s, this);
-    const matches = [];
+    let matches = [];
     for (const e of ENDINGS) {
       try { if (compileCondition(e.condition)(ctx)) matches.push(e); } catch { /* 条件错误由校验脚本报告 */ }
+    }
+    // 先按死因筛：心魔噬体的人不该拿到「千年一梦」，寿终的人不该拿到「死于非命」
+    const kind = cause?.kind;
+    if (kind) {
+      const want = { demon: 'demon', combat: 'killed', wound: 'killed', tribulation: 'trib', bingjie: 'bingjie' }[kind] || 'other';
+      const byCause = matches.filter((e) => endingCauseClass(e) === want);
+      if (byCause.length) matches = byCause;
+      else if (want === 'other') matches = matches.filter((e) => endingCauseClass(e) === 'other');
     }
     if (!matches.length) return pickEnding(s, { ctx, compile: compileCondition }).id;
     const { ending, candidates } = chooseEnding(s.meta, matches);

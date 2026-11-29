@@ -87,6 +87,7 @@ function policy(g) {
 
   // 主界面策略
   if (canBreakthrough(c) && bottleneckStatus(s).ok && by('冲击境界')) return by('冲击境界');
+  if (c.demon >= 45 && byId('settle')) return byId('settle');
   if (!c.sectId && byId('find_sect')) return byId('find_sect');
   if (canBreakthrough(c) && !bottleneckStatus(s).ok && by('洞府修行')) return by('洞府修行');
   const mod = s.turn % 10;

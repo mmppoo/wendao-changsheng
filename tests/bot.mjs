@@ -78,10 +78,12 @@ export function policy(g) {
     return list.find((ch) => ch.effect === 'primary') || byId('fs_gf') || byId('fs_lowkey') || byId('fs_show') || list[0];
   }
   if (s.scene.id === 'market' || s.scene.id === 'auction' || s.scene.id === 'sell') return list[list.length - 1];
+  if (s.scene.id === 'npcDetail' || s.scene.id === 'npcHub') return by('告辞') || by('回主界') || list[list.length - 1];
   if (s.scene.id !== 'hub') return list[0];
 
   // 主界面策略
   if (canBreakthrough(c) && bottleneckStatus(s).ok && by('冲击境界')) return by('冲击境界');
+  if (c.demon >= 45 && byId('settle')) return byId('settle');
   if (!c.sectId && byId('find_sect')) return byId('find_sect');
   if (canBreakthrough(c) && !bottleneckStatus(s).ok && by('洞府修行')) return by('洞府修行');
   // 真人在高境界会用长闭关跨越无事的岁月

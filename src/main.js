@@ -912,6 +912,7 @@ function renderStory(deltas = []) {
     .map((l) => `<span>${escapeHtml(l)}</span>`)
     .join('');
 
+  renderLifeReview(node);
   const el = $('scene-text');
   // 按段落排：段与段之间留半行，不再用整行空白隔开
   const rawText = String(text || '');
@@ -926,10 +927,52 @@ function renderStory(deltas = []) {
     || (node?.id === 'cave' && rawText.length >= 140)
   );
   document.querySelector('.story')?.classList.toggle('is-reading', isReading);
+  document.querySelector('.story')?.classList.toggle('is-ending', node?.id === 'ending' && !game.state.scene.result);
   el.classList.remove('is-reveal');
   void el.offsetWidth;
   el.classList.add('is-reveal');
   renderChoices();
+}
+
+/** 结局画面上方的一世评定：评等、总分、七项分、死因、生平、总评。数据在 finishEnding 时就已算好。 */
+function renderLifeReview(node) {
+  const box = $('life-review');
+  const rv = node?.id === 'ending' ? node.review : null;
+  if (!rv) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  const best = rv.prevBest;
+  const bestNote = best
+    ? (rv.total > best.total ? `历世新高（此前最高 ${best.total} 分）` : `历世最高 ${best.total} 分（第 ${best.cycle} 世）`)
+    : '';
+  const rows = rv.lines.map((l) => {
+    const pct = Math.max(0, Math.min(100, (l.score / l.max) * 100));
+    return `<li class="lr-row">
+      <span class="lr-name">${escapeHtml(l.name)}</span>
+      <span class="lr-bar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span>
+      <span class="lr-val">${Math.round(l.score)}<small>/${l.max}</small></span>
+      <span class="lr-fact">${escapeHtml(l.fact)}</span>
+    </li>`;
+  }).join('');
+  const timeline = (rv.timeline || []).map((n) => `<li><span class="lr-year">第 ${n.year} 年</span><span>${escapeHtml(n.text)}</span></li>`).join('');
+  const last = rv.lastScene
+    ? `<div class="lr-last"><div class="lr-sub">临终${rv.lastScene.title ? ` · ${escapeHtml(rv.lastScene.title)}` : ''}</div>${String(rv.lastScene.text).split(/\n{2,}/).filter((p) => p.trim()).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div>`
+    : '';
+  box.innerHTML = `
+    <div class="lr-head">
+      <div class="lr-seal" aria-hidden="true">${escapeHtml(rv.grade.mark)}</div>
+      <div class="lr-head-main">
+        <div class="lr-kicker">一世评定</div>
+        <div class="lr-score"><b>${rv.total}</b><span>/ 100</span></div>
+        <div class="lr-title">${escapeHtml(rv.grade.name)} · ${escapeHtml(rv.epithet)}</div>
+      </div>
+    </div>
+    <p class="lr-cause"><b>${escapeHtml(rv.causeLabel)}</b> · 第 ${rv.year} 年 · 享年 ${rv.age} 岁 · ${escapeHtml(rv.realm)}${bestNote ? `<span class="lr-best">${escapeHtml(bestNote)}</span>` : ''}</p>
+    <ul class="lr-lines">${rows}</ul>
+    <div class="lr-sub">总评</div>
+    <p class="lr-summary">${escapeHtml(rv.summary)}</p>
+    ${timeline ? `<div class="lr-sub">生平</div><ol class="lr-timeline">${timeline}</ol>` : ''}
+    ${last}
+    <div class="lr-sub lr-ending-head">结局 · ${escapeHtml(node.title || '')}</div>`;
 }
 
 function choiceIconFor(ch) {
@@ -964,6 +1007,7 @@ function renderChoices() {
   wrap.classList.toggle('is-hub-grid', isHubGrid);
   wrap.classList.toggle('is-dense', isHubGrid && list.length > 8);
   wrap.classList.toggle('is-many', !isHubGrid && list.length >= 5);
+  wrap.classList.toggle('is-ending-grid', game.state.scene.id === 'ending' && !game.state.scene.result);
   list.forEach((ch, i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
