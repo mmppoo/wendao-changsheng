@@ -23,7 +23,7 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '你背了十一个人下山。最后一个死在半路，你没有放下他，一直背到山脚的义庄。登记名册的执事问他的名字，你答不上来。', effects: { karma: 25, attrs: { 道心: 3 }, reputation: 10, relation: { 同门: 15 } } },
       },
       {
-        label: '闭门不问', hint: '道心不稳',
+        label: '关上洞府门，不去', hint: '道心不稳',
         outcome: { text: '你把洞府的门从里面顶上，坐了七天。第七天云散了，战事结束。同门回来时没有人和你说话，你也没有问谁没有回来。', effects: { attrs: { 道心: -5 }, demon: 10, relation: { 同门: -25 } } },
       },
     ],
@@ -47,7 +47,7 @@ export const ENDGAME_EXPANSION = [
         },
       },
       {
-        label: '径直出城', hint: '与你无关',
+        label: '不管，直接出城', hint: '与你无关',
         outcome: { text: '你从人群边上走过去。有个妇人拽住你的袖子，你抽开了。走出十里还能听见城里的声音，你没有回头。', effects: { karma: -15, demon: 6, attrs: { 道心: -3 } } },
       },
     ],
@@ -65,7 +65,7 @@ export const ENDGAME_EXPANSION = [
         },
       },
       {
-        label: '引妖向北', hint: '一月 · 拿自己当饵',
+        label: '把妖引去北边', hint: '一月 · 拿自己当饵',
         cost: { month: 1 },
         roll: {
           p: 0.4, attrs: { 根骨: 0.006, 气运: 0.008 },
@@ -93,7 +93,7 @@ export const ENDGAME_EXPANSION = [
         label: '站道门那边', hint: '青云门弟子 · 一月',
         require: 'char.sectId == "qingyun"', requireHint: '阵不认外人',
         cost: { month: 1 },
-        outcome: { text: '你在剑阵的第三门守了七日，替阵眼补了三次气。第七日钟停了，天音的僧人收拾经卷下山，走得很慢。掌门拍了拍你的肩，说：「记你一功。」', effects: { contribution: 400, attrs: { 悟性: 4 }, relation: { 青云门: 30 }, flag: { 佛道之争: true } } },
+        outcome: { text: '你在剑阵的第三门守了七日，替阵眼补了三次灵力。第七日钟停了，天音的僧人收拾经卷下山，走得很慢。掌门拍了拍你的肩，说：「记你一功。」', effects: { contribution: 400, attrs: { 悟性: 4 }, relation: { 青云门: 30 }, flag: { 佛道之争: true } } },
       },
       {
         label: '迁走村民', hint: '两月 · 两边都会记你',
@@ -115,7 +115,7 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '你把笔放回他手里。他看了看你，把名册翻到另一页，用指甲在你名字旁边划了一道浅浅的痕。「不签的人，我们另有一册。」他走了。', effects: { karma: -5, demon: 8, flag: { 仙盟另册: true } } },
       },
       {
-        label: '先问他一句', hint: '一月 · 悟性',
+        label: '先问被划掉的人去了哪', hint: '一月 · 悟性',
         cost: { month: 1 },
         roll: {
           p: 0.45, attrs: { 悟性: 0.008 },
@@ -176,11 +176,11 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_disciple_trouble', title: '徒弟出事', pool: 'world', tier: 4, weight: 5, minRealm: 5,
+    id: 'ev_e_disciple_trouble', require: 'counter("disciples") >= 1', title: '徒弟出事', pool: 'world', tier: 4, weight: 5, minRealm: 5,
     text: '你徒弟的名字被人写在告示上，罪名是杀同门。告示贴了三处，每一处都盖着宗门的印。\n\n他跪在堂下，不辩，只抬头看你一眼，然后低下头去。堂上坐着七个人，其中三个当年是你带进门的。',
     choices: [
       {
-        label: '以自身担保', hint: '耗贡献 · 宗门',
+        label: '用自己的名字给他作保', hint: '耗贡献 · 宗门',
         cost: { month: 1 },
         require: 'char.attrs.道心 >= 20', requireHint: '道心不足，话没有分量',
         outcome: { text: '你把名字按在保书上，按了三次才按实。七个人里有两个当场起身走了。堂上最后判：禁足三年，逐出内门。他磕头时，你没有扶。', effects: { contribution: -500, relation: { 徒弟: 45 }, attrs: { 道心: 4 }, reputation: -15, flag: { 保过徒弟: true } } },
@@ -201,16 +201,16 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_lover_illness', title: '道侣旧疾', pool: 'world', tier: 5, weight: 5, minRealm: 4,
+    id: 'ev_e_lover_illness', require: 'flag("道侣")', title: '道侣旧疾', pool: 'world', tier: 5, weight: 5, minRealm: 4,
     text: '她咳了半年，咳到第七个月开始咳血。药王谷的人说这不是病，是道基上的一道旧裂，裂开的时候她自己都不知道。\n\n她把手缩进袖子，说：「别看。」袖子口有一点红，被她压住了。',
     choices: [
       {
-        label: '以寿元换她', hint: '二十年 · 不留话',
+        label: '拿自己的寿命换她', hint: '二十年 · 不留话',
         cost: { month: 1 },
         outcome: { text: '你在丹房坐了七日，把二十年的寿数一寸寸挪出去。她醒来时脸色好了，问你为什么白了一半头发。你说路上风大。她看了你很久，没有拆穿。', effects: { lifespan: -20, relation: { 道侣: 50 }, flag: { 道侣: true }, attrs: { 道心: 5 }, demon: -8 } },
       },
       {
-        label: '以洗髓丹作药引，开炉炼续命丹', hint: '三月 · 耗丹材',
+        label: '用洗髓丹做药引，炼续命丹', hint: '三月 · 耗丹材',
         cost: { month: 3, item: 'xisui_dan' },
         outcome: { text: '你把洗髓丹当药引押在炉里，又搭进四百灵石的辅药，守了三个月。开炉时丹只有两枚，比指甲盖小。她服下一枚，咳声停了，另一枚你收着。剩下的药渣你收进袖里，一直留着。', effects: { items: ['jiuzhuan_dan'], relation: { 道侣: 40 }, flag: { 道侣: true }, stones: -400 } },
       },
@@ -225,7 +225,7 @@ export const ENDGAME_EXPANSION = [
     text: '他的死讯是一只纸鹤送来的。纸鹤飞到一半就散了，落下来的纸片上只剩两个字：已殁。\n\n你去的时候坟已经封了。坟前放着一柄剑，剑柄上刻着你的名字，是他替你刻的，刻得很深，像怕你不认。',
     choices: [
       {
-        label: '掘开看一眼', hint: '有风险 · 悟性',
+        label: '挖开坟看一眼', hint: '有风险 · 悟性',
         roll: {
           p: 0.45, attrs: { 悟性: 0.006, 气运: 0.006 },
           success: { text: '棺里没有尸首，只有一件叠好的衣服和半块玉。玉上刻着一个日期，是三个月后。你把玉收起来，把土填回去，填得比原来还平整。', effects: { attrs: { 悟性: 3 }, flag: { 故人未死: true, 见过死期: true }, demon: 8, exp: 400 } },
@@ -253,7 +253,8 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '有人想起来，是个瘸腿的老汉。他说你小时候偷过他家的梨。你说记得。他笑得眼泪都出来了，拉着你去看你家的老屋，屋子已经塌了半边，他还留着钥匙。', effects: { attrs: { 道心: 4 }, karma: 15, relation: { 故里: 30 }, flag: { 还乡: true } } },
       },
       {
-        label: '住一夜再走', hint: '带她一起来',
+        label: '带道侣住一夜再走', hint: '',
+        require: 'flag("道侣")', requireHint: '没有道侣同行',
         cost: { month: 1 },
         outcome: { text: '你们在村口的祠堂借宿。她替你缝补衣角，村里的妇人隔着窗看她，说仙师的道侣真好看。她听见了，低头笑，针脚歪了一针。', effects: { relation: { 道侣: 25 }, flag: { 道侣: true, 还乡: true }, attrs: { 道心: 3 }, demon: -6 } },
       },
@@ -292,7 +293,7 @@ export const ENDGAME_EXPANSION = [
     text: '天下第一这四个字，是别人替你写在剑冢石壁上的。写完之后，来试剑的人一年比一年多，一年比一年弱。\n\n今年没有人来了。你在石壁前站了三天，风吹得字有点淡。石壁下堆着别人留下的剑，插得很深，剑柄都朝着你。',
     choices: [
       {
-        label: '把字凿了', hint: '你不再需要它',
+        label: '把「天下第一」凿掉', hint: '你不再需要它',
         cost: { month: 1 },
         outcome: { text: '你凿了两天。石屑落在脚边，堆成一小堆。凿完最后一道横，石壁上只剩一块空白，比原来干净。你退后看了很久，觉得这面墙终于像一面墙。', effects: { attrs: { 道心: 8 }, expPct: 0.3, flag: { 飞升抉择: true, 凿去天下第一: true }, karma: 10 } },
       },
@@ -302,7 +303,7 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '你在剑冢守了三个月。来的只有风和一个找羊的孩子。孩子问你在这儿做什么，你说等人。他说：「人不会来的，我娘也不来。」你笑了一下。', effects: { attrs: { 道心: 5, 悟性: 2 }, lifespan: 3, flag: { 飞升抉择: true }, demon: -8 } },
       },
       {
-        label: '下山去问还有谁', hint: '一问之下',
+        label: '下山去问还有谁能打', hint: '一问之下',
         roll: {
           p: 0.35, attrs: { 悟性: 0.006 },
           success: { text: '你走了九个州，问了十一个人。最后一个是个卖豆腐的老妇，她说：「你要问谁最能打？那没意思。你要问谁最不舍得死，我算一个。」你在她摊前站了很久。', effects: { attrs: { 悟性: 5, 道心: 4 }, expPct: 0.35, flag: { 飞升抉择: true } } },
@@ -312,7 +313,7 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_eve_ascension', title: '飞升前夜', pool: 'world', tier: 5, weight: 3, minRealm: 7,
+    id: 'ev_e_eve_ascension', require: 'flag("道侣")', title: '飞升前夜', pool: 'world', tier: 5, weight: 3, minRealm: 7,
     text: '明天卯时，天门开一刻。该交代的都交代完了，该还的都还了。屋子里只剩一张桌子，两盏灯，一盏是你的，一盏不是。\n\n她坐在对面，没有说话，也没有走。灯芯爆了一下，她的影子晃了晃。',
     choices: [
       {
@@ -320,7 +321,7 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '你把灯吹了。黑暗里她问：「不后悔？」你说：「我算过了，天上没有你。」她没有再问。第二天卯时，天门开了一刻，山下的人说那天云很厚，什么也没看见。', effects: { flag: { 飞升抉择: true, 道侣: true, 留世: true }, relation: { 道侣: 60 }, attrs: { 道心: 6 }, lifespan: 30, karma: 20 } },
       },
       {
-        label: '独自上天', hint: '她不会拦',
+        label: '一个人上天门', hint: '她不会拦',
         outcome: { text: '你把那盏灯留给她，自己走到院子里站到天亮。卯时天门开，你踏上去，没有回头。走到一半你听见身后有灯灭的声音，很轻，也很清楚。', effects: { flag: { 飞升抉择: true, 独升: true }, attrs: { 道心: 8, 悟性: 4 }, expPct: 1.2, relation: { 道侣: -40 }, demon: 8 } },
       },
       {
@@ -341,7 +342,7 @@ export const ENDGAME_EXPANSION = [
     text: '天上有一道裂缝，不宽，一臂左右。缝里没有黑，是很干净的白，白得让人想走进去。\n\n裂缝下面生着一片草，草都朝着裂缝长，长到三尺就断了，断口很齐，像被谁用尺量过。你伸手比了一下，裂缝比你的臂展窄一点，也深得多。',
     choices: [
       {
-        label: '走进去', hint: '一脚之差',
+        label: '走进裂缝里', hint: '一脚之差',
         roll: {
           p: 0.3, attrs: { 气运: 0.01, 道心: 0.005 },
           success: { text: '里面没有上下，也没有远近。你走了七步，看见一整片没有名字的地方，那里的灵气浓得能拧出水。你退出来时，指甲缝里全是白的。', effects: { attrs: { 悟性: 8, 神识: 6 }, expPct: 1.0, lifespan: 20, flag: { 入裂缝: true } } },
@@ -349,7 +350,7 @@ export const ENDGAME_EXPANSION = [
         },
       },
       {
-        label: '以神识探它', hint: '两月 · 消耗极大',
+        label: '用神识探进裂缝', hint: '两月 · 消耗极大',
         cost: { month: 2, mp: 80 },
         outcome: { text: '你的神识伸进去，被拉得很长，长到你自己都数不清有多远。回来时它带回来一句话，不是人话，可你听懂了：门开着，但不开给你。', effects: { attrs: { 神识: 6, 悟性: 4 }, expPct: 0.5, flag: { 裂缝有语: true }, lifespan: -5 } },
       },
@@ -365,7 +366,7 @@ export const ENDGAME_EXPANSION = [
     text: '雷海没有边。云是紫的，雷在云里走，走得比人慢。海面上浮着一层灰，是被雷劈碎的骨头，踩上去陷下去半寸。\n\n灰下面有东西在动。它一动，整片雷就往下压一寸。你把灵力收到最里，还是被压得退了半步。',
     choices: [
       {
-        label: '借雷炼体', hint: '道心检定 · 伤身',
+        label: '挨雷劈，炼身体', hint: '道心检定 · 伤身',
         roll: {
           p: 0.45, attrs: { 道心: 0.006, 根骨: 0.004 },
           success: { text: '第一道雷把你劈得跪进灰里，第二道你就站住了。到第九道，雷光顺着骨头走了一圈，走得很顺。你抬头，云里那东西退了。', effects: { attrs: { 根骨: 6, 道心: 3 }, hp: -40, lifespan: 10, expPct: 0.4 } },
@@ -378,7 +379,7 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '你在灰里翻了三天，翻出一截雷木，黑得像炭，握着却发烫。带出雷海的那天它裂了，裂口里还有一线紫光在走，走到尽头才熄。', effects: { items: ['leimu'], attrs: { 根骨: 2 }, demon: 4, karma: -5 } },
       },
       {
-        label: '绕过去', hint: '不碰',
+        label: '绕开雷海走', hint: '不碰',
         outcome: { text: '你沿着雷海的边走了十天。第十天风停了，雷也停了，海面安静得像一块铁。你回头看了一眼，觉得它其实一直在等你走。', effects: { attrs: { 道心: 3 }, exp: 300, lifespan: 3 } },
       },
     ],
@@ -412,7 +413,7 @@ export const ENDGAME_EXPANSION = [
     text: '洞天没有主人，也没有门。你走进去时，里面下着雨，雨落在身上是温的。\n\n药田还整整齐齐，七垄，垄沟里的水在流。石桌上摆着一副没下完的棋，白子还剩三颗。药田边摆着一双草鞋，摆得很正，鞋底还是湿的。',
     choices: [
       {
-        label: '收药田', hint: '一月 · 药还活着',
+        label: '采田里的药', hint: '一月 · 药还活着',
         cost: { month: 1 },
         outcome: { text: '你采了两垄，留下五垄。采的时候发现每株药下面都压着一枚小石子，石子上有字。你把石子按原位摆好，药田看起来和没人动过一样。', effects: { items: [{ id: 'lingcao', qty: 4 }, { id: 'huiling_dan', qty: 2 }], karma: 10, attrs: { 悟性: 2 } } },
       },
@@ -459,7 +460,7 @@ export const ENDGAME_EXPANSION = [
     text: '河床里流的不是水，是剑意。很细，比头发细，淌过去时把两岸的石头都磨成了镜面。\n\n有人在河边立了一块碑，碑上写：此河不渡人，渡剑。碑脚堆着几十柄断剑，插得很整齐。你蹲下去看那些断剑，断口都朝着一个方向，朝着下游。',
     choices: [
       {
-        label: '以指试剑意', hint: '悟性 · 手会废',
+        label: '把手指伸进河里试试', hint: '悟性 · 手会废',
         require: 'char.attrs.悟性 >= 24', requireHint: '看不细，摸到就是断',
         roll: {
           p: 0.45, attrs: { 悟性: 0.01 },
@@ -468,7 +469,7 @@ export const ENDGAME_EXPANSION = [
         },
       },
       {
-        label: '涉水过河', hint: '一月 · 伤身',
+        label: '蹚过这条河', hint: '一月 · 伤身',
         cost: { month: 1 },
         outcome: { text: '你走了一炷香。上岸时衣袍成了布条，身上没有一道口子，可你摸到自己的经脉里有细细的凉意在走，走了很多年都没停。', effects: { hp: -60, attrs: { 根骨: 4 }, expPct: 0.35, injury: 1, flag: { 涉剑河: true } } },
       },
@@ -496,7 +497,7 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '你坐下来，看了一整月。看山，看水，看一座城从亮到灭。你没有想什么，也没有不想什么。下山的路上你觉得身上轻了，轻得不像自己。', effects: { attrs: { 道心: 7, 悟性: 3 }, demon: -15, lifespan: 10, flag: { 星路坐: true } } },
       },
       {
-        label: '折返', hint: '路不属于你',
+        label: '掉头走下山', hint: '路不属于你',
         outcome: { text: '你一级一级走下东山。走到山脚回头，星路还在，正在慢慢淡下去。你站了一会儿，忽然想起很多年前有人问过你：想不想上去。当时你说想。', effects: { attrs: { 道心: 5 }, karma: 15, demon: -8, exp: 500 } },
       },
     ],
@@ -514,7 +515,7 @@ export const ENDGAME_EXPANSION = [
         },
       },
       {
-        label: '等一次潮', hint: '三月 · 看得见死期',
+        label: '在滩上等潮水回来', hint: '三月 · 看得见死期',
         cost: { month: 3 },
         outcome: { text: '第三个月的最后一天，潮来了。水是黑的，漫过滩，漫过你的膝盖，停在腰。水里映出你的脸，很老，比你现在老得多。潮退时那张脸还在水里，看着你。', effects: { attrs: { 道心: 6, 悟性: 4 }, flag: { 见过死期: true }, demon: 12, lifespan: -3 } },
       },
@@ -539,7 +540,7 @@ export const ENDGAME_EXPANSION = [
         },
       },
       {
-        label: '以灵力镇住它', hint: '一月 · 慢慢凉',
+        label: '用灵力压住陨铁', hint: '一月 · 慢慢凉',
         cost: { month: 1, mp: 50 },
         outcome: { text: '你在坑边坐了一个月，每天压一层灵力。铁凉下来那天，坑里长出了一株草，长得很快，一夜就到了膝盖。你把草连根挖走，铁留给了村子。', effects: { items: ['lingcao'], karma: 20, attrs: { 悟性: 2 }, relation: { 村民: 25 }, exp: 300 } },
       },
@@ -555,7 +556,7 @@ export const ENDGAME_EXPANSION = [
     text: '万妖坟是一道很长的沟，沟里插满骨。风从沟头灌进去，从沟尾出来时变成了低吼，一年只响一次。\n\n今年它响了。沟里有东西站了起来，站起来时，骨头在互相打招呼。你数了数，站起来的有七个，最高的那个还在长。',
     choices: [
       {
-        label: '迎上去', hint: '一战 · 妖将',
+        label: '迎上去跟它们打', hint: '一战 · 妖将',
         combat: {
           enemy: 'demon_general', displayName: '坟中骨妖',
           win: { text: '它倒下时散成了一地骨头，骨头里有东西在滚，是一枚缠着九道纹的丹。你捡起来，掌心烫了一下。沟里的低吼停了，今年不会再响。', effects: { items: ['jiuzhuan_dan'], expPct: 0.55, attrs: { 根骨: 4 }, reputation: 20, flag: { 平妖坟: true } } },
@@ -563,7 +564,7 @@ export const ENDGAME_EXPANSION = [
         },
       },
       {
-        label: '找坟心', hint: '两月 · 悟性',
+        label: '去找这片坟的中心', hint: '两月 · 悟性',
         cost: { month: 2 },
         roll: {
           p: 0.4, attrs: { 悟性: 0.008 },
@@ -595,7 +596,7 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '茶是苦的，苦得很正。你喝完一盏，壶自己满了。喝到第七盏，你听懂了檐角的风声，那是一段很老的曲子，唱的是有人在这里等过谁。', effects: { attrs: { 道心: 6, 悟性: 3 }, demon: -12, lifespan: 8, expPct: 0.3 } },
       },
       {
-        label: '取殿中的法器', hint: '贪 · 宫里有人看着',
+        label: '揭下镜子背后贴的东西', hint: '贪 · 宫里有人看着',
         outcome: { text: '你揭下那面镜子背后贴着的一道护心符。走出殿门时听见身后有人叹了一口气，很轻。从此你照镜子，镜里总多一个人，站在你身后半步，你回头时他不在，不回头时他在。', effects: { items: ['huxin_fu'], karma: -20, demon: 15, attrs: { 神识: 3 }, flag: { 仙宫镜: true } } },
       },
     ],
@@ -644,11 +645,11 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_last_herb', title: '最后一株药', pool: 'wild', tier: 4, weight: 5, minRealm: 5,
+    id: 'ev_e_last_herb', require: 'flag("道侣")', title: '最后一株药', pool: 'wild', tier: 4, weight: 5, minRealm: 5,
     text: '整座山只剩这一株药。它长在崖缝里，叶子很小，边缘有点焦。山下的药师说，等它开花还要三十年。\n\n你的道侣只剩三年。风把崖缝里的土吹出来一点，落在你手背上。你碰了碰叶子，它把叶子卷起来，卷得很慢。',
     choices: [
       {
-        label: '现在摘', hint: '药性不足 · 只能撑一阵',
+        label: '现在就摘下这株药', hint: '药性不足 · 只能撑一阵',
         outcome: { text: '你摘了，连根。根是断的，断口渗出一线白。你拿回去煎了，她喝了，药渣你搓成一丸收着。她脸色好了一阵子，好到第二年春天。第三年药性过了，一切照旧。', effects: { items: ['liaoshang_dan'], relation: { 道侣: 20 }, flag: { 道侣: true, 摘药: true }, demon: 8, karma: -10 } },
       },
       {
@@ -661,7 +662,7 @@ export const ENDGAME_EXPANSION = [
         },
       },
       {
-        label: '凿宽崖缝', hint: '让它活',
+        label: '把石缝凿宽，让它好长', hint: '让它活',
         cost: { month: 1 },
         outcome: { text: '你凿了三天，把缝凿宽两指，又搬来山泥填上。走的时候它还在，叶子抬起了一点。你不知道它会不会活，也不知道三年后你在哪里。', effects: { karma: 35, attrs: { 道心: 5 }, flag: { 留药: true }, demon: -10 } },
       },
@@ -671,15 +672,15 @@ export const ENDGAME_EXPANSION = [
   // ───────────────────────── pool: inner ─────────────────────────
   {
     id: 'ev_e_dao_crack', title: '道心裂痕', pool: 'inner', tier: 5, weight: 5, minRealm: 4,
-    text: '你在打坐时听见一声脆响，很轻，像瓷碗裂了一道。响过之后什么都还在，只是运功到膻中时会慢一下。\n\n慢的那一下里，你想起一件早就忘了的事，想起了那个人当时的表情。那件事很小，小到你当年一句话就压下去了。',
+    text: '你在打坐时听见一声脆响，很轻，像瓷碗裂了一道。响过之后什么都还在，只是运功到胸口时会慢一下。\n\n慢的那一下里，你想起一件早就忘了的事，想起了那个人当时的表情。那件事很小，小到你当年一句话就压下去了。',
     choices: [
       {
-        label: '停功查看', hint: '一月 · 慢慢找',
+        label: '停下运功，找那道裂', hint: '一月 · 慢慢找',
         cost: { month: 1 },
         outcome: { text: '你花了一个月，把那道裂找出来，只有半寸长，在道基的背面。你没有补它。裂着也能走，只是每次过气都会经过它，像经过一道旧门。', effects: { attrs: { 道心: 5, 悟性: 3 }, expPct: 0.3, flag: { 留裂: true } } },
       },
       {
-        label: '强行压过去', hint: '痛 · 可能更糟',
+        label: '用灵力硬压过去', hint: '痛 · 可能更糟',
         roll: {
           p: 0.4, attrs: { 道心: 0.008 },
           success: { text: '你把灵力压成一条线，从裂缝上碾过去。碾了三遍，裂缝合了，合得很死。代价是那年冬天你一直在咳，咳出来的东西是灰的。', effects: { attrs: { 道心: 6 }, hp: -50, lifespan: -8, demon: 8, expPct: 0.4 } },
@@ -746,7 +747,7 @@ export const ENDGAME_EXPANSION = [
     text: '心魔在你识海里坐了很多年，坐得比你还稳。今天它站起来，让出半个蒲团，说：「你坐。」\n\n它不笑了。它不笑的时候，和你很像，连嘴角往下压的弧度都一样。蒲团是黑的，坐上去不软也不硬，像坐在自己身上。',
     choices: [
       {
-        label: '坐下', hint: '道心 · 它可能在骗你',
+        label: '坐上它让出的蒲团', hint: '道心 · 它可能在骗你',
         roll: {
           p: 0.45, attrs: { 道心: 0.008 },
           success: { text: '你坐下，它退到一边站着。你们一起坐了一天一夜，谁也没有说话。天亮时它说：「你比我想的能坐。」然后它就淡了，淡到只剩一点影子。', effects: { attrs: { 道心: 7 }, demon: -25, expPct: 0.4, flag: { 心魔让位: true } } },
@@ -770,7 +771,7 @@ export const ENDGAME_EXPANSION = [
     text: '你醒得比往常早。窗纸是灰的，院子里有鸟在叫，叫得很急。\n\n你算了算，还剩四个月。这件事你知道很多年了，今天早上第一次觉得它只是一个数字，不重，也不轻。你掀开被角，看见院子里那棵树，今年开过一次花，你没有看到。',
     choices: [
       {
-        label: '起身去做完那件事', hint: '一月 · 还来得及',
+        label: '起身去了结一桩旧事', hint: '一月 · 还来得及',
         cost: { month: 1 },
         outcome: { text: '你去了。那件事很小：把一柄剑还给一个人。剑还回去时他已经很老了，接过剑就哭了。你在他家门口站了一会儿，觉得可以了。', effects: { karma: 30, attrs: { 道心: 6 }, flag: { 见过死期: true, 事了: true }, demon: -12 } },
       },
@@ -813,11 +814,11 @@ export const ENDGAME_EXPANSION = [
     text: '剑在你手里自己动了。它先斩断一根竹子，再斩断你的袖子，然后停住，剑尖指着你身后。\n\n你身后什么也没有。你的手在抖，不是怕，是剑在抖。它抖得越来越快，像要说什么。你想起它上一次这样，是在一个你这辈子都不想再去的地方。',
     choices: [
       {
-        label: '松手', hint: '让它去',
+        label: '松开剑', hint: '让它去',
         outcome: { text: '你松开手。剑没有落地，悬在半空转了一圈，往西去了，去得很快。你站在原地，掌心有一道被剑柄磨出的红。后来你听说西边塌了一座山。', effects: { removeItems: ['qingfeng_jian'], attrs: { 道心: 5 }, expPct: 0.2, demon: 8, flag: { 放剑: true } } },
       },
       {
-        label: '压住它', hint: '道心 · 压不住就伤',
+        label: '握紧剑，把它压住', hint: '道心 · 压不住就伤',
         roll: {
           p: 0.45, attrs: { 道心: 0.008 },
           success: { text: '你两只手一起握住剑柄，把剑意一寸寸压回去。压到最后一寸，剑安静了，你的虎口裂开了。剑身上多了一道很细的纹，像被压出来的骨。', effects: { attrs: { 道心: 5, 根骨: 3 }, hp: -40, expPct: 0.35, flag: { 压剑: true } } },
@@ -833,11 +834,11 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_affection', title: '情之一字', pool: 'inner', tier: 4, weight: 6, minRealm: 2,
+    id: 'ev_e_affection', require: 'flag("道侣")', title: '情之一字', pool: 'inner', tier: 4, weight: 6, minRealm: 2,
     text: '她替你把袖子上的线头剪了，剪完抬头，等你说话。你张了张嘴，说了一句关于天气的话。\n\n她低下头继续剪，剪得很慢，剪了很久。窗外有风，把她的头发吹起来一缕，她没有去理。',
     choices: [
       {
-        label: '说清楚', hint: '一句就够',
+        label: '把心里话说出来', hint: '一句就够',
         outcome: { text: '你说：「我不太会说这些。」她说：「我知道。」你说：「那你别走。」她把手里的剪刀放下，说：「你怎么现在才讲。」她的眼睛红了，但没有掉下来。', effects: { relation: { 道侣: 45 }, flag: { 道侣: true }, attrs: { 道心: 5 }, demon: -10 } },
       },
       {
@@ -845,14 +846,14 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '她等了一会儿，把剪好的袖子叠起来放在桌上，起身走了。走到门口停了一下，没有回头。你把袖子拿起来，线头剪得很齐。', effects: { relation: { 道侣: -30 }, attrs: { 道心: -4 }, demon: 10 } },
       },
       {
-        label: '走开', hint: '你怕说错 · 一月',
+        label: '找个借口走开', hint: '你怕说错 · 一月',
         cost: { month: 1 },
         outcome: { text: '你说你要去后山。她「嗯」了一声。你在后山站到天黑，回来时桌上留着一盏灯，灯罩上有一个指印。你把灯吹了，坐在黑里。', effects: { relation: { 道侣: -15 }, attrs: { 道心: -2 }, demon: 6, flag: { 错过: true } } },
       },
     ],
   },
   {
-    id: 'ev_e_master_karma', title: '师徒因果', pool: 'inner', tier: 4, weight: 5, minRealm: 3,
+    id: 'ev_e_master_karma', require: 'char.sectId != null && char.sectId !== "sanxiu"', title: '师徒因果', pool: 'inner', tier: 4, weight: 5, minRealm: 3,
     text: '师父死前留了一句话给三个人，你是最后一个听到的。前两个人听完都哭了，你听完没有。\n\n那句话是：「别学我。」他说完就闭了眼，手还搭在你腕上，搭得很轻。屋子里还有他的药味，很淡，淡到你觉得是自己想的。',
     choices: [
       {
@@ -861,11 +862,11 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '大师兄说师父教他的是「别学我杀人」。二师姐说师父教她的是「别学我不说」。你回来坐在师父的旧屋里，想自己这一份是什么。想了很久，想到一句：别学我不敢。', effects: { attrs: { 悟性: 4, 道心: 4 }, relation: { 师门: 20 }, exp: 400 } },
       },
       {
-        label: '照着做', hint: '不做他做过的事',
+        label: '照他说的，不学他', hint: '不做他做过的事',
         outcome: { text: '你开始一件件避开他做过的事：不闭关，不立威，不收第二个徒弟。避开到第三年，你发现自己活得越来越像另一个人，那个人也不像你。', effects: { attrs: { 道心: 3 }, karma: 20, demon: 8, flag: { 避师道: true } } },
       },
       {
-        label: '反过来做', hint: '偏要学',
+        label: '偏要把他的路走一遍', hint: '偏要学',
         roll: {
           p: 0.45, attrs: { 道心: 0.006, 悟性: 0.005 },
           success: { text: '你把他做过的事一件件做了一遍，做的时候才知道他为什么那样做。做完你在他坟前说：「师父，我不怪你了。」坟上的草动了一下。', effects: { attrs: { 悟性: 6, 道心: 4 }, expPct: 0.45, demon: -15, flag: { 走师路: true } } },
@@ -879,7 +880,7 @@ export const ENDGAME_EXPANSION = [
     text: '你想杀一个人。这个念头来得很干净，没有恨，也没有火气，像口渴。\n\n那人正在街角买炊饼，掏钱时掉了一枚，蹲下去捡，捡了两次才捡起来。他的后颈露在衣领外面，很薄。街上有孩子在追一只鸡，鸡跑得很急，孩子笑得很响。',
     choices: [
       {
-        label: '走过去', hint: '一剑的事',
+        label: '朝他走过去', hint: '一剑的事',
         roll: {
           p: 0.5, attrs: { 道心: 0.006 },
           success: { text: '你走过去，从他和炊饼摊之间穿过，没有停。走出十步你回头看，他还在捡那枚钱。你忽然不渴了，坐在路边的石阶上，坐了很久。', effects: { attrs: { 道心: 6 }, demon: -12, karma: 15, flag: { 收杀意: true } } },
@@ -887,11 +888,11 @@ export const ENDGAME_EXPANSION = [
         },
       },
       {
-        label: '转身', hint: '不问了',
+        label: '转身走开', hint: '不问了',
         outcome: { text: '你转身走进另一条巷子，走得很快。走到巷尾停下来，手心全是汗。你不知道自己刚才为什么想杀他，也不知道为什么没有杀。这两件事都让你不安。', effects: { attrs: { 道心: 4 }, demon: 6, exp: 250, flag: { 未杀: true } } },
       },
       {
-        label: '记住这张脸，改天', hint: '让它留着',
+        label: '记住他的脸，改天再说', hint: '让它留着',
         outcome: { text: '你把那张脸记住了，记得很仔细。往后很多年，你在很多陌生人身上看见过他的一部分：一个后颈，一次弯腰。每次你都会停一下。', effects: { demon: 15, attrs: { 道心: -3 }, flag: { 留杀意: true } } },
       },
     ],
@@ -901,7 +902,7 @@ export const ENDGAME_EXPANSION = [
     text: '你手里那件东西拿了很多年，拿得指节都变形了。今天你摊开手，它还在，只是不重了。\n\n你想起当年为什么要拿它，想了很久，没想起来。它在你掌心里躺着，像一件别人的东西。窗外的光落在手背上，是一小块暖的。',
     choices: [
       {
-        label: '放下', hint: '一月 · 空着手',
+        label: '把它放下', hint: '一月 · 空着手',
         cost: { month: 1 },
         outcome: { text: '你把它放在石头上，走了。走出一里回头看，它还在那儿。你没有回去。第十天你发现自己的手能完全张开了，掌心的那道印淡了很多。', effects: { attrs: { 道心: 8, 悟性: 3 }, demon: -20, lifespan: 12, flag: { 放下: true } } },
       },

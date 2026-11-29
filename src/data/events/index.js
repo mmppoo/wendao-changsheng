@@ -201,10 +201,13 @@ for (const ev of ALL_EVENTS) {
   if (TITLE_OVERRIDES[ev.id]) ev.title = TITLE_OVERRIDES[ev.id];
 }
 
-export const LEGACY_EVENT_IDS = new Set(ALL_EVENTS.filter((ev) => {
+// 改白话、统一物品名时去掉了旧设定字眼，但情节仍是旧设定的事件，照旧不出场
+const LEGACY_EXTRA_IDS = ['wrl_qn_s05', 'wrl_lx_s12', 'wrl_lx_s15', 'wrl_gx_s10', 'wrl_gx_s14', 'wrh_bh_06', 'wrh_bh_17', 'wsa_jg_09', 'wsa_ym_05', 'wkn_mortal_9',
+  'wrl_gx_s04', 'wrh_bh_02', 'wrh_bh_12', 'wrh_bh_15', 'wrh_bh_31', 'wrh_zz_04', 'wrh_zz_25', 'wrh_zz_31', 'wrh_kl_palace_4', 'wrh_kl_river_4', 'wrh_kl_15', 'wsa_ym_04'];
+export const LEGACY_EVENT_IDS = new Set([...ALL_EVENTS.filter((ev) => {
   const txt = JSON.stringify(ev, (k, v) => (typeof v === 'function' ? v.toString() : v));
   return LEGACY_TERMS.some((t) => txt.includes(t));
-}).map((ev) => ev.id));
+}).map((ev) => ev.id), ...LEGACY_EXTRA_IDS]);
 
 export const ALL_STORY_TRIGGERS = [...STORY_TRIGGERS, ...WEBNOVEL_TRIGGERS, ...NEMESIS_TRIGGERS, ...ORIGIN_COMEBACK_TRIGGERS].filter((t) => !LEGACY_EVENT_IDS.has(t.id));
 export { ALL_STORY_TRIGGERS as STORY_TRIGGERS };

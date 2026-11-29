@@ -323,7 +323,7 @@ async function main() {
       return `scene=${s.scene} · exp=${s.char.exp} · atk=${s.char.atk} · 气机=${st}`;
     });
 
-    await click('#choices .choice:not([disabled])'); // 继续前行回主界
+    await click('#choices .choice:not([disabled])'); // 继续，回主界
     await finishTyping();
 
     await check('v8.1 门户大殿、五域行走、五层秘境、万象打脸遇事与故人', async () => {

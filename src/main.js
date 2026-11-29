@@ -17,7 +17,7 @@ import { ALL_TECHNIQUES } from './data/techniques.js';
 import { NPCS } from './data/npcs.js';
 import { ACHIEVEMENTS } from './data/achievements.js';
 import { ENDINGS } from './data/endings.js';
-import { ITEM_BY_ID } from './data/items.js';
+import { ITEM_BY_ID, itemEffectText } from './data/items.js';
 import { TALENTS } from './data/talents.js';
 import {
   migrateMeta, originUnlocked, goldenFingerUnlocked, ORIGIN_UNLOCKS, GF_UNLOCKS, maxSelectableJieshu, jieshuMods, JIESHU_DESC,
@@ -716,7 +716,7 @@ function renderBagMarkup() {
       <div class="bag-item">
         <div class="bag-item-meta">
           <b>${escapeHtml(def?.name || it.id)}${it.qty > 1 ? ` ×${it.qty}` : ''}</b>
-          <span>${escapeHtml(def?.desc || '')}</span>
+          <span>${escapeHtml(def?.desc || '')}${itemEffectText(def) ? `<br><em class="bag-effect">${escapeHtml(itemEffectText(def))}</em>` : ''}</span>
         </div>
         ${usable
           ? `<button type="button" class="bag-use-btn" data-use-item="${it.id}">${btnText}</button>`
@@ -1324,7 +1324,7 @@ function wireOverlays() {
       <b>门户与故人</b>：加入一个门户（宗门、军伍、商会等），可以领差事、学功法、换资源；也可以结交各地人物，交情深了能请教、切磋、学独门功法。<br>
       <b>修炼</b>：「修炼半年」攒修为并回两成气血灵力；「闭关到修为满」一直修到满，遇到大事、心魔过重或寿元不多会自动出关。<br><b>重来</b>：洞府里随时可以结束这一世，带着轮回手札回到第一年。</p>
       <h4>斗法要诀</h4>
-      <p>对手每回合会露出下一招要做什么：看到他蓄力重击，就用「守势」挡下，下一回合可以反击；战符能破甲、打断蓄力；法则领域三回合内攻守大增。打赢比自己高一个大境界的对手很难，前期几乎不可能，中后期根基扎实才有机会；高两个大境界打不过。</p>
+      <p>对手每回合会露出下一招要做什么：看到他蓄力重击，就选「防守」挡下，下一回合可以反击；战符能破甲、打断蓄力；法则领域三回合内攻守大增。打赢比自己高一个大境界的对手很难，前期几乎不可能，中后期根基扎实才有机会；高两个大境界打不过。</p>
       <h4>键位与触控</h4>
       <p>桌面端：1–9 选定、空格继续、S/L 存读档、C 开图鉴。手机上：底栏五个按钮切换行动、人物、储物、经历与图鉴。</p>
     `;

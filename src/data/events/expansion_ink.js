@@ -11,7 +11,7 @@ export const INK_EXPANSION = [
     text: '大雪封山处，一道断崖凭空裂开十丈，露出里面沉寂千年的白玉阶。\n\n石阶尽头悬着半块残匾，隐约可见「昆仑」二字。风从门内倒灌出来，带着极纯的古灵气，也带着铁锈般的血腥味。\n\n石柱下刻着一行极细的小字：「入此门者，留一念，取一物。」',
     choices: [
       {
-        label: '以神识叩问残匾铭文', hint: '悟性/神识路线 · 影响深处守阵机关',
+        label: '用神识读残匾上的字', hint: '悟性/神识路线 · 影响深处守阵机关',
         require: 'char.attrs.神识 >= 14', requireHint: '神识不足十四，读不透古篆',
         cost: { month: 2 },
         outcome: {
@@ -37,7 +37,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '仅采阶畔雪莲便退去', hint: '稳妥 · 得灵材与寿元',
+        label: '只采石阶边的灵草就走', hint: '稳妥 · 得灵材与寿元',
         cost: { month: 1 },
         outcome: {
           text: '你没有贪心。摘下两株凝霜灵草后转身下山，身后传来一声若有若无的叹息。',
@@ -51,7 +51,7 @@ export const INK_EXPANSION = [
     text: '穿过白玉阶，是一条百步铜镜长廊。每一面镜子里都映着不同年岁的你：有白发苍苍的凡人，有脚踏飞剑的剑仙，也有浑身浴血的魔尊。\n\n廊尽头摆着两只玉匣，左匣刻「长生」，右匣刻「问道」。',
     choices: [
       {
-        label: '以古诀启左匣「长生」', hint: '仅解开铭文者可无伤开启',
+        label: '念口诀，打开左边「长生」匣', hint: '仅解开铭文者可无伤开启',
         require: 'flag("昆仑解铭")', requireHint: '未解开山门铭文，恐触禁制',
         outcome: {
           text: '你默念方才读出的古诀，左匣应声而开。里面静静躺着一枚温润金丹与半卷古经，匣底还留着一缕万年灵气。',
@@ -60,7 +60,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '推开右匣「问道」', hint: '道心检定 · 领悟上古剑意',
+        label: '打开右边「问道」匣', hint: '道心检定 · 领悟上古剑意',
         roll: {
           p: 0.55, attrs: { 道心: 0.012, 悟性: 0.008 },
           success: {
@@ -76,7 +76,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '两匣皆不取，直视铜镜中的自己', hint: '破除心魔，道心大进',
+        label: '两个都不拿，看镜中的自己', hint: '破除心魔，道心大进',
         outcome: {
           text: '你站在镜廊中央，看着千万个未来的自己，轻声说：「走一步看一步。」\n\n镜面寸寸化作流光，汇入你的丹田。',
           effects: { demon: -20, attrs: { 道心: 9 }, expPct: 0.3 },
@@ -90,7 +90,7 @@ export const INK_EXPANSION = [
     text: (s) => `残墟深处的穹顶开始崩落，冰晶如星雨坠下。\n\n${s.flags['昆仑解铭'] ? '那块残匾化作一缕青烟缠绕在你袖口，护着你一路畅行无阻。' : '守阵古灵在身后发出低鸣，催你速速离去。'}\n\n石门外风雪正紧，你回头望去，千年昆仑再度隐入云雾。`,
     choices: [
       {
-        label: '向残墟行一礼，踏雪归去', hint: '满载而归',
+        label: '行个礼，下山回去', hint: '满载而归',
         outcome: {
           text: '你整了整衣襟，朝空山拜了一拜。此行所得，足以改变往后百年命数。',
           effects: { reputation: 40, title: '昆仑问古', flag: { 禁地: true } },
@@ -103,10 +103,10 @@ export const INK_EXPANSION = [
   {
     id: 'ink_guixu_1', title: '秘境 · 归墟海眼', pool: 'wild', tier: 5, weight: 4, minRealm: 2,
     once: true,
-    text: '东海极东处，海水向内塌陷成一座百里漩涡，却滴水不沾涡心。涡底沉着一座青铜古坛，坛上盘着一具绵延数里的白龙遗骨。\n\n龙骨眼眶里，竟然还亮着两点淡金色的光。',
+    text: '东海极东处，海水向内塌陷成一座百里漩涡，漩涡正中却一滴水也没有。涡底沉着一座青铜古坛，坛上盘着一具绵延数里的白龙遗骨。\n\n龙骨眼眶里，竟然还亮着两点淡金色的光。',
     choices: [
       {
-        label: '御风直下海眼', hint: '高风险高机缘 · 亲见真龙残魂',
+        label: '飞下去，直闯漩涡中心', hint: '高风险高机缘 · 亲见真龙残魂',
         cost: { month: 2 },
         outcome: {
           text: '你迎着狂涛坠入涡心。百丈水墙在身侧轰鸣，却在三尺外被一股无形龙威排开。\n\n一个低沉如雷的声音直接在你骨髓里响起：「又来了一个问长生的小虫子。」',
@@ -115,7 +115,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '在海面采集雷击珊瑚与万年海草', hint: '安全收获灵材',
+        label: '在漩涡边上捡些灵材', hint: '安全收获灵材',
         cost: { month: 1 },
         outcome: {
           text: '你绕着漩涡边缘拾得一段焦黑雷木与一株万年海草，心满意足地折返。',
@@ -129,7 +129,7 @@ export const INK_EXPANSION = [
     text: '真龙残魂俯视着你，金瞳如两轮沉入海底的太阳。\n\n「本座困守归墟三万年，见过九百个想抽我龙筋的修士，也见过三个陪我下棋的疯子。{name}，你想要什么？」',
     choices: [
       {
-        label: '「我想借前辈一缕龙气淬骨」', hint: '根骨与寿元大涨，须受龙威冲刷',
+        label: '说：「请借我一缕龙气炼骨」', hint: '根骨与寿元大涨，须受龙威冲刷',
         roll: {
           p: 0.6, attrs: { 根骨: 0.012, 道心: 0.006 },
           success: {
@@ -145,7 +145,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '「晚辈愿听前辈讲讲三万年前的天地」', hint: '悟道路线 · 悟性与道心暴涨',
+        label: '说：「想听您讲讲三万年前」', hint: '悟道路线 · 悟性与道心暴涨',
         cost: { month: 6 },
         outcome: {
           text: '真龙沉默良久，竟真的收起威压，与你隔坛而坐。\n\n你听它讲仙界崩裂、星河改道、旧神沉睡。半载光阴如一瞬，再抬头时，你眼中的世界已截然不同。',
@@ -154,7 +154,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '趁其虚弱，拔剑夺取龙珠', hint: '极度危险 · 死战妖将级残灵',
+        label: '趁它虚弱，拔剑抢龙珠', hint: '极度危险 · 死战妖将级残灵',
         combat: {
           enemy: 'demon_general',
           win: {
@@ -175,7 +175,7 @@ export const INK_EXPANSION = [
     text: '海眼缓缓合拢，海面重归镜面般的宁静。天边升起一轮极红的朝阳，你的衣袍上还沾着归墟海底的银沙。',
     choices: [
       {
-        label: '踏浪归去', hint: '记入此生行止',
+        label: '踏着浪回去', hint: '记入此生行止',
         outcome: {
           text: '你知道，这世上真正见过真龙的修士，屈指可数。',
           effects: { reputation: 80, title: '归墟见龙' },
@@ -196,7 +196,7 @@ export const INK_EXPANSION = [
         roll: {
           p: 0.55, attrs: { 根骨: 0.01, 道心: 0.01 },
           success: {
-            text: '你顶着割面剑风走完三百步，握住剑柄的那一刻，漫山铁林忽然鸦雀无声。\n\n一缕太古剑意顺着掌心涌入四肢百骸。',
+            text: '你顶着割面剑风走完三百步，握住剑柄的那一刻，漫山铁林忽然鸦雀无声。\n\n一缕太古剑意顺着掌心涌遍全身。',
             effects: { items: ['wujian_jue'], attrs: { 根骨: 5, 道心: 4 }, flag: { 剑冢择剑: true, 得地阶法宝: true }, counter: { secrets: 1 } },
             goto: 'ink_jianzhong_2',
           },
@@ -208,7 +208,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '静坐剑林外围观剑听风', hint: '无伤悟道',
+        label: '坐在剑林外听剑鸣', hint: '无伤悟道',
         cost: { month: 3 },
         outcome: {
           text: '你在剑林外枯坐三月，听惯了万剑齐鸣，再听人间喧嚣，竟觉得无比安静。',
@@ -236,7 +236,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '拱手辞谢', hint: '不争一时之胜',
+        label: '拱手谢绝', hint: '不争一时之胜',
         outcome: {
           text: '剑客点点头：「知进退，也是剑道。」他转身没入雾中，剑风随之平息。',
           effects: { attrs: { 道心: 4 }, demon: -8 },
@@ -249,10 +249,10 @@ export const INK_EXPANSION = [
   {
     id: 'ink_su_1', title: '红尘 · 梅下茶摊', pool: 'world', tier: 3, weight: 8, minRealm: 0,
     once: true,
-    text: '落雪的傍晚，你在山脚茶摊避风。邻桌坐着一位青衣女修/男修，名为苏晚晴，腰间悬着一柄缠了红绳的玉笛。\n\n茶摊只剩最后一壶热茶，对方推过来一只温热的粗陶碗：「道友也是赶夜路的人？分你一半。」',
+    text: '落雪的傍晚，你在山脚茶摊避风。邻桌坐着一位青衣修士，名叫苏晚晴，腰间悬着一柄缠了红绳的玉笛。\n\n茶摊只剩最后一壶热茶，对方推过来一只温热的粗陶碗：「道友也是赶夜路的人？分你一半。」',
     choices: [
       {
-        label: '接过热茶，共饮到雪停', hint: '结下善缘 · 开启道侣长线',
+        label: '接过茶，一起喝到雪停', hint: '结下善缘 · 开启道侣长线',
         cost: { month: 1 },
         outcome: {
           text: '你们聊起各自离家的那一年，聊起山外不肯停的雪。临别时，苏晚晴把一根红绳系在你的茶碗耳上：「若来日有缘，梅开再见。」',
@@ -260,7 +260,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '留下十枚灵石作茶资，独自离开', hint: '萍水相逢，不沾因果',
+        label: '留下十块灵石当茶钱，独自走', hint: '萍水相逢，不沾因果',
         cost: { stones: 10 },
         outcome: {
           text: '你起身踏入风雪，身后传来极轻的一声笛音，很快被风吹散。',
@@ -273,14 +273,14 @@ export const INK_EXPANSION = [
     id: 'ink_su_2', title: '红尘 · 荒村共厄', pool: 'world', tier: 3, weight: 9, minRealm: 1,
     once: true,
     require: 'flag("识苏晚晴")',
-    text: '暴雨夜，你在破庙撞见浑身是伤的苏晚晴。庙外传来邪修的狞笑声，对方显然冲着她/他怀里那半卷古谱而来。\n\n苏晚晴握紧玉笛，看见你时愣了一瞬，随即压低声音：「你快走，别被我连累。」',
+    text: '暴雨夜，你在破庙撞见浑身是伤的苏晚晴。庙外传来邪修的狞笑声，显然是冲着苏晚晴怀里那半卷古谱来的。\n\n苏晚晴握紧玉笛，看见你时愣了一瞬，随即压低声音：「你快走，别被我连累。」',
     choices: [
       {
-        label: '挡在庙门前：「一起走」', hint: '并肩迎敌 · 大幅增进情谊',
+        label: '挡在庙门前说：「一起走」', hint: '并肩迎敌 · 大幅增进情谊',
         combat: {
           enemy: 'rogue',
           win: {
-            text: '雨停时，邪修伏诛。你替苏晚晴包扎肩伤，火光照得对方耳尖微红。\n\n「从前我觉得长生路只能一个人走，」苏晚晴轻声说，「今晚好像不一样了。」',
+            text: '雨停时，邪修毙命。你替苏晚晴包扎肩伤，火光照得对方耳尖微红。\n\n「从前我觉得长生路只能一个人走，」苏晚晴轻声说，「今晚好像不一样了。」',
             effects: { relation: { 苏晚晴: 25 }, karma: 20, attrs: { 道心: 4 }, flag: { 荒村相护: true } },
             goto: 'ink_su_3',
           },
@@ -292,7 +292,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '留下疗伤丹，引开追兵', hint: '以智脱险',
+        label: '绕到庙后，引开追兵', hint: '以智脱险',
         cost: { month: 1 },
         outcome: {
           text: '你绕到庙后放出灵火引开邪修。三日后你在渡口收到一只折成仙鹤的纸符，上面写着：「欠你一命。」',
@@ -313,7 +313,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '轻声婉拒：「我怕耽误你的仙途」', hint: '止于知己 · 无情道心境',
+        label: '婉拒：「我怕耽误你修行」', hint: '止于知己 · 无情道心境',
         outcome: {
           text: '苏晚晴沉默片刻，笑着把玉佩收进袖中：「好。那我们便做一世剑友，山高水长，各自珍重。」',
           effects: { attrs: { 道心: 6, 悟性: 4 }, relation: { 苏晚晴: 10 }, flag: { 剑友晚晴: true } },
@@ -326,7 +326,7 @@ export const INK_EXPANSION = [
   {
     id: 'ink_arena_1', title: '宗门 · 问道台大比', pool: 'sect', tier: 3, weight: 9, minRealm: 0,
     require: 'char.sectId != null && char.sectId !== "sanxiu"',
-    text: '钟鸣九声，宗门十年一度的问道台大比开场。高台四周挤满同门，主座长老垂目俯视。\n\n你的对手是内门有名的剑痴陆沉舟。他拱手道：「听闻{name}师兄/师姐进境极快，请不吝赐教。」',
+    text: '钟鸣九声，宗门十年一度的问道台大比开场。高台四周挤满同门，主座长老垂目俯视。\n\n你的对手是内门有名的剑痴陆沉舟。他拱手道：「听闻{name}进境极快，请不吝赐教。」',
     choices: [
       {
         label: '登台全力一战', hint: '实战较量 · 赢取贡献、声望与连胜记录',
@@ -344,7 +344,7 @@ export const INK_EXPANSION = [
         },
       },
       {
-        label: '以意破招，点到为止', hint: '悟性检定 · 儒雅取胜',
+        label: '只用指风破招，点到为止', hint: '悟性检定 · 儒雅取胜',
         roll: {
           p: 0.55, attrs: { 悟性: 0.014, 神识: 0.008 },
           success: {
@@ -389,7 +389,7 @@ export const INK_EXPANSION = [
     text: '绝顶荒台之上，古人刻下二十八宿星图。今夜银河低垂，星光竟与石面刻痕一一呼应，亮起淡银光丝。',
     choices: [
       {
-        label: '顺着星轨推演天象', hint: '悟性/神识检定 · 星辰灵根大吉',
+        label: '顺着星图推算天象', hint: '悟性/神识检定 · 星辰灵根大吉',
         cost: { month: 2 },
         roll: {
           p: 0.55, attrs: { 悟性: 0.012, 神识: 0.012 },
@@ -398,7 +398,7 @@ export const INK_EXPANSION = [
             effects: { attrs: { 悟性: 6, 神识: 6, 气运: 3 }, expPct: 0.35, flag: { 推演天象: true, 星坠: true } },
           },
           fail: {
-            text: '天机深邃，强行窥探令你双目刺痛。你闭眼喘息片刻，只记下几道残星轨迹。',
+            text: '天机太深，你硬要看清，双眼一阵刺痛。你闭眼喘息片刻，只记下几道残星轨迹。',
             effects: { hp: -25, attrs: { 神识: 2 }, flag: { 星坠: true } },
           },
         },

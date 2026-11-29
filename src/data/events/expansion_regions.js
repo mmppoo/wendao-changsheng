@@ -18,7 +18,7 @@ export const REGION_EXPANSION = [
     text: '青牛山北麓雾谷深处，一泓乳白灵泉自青石缝间涌出，泉面飘着细碎灵气。\n\n泉畔已先到了两名灰衣散修，正背靠石壁与一头伏低身躯的青背老狼对峙。见你提剑步入雾中，老狼喉间发出低吼，两名散修的眼神也陡然冷了下来。',
     choices: [
       {
-        label: '先斩妖狼，再与散修平分灵泉',
+        label: '先杀妖狼，再和散修平分灵泉',
         hint: '仗剑解围 · 易得善缘',
         cost: { month: 1 },
         combat: {
@@ -35,7 +35,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '横剑立于泉前，清场独享灵眼',
+        label: '赶走所有人，独占灵泉',
         hint: '强硬夺泉 · 需击退散修',
         cost: { month: 1 },
         combat: {
@@ -52,7 +52,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '隐身石后，待两败俱伤再取一葫芦泉水',
+        label: '躲在石后，等他们打完再去取水',
         hint: '气运与神识检定 · 避战图利',
         roll: {
           p: 0.55,
@@ -79,7 +79,7 @@ export const REGION_EXPANSION = [
     text: (s) => `泉雾散尽，水面清澈见底。${s.flags['青牛平分灵泉'] ? '那两名散修装满水囊便拱手告辞，临走前还指了指泉底反光处。' : '你独自守着泉眼，俯身掬水时，指尖忽然碰到泉底一块方正青石。'}\n\n拂去砂砾，竟是一只封蜡已半融的旧石匣，隐有药香渗出。`,
     choices: [
       {
-        label: '起出石匣，收下丹药与灵草',
+        label: '打开石匣看看',
         hint: '稳妥收获 · 得修道资粮',
         outcome: {
           text: '石匣虽旧，蜡封尚存三分灵性。里面静放着两枚引气丹、一株百年灵草，还有几块磨得发亮的碎灵石。',
@@ -87,7 +87,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '借灵泉水气盘坐一月，温养经脉',
+        label: '在泉边打坐一个月',
         hint: '耗一月光阴 · 夯实根骨与寿元',
         cost: { month: 1 },
         outcome: {
@@ -96,7 +96,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '以神识细察匣底夹层',
+        label: '用神识查看匣底有没有暗格',
         hint: '神识 ≥ 12 · 暗藏古修护身符',
         require: 'char.attrs.神识 >= 12',
         requireHint: '神识不足十二，难察暗格',
@@ -109,7 +109,7 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_qingniu_stele',
-    title: '青牛 · 古剑碑残韵',
+    title: '青牛 · 古剑碑',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
@@ -119,14 +119,14 @@ export const REGION_EXPANSION = [
     text: '青牛山断崖边矗着半截青石碑，碑文字迹早被百年山雨冲平，唯有一道斜贯碑身的剑痕至今锋芒未散。\n\n秋风吹过剑痕，发出极轻的嗡鸣，似有古人在此挥出一剑后便再未回头。',
     choices: [
       {
-        label: '静坐碑前，以指临摹剑痕走势',
+        label: '坐在碑前，用手指描剑痕',
         hint: '悟性检定 · 参悟剑意',
         cost: { month: 1 },
         roll: {
           p: 0.55,
           attrs: { 悟性: 0.015, 根骨: 0.008 },
           success: {
-            text: '你在碑前坐到星斗偏西，指尖终于跟上了那道剑痕的起落。一缕森然剑韵入目，你出招的迟滞感散去不少。',
+            text: '你在碑前坐到星斗偏西，指尖终于跟上了那道剑痕的起落。那道剑意仿佛刻进了眼里，你出招的迟滞感散去不少。',
             effects: { attrs: { 悟性: 2, 根骨: 2 }, expPct: 0.22 },
           },
           fail: {
@@ -136,18 +136,18 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '拔剑引动碑中残韵',
+        label: '拔剑去碰碑上的剑痕',
         hint: '太玄弟子或根骨 ≥ 10 · 以锋对锋',
         require: 'sect() == "taixuan" || char.attrs.根骨 >= 10',
-        requireHint: '剑骨未成，难以承接残韵',
+        requireHint: '不是太玄弟子，根骨也不足十',
         cost: { month: 1 },
         outcome: {
-          text: '剑脊与石碑轻触，一声清越剑鸣震落满崖枯叶。残韵顺着腕脉倒灌而入，令你气血翻涌却痛快淋漓。',
+          text: '剑脊与石碑轻触，一声清越剑鸣震落满崖枯叶。剑意顺着手腕冲进体内，令你气血翻涌却痛快淋漓。',
           effects: { expPct: 0.3, attrs: { 根骨: 2, 道心: 1 }, flag: { 青牛悟剑: true } },
         },
       },
       {
-        label: '采下碑基石缝里滋生的寒灵草',
+        label: '采碑底石缝里的灵草',
         hint: '稳妥 · 得灵材与薄利',
         outcome: {
           text: '你不敢久留寒风里，小心撬下碑根处一株吸足剑气的灵草，收进药囊便下山去。',
@@ -168,7 +168,7 @@ export const REGION_EXPANSION = [
     text: '暮色压进青牛镇外废弃砖窑，七八名披蓑戴笠的散修点着幽绿兽油灯，在碎砖间席地摆摊。\n\n守窑的独眼老修敲了两下铜钵，哑着嗓子问：「山风紧，道友今夜是买明路货，还是问暗门事？」',
     choices: [
       {
-        label: '掏出灵石，赌一瓶无签蜡封丹',
+        label: '花灵石赌一瓶没贴签的丹药',
         hint: '气运检定 · 80 灵石博聚灵丹',
         require: 'stones >= 80',
         requireHint: '灵石不足八十',
@@ -177,7 +177,7 @@ export const REGION_EXPANSION = [
           p: 0.55,
           attrs: { 气运: 0.012, 神识: 0.01 },
           success: {
-            text: '你拨开蜡封一嗅，清冽药香直冲灵台——竟是一枚货真价实的聚灵丹，老修气得胡子直翘。',
+            text: '你拨开蜡封一嗅，清冽药香直冲脑门——竟是一枚货真价实的聚灵丹，老修气得胡子直翘。',
             effects: { items: ['juling_dan'], attrs: { 气运: 1 } },
           },
           fail: {
@@ -187,7 +187,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '以江湖暗语向老修买一则山野秘闻',
+        label: '花钱向老修打听山里的消息',
         hint: '耗 30 灵石 · 增神识与气运',
         require: 'stones >= 30',
         requireHint: '灵石不足三十',
@@ -198,12 +198,12 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '见角落邪修兜售血丹，提剑将其格杀',
+        label: '杀掉角落里卖血丹的邪修',
         hint: '除魔卫道 · 战邪修',
         combat: {
           enemy: 'rogue',
           win: {
-            text: '剑光掠过绿灯，那名邪修未及祭出毒幡便伏诛当场。窑中散修纷纷避让，你从其储物袋中清出灵石与疗伤药。',
+            text: '剑光掠过绿灯，那名邪修未及祭出毒幡便毙命当场。窑中散修纷纷避让，你从其储物袋中清出灵石与疗伤药。',
             effects: { stones: 120, items: ['liaoshang_dan'], karma: 15, reputation: 15 },
           },
           lose: {
@@ -213,7 +213,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '不涉是非，买两张神行符便离开',
+        label: '买两张神行符就走',
         hint: '50 灵石 · 备好脚力',
         require: 'stones >= 50',
         requireHint: '灵石不足五十',
@@ -240,7 +240,7 @@ export const REGION_EXPANSION = [
     text: '落霞仙城夜市灯火如星，万宝楼拍卖方散。你在青石长街喝茶歇脚，见一名青袍执事怀抱紫檀锦盒匆匆拐入无灯小巷，身后三名黑衣人贴墙跟进，指间隐有寒芒。',
     choices: [
       {
-        label: '执剑入巷，拦下三名黑衣人',
+        label: '进巷子拦住三个黑衣人',
         hint: '正面迎敌 · 开启落霞暗契线',
         cost: { month: 1 },
         combat: {
@@ -257,7 +257,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '高声借巡卫旗号喝破其行藏',
+        label: '大喊「巡卫来了」',
         hint: '魅力与道心检定 · 智解危局',
         roll: {
           p: 0.58,
@@ -274,7 +274,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '置身事外，只顺手拾起巷口跌落的玉瓶',
+        label: '不管闲事，等完事了捡巷口的玉瓶',
         hint: '不沾因果 · 得小利',
         outcome: {
           text: '待巷中喧闹平息，你弯腰拾起滚落墙角的白玉小瓶，里面竟剩着一枚回灵丹与几十块散碎灵石。',
@@ -290,10 +290,10 @@ export const REGION_EXPANSION = [
     pool: 'branch',
     tier: 3,
     weight: 0,
-    text: '巷尾檐下挂着半盏残灯，青袍执事摘下兜帽，露出一张清瘦沉静的脸：「在下万宝阁外事执事沈砚。方才盒中所藏并非灵草，而是通往东海珊瑚海市的一纸暗契。」\n\n他抬眼看你：「那群人背后是血魔宗在城中的暗桩。道友若愿帮我查清内鬼，这纸暗契的副券可归你所有。」',
+    text: '巷尾檐下挂着半盏残灯，青袍执事摘下兜帽，露出一张清瘦沉静的脸：「在下万宝阁外事执事沈砚。方才盒中所藏并非灵草，而是通往东海珊瑚海市的一纸暗契。」\n\n他抬眼看你：「那群人背后是血魔宗安插在城里的眼线。道友若愿帮我查清内鬼，这纸暗契的副券可归你所有。」',
     choices: [
       {
-        label: '接下暗契副券，顺藤摸瓜查明幕后',
+        label: '收下副券，帮他查出内鬼',
         hint: '深入追查 · 步入暗战终局',
         cost: { month: 1 },
         outcome: {
@@ -303,7 +303,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '亮出万宝阁腰牌，直接接管此案',
+        label: '亮出万宝阁腰牌，接手这件事',
         hint: '万宝阁弟子专属 · 宗门贡献丰厚',
         require: 'sect() == "wanbao"',
         requireHint: '仅万宝阁弟子可行',
@@ -314,7 +314,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '不愿再涉浑水，只收应得的诊金谢礼',
+        label: '不掺和了，只收谢礼',
         hint: '见好就收 · 稳拿灵石与丹药',
         outcome: {
           text: '沈砚并未强求，爽快奉上一袋灵石与一枚聚灵丹：「今日救命之恩，万宝阁记下了。」',
@@ -330,35 +330,35 @@ export const REGION_EXPANSION = [
     pool: 'branch',
     tier: 3,
     weight: 0,
-    text: '酉时残阳烧红落霞城墙，晚霞楼顶层雅间却静得落针可闻。桌案对面坐着一名披灰袍的血魔宗暗桩，手指轻叩茶盏：「沈砚请来的帮手？你把暗契留下，这箱灵石尽归你。」',
+    text: '酉时残阳烧红落霞城墙，晚霞楼顶层雅间却静得落针可闻。桌案对面坐着一名披灰袍的血魔宗眼线，手指轻叩茶盏：「沈砚请来的帮手？你把暗契留下，这箱灵石尽归你。」',
     choices: [
       {
-        label: '掀翻茶案，当场斩杀血魔暗桩',
+        label: '掀翻茶桌，当场杀了这个眼线',
         hint: '硬战血魔弟子 · 声望与重赏兼得',
         combat: {
           enemy: 'blood_cult',
           win: {
-            text: '剑气震碎雕花窗棂，晚霞照亮一地冷血。你搜出暗桩怀中的密信交给万宝阁，落霞城中暗流就此平息。',
+            text: '剑气震碎雕花窗棂，晚霞照亮一地冷血。你搜出眼线怀中的密信交给万宝阁，落霞城中暗流就此平息。',
             effects: { stones: 450, items: ['dahuan_dan'], reputation: 45, karma: 25, flag: { 落霞除桩: true }, counter: { secrets: 1 } },
           },
           lose: {
-            text: '对方血气诡谲，硬撼之下你震伤肺腑。所幸万宝阁护卫闻声赶至，暗桩弃赃而逃。',
+            text: '对方血气诡谲，硬撼之下你震伤肺腑。所幸万宝阁护卫闻声赶至，眼线丢下赃物逃了。',
             effects: { hp: -65, injury: 1, stones: 150, reputation: 15 },
           },
         },
       },
       {
-        label: '以神识封门，亮出万宝阁铁令逼其吐赃',
+        label: '用神识封住门，逼他交出赃物',
         hint: '神识 ≥ 16 或万宝阁弟子 · 不战而屈人',
         require: 'char.attrs.神识 >= 16 || sect() == "wanbao"',
         requireHint: '神识不足十六，难慑此獠',
         outcome: {
-          text: '你神识锁住雅间阵眼，楼下护卫甲胄声齐齐响起。暗桩脸色发青，只得留下赃物与名单，破窗狼狈逃遁。',
+          text: '你用神识封死雅间门窗，楼下护卫甲胄声齐齐响起。眼线脸色发青，只得留下赃物与名单，破窗狼狈逃遁。',
           effects: { stones: 380, items: ['huxin_fu', 'qingxin_dan'], reputation: 38, attrs: { 悟性: 2 }, counter: { secrets: 1 } },
         },
       },
       {
-        label: '收下那箱灵石，放其悄然离城',
+        label: '收下那箱灵石，放他走',
         hint: '暗中交易 · 得巨款而损道心',
         outcome: {
           text: '你合上箱盖，目送灰袍人消失在暮色屋檐间。灵石沉手，只是茶凉得比往日更快。',
@@ -379,7 +379,7 @@ export const REGION_EXPANSION = [
     text: '落霞城东巷尾有座无窗青砖楼，悬匾「天机」。素纱帘后坐着一位白须盲卦师，三枚古铜钱在龟甲中轻轻碰撞。\n\n「来者脚步未乱，」盲卦师淡声开口，「是要算今岁祸福，还是问此生道途？」',
     choices: [
       {
-        label: '奉百枚灵石，请先生起一卦道途签',
+        label: '花一百灵石，算一卦前程',
         hint: '气运检定 · 100 灵石卜吉凶',
         require: 'stones >= 100',
         requireHint: '灵石不足一百',
@@ -398,7 +398,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '只求一句破妄心言，不卜吉凶',
+        label: '不算吉凶，只求一句指点',
         hint: '30 灵石 · 涤荡心魔',
         require: 'stones >= 30',
         requireHint: '灵石不足三十',
@@ -409,7 +409,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '暗运神识，窥探素帘后的八卦阵势',
+        label: '偷偷用神识看帘子后面',
         hint: '神识 ≥ 18 · 偷师天机阵理',
         require: 'char.attrs.神识 >= 18',
         requireHint: '神识不足十八，易遭反噬',
@@ -417,11 +417,11 @@ export const REGION_EXPANSION = [
           p: 0.55,
           attrs: { 神识: 0.012, 悟性: 0.012 },
           success: {
-            text: '帘后哪有什么奇阵，不过三柱清香与九块灵玉排成的周天位。你一眼看破其中流转之意，获益匪浅。',
+            text: '帘后哪有什么奇阵，不过三柱清香与九块灵玉摆成的阵。你一眼看懂了其中门道，获益匪浅。',
             effects: { attrs: { 神识: 4, 悟性: 3 }, reputation: 15 },
           },
           fail: {
-            text: '神识刚触帘幕，便被一股柔中带刺的卦意弹回。盲卦师轻咳一声：「小友手伸得太长了。」',
+            text: '神识刚触帘幕，便被一股柔中带刺的力道弹回。盲卦师轻咳一声：「小友手伸得太长了。」',
             effects: { hp: -28, demon: 4 },
           },
         },
@@ -440,7 +440,7 @@ export const REGION_EXPANSION = [
     text: '丹霞谷驻落霞分阁门前悬着红榜：新成一炉「清灵散」，诚邀根骨扎实之修试药，酬以灵石与丹药。\n\n药香浓得化不开，几名青衣药童守在炉边，额角却隐隐渗汗，显是此炉火候略有偏差。',
     choices: [
       {
-        label: '揭榜服药，以自身经脉硬炼药力',
+        label: '揭榜，吃下这炉药',
         hint: '根骨检定 · 报酬丰厚但有药毒风险',
         cost: { month: 1 },
         roll: {
@@ -457,17 +457,17 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '轻嗅丹烟，点破此炉收火过急之弊',
+        label: '闻闻药烟，指出火候的毛病',
         hint: '悟性 ≥ 14 或丹霞谷弟子 · 以识换酬',
         require: 'char.attrs.悟性 >= 14 || sect() == "danxia"',
-        requireHint: '丹道悟性不足，难辨火候',
+        requireHint: '悟性不足十四，看不出火候问题',
         outcome: {
           text: '你指明药烟中夹着一丝焦苦，需佐以冰泉缓火。丹阁长老闻言出迎，拱手致谢，赠你灵石与一枚聚灵丹。',
           effects: { stones: 200, items: ['juling_dan'], reputation: 22, attrs: { 悟性: 2 } },
         },
       },
       {
-        label: '不试险药，顺手折价买两束余草离开',
+        label: '不试药，便宜买两束灵草就走',
         hint: '40 灵石 · 购得百年灵草',
         require: 'stones >= 40',
         requireHint: '灵石不足四十',
@@ -491,10 +491,10 @@ export const REGION_EXPANSION = [
     minRealm: 1,
     maxRealm: 5,
     once: true,
-    text: '苍茫妖森古木蔽日，深谷寒潭中竟挺立一株七叶青莲。莲蓬隐泛金丝，灵韵直透神魂，依古籍所载，分明是天道莲子的雏形。\n\n潭边磐石上蹲着一头丈高碧眼妖猿，臂骨如铁，碧瞳冷冷锁住你的咽喉。',
+    text: '苍茫妖森古木蔽日，深谷寒潭中竟挺立一株七叶青莲。莲蓬隐泛金丝，灵气扑面而来，依古籍所载，分明是天道莲子的雏形。\n\n潭边磐石上蹲着一头丈高碧眼妖猿，臂骨如铁，碧瞳冷冷锁住你的咽喉。',
     choices: [
       {
-        label: '提剑入谷，与碧眼妖猿正面决胜',
+        label: '进谷和妖猿硬打',
         hint: '力战妖猿 · 夺取青莲归属',
         cost: { month: 1 },
         combat: {
@@ -511,7 +511,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '奉上灵石所换灵果丹香，与妖猿分莲示好',
+        label: '花灵石买灵药，送妖猿示好',
         hint: '180 灵石 · 魅力与气运检定',
         require: 'stones >= 180',
         requireHint: '灵石不足一百八十',
@@ -531,7 +531,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '绕到下风处潜行，仅采潭外千年灵草',
+        label: '悄悄绕过去，只采潭边的灵草',
         hint: '避其锋芒 · 稳获高阶灵材',
         cost: { month: 1 },
         outcome: {
@@ -551,7 +551,7 @@ export const REGION_EXPANSION = [
     text: (s) => `子时月光穿透树冠，落进寒潭。${s.flags['妖猿让药'] ? '碧眼妖猿蹲在远石上静静守望，并未阻拦。' : '潭畔再无阻碍，唯有夜风吹得莲叶沙沙作响。'}\n\n七叶青莲缓缓舒展，莲蓬里三粒莲子晶莹如玉，正中那一粒金纹流转，被一层薄薄的天然灵膜护住。`,
     choices: [
       {
-        label: '以神识温养灵膜，采下金纹天道莲子',
+        label: '用神识化开薄膜，摘金纹莲子',
         hint: '神识与悟性检定 · 有望得天道莲子',
         roll: {
           p: 0.58,
@@ -569,7 +569,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '只取外围凡莲与灵露，留金纹莲子于山谷',
+        label: '只采外圈莲露，留下金纹莲子',
         hint: '留一线生机 · 道心与善缘大增',
         outcome: {
           text: '你指尖一转，采下外侧莲露与灵草，完好保留了那粒金纹莲子。寒潭清波微荡，似有灵性相谢。',
@@ -578,7 +578,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '不采莲子，趁月华盘坐潭边悟道两月',
+        label: '不采莲子，在潭边打坐两个月',
         hint: '耗两月 · 修为与寿元大进',
         cost: { month: 2 },
         outcome: {
@@ -598,7 +598,7 @@ export const REGION_EXPANSION = [
     text: '莲香随山风飘出十里，林间顿起阵阵妖嚎。一名早已潜伏在树冠上的灰袍筑基散修跃下拦路，目光死死盯着你腰间药囊：「山野灵物，见者有份。道友把玉匣留下吧。」',
     choices: [
       {
-        label: '拔剑斩断其去路，以战立威',
+        label: '拔剑和他打',
         hint: '战筑基修士 · 夺其储物袋',
         combat: {
           enemy: 'cultivator', matchRealm: 1, displayName: '灰袍散修',
@@ -613,7 +613,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '激发神行符，借浓雾遁走',
+        label: '用神行符逃走',
         hint: '消耗神行符 · 无伤脱身',
         require: 'has("shenxing_fu")',
         requireHint: '行囊中无神行符',
@@ -624,7 +624,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '掷出一株百年灵草作饵，趁乱脱身',
+        label: '扔出一株百年灵草，趁他去接时逃走',
         hint: '消耗百年灵草 · 舍小保大',
         require: 'has("lingcao")',
         requireHint: '行囊中无百年灵草',
@@ -648,7 +648,7 @@ export const REGION_EXPANSION = [
     text: '腐叶铺满墨绿毒潭，紫黑瘴气贴着水面翻涌。潭心枯木上生着一株通体赤红的灵草，水面忽起巨浪，一条水桶粗的毒蟒昂首吐信，碧绿毒涎滴落处连岩石都冒起白烟。',
     choices: [
       {
-        label: '迎瘴而上，与毒蟒相斗',
+        label: '冲进毒雾，和毒蟒打',
         hint: '战百丈毒蟒 · 战利品极丰',
         combat: {
           enemy: 'poison_python',
@@ -663,7 +663,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '隔岸遥发剑气，削草入怀即走',
+        label: '隔岸用剑气削下灵草就走',
         hint: '神识与气运检定 · 险中求速',
         roll: {
           p: 0.55,
@@ -679,7 +679,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '不惊凶兽，在潭外采集伴生避毒灵草',
+        label: '不惊动毒蟒，在潭外采解毒草',
         hint: '稳妥 · 得清心丹与灵草',
         outcome: {
           text: '毒物百步之内必有解草。你绕着上风处采满药囊，又以草汁凝成一枚清心丹方才折返。',
@@ -701,16 +701,16 @@ export const REGION_EXPANSION = [
     text: '雷劈焦黑的千年老槐树干竟是中空，顺着藤蔓直下十丈，是一座早已断绝灵脉的古修石府。\n\n石榻上端坐一具青袍枯骨，膝前摆着半卷残简与一只青玉丹瓶，石壁上还刻着半幅草木吐纳图。',
     choices: [
       {
-        label: '焚香三拜，再恭敬收下丹瓶与残简',
+        label: '拜三拜，再收下丹瓶和残简',
         hint: '礼敬前人 · 稳得筑基丹与悟性',
         cost: { month: 1 },
         outcome: {
-          text: '你整衣三拜，将枯骨安葬于槐根之下。启开青玉丹瓶，竟是一枚保存完好的筑基丹，残简中更记着数段行气窍门。',
+          text: '你整衣三拜，将枯骨安葬于槐根之下。启开青玉丹瓶，竟是一枚保存完好的筑基丹，残简中更记着几段运功诀窍。',
           effects: { items: ['zhuji_dan'], attrs: { 悟性: 3, 道心: 2 }, karma: 12, flag: { 妖森古府: true } },
         },
       },
       {
-        label: '撬开石榻暗格，搜刮洞府全部遗藏',
+        label: '撬开石床暗格，把东西全搜走',
         hint: '神识检定 · 收益更高但恐触禁制',
         roll: {
           p: 0.55,
@@ -726,7 +726,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '不取一物，对石壁草木吐纳图静修两月',
+        label: '什么都不拿，照壁上的图练两个月',
         hint: '耗两月 · 修为、悟性与寿元同进',
         cost: { month: 2 },
         outcome: {
@@ -751,12 +751,12 @@ export const REGION_EXPANSION = [
     text: '东海落潮三里，黑礁之间赫然露出一艘玄铁包皮的百丈古楼船。船身爬满贝壳，主舱却透出幽蓝符光。\n\n你刚踏上湿滑甲板，舱门内便响起沉重齿轮声，一尊丈余青铜古傀儡提戟迈步而出，眼眶燃起冷焰。',
     choices: [
       {
-        label: '祭剑强攻，硬拆青铜古傀儡',
+        label: '硬打青铜傀儡',
         hint: '战古傀儡 · 进入主舱深处',
         combat: {
           enemy: 'ancient_puppet',
           win: {
-            text: '长剑贯穿傀儡胸口灵核，齿轮哀鸣着停转。你在碎甲间拾得一块玄铁与半捧星辰砂，大步迈入主舱。',
+            text: '长剑贯穿傀儡胸口灵核，齿轮哀鸣着停转。你在碎甲间拾得一块玄铁与半捧西陲磁砂，大步迈入主舱。',
             effects: { items: ['xuantie', 'xingchen_sha'], flag: { 归墟破傀: true } },
             goto: 'reg_guixu_wreck_2',
           },
@@ -767,10 +767,10 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '辨识船舷古符，寻傀儡背心停机阵眼',
+        label: '认船上古符，找傀儡背后的开关',
         hint: '悟性 ≥ 20 或机关城弟子 · 智取古傀',
         require: 'char.attrs.悟性 >= 20 || sect() == "jiguan"',
-        requireHint: '阵器悟性不足，难辨停机符眼',
+        requireHint: '悟性不足二十，认不出开关在哪',
         roll: {
           p: 0.62,
           attrs: { 悟性: 0.012, 神识: 0.01 },
@@ -786,10 +786,10 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '不闯主舱，刮走甲板星辰砂便离去',
+        label: '不进主舱，刮点甲板上的西陲磁砂就走',
         hint: '见好就收 · 得炼器灵材',
         outcome: {
-          text: '你趁古傀儡守门不出，收刮了船首凝结的星辰砂与散落灵石，在涨潮前飘然远去。',
+          text: '你趁古傀儡守门不出，收刮了船首凝结的西陲磁砂与散落灵石，在涨潮前飘然远去。',
           effects: { items: ['xingchen_sha'], stones: 240 },
         },
       },
@@ -805,7 +805,7 @@ export const REGION_EXPANSION = [
     text: '主舱之内竟滴水未渗。紫檀长案上摊着一卷泛黄鲛皮海图，以朱砂标出归墟深处一处暗礁宝鼎；左侧药柜中尚存两只封蜡完好的玉瓶。',
     choices: [
       {
-        label: '默记鲛皮海图，顺势潜探深海暗礁',
+        label: '记下海图，潜到海底找暗礁',
         hint: '耗两月 · 追寻海底青铜鼎',
         cost: { month: 2 },
         outcome: {
@@ -815,20 +815,20 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '借控傀印拆解船舱阵核，兼收丹药',
+        label: '让傀儡帮忙拆阵盘，再拿丹药',
         hint: '需曾智控古傀 · 满载而归',
         require: 'flag("归墟控傀")',
-        requireHint: '未掌握古傀阵印，强拆恐致船沉',
+        requireHint: '傀儡没被你制住，硬拆会把船弄沉',
         outcome: {
-          text: '你驱使古傀儡稳住船身，从容起出阵盘核心、星辰砂与一枚结金丹。潮水将至，你御风掠出海面。',
+          text: '你驱使古傀儡稳住船身，从容起出阵盘核心、西陲磁砂与一枚凝丹散。潮水将至，你御风掠出海面。',
           effects: { items: ['xuantie', 'xingchen_sha', 'jiejin_dan'], stones: 600, attrs: { 悟性: 4 }, counter: { secrets: 1 } },
         },
       },
       {
-        label: '取走药柜玉瓶，趁涨潮前速离楼船',
-        hint: '落袋为安 · 得结金丹与大还丹',
+        label: '拿走药柜的玉瓶，趁涨潮前离开',
+        hint: '落袋为安 · 得凝丹散与大还丹',
         outcome: {
-          text: '你不敢贪恋深海险地，收好结金丹、大还丹与一袋海市灵石，纵身跃上翻涌海面。',
+          text: '你不敢贪恋深海险地，收好凝丹散、大还丹与一袋海市灵石，纵身跃上翻涌海面。',
           effects: { items: ['jiejin_dan', 'dahuan_dan'], stones: 420, counter: { secrets: 1 } },
         },
       },
@@ -841,11 +841,11 @@ export const REGION_EXPANSION = [
     pool: 'branch',
     tier: 5,
     weight: 0,
-    text: '暗礁环抱的海谷之中，一尊青铜古鼎正吞吐着浓郁水灵。三头青面獠牙的海夜叉绕鼎盘旋，见你破水而入，领头夜叉发出一声刺耳水啸，钢叉裹挟漩涡直刺心口。',
+    text: '暗礁环抱的海谷之中，一尊青铜古鼎正往外冒着浓浓的水灵气。三头青面獠牙的海夜叉绕鼎盘旋，见你破水而入，领头夜叉发出一声刺耳水啸，钢叉裹挟漩涡直刺心口。',
     choices: [
       {
-        label: '拔剑斗海夜叉，去夺鼎中真宝',
-        hint: '战海夜叉 · 得龙血精与凝丹散',
+        label: '和海夜叉打，抢鼎里的东西',
+        hint: '战海夜叉 · 得古蛟血晶与凝丹散',
         combat: {
           enemy: 'sea_yaksha', displayName: '海夜叉',
           win: {
@@ -859,13 +859,13 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '借暗潮掩护，暗中摄取鼎畔灵粹即遁',
+        label: '趁暗流掩护，偷拿鼎边的东西就跑',
         hint: '神识与气运检定 · 避战夺材',
         roll: {
           p: 0.6,
           attrs: { 神识: 0.012, 气运: 0.012 },
           success: {
-            text: '你趁暗流卷起海底泥沙，袖风一扫摄走鼎畔星辰砂与千年海草，身影随即隐入滔天白浪。',
+            text: '你趁暗流卷起海底泥沙，袖风一扫摄走鼎畔西陲磁砂与千年海草，身影随即隐入滔天白浪。',
             effects: { items: ['xingchen_sha', 'qiannian_lingcao'], expPct: 0.25, counter: { secrets: 1 } },
           },
           fail: {
@@ -888,8 +888,8 @@ export const REGION_EXPANSION = [
     text: '朔月起雾，一座赤红珊瑚托起的水上坊市自东海浮现。鲛人、海外散修与金丹老怪皆戴骨面穿梭其间。\n\n一盏鲛油灯下，老海商掀开黑布，露出一只隐带龙腥的暗金玉瓶，压低嗓音问价。',
     choices: [
       {
-        label: '掷八百灵石，赌下这枚龙腥玉瓶',
-        hint: '800 灵石 · 气运检定博龙血精',
+        label: '花八百灵石，赌下这只玉瓶',
+        hint: '800 灵石 · 气运检定博古蛟血晶',
         require: 'stones >= 800',
         requireHint: '灵石不足八百',
         cost: { stones: 800 },
@@ -897,7 +897,7 @@ export const REGION_EXPANSION = [
           p: 0.58,
           attrs: { 气运: 0.012, 神识: 0.01 },
           success: {
-            text: '玉瓶甫开，龙威隐隐外泄，竟是海妖都垂涎的龙血精，瓶底还附着一枚结金丹！周边数道目光顿时炽热起来，你收瓶即走。',
+            text: '玉瓶甫开，龙威隐隐外泄，竟是海妖都垂涎的古蛟血晶，瓶底还附着一枚凝丹散！周边数道目光顿时炽热起来，你收瓶即走。',
             effects: { items: ['longxue_jing', 'jiejin_dan'], attrs: { 气运: 2 } },
           },
           fail: {
@@ -907,28 +907,28 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '凭落霞暗契入海市暗阁交割旧约',
+        label: '拿落霞暗契去暗阁兑现',
         hint: '需持落霞暗契 · 得化婴丹与重金',
         require: 'flag("落霞暗契") && !flag("海市交割")',
-        requireHint: '未持落霞暗契或已交割',
+        requireHint: '没有落霞暗契，或已经兑现过',
         outcome: {
           text: '暗阁掌柜验过鲛皮副券，神色立刻恭敬三分，亲手奉上万宝阁预留的千二百灵石与一枚化婴丹。',
           effects: { stones: 1200, items: ['huaying_dan'], reputation: 45, flag: { 海市交割: true } },
         },
       },
       {
-        label: '以一株千年灵草换取一枚结金丹',
+        label: '用一株千年灵草换凝丹散',
         hint: '以物易物 · 消耗千年灵草',
         require: 'has("qiannian_lingcao")',
         requireHint: '行囊中无千年灵草',
         cost: { item: 'qiannian_lingcao' },
         outcome: {
-          text: '海市丹师见这株千年灵草品相绝佳，当即换给你一枚结金丹，又补了一百八十灵石差价。',
+          text: '海市丹师见这株千年灵草品相绝佳，当即换给你一枚凝丹散，又补了一百八十灵石差价。',
           effects: { items: ['jiejin_dan'], stones: 180, reputation: 15 },
         },
       },
       {
-        label: '漫步珊瑚长街听海外奇闻，买一瓶清心丹',
+        label: '逛逛长街，买一瓶清心丹',
         hint: '200 灵石 · 增悟性、去心魔',
         require: 'stones >= 200',
         requireHint: '灵石不足二百',
@@ -949,17 +949,17 @@ export const REGION_EXPANSION = [
     weight: 6,
     minRealm: 2,
     maxRealm: 5,
-    text: '秋分大潮将至，归墟外海百里海水向内倒卷，在苍穹与海面之间撑起一座晶莹灵气潮眼。\n\n潮眼灵气浓如水银，海底深处却不时掠过一道百丈黑影，显是有深渊巨兽亦在借潮吐纳。',
+    text: '秋分大潮将至，归墟外海百里海水向内倒卷，在天与海之间卷起一道晶莹的灵气漩涡，人称潮眼。\n\n潮眼灵气浓如水银，海底深处却不时掠过一道百丈黑影，显是有深渊巨兽亦在借潮吐纳。',
     choices: [
       {
-        label: '直入潮眼中心，借百川灵气淬炼金丹',
+        label: '冲进潮眼中心修炼',
         hint: '耗两月 · 根骨与道心检定',
         cost: { month: 2 },
         roll: {
           p: 0.58,
           attrs: { 根骨: 0.012, 道心: 0.01 },
           success: {
-            text: '狂暴灵潮冲刷四肢百骸，你守住灵台如礁石不动。两月潮歇，丹田灵力精纯了整整一筹。',
+            text: '狂暴灵潮冲刷四肢百骸，你守住心神，像礁石一样不动。两月潮歇，丹田灵力精纯了整整一筹。',
             effects: { expPct: 0.45, attrs: { 根骨: 4, 道心: 3 }, lifespan: 15 },
           },
           fail: {
@@ -969,12 +969,12 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '直面潮底巨兽，搏杀争夺整座灵眼',
+        label: '跟海底巨兽抢整个潮眼',
         hint: '极险 · 战深渊巨兽',
         combat: {
           enemy: 'abyss_leviathan',
           win: {
-            text: '沧海翻腾三日，你终斩断巨兽独角，夺得其腹中温养的龙血精与化婴丹。归墟海面从此传颂你的名号。',
+            text: '沧海翻腾三日，你终斩断巨兽独角，夺得其腹中温养的古蛟血晶与化婴丹。归墟海面从此传颂你的名号。',
             effects: { items: ['longxue_jing', 'huaying_dan'], stones: 1200, reputation: 70, expPct: 0.3 },
           },
           lose: {
@@ -984,7 +984,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '悬停潮眼外缘，静静吸纳逸散水灵',
+        label: '待在潮眼外圈，吸散出来的灵气',
         hint: '耗一月 · 稳步精进无风险',
         cost: { month: 1 },
         outcome: {
@@ -1009,13 +1009,13 @@ export const REGION_EXPANSION = [
     text: '北荒赤原风沙如刀，黄沙半掩着千年前正魔大战遗下的断戟与枯骨。\n\n你行至一处低洼沙丘，沙下斜插的一柄裂纹古剑忽然发出清越哀鸣，剑锋遥指残月，似在等待能握住它的后来人。',
     choices: [
       {
-        label: '握柄拔剑，硬承千年剑魂试炼',
+        label: '握住剑柄，把剑拔出来',
         hint: '战古剑残影 · 锋芒证道',
         cost: { month: 1 },
         combat: {
           enemy: 'sword_phantom',
           win: {
-            text: '残月之下百剑齐鸣，你以更决绝的一剑斩散虚影。古剑轻颤三声，化作一道凛冽剑韵没入你的脊骨。',
+            text: '残月之下百剑齐鸣，你以更决绝的一剑斩散虚影。古剑轻颤三声，化作一道凛冽剑意没入你的脊骨。',
             effects: { attrs: { 根骨: 5, 悟性: 4 }, flag: { 血原拾剑: true } },
             goto: 'reg_beihuang_battlefield_2',
           },
@@ -1026,7 +1026,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '以神识安抚剑中英灵，倾听其临终遗言',
+        label: '用神识安抚剑里的残魂，听它说话',
         hint: '神识 ≥ 24 · 渡魂得遗泽',
         require: 'char.attrs.神识 >= 24',
         requireHint: '神识不足二十四，难承英灵悲意',
@@ -1038,10 +1038,10 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '不碰凶剑，只收集战场散落的玄铁与星辰砂',
+        label: '不碰剑，只捡战场上的玄铁和西陲磁砂',
         hint: '稳妥 · 得高阶炼器灵材',
         outcome: {
-          text: '你绕开杀气最盛的沙丘，在古战场外围拾得数块淬过煞气的玄铁与星辰砂。',
+          text: '你绕开杀气最盛的沙丘，在古战场外围拾得数块淬过煞气的玄铁与西陲磁砂。',
           effects: { items: ['xuantie', 'xingchen_sha'], stones: 450 },
         },
       },
@@ -1057,7 +1057,7 @@ export const REGION_EXPANSION = [
     text: (s) => `裂纹古剑在风中寸寸化作寒光消散，${s.flags['血原安魂'] ? '临别前向你遥遥一礼，' : '余威震开三尺赤沙，'}露出埋于沙下的一只黑铁骨匣。\n\n匣中并无绝世神兵，只静放着一卷染血玉简、一枚护婴灵丹，以及一块泛着银辉的法则残片。`,
     choices: [
       {
-        label: '就地参悟染血玉简中的古剑意',
+        label: '当场钻研玉简里的剑法',
         hint: '耗两月 · 悟性与法则残片兼得',
         cost: { month: 2 },
         outcome: {
@@ -1066,7 +1066,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '收下元婴丹与法则残片，为枯骨筑起石冢',
+        label: '收下东西，给枯骨垒一座坟',
         hint: '安葬英烈 · 道心澄明、心魔大减',
         outcome: {
           text: '你以剑掘沙，将散落的白骨聚为一冢。风沙掠过新坟，竟不再那么刺骨。',
@@ -1088,7 +1088,7 @@ export const REGION_EXPANSION = [
     text: '枯骨崖巅血云低垂，一名身披暗红大氅的血魔宗长老负手而立，目光似刀落你肩头。\n\n「元婴境便敢孤身踏入北荒，倒不像那些正道蠢物。拜入本座门下，百年内保你化神，如何？」',
     choices: [
       {
-        label: '「正魔殊途，阁下请回」——拔剑相向',
+        label: '说「正魔不同路」，拔剑动手',
         hint: '战血魔长老 · 胜则名震北荒',
         combat: {
           enemy: 'blood_elder',
@@ -1103,7 +1103,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '虚与委蛇，顺势套取一门魔道炼体法',
+        label: '假装答应，套他的炼体秘诀',
         hint: '悟性与魅力检定 · 险中借法',
         roll: {
           p: 0.56,
@@ -1119,7 +1119,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '俯首称徒，吞下其所赐血炼秘丹',
+        label: '拜他为师，吃下他给的丹药',
         hint: '修为暴涨、得化神丹 · 业力与心魔大增',
         outcome: {
           text: '秘丹入腹如熔铁奔流，你听见魔老在血雾里大笑。修为一日千里，只是镜中双瞳悄然泛起一丝赤芒。',
@@ -1127,7 +1127,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '以魔道同门之礼见之，换取修行资粮',
+        label: '亮出魔道弟子身份，讨些资源',
         hint: '魔道三宗专属 · 同道相济',
         require: 'sect() == "xuemo" || sect() == "youming" || sect() == "hehuan"',
         requireHint: '仅魔道宗门弟子可行',
@@ -1150,7 +1150,7 @@ export const REGION_EXPANSION = [
     text: '北荒尽头大地崩开一道漆黑裂隙，阴风呼啸而出，沙石触之尽化死灰。\n\n裂隙深处飘出一缕无形无相的域外魔念，化作凄厉低语直钻你眉心识海，诱你沉沦杀戮。',
     choices: [
       {
-        label: '凝神识为剑，正面斩灭域外天魔',
+        label: '把神识凝成剑，斩了这道魔念',
         hint: '战域外天魔 · 斩之得法则残片',
         combat: {
           enemy: 'void_fiend',
@@ -1165,13 +1165,13 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '燃起灵台心灯，以不动道心化去魔音',
+        label: '守住心神，不理魔音',
         hint: '道心与神识检定 · 以静制动',
         roll: {
           p: 0.6,
           attrs: { 道心: 0.012, 神识: 0.01 },
           success: {
-            text: '任它千般幻象、万语诱惑，你灵台只守一点清光。魔念无隙可乘，自行消融于荒原狂风。',
+            text: '任它千般幻象、万语诱惑，你心里只守着一点清明。魔念无隙可乘，自行消融于荒原狂风。',
             effects: { demon: -26, attrs: { 道心: 6 }, expPct: 0.25 },
           },
           fail: {
@@ -1181,7 +1181,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '退至十里外立碑示警，暂避裂隙锋芒',
+        label: '退到十里外，立一块警示碑',
         hint: '审时度势 · 积善避祸',
         outcome: {
           text: '你以剑在青石上刻下「前有魔隙，慎入」六字，既免后来散修枉死，也守住了自身清明。',
@@ -1205,7 +1205,7 @@ export const REGION_EXPANSION = [
     text: '宁京百年一度开启天骄论道，九座浮空青玉道台悬于云海之上。各州大能与天骄云集，主坛白衣剑修抚剑环顾：「今日不问出身宗派，只论大道高低。谁敢先登第一台？」',
     choices: [
       {
-        label: '踏云登台，以大道义理舌战群雄',
+        label: '上台和众人辩论修行之道',
         hint: '耗两月 · 悟性与道心检定',
         cost: { month: 2 },
         roll: {
@@ -1217,14 +1217,14 @@ export const REGION_EXPANSION = [
             goto: 'reg_zhongzhou_debate_2',
           },
           fail: {
-            text: '台下大宗真传辩才无碍，你在两处关窍略落下风，但言辞坦荡，仍赢得几声赞叹。',
+            text: '台下大宗真传辩才无碍，你在两处要点上略落下风，但言辞坦荡，仍赢得几声赞叹。',
             effects: { reputation: 28, attrs: { 悟性: 2 } },
             goto: 'reg_zhongzhou_debate_2',
           },
         },
       },
       {
-        label: '拔剑登台，接白衣剑修凝化的太古剑影',
+        label: '上台比剑，接剑修放出的剑影',
         hint: '以剑论道 · 战太古剑影',
         cost: { month: 1 },
         combat: {
@@ -1242,7 +1242,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '静坐云阶听道，默记诸家得失',
+        label: '坐在台下听他们辩论',
         hint: '耗两月 · 潜心沉淀不争虚名',
         cost: { month: 2 },
         outcome: {
@@ -1262,7 +1262,7 @@ export const REGION_EXPANSION = [
     text: (s) => `论道将歇，圣域白发大长老袖袍一展，唤出一面照彻云海的古铜道鉴。${s.flags['中州文胜'] || s.flags['中州武胜'] ? '道鉴清光率先落在你身上，' : '道鉴缓缓扫过众修，'}老者声如洪钟：「尔等皆求长生，可长生之后，欲以何物镇住万年寂寞？」`,
     choices: [
       {
-        label: '「以手中三尺剑，守世间未平事」',
+        label: '「用手中剑，管世间不平事」',
         hint: '剑道本心 · 根骨与道心并进',
         outcome: {
           text: '道鉴清鸣一声，映出一道直贯九霄的青虹。大长老颔首：「锐气不折，可称剑修。」',
@@ -1271,7 +1271,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '「以双眼看尽天地尽头，不问归途」',
+        label: '「去看天地尽头，不问归途」',
         hint: '问道本心 · 悟性与神识大涨',
         outcome: {
           text: '道鉴镜面波纹荡开，似有星河倒映。大长老轻叹：「好一个不问归途，此心合该问仙。」',
@@ -1280,7 +1280,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '「凡尘一盏热灯，胜过九霄仙宫冷」',
+        label: '「人间一盏暖灯，胜过冷清仙宫」',
         hint: '红尘本心 · 道心大涨、心魔尽消',
         outcome: {
           text: '众修微怔，大长老却罕见地露出一抹笑意：「修仙不忘来处，最难，亦最稳。」',
@@ -1297,10 +1297,10 @@ export const REGION_EXPANSION = [
     pool: 'branch',
     tier: 5,
     weight: 0,
-    text: '圣坛钟鼓齐鸣，执礼捧来一方白玉托盘，上置一枚流光溢彩的化神丹与一片刻有太古道纹的法则残片，全场修士无不侧目。',
+    text: '圣坛钟鼓齐鸣，礼官捧来一方白玉托盘，上置一枚流光溢彩的化神丹与一片刻有太古道纹的法则残片，全场修士无不侧目。',
     choices: [
       {
-        label: '稽首受礼，携丹与法则残片名传中州',
+        label: '行礼，收下赏赐',
         hint: '得化神丹、法则残片与中州称号',
         outcome: {
           text: '你接过玉盘向四方抱拳。自这一日起，中州九州茶肆皆传你登台论道之名。',
@@ -1308,7 +1308,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '辞谢丹药，改求入圣域藏经阁观书一月',
+        label: '不要丹药，求进藏经阁读一个月书',
         hint: '耗一月 · 悟性与修为暴涨',
         cost: { month: 1 },
         outcome: {
@@ -1330,7 +1330,7 @@ export const REGION_EXPANSION = [
     text: '中州天柱峰绝顶立着半截焦黑古碑，碑面无字，只游走着数道如割虚空的淡金裂纹。\n\n寻常修士离碑十丈便头痛欲裂，唯有神魂足够凝练者，方能窥见裂纹背后的天地纹理。',
     choices: [
       {
-        label: '放开神识，强行拓印一道太古法则',
+        label: '用神识硬把碑上的纹路拓下来',
         hint: '耗三月 · 悟性与神识检定，可得法则残片',
         cost: { month: 3 },
         roll: {
@@ -1341,22 +1341,22 @@ export const REGION_EXPANSION = [
             effects: { items: ['faze_canpian'], attrs: { 悟性: 6, 神识: 6 }, expPct: 0.42 },
           },
           fail: {
-            text: '法则之威岂容轻窥，你识海如遭重锤，吐血跌坐雪地。虽未拓全，倒也记下半缕残韵。',
+            text: '法则之威岂容轻窥，你识海如遭重锤，吐血跌坐雪地。虽未拓全，倒也记下了半道纹路。',
             effects: { hp: -155, demon: 10, attrs: { 神识: 2 } },
           },
         },
       },
       {
-        label: '闭目静听残碑与虚空共振之音',
+        label: '闭上眼，听古碑发出的声音',
         hint: '耗两月 · 稳健悟道、涤清心魔',
         cost: { month: 2 },
         outcome: {
-          text: '你退至三十步外闭目倾听，将碑韵化作静水融入心境，修为与道心皆更上一层。',
+          text: '你退至三十步外闭目倾听，把这声音化作静水融进心里，修为与道心皆更上一层。',
           effects: { expPct: 0.28, attrs: { 道心: 4, 悟性: 3 }, demon: -12 },
         },
       },
       {
-        label: '以灵石布聚灵阵，借碑气淬炼法力',
+        label: '用灵石布聚灵阵，借碑修炼',
         hint: '1500 灵石 · 速进修为与根骨',
         require: 'stones >= 1500',
         requireHint: '灵石不足一千五百',
@@ -1380,7 +1380,7 @@ export const REGION_EXPANSION = [
     text: '中州天宝轩夜场灯火辉煌，压轴拍品是一枚自虚空灵脉剥离的虚空晶与化神丹。\n\n珠帘之后数股化神威压暗自碰撞，几大世家供奉更在私下传音施压，企图吓退其余竞拍者。',
     choices: [
       {
-        label: '豪掷四千灵石竞拍',
+        label: '出四千灵石竞拍',
         hint: '4000 灵石 · 稳得虚空晶与化神丹',
         require: 'stones >= 4000',
         requireHint: '灵石不足四千',
@@ -1391,7 +1391,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '散场后于城外截击仗势欺人的世家供奉',
+        label: '散场后在城外截住欺人的世家高手',
         hint: '战世家供奉 · 险夺虚空晶',
         combat: {
           enemy: 'heaven_envoy', displayName: '世家供奉',
@@ -1406,7 +1406,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '冷眼旁观，暗中向商行售卖各家虚实底细',
+        label: '不拍，把各家底细卖给拍卖行',
         hint: '魅力与神识检定 · 坐收渔利',
         roll: {
           p: 0.6,
@@ -1438,7 +1438,7 @@ export const REGION_EXPANSION = [
     text: '昆仑墟界深处雪雾尽开，一座悬于罡风之上的白玉仙宫缓缓洞开大门。\n\n宫门内并无傀儡妖兽，唯有三丈冰晶古镜照彻元神。刹那间，你此生贪念、嗔怒与执妄自镜中走出，化作与你面容无二的三道黑影。',
     choices: [
       {
-        label: '拔剑直面三尸幻影，以杀意斩断尘根',
+        label: '拔剑砍那三道黑影',
         hint: '战心魔 · 破而后立',
         cost: { month: 3 },
         combat: {
@@ -1455,7 +1455,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '盘坐冰镜前，以大定力一念照破虚妄',
+        label: '坐在镜前，静静看着它们',
         hint: '道心 ≥ 40 · 道心与悟性检定',
         require: 'char.attrs.道心 >= 40',
         requireHint: '道心不足四十，难定神魂',
@@ -1475,7 +1475,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '暂退仙宫外廊，借寒风澄澈神魂',
+        label: '先退到宫外走廊静一静',
         hint: '徐徐图之 · 稳固道心',
         outcome: {
           text: '你知此刻火候未足，在外廊静立三日便拱手退去，反倒避开一场大劫。',
@@ -1494,15 +1494,15 @@ export const REGION_EXPANSION = [
     text: '冰晶古镜缓缓向两侧退开，露出仙殿深处一株扎根混沌青石的古树。\n\n枝头独悬一枚紫气氤氲的悟道果，树下玉盘中还静卧着一粒清辉流转的仙灵丹。',
     choices: [
       {
-        label: '摘下悟道果，并收下玉盘仙灵丹',
+        label: '果子和丹药都拿走',
         hint: '得悟道果、仙灵丹与百廿载寿元',
         outcome: {
-          text: '你轻摘仙果，殿顶骤降一道清灵霞光笼罩全身。踏出昆仑仙宫时，你已隐隐触及大乘门径。',
+          text: '你轻摘仙果，殿顶骤降一道清灵霞光笼罩全身。踏出昆仑仙宫时，你已隐隐摸到了大乘的门槛。',
           effects: { items: ['dao_fruit', 'xianling_dan'], expPct: 0.45, lifespan: 120, title: '昆仑斩尸客', counter: { secrets: 1 } },
         },
       },
       {
-        label: '留仙灵丹予后来者，独在古树下参玄一载',
+        label: '只摘果子，在树下打坐一年',
         hint: '耗十二月 · 全维度悟道暴涨',
         cost: { month: 12 },
         outcome: {
@@ -1524,7 +1524,7 @@ export const REGION_EXPANSION = [
     text: '昆仑裂谷尽头铅云低垂，一汪不冻灵泉旁生着一株通体晶莹的仙药，药香竟引得四周空间泛起细密涟漪。\n\n泉畔伏着一头生有双翼的混沌古兽，每一次吐息都掀起足以撕碎法宝的罡风。',
     choices: [
       {
-        label: '迎着混沌罡风死战古兽，硬夺仙药',
+        label: '和古兽死战，抢下仙药',
         hint: '极险 · 战混沌古兽',
         combat: {
           enemy: 'chaos_beast',
@@ -1539,7 +1539,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '以虚空晶布下短距挪移阵，隔空摄药',
+        label: '用虚空晶隔空把药取过来',
         hint: '消耗虚空晶 · 智取仙灵丹与天道莲子',
         require: 'has("xukong_jing")',
         requireHint: '行囊中无虚空晶',
@@ -1550,7 +1550,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '隐匿气息，只借飘散的混沌药气吐纳两月',
+        label: '藏好气息，借飘出的药气修炼两个月',
         hint: '耗两月 · 安全增寿与修为',
         cost: { month: 2 },
         outcome: {
@@ -1573,7 +1573,7 @@ export const REGION_EXPANSION = [
     text: '昆仑雪原上空无声撕开一道百丈银隙，隙中映出万年前尚未崩毁的仙山琼楼。\n\n一具披着残破古仙甲的枯尸顺着时空乱流缓缓漂出，干枯五指间仍紧攥着一块微光闪烁的法则残片。',
     choices: [
       {
-        label: '踏入乱流斩碎古尸执念，取其掌中法则',
+        label: '闯进裂隙，斩古尸夺残片',
         hint: '战上古古尸 · 得法则残片与虚空晶',
         combat: {
           enemy: 'ancient_corpse',
@@ -1588,7 +1588,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '驻足银隙之外，静观万年前仙界兴衰',
+        label: '站在裂隙外，看万年前的仙界',
         hint: '耗半年 · 悟性与道心检定',
         cost: { month: 6 },
         roll: {
@@ -1605,7 +1605,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '以法力封补裂隙一角，免令乱流吞没山河',
+        label: '用法力把裂隙补上',
         hint: '护佑九州 · 大功德与道心精进',
         outcome: {
           text: '你散出满身清气织成符网，硬生生将裂隙收拢。冥冥中似有一缕天地功德垂落肩头。',
@@ -1629,7 +1629,7 @@ export const REGION_EXPANSION = [
     text: '九霄罡风之上，一座万丈白玉天门半掩于雷海深处。天门缝隙骤降一道炽金法旨，星甲巡天判官凌空俯视：\n\n「下界渡劫者，须先献三分道果、立下上界奴契，方可借天门引仙气飞升。」',
     choices: [
       {
-        label: '「我修长生，岂为仙奴！」——挥剑劈碎金旨',
+        label: '说「我不做仙奴」，挥剑劈碎法旨',
         hint: '死战巡天判官 · 震动九霄',
         combat: {
           enemy: 'sky_arbiter',
@@ -1645,7 +1645,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '以大道公理驳斥法旨，迫巡天判官让步',
+        label: '跟判官讲道理，逼他让路',
         hint: '悟性 ≥ 45 且道心 ≥ 45 · 论道退天官',
         require: 'char.attrs.悟性 >= 45 && char.attrs.道心 >= 45',
         requireHint: '悟性或道心未至四十五，难抗天官威压',
@@ -1664,7 +1664,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '暂且敛锋，献两万灵石打点借道',
+        label: '先忍下，花两万灵石买路',
         hint: '20000 灵石 · 隐忍窥探天门虚实',
         require: 'stones >= 20000',
         requireHint: '灵石不足两万',
@@ -1687,7 +1687,7 @@ export const REGION_EXPANSION = [
     text: (s) => `${s.flags['斩碎天旨'] ? '金旨余烬未散，' : s.flags['论退巡天'] ? '判官退去，' : '你踏上白玉天阶，'}万丈天门轰然微启，一缕极其精纯的先天仙气垂落下来，紧随其后的却是一道紫霄试劫神雷。`,
     choices: [
       {
-        label: '张臂硬接紫霄神雷，以雷火炼化仙气',
+        label: '张开双臂，硬接神雷',
         hint: '耗三月 · 根骨与道心检定',
         cost: { month: 3 },
         roll: {
@@ -1706,7 +1706,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '吞服天劫丹化雷为用，从容纳尽仙气',
+        label: '吃下天劫丹，再接神雷',
         hint: '消耗天劫丹 · 圆满淬体与大增寿元',
         require: 'has("tianjie_dan")',
         requireHint: '行囊中无天劫丹',
@@ -1718,7 +1718,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '退守天阶边缘，只截取一缕仙雷法则',
+        label: '退到天阶边，只抓一丝雷光',
         hint: '稳妥 · 得法则残片与悟性',
         outcome: {
           text: '你避开雷心锋芒，伸指捉住逸散的一丝仙雷法则，凝成残片收入袖中。',
@@ -1738,7 +1738,7 @@ export const REGION_EXPANSION = [
     text: '雷海暂歇，天门前的太古青玉碑亮起万千古仙名讳，大多早已黯淡，唯余寥寥数笔仍灿如星辰。\n\n碑身空出一寸白玉，天风猎猎，静待你落笔。',
     choices: [
       {
-        label: '以剑指刻下本名，立誓自开飞升大道',
+        label: '用剑指刻下自己的名字',
         hint: '得仙灵丹、悟道果与九霄称号',
         outcome: {
           text: '笔锋落处，星辉倒灌百里。天门微震，赐下仙灵丹与悟道果，九州风云皆因你这一笔而动。',
@@ -1746,10 +1746,10 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '不留姓名，只刻一横剑痕便回望人间',
-        hint: '超然物外 · 道心暴涨、得九转金丹',
+        label: '不留名，只刻一道剑痕',
+        hint: '超然物外 · 道心暴涨、得九转续命丹',
         outcome: {
-          text: '名号终究是身外物。你留下一道干净利落的横剑痕，袖中忽然多了一枚温润九转金丹。',
+          text: '名号终究是身外物。你留下一道干净利落的横剑痕，袖中忽然多了一枚温润九转续命丹。',
           effects: { attrs: { 道心: 12, 悟性: 8 }, demon: -35, items: ['jiuzhuan_dan'], reputation: 180, title: '无名登霄人', counter: { secrets: 1 } },
         },
       },
@@ -1768,7 +1768,7 @@ export const REGION_EXPANSION = [
     text: '天门西侧悬着一座半塌的接引古台，台上盘坐着一位白发垂地、身形近乎透明的古仙残影。\n\n见你踏云而来，古仙缓缓抬眸：「三千年了，终于又有人走到这里。{name}，一路行来，可曾后悔？」',
     choices: [
       {
-        label: '「大道难行，唯此心从未后悔」',
+        label: '「路难走，但我从没后悔」',
         hint: '明志问仙 · 得悟道果与道心大进',
         outcome: {
           text: '古仙微笑颔首，指尖一点清光落入你眉心，化作一枚凝香悟道果：「守住这句话，九重雷劫拦不住你。」',
@@ -1776,7 +1776,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '「前辈既已登仙，为何仍独守残台？」',
+        label: '「前辈成仙了，为何还守在这里？」',
         hint: '耗半年 · 听上古仙界秘辛，得法则残片与仙灵丹',
         cost: { month: 6 },
         outcome: {
@@ -1785,8 +1785,8 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '躬身请教硬渡九重天劫之法',
-        hint: '求取渡劫重宝 · 得天劫丹与九转金丹',
+        label: '请教怎样渡过九重天劫',
+        hint: '求取渡劫重宝 · 得天劫丹与九转续命丹',
         outcome: {
           text: '古仙轻笑：「倒是个实在人。」袖袍一拂，两枚世间罕见的绝品丹药便静静浮于你掌心。',
           effects: { items: ['tianjie_dan', 'jiuzhuan_dan'], expPct: 0.35, attrs: { 根骨: 6 } },
@@ -1803,15 +1803,15 @@ export const REGION_EXPANSION = [
     weight: 5,
     minRealm: 8,
     maxRealm: 9,
-    text: '天劫将至的前夜，九霄云海静得听不见一丝风声。\n\n你闭目调息，眼前却次第浮现初入仙途那年的破檐雨夜、中途别离的故人背影、未竟的旧约——尘世执念如潮水般涌上灵台。',
+    text: '天劫将至的前夜，九霄云海静得听不见一丝风声。\n\n你闭目调息，眼前却次第浮现初入仙途那年的破檐雨夜、中途别离的故人背影、未竟的旧约——尘世执念如潮水般涌上心头。',
     choices: [
       {
-        label: '以心剑斩断前尘执念，万念俱空',
+        label: '狠心斩断过去的牵挂',
         hint: '战终极心魔 · 胜则心魔尽扫',
         combat: {
           enemy: 'heart_demon',
           win: {
-            text: '一剑挥落，所有旧影皆如朝露散去。灵台澄明无垢，再无一丝可供雷劫乘虚而入的裂隙。',
+            text: '一剑挥落，所有旧影皆如朝露散去。心里干干净净，再无一丝可供雷劫乘虚而入的裂隙。',
             effects: { demon: -50, attrs: { 道心: 12, 神识: 8 }, expPct: 0.45 },
           },
           lose: {
@@ -1821,7 +1821,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '不斩亦不弃，将人间烟火尽数收入道心',
+        label: '不斩也不躲，把往事都放进心里',
         hint: '耗三月 · 道心与魅力检定',
         cost: { month: 3 },
         roll: {
@@ -1838,7 +1838,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '独酌一壶清酒，静看云海等雷来',
+        label: '喝一壶酒，等天劫来',
         hint: '从容以待 · 稳步平心',
         outcome: {
           text: '酒尽杯空，东方天际第一道雷光悄然亮起。你站起身，理了理衣袖。',

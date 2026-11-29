@@ -27,7 +27,7 @@ import {
 } from '../data/realms.js';
 import { ROOT_BY_ID } from '../data/roots.js';
 import { SECTS, SECT_BY_ID, SECT_RANKS, PLAYER_SECT_TEMPLATE, sectRankName } from '../data/sects.js';
-import { ITEM_BY_ID, ALCHEMY_RECIPES, ALCHEMY_RECIPE_BY_ID } from '../data/items.js';
+import { ITEM_BY_ID, ALCHEMY_RECIPES, ALCHEMY_RECIPE_BY_ID, itemEffectText } from '../data/items.js';
 import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID } from '../data/achievements.js';
 import { ENDINGS, ENDING_BY_ID, pickEnding } from '../data/endings.js';
 import { ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
@@ -232,7 +232,7 @@ export class Game {
     if (!node) return [];
     const s = this.state;
     if (s.scene.result && !s.scene.result.combatPrompt) {
-      return [{ index: 0, label: s.scene.result.ending ? '观此生终章' : '继续前行', hint: '', action: 'continue', effect: 'primary' }];
+      return [{ index: 0, label: s.scene.result.ending ? '看这一世的结局' : '继续', hint: '', action: 'continue', effect: 'primary' }];
     }
     const list = node.choices || [];
     const out = [];
@@ -1013,7 +1013,7 @@ export class Game {
     if (prog >= 100 && region.veinYield) {
       choices.push({
         id: 'region_vein',
-        label: `灵脉采撷 · ${region.veinYield.label}`,
+        label: `采灵脉 · ${region.veinYield.label}`,
         hint: '半年 · 采当地灵材',
         action: 'regionVein',
       });
@@ -1146,8 +1146,8 @@ export class Game {
     if (isBoss) {
       choices.push({
         id: 'delve_boss',
-        label: '挑战守殿强敌 · 取最深处的秘藏',
-        hint: '凶险 · 胜则收获最丰，还有当地珍稀之物；败则逃出，丢一半所得',
+        label: '打守殿的强敌，取最深处的宝物',
+        hint: '斗法 · 有风险 · 输了逃出去，丢一半所得',
         action: 'delveStep',
         params: { kind: 'boss' },
         effect: 'primary',
@@ -1156,22 +1156,22 @@ export class Game {
       choices.push(
         {
           id: 'delve_fight',
-          label: '击退守卫 · 取灵藏',
-          hint: '斗法清障 · 胜则获丰厚灵石、奇珍并直入下一层',
+          label: '打退守卫，拿宝物',
+          hint: '斗法 · 赢了直接下一层',
           action: 'delveStep',
           params: { kind: 'fight' },
         },
         {
           id: 'delve_chest',
-          label: '破解禁制 · 探暗格',
-          hint: '神识/气运检定 · 成则斩获稀世灵材，败则触动禁制受创',
+          label: '破开禁制，找暗格',
+          hint: '神识、气运检定 · 失手会受伤',
           action: 'delveStep',
           params: { kind: 'chest' },
         },
         {
           id: 'delve_stele',
-          label: '参悟古碑 · 稳步深入',
-          hint: '安全推进 · 积攒法则感悟与实战修为，并进入下一层',
+          label: '看看古碑，稳稳往下走',
+          hint: '没有风险 · 涨点法则感悟和修为，进入下一层',
           action: 'delveStep',
           params: { kind: 'stele' },
         },
@@ -1179,8 +1179,8 @@ export class Game {
     }
     choices.push({
       id: 'delve_extract',
-      label: dv.floor === 1 && !dv.haulStones && !dv.haulItems.length ? '退出秘境' : '见好就收 · 携宝撤离',
-      hint: `稳妥带出全部未结算战利（灵石 ${dv.haulStones.toLocaleString()} · 奇珍 ${dv.haulItems.length} 件）`,
+      label: dv.floor === 1 && !dv.haulStones && !dv.haulItems.length ? '退出秘境' : '见好就收，带着东西出去',
+      hint: `带走这趟拿到的全部东西（灵石 ${dv.haulStones.toLocaleString()} · 奇珍 ${dv.haulItems.length} 件）`,
       action: 'delveExtract',
       effect: dv.haulItems.length >= 2 ? 'primary' : '',
     });
@@ -1535,12 +1535,12 @@ export class Game {
         disabled: lvl >= 5 || c.stones < upCost,
         reason: lvl >= 5 ? '已到顶阶' : `需 ${upCost.toLocaleString()} 灵石`,
       },
-      { id: 'psect_recruit', label: '开山广收门徒', hint: `三月 · 招收良才（当前门徒 ${s.counters.disciples || 0} 人）`, action: 'recruitDisciple' },
-      { id: 'psect_preach', label: '大殿开坛讲道', hint: `三月 · 传道授业（累计 ${s.counters.teach || 0} 次），增道心与声望`, action: 'preach' },
-      { id: 'psect_tribute', label: '收取门人岁贡', hint: `半年 · 按山门阶位与门徒数收取灵石与灵草`, action: 'collectTribute' },
-      { id: 'sect_library', label: '藏经阁', hint: '参悟散修秘典与自藏功法', action: 'openSectLibrary' },
+      { id: 'psect_recruit', label: '收徒', hint: `三个月 · 收一到两名弟子，声望上涨（现有 ${s.counters.disciples || 0} 人）`, action: 'recruitDisciple' },
+      { id: 'psect_preach', label: '开坛讲道', hint: `三个月 · 道心 +1，声望上涨，法则感悟略增`, action: 'preach' },
+      { id: 'psect_tribute', label: '收门人的岁贡', hint: `半年 · 门户越大、门徒越多，收的灵石和灵草越多`, action: 'collectTribute' },
+      { id: 'sect_library', label: '藏经阁', hint: '学门户里收藏的功法', action: 'openSectLibrary' },
       { id: 'sect_treasury', label: '宝库', hint: '用门户积蓄换丹药灵材', action: 'openSectTreasury' },
-      { id: 'back_hub', label: '步出祖师殿', hint: '返回主界面', action: 'backHub' },
+      { id: 'back_hub', label: '离开', hint: '返回主界面', action: 'backHub' },
     ];
     return {
       id: 'sectHall',
@@ -1638,7 +1638,7 @@ export class Game {
       const reqRealm = REALMS[m.minRealm]?.name || '炼气';
       return {
         id: `m_${m.id}`,
-        label: `${slot.done ? '【已交割】' : `【${m.tier}】`}${m.title}`,
+        label: `${slot.done ? '【已完成】' : `【${m.tier}】`}${m.title}`,
         hint: slot.done
           ? `本期已完成，待 ${remainM} 月后换榜`
           : okRank && okRealm
@@ -1740,7 +1740,7 @@ export class Game {
       const stats = `${m.grade || '玄'}品·${m.align || '中'} · 修炼+${Math.round(m.speed * 100)}% 攻+${Math.round(m.atk * 100)}% · 「${m.artName}」`;
       return {
         id: `lib_${m.id}`,
-        label: `${m.name}${learned ? '（已参悟）' : `（${m.cost} 贡献）`}`,
+        label: `${m.name}${learned ? '（已学会）' : `（${m.cost} 贡献）`}`,
         hint: learned ? stats : (!okRank ? `需${reqRank}方可借阅 · ${stats}` : stats),
         action: 'buySectManual',
         params: { manualId: m.id },
@@ -1813,7 +1813,7 @@ export class Game {
       return {
         id: `tr_${idx}_${entry.itemId}`,
         label: `兑换 ${def?.name || entry.itemId}（${entry.cost} 贡献）`,
-        hint: okRank ? `${entry.note} · ${def?.desc || ''}` : `需${reqRank}方可兑换`,
+        hint: okRank ? `${itemEffectText(def) ? `${itemEffectText(def)}。` : ''}${entry.note} · ${def?.desc || ''}` : `需${reqRank}方可兑换`,
         action: 'buySectTreasury',
         params: { idx },
         disabled: !okRank || !okCost,
@@ -2332,7 +2332,7 @@ export class Game {
       const snap = npcSnapshot(npc, yr, false);
       choices.push({
         id: `meet_${npc.id}`,
-        label: `寻访结识 · ${snap.name}`,
+        label: `去结识 ${snap.name}`,
         hint: `一月 · 本地人物（${snap.title}）`,
         action: 'meetNpc',
         params: { npcId: npc.id },
@@ -2343,7 +2343,7 @@ export class Game {
       const snap = npcSnapshot(npc, yr, false);
       choices.push({
         id: `meet_lock_${npc.id}`,
-        label: `本地闻人 · ${snap.name}`,
+        label: `${snap.name}（本地名人）`,
         hint: `${snap.title} · 需${REALMS[npc.minRealm]?.name}境方可登门拜见`,
         action: 'meetNpc',
         params: { npcId: npc.id },
@@ -2369,7 +2369,7 @@ export class Game {
         byReg.get(rn).push(`${snap.name}（${snap.title}${npc.minRealm > c.realm ? `，需${REALMS[npc.minRealm]?.name}` : ''}）`);
       }
       const rumors = [...byReg.entries()].slice(0, 3).map(([rn, arr]) => `· ${rn}：${arr.join('、')}`);
-      parts.push(`【他乡传闻（前往当地可寻访结识）】\n${rumors.join('\n')}`);
+      parts.push(`【别处的人物（去了当地才能结识）】\n${rumors.join('\n')}`);
     }
     return {
       id: 'npcHub',
@@ -2449,7 +2449,7 @@ export class Game {
     } else {
       choices.push({
         id: 'npc_gift_none',
-        label: '赠礼结缘',
+        label: '送礼',
         hint: `喜好：${likeNames}`,
         action: 'npcGift',
         params: { npcId: npc.id, itemId: null },
@@ -2480,7 +2480,7 @@ export class Game {
         effect: 'primary',
       });
     }
-    choices.push({ id: 'back_npc', label: '告辞离去', hint: '', action: 'openNpcHub' });
+    choices.push({ id: 'back_npc', label: '告辞', hint: '', action: 'openNpcHub' });
     const metInfo = s.metNpcs?.[npc.id];
     const metText = metInfo ? `（第${metInfo.metYear}年结识${metInfo.note ? ` · ${metInfo.note}` : ''}）` : '';
     return {
@@ -3072,7 +3072,7 @@ export class Game {
         reason: lot.sold ? '已售罄' : `灵石不足（需 ${price.toLocaleString()}）`,
       };
     });
-    choices.push({ id: 'leave_auction', label: '低调离场', hint: '从商会后门离开', action: 'openCity' });
+    choices.push({ id: 'leave_auction', label: '离开拍卖', hint: '', action: 'openCity' });
     return {
       id: 'auction',
       title: `通远商会 · 拍卖（${remainYears} 年后换下一批）`,
@@ -3697,7 +3697,7 @@ export class Game {
 
   rollEnemyIntent(enemy, turn, hpRatio = 1) {
     if (turn % 3 === 0) {
-      return { kind: 'heavy', label: '蓄力重击（可用守势化解并反击）', mult: 1.65 };
+      return { kind: 'heavy', label: '蓄力重击（防守可挡下并反击）', mult: 1.65 };
     }
     if (hpRatio < 0.5 && turn > 1 && this.rng.chance(0.32)) {
       return { kind: 'heal', label: '聚气疗伤（绝招或符箓可打断）', mult: 0.72 };
@@ -3705,7 +3705,7 @@ export class Game {
     if (enemy.trait && turn % 2 === 0 && this.rng.chance(0.65)) {
       return { kind: 'special', label: `施展【${enemy.trait}】秘术`, mult: 1.15 };
     }
-    return { kind: 'strike', label: '常规攻伐', mult: 1.0 };
+    return { kind: 'strike', label: '普通攻击', mult: 1.0 };
   }
 
   /**
@@ -3825,7 +3825,7 @@ export class Game {
         action: 'combatAttack',
         effect: cb.counterReady ? 'primary' : '',
       },
-      { label: '施展法术', hint: `耗 12% 灵力，神识破甲（术 ${this.playerSpellAtk().toLocaleString()}）`, action: 'combatSpell', require: 'char.mp >= char.maxMp * 0.12', requireHint: '灵力不足以施展法术' },
+      { label: '施展法术', hint: `耗 12% 灵力，用术法打，对方的防御只挡得住四分之一（术 ${this.playerSpellAtk().toLocaleString()}）`, action: 'combatSpell', require: 'char.mp >= char.maxMp * 0.12', requireHint: '灵力不足以施展法术' },
       {
         label: `绝招 · ${artName}`,
         hint: cb.intent.kind === 'heal' ? '耗 24% 灵力 · 可打断对方疗伤' : '耗 24% 灵力，大半防御挡不住',
@@ -3834,7 +3834,7 @@ export class Game {
         requireHint: '灵力不足以施展绝招',
       },
       {
-        label: cb.intent.kind === 'heavy' ? '守势化劲' : '守势',
+        label: cb.intent.kind === 'heavy' ? '防守，等着反击' : '防守',
         hint: cb.intent.kind === 'heavy' ? '挡下大半伤害，下一合可反击' : '挡下大半伤害，抵御毒煞并回些灵力',
         action: 'combatGuard',
         effect: cb.intent.kind === 'heavy' ? 'primary' : '',
@@ -3842,7 +3842,7 @@ export class Game {
     ];
     if (talismanDef) {
       choices.push({
-        label: `祭符 · ${talismanDef.name}`,
+        label: `用符 · ${talismanDef.name}`,
         hint: '用掉一张符 · 破甲，并打断对方蓄力或疗伤',
         action: 'combatTalisman',
         params: { itemId: talismanId },
@@ -3850,7 +3850,7 @@ export class Game {
     }
     if (canDomain) {
       choices.push({
-        label: `展开 · ${mainLaw?.name || '大道'}法则领域`,
+        label: `展开${mainLaw?.name || '大道'}领域`,
         hint: '每战一次 · 三合内攻守大增',
         action: 'combatDomain',
         effect: 'primary',
@@ -4333,7 +4333,7 @@ export class Game {
         disabled: !on && picked.length >= slots,
       };
     });
-    choices.push({ label: '魂归第一年', hint: '带着手札与遗泽，回到青石镇河湾渡口', action: 'reincarnate', effect: 'primary' });
+    choices.push({ label: '回到第一年重来', hint: '带着轮回手札和选好的遗物，从青石镇河湾渡口重新开始', action: 'reincarnate', effect: 'primary' });
     choices.push({ label: '回看此生', hint: '查看战力、法则与成就总览', action: 'fate' });
     return { id: 'ending', title: ending.name, text: lines.join('\n'), choices };
   }
@@ -4489,7 +4489,7 @@ export class Game {
         return {
           id: `buy_${it.id}`,
           label: `买 ${it.name}（${price.toLocaleString()} 灵石）`,
-          hint: it.desc,
+          hint: itemEffectText(it) ? `${itemEffectText(it)}。${it.desc}` : it.desc,
           action: 'buyItem',
           params: { id: it.id, price },
           once: false,

@@ -14,7 +14,7 @@ export const ITEMS = [
   },
   {
     id: 'liaoshang_dan', name: '疗伤丹', type: '丹药', tier: '黄', price: 70,
-    desc: '止血生肌，行走江湖必备，服下回复 80 点再加两成半上限的气血。', use: { hp: 80, hpPct: 0.25 }, stack: true,
+    desc: '止血生肌，行走江湖必备。', use: { hp: 80, hpPct: 0.25 }, stack: true,
   },
   {
     id: 'zhuji_dan', name: '筑基丹', type: '丹药', tier: '玄', price: 600,
@@ -611,4 +611,44 @@ export const ALCHEMY_RECIPE_BY_ID = Object.fromEntries(ALCHEMY_RECIPES.map((r) =
 
 export function itemName(id) {
   return ITEM_BY_ID[id]?.name || id;
+}
+
+/**
+ * 把物品的实际效果写成一句白话（储物袋、商行里跟在描述后面显示），
+ * 免得玩家只看到「涤荡心魔」「灵台清明」这类说法，不知道到底有什么用。
+ */
+const ATTR_NAMES = { 悟性: '悟性', 根骨: '根骨', 神识: '神识', 道心: '道心', 气运: '气运', 魅力: '魅力' };
+export function itemEffectText(def) {
+  if (!def) return '';
+  if (def.technique) {
+    const t = def.technique;
+    const parts = [];
+    if (t.speed) parts.push(`修炼 +${Math.round(t.speed * 100)}%`);
+    if (t.atk) parts.push(`攻 +${Math.round(t.atk * 100)}%`);
+    if (t.def) parts.push(`防 +${Math.round(t.def * 100)}%`);
+    if (t.lifespan) parts.push(`寿元 +${t.lifespan} 年`);
+    return `学会这部功法${parts.length ? `：${parts.join('，')}` : ''}`;
+  }
+  const u = def.use;
+  if (!u) return '';
+  const p = [];
+  if (u.exp) p.push(`修为 +${u.exp}`);
+  if (u.expPct) p.push(`修为涨本层所需的 ${Math.round(u.expPct * 100)}%`);
+  const restore = (name, flat, pct) => {
+    if (pct >= 1) return `${name}回满`;
+    if (flat && pct) return `回复 ${flat} 点${name}，再加上限的 ${Math.round(pct * 100)}%`;
+    if (pct) return `回复上限 ${Math.round(pct * 100)}% 的${name}`;
+    return flat > 0 ? `回复 ${flat} 点${name}` : `${name} ${flat}`;
+  };
+  if (u.hp || u.hpPct) p.push(restore('气血', u.hp || 0, u.hpPct || 0));
+  if (u.mp || u.mpPct) p.push(restore('灵力', u.mp || 0, u.mpPct || 0));
+  if (u.heal) p.push(`内伤好 ${u.heal} 处`);
+  if (u.demon) p.push(`心魔 ${u.demon > 0 ? '+' : ''}${u.demon}`);
+  if (u.breakBonus) p.push(`下次冲关成功率 +${u.breakBonus}%`);
+  if (u.lifespan) p.push(`寿元 ${u.lifespan > 0 ? '+' : ''}${u.lifespan} 年`);
+  if (u.attrs) for (const [k, v] of Object.entries(u.attrs)) p.push(`${ATTR_NAMES[k] || k} ${v > 0 ? '+' : ''}${v}`);
+  if (u.lawExp) p.push('法则感悟加深');
+  if (u.shield) p.push(`斗法时多挡 ${u.shield} 次致命伤`);
+  if (u.escape) p.push(`斗法时可必定逃走 ${u.escape} 次`);
+  return p.length ? `效果：${p.join('，')}` : '';
 }

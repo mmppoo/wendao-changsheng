@@ -76,7 +76,7 @@ export const SECT_EVENTS = [
         },
       },
       {
-        label: '老老实实做任务换令牌', hint: '贡献 +200',
+        label: '老实做任务换令牌', hint: '贡献 +200',
         outcome: { text: '你在任务堂泡了两个月，攒够了贡献。\n\n拿到真传令牌那天，你忽然觉得三楼的楼梯也没那么高。', effects: { contribution: 200, attrs: { 道心: 2 } } },
       },
     ],
@@ -95,7 +95,7 @@ export const SECT_EVENTS = [
         outcome: { text: '「运气。」长老重复了一遍，笑了，「你信吗？」\n\n他没再问，挥手让你走了。', effects: { attrs: { 道心: 2 }, reputation: 10 } },
       },
       {
-        label: '反问他为何不安', hint: '胆量',
+        label: '反问他：为什么不安', hint: '胆量',
         roll: {
           p: 0.4, attrs: { 道心: 0.01, 魅力: 0.008 },
           success: { text: '长老沉默了很久，然后说：「因为我年轻时也这么快。」\n\n他从袖子里取出一枚玉简，「拿着。别走我的路。」', effects: { items: ['jiuzhuan_gong'], attrs: { 悟性: 4 }, flag: { 长老托付: true } } },
@@ -107,7 +107,7 @@ export const SECT_EVENTS = [
   {
     id: 'ev_sect_traitor', title: '叛徒', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
     require: 'char.sectId != null',
-    text: '半夜，你看见一个熟悉的身影翻出后山墙。\n\n是周野。他怀里抱着一个包裹，正往山下走。\n\n宗门规定：私通外敌者，废去修为，逐出山门。',
+    text: '半夜，你看见一个人影翻出后山墙。\n\n是同门弟子周野。他怀里抱着一个包裹，正往山下走。\n\n宗门规定：私通外敌者，废去修为，逐出山门。',
     choices: [
       {
         label: '拦住他', hint: '道心',
@@ -137,7 +137,7 @@ export const SECT_EVENTS = [
         outcome: { text: '你们连夜下山。在血魔宗的分坛里，你找到了他娘——一个被吊在梁上的老妇人，还有一口气。\n\n你们把她救了出来。回山时，天已经亮了。\n\n宗门知道了。你被罚跪三个月，但没被逐出。', effects: { contribution: -500, reputation: -30, karma: 40, attrs: { 道心: 5 }, relation: { 周野: 60 }, flag: { 救周野娘: true } } },
       },
       {
-        label: '让他把功法留下，人走', hint: '两全？',
+        label: '功法留下，放他走', hint: '两全？',
         outcome: { text: '他犹豫了很久，把包裹推给你，然后翻墙走了。\n\n你把功法交给长老，说是自己追回来的。\n\n长老看了你很久，收下了。', effects: { contribution: 300, reputation: 15, demon: 5, flag: { 周野逃走: true } } },
       },
       {

@@ -17,7 +17,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '秋夜值守剑冢深处，万柄铁剑忽然齐声低鸣。荒草尽头，一柄半截没入青石的无鞘古剑轻颤不止，剑脊霜纹如呼吸般明灭。\n\n守冢石碑刻着旧训：「凡古剑自鸣者，三百年不出其一，择主则生，逆锋则折。」风卷落叶，一股冷冽剑意直逼你眉心而来。',
     choices: [
       {
-        label: '徒手按上剑柄，任剑意入脉', hint: '根骨与道心检定 · 古剑认主',
+        label: '空手握住剑柄，不躲剑意', hint: '根骨与道心检定 · 古剑认主',
         cost: { month: 1 },
         roll: {
           p: 0.55, attrs: { 根骨: 0.012, 道心: 0.01 },
@@ -34,7 +34,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '拔出佩剑，与古剑隔空对锋', hint: '战斗 · 剑魂虚影',
+        label: '拔剑和古剑的剑影过招', hint: '战斗 · 剑魂虚影',
         cost: { month: 1 },
         combat: {
           enemy: 'sword_phantom',
@@ -50,9 +50,9 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '肃立三拜，不扰古剑清眠', hint: '守礼 · 道心稳固',
+        label: '拜三拜，悄悄退开', hint: '守礼 · 道心稳固',
         outcome: {
-          text: '你敛息退回石碑之外。万剑之鸣渐渐平息，夜雾里只剩松涛声，丹田剑气也比往日沉静不少。',
+          text: '你屏住气息退回石碑之外。万剑之鸣渐渐平息，夜雾里只剩松涛声，丹田剑气也比往日沉静不少。',
           effects: { attrs: { 道心: 4 }, demon: -6, contribution: 80 },
         },
       },
@@ -63,7 +63,7 @@ export const SECT_DEEP_EXPANSION = [
     text: (s) => `长老提着一盏旧灯坐上断崖青石，灯火映出他鬓边如雪的白发。\n\n${s.flags['古剑认主'] ? '他扫了一眼你腰间新得的古剑，神色微松：「三百年了，它总算肯再出石。」' : '他望着沉寂的剑冢叹了口气：「锋芒太急，未必能走远。」'}\n\n「坐吧。今日不考招式，只问一桩——剑是器，还是道？」`,
     choices: [
       {
-        label: '「剑本死铁，唯执剑之人有道」', hint: '重本心 · 悟性道心大进',
+        label: '「剑只是铁，道在拿剑的人」', hint: '重本心 · 悟性道心大进',
         cost: { month: 2 },
         outcome: {
           text: '长老枯坐半晌，伸指在青石上刻下三道极淡的剑痕：「既如此，莫让剑替你做主。」那一夜你们论剑至天明，你悟透半卷无剑真意。',
@@ -71,7 +71,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '「人寿有尽，剑意长存，愿以身养剑」', hint: '纯粹剑修 · 根骨与法则感悟',
+        label: '「人会死，剑意不死，我愿以身养剑」', hint: '纯粹剑修 · 根骨与法则感悟',
         cost: { month: 2 },
         outcome: {
           text: '长老眼中亮起一瞬极锐的光：「好一个以身养剑。」他袖手一挥，将半片珍藏的太古剑意残纹打入你识海。',
@@ -79,7 +79,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '请长老递一剑，以剑代答', hint: '以战论道 · 需根骨 ≥ 18',
+        label: '请长老出一剑，我用剑回答', hint: '以战论道 · 需根骨 ≥ 18',
         require: 'char.attrs.根骨 >= 18', requireHint: '根骨不足十八，接不住长老一剑',
         combat: {
           enemy: 'jindan_elder',
@@ -104,7 +104,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '六十年一度的七峰会武于通天峰云海开台。七座主峰各出一名真传，白玉擂台悬在云雾之上，钟声传出百里。\n\n轮到你登台时，对面落霞峰的师兄已连胜三场，水蓝色剑幕如潮水铺开，台下长老正拭目以待。',
     choices: [
       {
-        label: '直入剑幕，以力破巧', hint: '战斗 · 落霞峰剑首',
+        label: '硬冲进剑幕，用蛮力破他', hint: '战斗 · 落霞峰剑首',
         cost: { month: 1 },
         combat: {
           enemy: 'jindan_elder',
@@ -121,7 +121,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '守定中宫，寻其气机换息之隙', hint: '悟性/神识检定 · 以静制动',
+        label: '稳守不攻，等他换气的空当', hint: '悟性/神识检定 · 以静制动',
         cost: { month: 1 },
         roll: {
           p: 0.55, attrs: { 悟性: 0.012, 神识: 0.01 },
@@ -138,7 +138,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '台下观战记剑谱，不争虚名', hint: '稳妥 · 增悟性与道心',
+        label: '不上台，在台下看比试记招式', hint: '稳妥 · 增悟性与道心',
         outcome: {
           text: '你在石栏外看完了七峰二十一场比试，回到洞府提笔默出十三套变招，虽无赏赐，胸中气象却宽了一截。',
           effects: { attrs: { 悟性: 4, 道心: 3 }, expPct: 0.15 },
@@ -151,7 +151,7 @@ export const SECT_DEEP_EXPANSION = [
     text: (s) => `藏经阁第七层终年不燃灯烛，唯有玉简自身泛着微冷青光。${s.flags['七峰魁首'] ? '守阁长老验过你的青玉令，退到门外合上了铜锁。' : '守阁长老只允你在外案停留一炷香，目光片刻未离。'}\n\n檀木暗格里静静摆着两卷秘典：一卷是青云历代掌门手批的《青云清心录》，另一卷却以黑绳缠了七道，隐隐透出凛冽杀伐之气。`,
     choices: [
       {
-        label: '静读《青云清心录》正统真传', hint: '稳固根基 · 得功法与丹药',
+        label: '读《青云清心录》', hint: '稳固根基 · 得功法与丹药',
         cost: { month: 2 },
         outcome: {
           text: '你逐字读完三百年前祖师留在页眉的批注，方知青云门规「不可负友」背后藏着一段血泪旧案。合卷时，心境澄明如洗。',
@@ -159,8 +159,8 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '解开黑绳，窥探禁卷残篇', hint: '高回报带心魔 · 需曾夺魁或神识 ≥ 22',
-        require: 'flag("七峰魁首") || char.attrs.神识 >= 22', requireHint: '未得禁层深处许可，神识亦不足',
+        label: '解开黑绳，偷看那卷禁书', hint: '高回报带心魔 · 需曾夺魁或神识 ≥ 22',
+        require: 'flag("七峰魁首") || char.attrs.神识 >= 22', requireHint: '没有禁层许可，神识也不够',
         roll: {
           p: 0.6, attrs: { 神识: 0.012, 道心: 0.008 },
           success: {
@@ -174,7 +174,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '重系黑绳，将禁卷隐患禀告掌门', hint: '恪守门规 · 声望与贡献',
+        label: '系好黑绳，把禁书的事报告掌门', hint: '恪守门规 · 声望与贡献',
         outcome: {
           text: '掌门听罢沉默良久，亲自上七层补了三道封灵符，赏你一瓶结金灵丹，言道：「青云缺的从不是奇才，是肯守门的人。」',
           effects: { items: ['jiejin_dan'], contribution: 300, reputation: 40, karma: 20, attrs: { 道心: 4 } },
@@ -188,15 +188,15 @@ export const SECT_DEEP_EXPANSION = [
     id: 'sd_danxia_1', title: '丹霞 · 九转炼丹大典', pool: 'sect', tier: 4, weight: 7, minRealm: 1,
     require: 'char.sectId === "danxia"',
     once: true,
-    text: '丹霞谷三十年一开地肺赤炎，谷主亲自主持九转炼丹大典。百草园中九座铜炉齐鸣，药香凝成红云压在谷口。\n\n第七转火候将成之际，西侧地火脉骤然翻出墨绿毒烟，炉盖剧震——有人趁大典暗改了引火阵纹！',
+    text: '丹霞谷三十年一开地底赤炎，谷主亲自主持九转炼丹大典。百草园中九座铜炉齐鸣，药香凝成红云压在谷口。\n\n第七转火候将成之际，西侧地火脉骤然翻出墨绿毒烟，炉盖剧震——有人趁大典暗改了引火阵纹！',
     choices: [
       {
-        label: '以灵力稳住主炉火候，先保丹胎', hint: '悟性检定 · 护住九转丹胚',
+        label: '用灵力稳住主炉火候', hint: '悟性检定 · 护住九转丹胚',
         cost: { mp: 30, month: 1 },
         roll: {
           p: 0.55, attrs: { 悟性: 0.012, 神识: 0.01 },
           success: {
-            text: '你指尖连点七处火窍，硬生生将逆冲的毒烟逼出炉外。丹胎无恙，一道披黑袍的枯瘦人影却自烟雾中现身，直扑丹台！',
+            text: '你指尖连点七处火口，硬生生将逆冲的毒烟逼出炉外。丹胎无恙，一道披黑袍的枯瘦人影却自烟雾中现身，直扑丹台！',
             effects: { contribution: 240, attrs: { 悟性: 4 }, flag: { 护稳丹炉: true }, counter: { alchemy: 2, sect_deep: 1 } },
             goto: 'sd_danxia_2',
           },
@@ -208,7 +208,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '循毒烟逆追暗阵源头', hint: '直截丹魔后路',
+        label: '顺着毒烟找做手脚的地方', hint: '直截丹魔后路',
         cost: { month: 1 },
         outcome: {
           text: '你弃炉跃入赤炎暗渠，一脚踹碎藏在石缝里的蚀灵毒石。渠口寒风一卷，丹魔被迫现出真身，阴冷双目死死锁住了你。',
@@ -217,7 +217,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '高声示警，疏散外门药童', hint: '保全同门 · 业力与声望',
+        label: '大声报警，带药童们撤离', hint: '保全同门 · 业力与声望',
         outcome: {
           text: '你吹响谷中铜哨，引着数十名低阶药童退往避毒亭。待长老赶来驱散黑烟，主炉已毁去大半，但谷中无一人中毒。',
           effects: { karma: 25, reputation: 35, contribution: 160, items: ['dahuan_dan'] },
@@ -230,11 +230,11 @@ export const SECT_DEEP_EXPANSION = [
     text: (s) => `黑袍丹魔袖中垂出九条青铜药链，笑声嘶哑：「丹霞谷守着这口三百年的老炉，却只配炼些延寿的庸丹！」\n\n${s.flags['护稳丹炉'] ? '主炉金光正盛，九转成丹只在呼吸之间。' : '毒烟仍在谷中弥漫，炉火明灭不定。'}谷主正被另两名魔修牵制，丹台前唯有你一人挡路。`,
     choices: [
       {
-        label: '挺身死守丹台，力战丹魔', hint: '战斗 · 邪道丹魔',
+        label: '守住丹台，和丹魔拼了', hint: '战斗 · 邪道丹魔',
         combat: {
           enemy: 'blood_cult',
           win: {
-            text: '药链寸断，丹魔吐血遁入山雾。炉盖轰然冲天，九枚赤金丹药落入玉盘。谷主大笑，当众赠你一枚九转金丹与千年灵草。',
+            text: '药链寸断，丹魔吐血遁入山雾。炉盖轰然冲天，九枚赤金丹药落入玉盘。谷主大笑，当众赠你一枚九转续命丹与千年灵草。',
             effects: { items: ['jiuzhuan_dan', 'qiannian_lingcao'], contribution: 400, reputation: 65, karma: 20, attrs: { 悟性: 4 }, flag: { 丹霞平魔: true } },
           },
           lose: {
@@ -244,15 +244,15 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '以生克药理反投寒草，化其毒烟为丹引', hint: '需悟性 ≥ 20 或 识破毒阵',
-        require: 'char.attrs.悟性 >= 20 || flag("识破毒阵")', requireHint: '药理火候不足，恐弄巧成拙',
+        label: '往火里投寒草，用药性克住毒烟', hint: '需悟性 ≥ 20 或 识破毒阵',
+        require: 'char.attrs.悟性 >= 20 || flag("识破毒阵")', requireHint: '药理懂得不够，怕弄巧成拙',
         outcome: {
           text: '你抓起案头三株寒髓草投入地火，墨绿毒烟遇寒反凝，竟被九转铜炉倒吸回去！丹魔大惊失色，反受毒烟反噬遁走。炉中竟凝成一枚罕见的阴阳大还丹。',
           effects: { items: ['dahuan_dan', 'qiannian_lingcao'], expPct: 0.3, contribution: 380, reputation: 60, attrs: { 悟性: 6 }, flag: { 丹霞平魔: true } },
         },
       },
       {
-        label: '弃炉炸火，迫退丹魔以保性命', hint: '壮士断腕 · 无伤脱身',
+        label: '震碎火阀，用大火逼退丹魔', hint: '壮士断腕 · 无伤脱身',
         outcome: {
           text: '你反手震碎火阀，赤炎冲天十丈。丹魔不敢硬接，怒骂一声退去。铜炉虽裂，总算没落入魔道之手。',
           effects: { contribution: 120, reputation: 15, attrs: { 道心: 2 } },
@@ -269,7 +269,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '子夜大雷，梵钟崖下镇压了六百年的黑魔窟裂开一道石缝，漆黑怨气卷着铁链声漫上山阶。\n\n大殿中那口无佛古钟无风自响，钟顶悬出一枚温润的古佛舍利。老僧闭目合十：「魔出窟，心先动。{name}，你欲以力伏魔，还是以心印佛？」',
     choices: [
       {
-        label: '独入魔窟，去镇压裂隙里的魔将', hint: '战斗 · 窟中魔将',
+        label: '独自下魔窟，镇压魔将', hint: '战斗 · 窟中魔将',
         cost: { month: 1 },
         combat: {
           enemy: 'demon_general', displayName: '窟中魔将',
@@ -284,7 +284,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '趺坐梵钟之下，受古佛舍利问心', hint: '道心检定 · 涤尽心魔',
+        label: '坐到古钟下，让舍利照见自己的心', hint: '道心检定 · 涤尽心魔',
         cost: { month: 3 },
         roll: {
           p: 0.55, attrs: { 道心: 0.014, 神识: 0.008 },
@@ -299,7 +299,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '守于山门渡化流散孤魂', hint: '慈悲稳妥 · 业力大增',
+        label: '守在山门，超度游荡的孤魂', hint: '慈悲稳妥 · 业力大增',
         cost: { month: 1 },
         outcome: {
           text: '你一夜未眠，以《大音希声》安抚十里内惊扰的山灵与孤魂。天亮时晨雾散尽，山脚村落的灯火安稳如常。',
@@ -314,10 +314,10 @@ export const SECT_DEEP_EXPANSION = [
     id: 'sd_wanxiang_1', title: '万象 · 观星阵破域外魔影', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
     require: 'char.sectId === "wanxiang"',
     once: true,
-    text: '霜降之夜，观星台二十八宿青石骤然失色。天幕东北角裂开一道无声黑痕，数缕域外魔影顺着星光垂落，所过之处，墨字成阵的护院石碑接连崩碎。\n\n三位白发先生以血墨稳住阵脚，回首望你：「星枢缺一笔，须以活人神识为毫！」',
+    text: '霜降之夜，观星台二十八宿青石骤然失色。天幕东北角裂开一道无声黑痕，数缕域外魔影顺着星光垂落，所过之处，墨字成阵的护院石碑接连崩碎。\n\n三位白发先生以血墨稳住阵脚，回首望你：「星阵缺一笔，须用活人的神识当笔！」',
     choices: [
       {
-        label: '以神识化毫，凌空补阵', hint: '悟性/神识检定 · 阵破域外魔',
+        label: '用神识当笔，凌空补阵', hint: '悟性/神识检定 · 阵破域外魔',
         cost: { mp: 40, month: 2 },
         roll: {
           p: 0.55, attrs: { 悟性: 0.012, 神识: 0.012 },
@@ -332,7 +332,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '仗剑直入星裂，去斩魔影本体', hint: '战斗 · 虚空魔影',
+        label: '冲进天上的裂痕，斩魔影本体', hint: '战斗 · 虚空魔影',
         cost: { month: 1 },
         combat: {
           enemy: 'void_fiend',
@@ -347,7 +347,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '抢先去护书院典籍楼', hint: '稳妥 · 贡献与悟性',
+        label: '先去保护书院的藏书楼', hint: '稳妥 · 贡献与悟性',
         outcome: {
           text: '你展开小型聚灵阵护住三千架手抄孤本。待星台战毕，天色微白，经楼片纸未损。老山长拍了拍你的手背。',
           effects: { contribution: 220, attrs: { 悟性: 3, 道心: 3 }, stones: 250 },
@@ -364,7 +364,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '大寒之夜，寒山大雪封门。无灯观中一如既往不燃烛火，唯窗外雪光照进幽暗大殿。\n\n你坐忘至三更，忽然察觉对面蒲团上不知何时多了一道瘦削雪影。那人眉眼模糊，声音却像积雪压断枯枝般清晰：「千年前我在这儿留过一盏灭掉的灯，你可看见黑暗里有什么？」',
     choices: [
       {
-        label: '「黑暗里什么也没有，唯有我自己的念头」', hint: '道心检定 · 古仙点拨',
+        label: '「黑暗里什么都没有，只有我的念头」', hint: '道心检定 · 古仙点拨',
         cost: { month: 2 },
         roll: {
           p: 0.55, attrs: { 道心: 0.014, 悟性: 0.008 },
@@ -379,15 +379,15 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '不发一言，陪他静坐至雪停天明', hint: '无为坐忘 · 延寿净心',
+        label: '不说话，陪他坐到天亮', hint: '无为坐忘 · 延寿净心',
         cost: { month: 3 },
         outcome: {
-          text: '你阖上双目，不去问他是仙是鬼。一夜大雪无声，待晨光透窗，你发觉自己灵海圆融无瑕，寿元平添一甲子。',
+          text: '你阖上双目，不去问他是仙是鬼。一夜大雪无声，待晨光透窗，你发觉体内灵力圆满无瑕，寿元平添一甲子。',
           effects: { lifespan: 60, attrs: { 道心: 7, 根骨: 3 }, demon: -25, expPct: 0.25, title: '雪夜坐忘', flag: { 雪夜见仙: true } },
         },
       },
       {
-        label: '起身为他斟一碗檐下新化的雪水', hint: '平淡见真 · 得古仙赠物',
+        label: '起身给他倒一碗雪水', hint: '平淡见真 · 得古仙赠物',
         outcome: {
           text: '雪影接过粗陶碗，饮尽半盏，将碗倒扣在蒲团边：「修仙修到最后，反倒最难喝到一口干净水。」碗底压着一片细薄的法则玉纹。',
           effects: { items: ['faze_canpian'], attrs: { 道心: 5, 悟性: 4 }, karma: 20, contribution: 240, flag: { 雪夜见仙: true } },
@@ -404,7 +404,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '万宝阁三十六号地下秘库十年一开。今夜红绸案上摆着三件无主奇物：一尊封蜡青铜鼎、一块暗纹玄铁简、一匣沾着海盐的鲛人泪，皆未标价，只许暗标竞拍。\n\n席间坐着正魔两道数位金丹执事，空气里满是灵石与杀气混杂的味道。',
     choices: [
       {
-        label: '以神识暗鉴玄铁简，押灵石截胡', hint: '需灵石 600 · 神识与气运检定',
+        label: '用神识鉴定玄铁简，出价拍下', hint: '需灵石 600 · 神识与气运检定',
         cost: { stones: 600, month: 1 },
         roll: {
           p: 0.6, attrs: { 神识: 0.012, 气运: 0.01 },
@@ -419,7 +419,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '识破青铜鼎乃魔修设局，当众拆台夺利', hint: '战斗 · 恼羞成怒的魔道买家',
+        label: '当众说破青铜鼎有诈', hint: '战斗 · 恼羞成怒的魔道买家',
         combat: {
           enemy: 'cultivator',
           win: {
@@ -433,7 +433,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '居中撮合正魔两家竞价，坐收佣金', hint: '商道手腕 · 稳赚灵石与贡献',
+        label: '在正魔两家之间抬价，赚抽成', hint: '商道手腕 · 稳赚灵石与贡献',
         cost: { month: 1 },
         outcome: {
           text: '你不动声色抬了两轮价码，让青云与血魔两家争得面红耳赤。待落槌散场，三十六号库账房悄悄给你划了厚厚一笔抽成。',
@@ -451,7 +451,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '百兽谷深处百年沉寂的兽骨拱门忽然发出苍凉长鸣。漫山灵兽无论品阶，齐齐面向幽谷血潭伏地低吼，竟是万兽朝宗之象。\n\n潭心石莲上，缓缓浮出一滴灿金如火的妖皇遗血。一头通体雪白的古猿正守在潭畔，金瞳冷冷打量着你。',
     choices: [
       {
-        label: '与守潭古猿正面争锋，以强者之姿取血', hint: '战斗 · 镇谷古灵猿',
+        label: '和古猿硬打，抢下遗血', hint: '战斗 · 镇谷古灵猿',
         cost: { month: 1 },
         combat: {
           enemy: 'spirit_ape',
@@ -466,7 +466,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '运转《万兽契》，以平辈之礼邀古猿共分血气', hint: '魅力/根骨检定 · 驯服百兽',
+        label: '用《万兽契》，请古猿平分遗血', hint: '魅力/根骨检定 · 驯服百兽',
         cost: { month: 2 },
         roll: {
           p: 0.55, attrs: { 魅力: 0.012, 根骨: 0.01 },
@@ -481,7 +481,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '以阵旗封镇血潭，免得山外低阶妖兽暴走', hint: '护山之举 · 贡献与业力',
+        label: '插阵旗封住血潭，防妖兽暴走', hint: '护山之举 · 贡献与业力',
         outcome: {
           text: '你连插十二面安魂兽旗，压住沸腾的妖皇威压。山脚躁动的兽群渐渐安静下来，长老赞你知轻重、识大局。',
           effects: { contribution: 320, karma: 30, reputation: 35, attrs: { 道心: 4 }, items: ['qiannian_lingcao'] },
@@ -498,7 +498,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '那座三百年不停挪动的机关城，今夜头一回在荒原上骤然停步。整座城池发出金属撕裂的闷响，第九层地心枢机红光冲天。\n\n一具三丈高的太古天工傀儡挣断玄铁锁链，胸口灵晶失控旋转，正一寸寸碾碎护城齿轮。三百年未露面的城主，此刻依旧杳无音讯。',
     choices: [
       {
-        label: '迎难而上，硬拆天工傀儡胸口灵核', hint: '战斗 · 暴走太古傀儡',
+        label: '硬打傀儡，拆它胸口的灵核', hint: '战斗 · 暴走太古傀儡',
         cost: { month: 1 },
         combat: {
           enemy: 'ancient_puppet',
@@ -513,7 +513,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '借《天工开物》之法，逆转地心齿轮改写枢机', hint: '悟性检定 · 巧解危机',
+        label: '照《天工开物》拨正齿轮，制住傀儡', hint: '悟性检定 · 巧解危机',
         cost: { month: 2 },
         roll: {
           p: 0.55, attrs: { 悟性: 0.014, 神识: 0.01 },
@@ -528,7 +528,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '以玄铁熔铸锁桩，暂封第九层入口', hint: '稳妥止损 · 需玄铁或灵石 300',
+        label: '浇铸铁门，先封住第九层', hint: '稳妥止损 · 需玄铁或灵石 300',
         cost: { stones: 300 },
         outcome: {
           text: '你与器堂弟子合力浇筑七道玄铁巨门，将暴走的傀儡死死锁在最底层。城池虽行得慢了些，但满城修士皆得平安。',
@@ -546,7 +546,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '北荒血池沸腾如煮，三百里内天色尽赤。十年一聚的「魔胎真血」自池底涌出，池畔白骨栈道上，七名真传彼此戒备，谁也不肯先下水。\n\n就在此刻，山门外骤然炸开九道青白剑虹——太玄剑宗与青云门的讨魔联军，偏偏挑在血池开池之夜兵临北荒！',
     choices: [
       {
-        label: '趁乱纵身入血池，强吞魔胎真血', hint: '根骨检定 · 魔功大进，心魔暴涨',
+        label: '趁乱跳进血池，吞下真血', hint: '根骨检定 · 魔功大进，心魔暴涨',
         cost: { month: 1 },
         roll: {
           p: 0.6, attrs: { 根骨: 0.012, 道心: 0.006 },
@@ -563,7 +563,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '舍弃血池机缘，先执魔刀赴山门布阵', hint: '深得魔宗看重 · 增血煞老祖好感',
+        label: '不要真血，先去山门布阵', hint: '深得魔宗看重 · 增血煞老祖好感',
         outcome: {
           text: '你头也不回跃上血骨城头，抢在联军合围前启开九幽血雾大阵。半空血云中，血煞老祖低沉的声音落下：「识大局，战后本座亲自赏你。」',
           effects: { contribution: 240, relation: { 血煞老祖: 20 }, attrs: { 道心: 3 }, flag: { 血阵先登: true }, counter: { sect_deep: 1 } },
@@ -571,7 +571,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '顺手掠走池畔灵丹，随时准备遁逃', hint: '魔道本色 · 实利优先',
+        label: '捞走池边的丹药，准备逃', hint: '魔道本色 · 实利优先',
         outcome: {
           text: '宗门早说过，活下来的才是弟子。你趁同门厮杀，悄悄卷走两瓶凝血灵丹，退至外山观望正魔交锋。',
           effects: { items: ['huaying_dan', 'shenxing_fu'], stones: 400, karma: -15, relation: { 血煞老祖: -10 } },
@@ -584,7 +584,7 @@ export const SECT_DEEP_EXPANSION = [
     text: (s) => `漫天剑雨与血浪撞在北荒上空，山石崩裂，尸骸枕藉。正道联军一名白发金丹长老斩开血雾，剑指血池中枢，朗声喝道：「魔崽受诛！」\n\n${s.flags['血池淬魔'] ? '你体内魔胎真血轰鸣不止，周身煞气凝如实质。' : '血雾大阵剧烈摇晃，眼看便要支撑不住。'}这一战，正邪皆无退路。`,
     choices: [
       {
-        label: '阵前迎战正道长老，以血止剑', hint: '死战 · 正道金丹长老',
+        label: '上前迎战正道长老', hint: '死战 · 正道金丹长老',
         combat: {
           enemy: 'jindan_elder',
           win: {
@@ -598,7 +598,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '引爆残余血池阵眼，掩护同门突围', hint: '以巧破局 · 智计退敌',
+        label: '引爆血池大阵，掩护同门撤退', hint: '以巧破局 · 智计退敌',
         cost: { month: 1 },
         roll: {
           p: 0.55, attrs: { 悟性: 0.012, 气运: 0.01 },
@@ -607,13 +607,13 @@ export const SECT_DEEP_EXPANSION = [
             effects: { contribution: 480, reputation: 50, attrs: { 悟性: 4, 道心: 3 }, relation: { 血煞老祖: 25 }, items: ['yuanying_dan'], flag: { 正魔大战: true } },
           },
           fail: {
-            text: '阵眼反震险些将你吞没，虽阻住了追兵半个时辰，你也元气大伤，在暗窟养了整整半年。',
+            text: '大阵反震险些将你吞没，虽阻住了追兵半个时辰，你也元气大伤，在暗窟养了整整半年。',
             effects: { hp: -70, injury: 2, contribution: 200 },
           },
         },
       },
       {
-        label: '阵前倒戈，暗助正道放走被囚凡人', hint: '逆行改命 · 业力大涨，激怒魔宗',
+        label: '趁乱去后山放走被关的凡人', hint: '逆行改命 · 业力大涨，激怒魔宗',
         outcome: {
           text: '你趁战局混乱劈开后山血牢，放走百名即将投入血池的凡人。回望漫天血火，你知道自己在血魔宗的路，多半走到头了。',
           effects: { karma: 60, demon: -20, attrs: { 道心: 7 }, contribution: -300, relation: { 血煞老祖: -40 }, reputation: 45, flag: { 血牢放人: true } },
@@ -630,12 +630,12 @@ export const SECT_DEEP_EXPANSION = [
     text: '南疆合欢林花开如海，十年一启的「红尘情丝境」于月圆夜浮现。雾中万缕红丝缠树成网，凡入境者，皆会重逢心底最难忘的一道影子。\n\n宗中真传师姐/师兄提着一盏红纱灯停在你身侧，笑意似真似假：「情丝境独行易堕心魔，不如与我结伴入秘境双修，彼此借一分阴阳之气？」',
     choices: [
       {
-        label: '共入秘境双修，阴阳互补', hint: '魅力/道心检定 · 修为与寿元大涨',
+        label: '答应结伴，进去双修', hint: '魅力/道心检定 · 修为与寿元大涨',
         cost: { month: 3 },
         roll: {
           p: 0.6, attrs: { 魅力: 0.012, 道心: 0.01 },
           success: {
-            text: '花影摇曳，红尘念头如潮水拍岸，你们却始终守着灵台一寸清明。出境时灵力交融圆融，寿元与修为皆跨出一大步。',
+            text: '花影摇曳，红尘念头如潮水拍岸，你们却始终守着心里一寸清明。出境时灵力交融圆融，寿元与修为皆跨出一大步。',
             effects: { expPct: 0.4, lifespan: 35, attrs: { 魅力: 6, 道心: 3 }, items: ['juling_dan'], contribution: 300, flag: { 合欢试炼: true } },
           },
           fail: {
@@ -645,7 +645,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '独入红雾，以真情直面心底幻影', hint: '心魔之战 · 破境明心',
+        label: '一个人进去，面对心里那道影子', hint: '心魔之战 · 破境明心',
         cost: { month: 2 },
         combat: {
           enemy: 'heart_demon',
@@ -660,7 +660,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '以剑气斩断满林情丝，自修无情道', hint: '反其道而行 · 悟性与神识大进',
+        label: '用剑斩断满林红丝，修无情道', hint: '反其道而行 · 悟性与神识大进',
         outcome: {
           text: '剑光过处，百里红花齐落。同门皆惊，唯独你自己知道，胸口那处空出来的地界，反而轻省了许多。',
           effects: { attrs: { 悟性: 6, 神识: 5, 魅力: -2 }, demon: -10, contribution: 220, items: ['qingxin_dan'] },
@@ -677,7 +677,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '鬼门关大开之夜，九幽黄泉水逆流三尺。一艘白骨渡船破雾停岸，船头提灯的阴司鬼王目光空洞，身后立着三百名不肯散去的古战残魂。\n\n鬼王声音像两块寒石相磨：「阳间路断，阴司欲借幽冥弟子一缕生魂为引，过关三日。借，还是不借？」',
     choices: [
       {
-        label: '以神识定契借道，换阴司冥宝', hint: '神识检定 · 阴司交易',
+        label: '答应借魂，和鬼王立约', hint: '神识检定 · 阴司交易',
         cost: { month: 2 },
         roll: {
           p: 0.55, attrs: { 神识: 0.014, 道心: 0.008 },
@@ -692,7 +692,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '喝止阴司越界，挥刃斩鬼王夺冥令', hint: '死战 · 黄泉鬼王',
+        label: '不借，拔刀斩鬼王', hint: '死战 · 黄泉鬼王',
         cost: { month: 1 },
         combat: {
           enemy: 'ghost_king',
@@ -707,7 +707,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '诵《幽冥渡魂经》，就地超度三百残魂', hint: '大功德 · 业力与道心暴涨',
+        label: '念《幽冥渡魂经》，超度三百残魂', hint: '大功德 · 业力与道心暴涨',
         cost: { month: 2 },
         outcome: {
           text: '你立于渡口枯石之上诵经一夜。三百残魂卸去甲胄，向你躬身散作满江萤火。鬼王看了你很久，一声不响摇桨远去。',
@@ -725,7 +725,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '荒漠边城的无名酒肆，今夜挂出三盏青灯。大堂里挤满七十余名散修，刀剑横在长凳上，谁也没动桌上的浊酒。\n\n只因三大宗门联手圈占了西野最后三条野灵脉，贴出告示：凡散修擅入者，格杀勿论。断臂老修一拍桌子：「散伙认命，还是立个盟讨条活路，今夜给个痛快话！」',
     choices: [
       {
-        label: '拔剑登桌，愿为先驱破大宗封脉令', hint: '战斗 · 宗门巡脉执事',
+        label: '跳上桌子，带头去破封锁', hint: '战斗 · 宗门巡脉执事',
         cost: { month: 1 },
         combat: {
           enemy: 'cultivator', displayName: '大宗巡脉执事',
@@ -740,7 +740,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '执壶居中调停，以互市换取三条野脉共享', hint: '魅力/悟性检定 · 纵横捭阖',
+        label: '去和大宗谈判，争取共用灵脉', hint: '魅力/悟性检定 · 纵横捭阖',
         cost: { month: 2 },
         roll: {
           p: 0.55, attrs: { 魅力: 0.014, 悟性: 0.01 },
@@ -755,7 +755,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '饮尽碗中浊酒，独行天地不入任何盟', hint: '真散修本色 · 气运与道心',
+        label: '喝完酒就走，不入盟', hint: '真散修本色 · 气运与道心',
         outcome: {
           text: '你丢下五枚灵石起身出门：「今日结盟，明日便成新宗门。」风沙扑面，你听见身后有人笑骂，却越走越觉天地宽广。',
           effects: { attrs: { 气运: 5, 道心: 4 }, demon: -10, expPct: 0.2 },
@@ -771,12 +771,12 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── NPC 1：苏晚晴（三段式） ───────────── */
   {
-    id: 'sd_npc_su_1', title: '故人 · 沧溟秘境携手', pool: 'world', tier: 4, weight: 7, minRealm: 1,
+    id: 'sd_npc_su_1', title: '偶遇 · 沧溟秘境携手', pool: 'world', tier: 4, weight: 7, minRealm: 1,
     once: true,
-    text: '东海沧溟古泽开启，浓雾锁水百里。你踏上残破石桥时，一道熟悉的青衣身影正背剑立在桥头——是苏晚晴。\n\n她/他衣角沾着海露，看见你时眼底微亮：「巧了。桥下潜着一头守泽夜叉，我正愁少个人替我看后背。」',
+    text: '东海沧溟古泽开启，浓雾锁水百里。你踏上残破石桥时，一道青衣身影正背剑立在桥头——是苏晚晴。\n\n她/他衣角沾着海露，看见你时眼底微亮：「巧了。桥下潜着一头守泽夜叉，我正愁少个人替我看后背。」',
     choices: [
       {
-        label: '拔剑并肩，合击泽底水夜叉', hint: '战斗 · 沧溟夜叉 · 增苏晚晴情谊',
+        label: '和苏晚晴一起打水夜叉', hint: '战斗 · 沧溟夜叉 · 增苏晚晴情谊',
         cost: { month: 1 },
         combat: {
           enemy: 'sea_yaksha',
@@ -793,7 +793,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '以神识同解桥头水禁，绕开妖兽取宝', hint: '悟性/神识检定 · 默契配合',
+        label: '一起解开水上禁制，绕开夜叉', hint: '悟性/神识检定 · 默契配合',
         cost: { month: 1 },
         roll: {
           p: 0.6, attrs: { 悟性: 0.012, 神识: 0.01 },
@@ -810,7 +810,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '赠其一枚护心符，各寻机缘', hint: '君子之交 · 浅结善缘',
+        label: '送对方一张护心符，各走各路', hint: '君子之交 · 浅结善缘',
         outcome: {
           text: '苏晚晴接过符箓收入袖中，含笑拱手：「那便山外再见。」青衣没入海雾，只余一声极轻的剑鸣。',
           effects: { relation: { 苏晚晴: 10 }, attrs: { 道心: 2 } },
@@ -823,7 +823,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '出泽后恰逢入冬。你们在荒山梅林里生起一堆松柴，温了半壶旧酒。大雪簌簌压弯梅枝，苏晚晴折下两根枯梅，抛来一枝。\n\n「酒还烫，不如借这雪地拆三十招？」青衣在白雪里格外分明，剑意既清且远。',
     choices: [
       {
-        label: '接枝起势，雪中拆剑至天明', hint: '以剑印心 · 悟性道心与情谊大涨',
+        label: '接过梅枝，在雪里过招', hint: '以剑印心 · 悟性道心与情谊大涨',
         cost: { month: 1 },
         outcome: {
           text: '梅枝交错，落雪未沾衣襟。拆到第一百招时，你们同时收枝大笑。那夜的剑路与酒温，成了此后百年最难忘的一幕。',
@@ -831,7 +831,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '收枝入炉，围火细述修仙至今的困惑', hint: '倾心长谈 · 化解心魔',
+        label: '把梅枝扔进火里，聊聊心事', hint: '倾心长谈 · 化解心魔',
         cost: { month: 1 },
         outcome: {
           text: '火光映在两人眼底。苏晚晴静静听你说完半生辗转，只轻声道：「往后若遇过不去的关隘，记得叫我。」',
@@ -847,7 +847,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '破境关头，你体内积攒百年的旧怨轰然反噬，识海化作无边血海，几乎要将神魂吞没。\n\n千钧一发之际，一缕极清冷的梅香破开黑雾——苏晚晴不顾神魂受创之险，强行以本命剑意切入你的识海，横剑立在你身前：「闭眼做什么？不是说过，有难同当吗！」',
     choices: [
       {
-        label: '振作神魂，与苏晚晴合剑斩杀心魔', hint: '战斗 · 识海心魔 · 结生死之契',
+        label: '打起精神，和苏晚晴一起斩心魔', hint: '战斗 · 识海心魔 · 结生死之契',
         cost: { month: 2 },
         combat: {
           enemy: 'heart_demon',
@@ -862,7 +862,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '反手将苏晚晴推出识海，独自承受反噬', hint: '宁损己身 · 护其无恙',
+        label: '把苏晚晴推出去，自己扛', hint: '宁损己身 · 护其无恙',
         cost: { month: 2 },
         roll: {
           p: 0.5, attrs: { 道心: 0.014, 神识: 0.01 },
@@ -883,10 +883,10 @@ export const SECT_DEEP_EXPANSION = [
   {
     id: 'sd_npc_lu_1', title: '剑痴 · 三战之约', pool: 'world', tier: 4, weight: 7, minRealm: 1,
     once: true,
-    text: '西岭断崖风大，一名负剑白衣人正对着云海练拔剑，一拔便是三千次。他听见脚步声回身——是太玄剑痴陆沉舟。\n\n他目光在你周身停留三息，忽然露出极纯粹的战意：「{name}，同辈之中能接我三剑者寥寥。不如立下三战之约——今日一战，金丹一战，元婴再决生死高低！」',
+    text: '西岭断崖风大，一名负剑白衣人正对着云海练拔剑，一拔便是三千次。他听见脚步声回身，自报名号：太玄剑痴陆沉舟。\n\n他目光在你周身停留三息，忽然露出极纯粹的战意：「{name}，同辈之中能接我三剑者寥寥。不如立下三战之约——今日一战，金丹一战，元婴再决生死高低！」',
     choices: [
       {
-        label: '「好！」拔剑赴首战之约', hint: '战斗 · 陆沉舟剑影 · 宿敌初定',
+        label: '「好！」拔剑打第一场', hint: '战斗 · 陆沉舟剑影 · 宿敌初定',
         cost: { month: 1 },
         combat: {
           enemy: 'sword_phantom',
@@ -901,7 +901,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '以气机隔空试锋，不动兵刃定约', hint: '悟性/神识检定 · 点到为止',
+        label: '不拔剑，隔空用剑意比一比', hint: '悟性/神识检定 · 点到为止',
         roll: {
           p: 0.55, attrs: { 悟性: 0.012, 根骨: 0.01 },
           success: {
@@ -915,7 +915,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '婉拒比剑：「我只求长生，不求胜人」', hint: '淡泊守心',
+        label: '推辞：「我只求长生，不求胜人」', hint: '淡泊守心',
         outcome: {
           text: '陆沉舟愣了片刻，收剑叹道：「可惜了你一身好根骨。」他转身踏云而去，只留崖上剑气久久不散。',
           effects: { attrs: { 道心: 4 }, relation: { 陆沉舟: -5 } },
@@ -930,7 +930,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '北岭荒谷大雾弥漫，你误入血魔宗长老布下的绝杀血阵，灵力将竭，四周血影步步紧逼。\n\n绝境之际，高空云层骤然被一道孤绝如霜的剑光一劈为二！陆沉舟踏剑落于血阵中央，横剑护在你身侧，语气冷得像铁：「滚开。{name}的命，只能留给我的第三战！」',
     choices: [
       {
-        label: '与陆沉舟背脊相抵，杀穿血阵', hint: '死战 · 血魔长老 · 宿敌成知己',
+        label: '和陆沉舟背靠背杀出去', hint: '死战 · 血魔长老 · 宿敌成知己',
         cost: { month: 1 },
         combat: {
           enemy: 'blood_elder',
@@ -945,7 +945,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '燃血催动护身灵力，掩护陆沉舟先行破阵眼', hint: '以命换机 · 重伤破阵',
+        label: '拼着受伤替他挡，让他破阵', hint: '以命换机 · 重伤破阵',
         cost: { hp: 50 },
         outcome: {
           text: '你硬抗三道血雷为他抢出半息空档，陆沉舟一剑碎阵！脱险后他盯着你的伤处沉默良久，将半部太玄剑意手札塞入你怀中。',
@@ -979,7 +979,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '嗅出汤中七味相克毒草，当场点破丹弊', hint: '悟性检定 · 以丹理服人',
+        label: '闻闻药汤，指出配方的毛病', hint: '悟性检定 · 以丹理服人',
         roll: {
           p: 0.55, attrs: { 悟性: 0.014, 神识: 0.01 },
           success: {
@@ -994,7 +994,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '拱手辞谢：「前辈的药，晚辈无福消受」', hint: '稳妥远离',
+        label: '推辞：「前辈的药，我不敢喝」', hint: '稳妥远离',
         outcome: {
           text: '药尘子撇撇嘴，自己仰脖喝了半碗，咳得惊天动地。你趁机退入雾林，走出三里还能听见草庐炸炉的闷响。',
           effects: { attrs: { 道心: 2 } },
@@ -1007,7 +1007,7 @@ export const SECT_DEEP_EXPANSION = [
     text: (s) => `草庐内别有洞天，满墙皆是发黄的兽皮古方。药尘子一改疯癫模样，神色竟罕见地肃穆起来。\n\n${s.flags['丹理相投'] ? '「懂药理的人越来越少了。」他取出一卷焦边竹简，' : '「敢拿命试药的傻子不多了。」他拍开一尊黑铁药炉，'}「老夫手里有半卷失传的《九转古丹录》，今日传你一炉真火，能记几成，看你造化。」`,
     choices: [
       {
-        label: '留庐三月，潜心抄录并演练古丹方', hint: '耗时三月 · 丹道大成，赠九转金丹',
+        label: '留下三个月，跟他学古丹方', hint: '耗时三月 · 丹道大成，赠九转续命丹',
         cost: { month: 3 },
         outcome: {
           text: '三月间炸过两次炉，烫黑过三回袖口，你终于在黎明前亲手炼出第一炉暗香浮动的古丹。药尘子哈哈大笑，将丹药与药材尽数塞进了你的储物袋。',
@@ -1015,7 +1015,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '请老宗师以古方为你重炼一炉洗髓延寿丹', hint: '需灵石 400 · 大幅增寿与洗髓',
+        label: '花钱请他炼一炉洗髓延寿丹', hint: '需灵石 400 · 大幅增寿与洗髓',
         cost: { stones: 400, month: 2 },
         outcome: {
           text: '药尘子亲手掌火七七四十九日，成丹时满林草木皆青。你服下半枚，顿觉筋骨轻健，生机澎湃如春潮。',
@@ -1032,7 +1032,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '细雨打湿乌篷船顶。你渡江时，船尾坐着一位手持狼毫、袖染淡墨的青衣女子，正是天机阁执笔女史顾青衣。\n\n她摊开一卷无字竹简，眸光清冷如秋水：「{name}，你身上缠着几段不寻常的因果。天机阁不收灵石，若肯告诉我你最不愿示人的一桩秘密，我便替你算一卦前程。」',
     choices: [
       {
-        label: '坦诚相告半生隐秘，以因果换天机', hint: '深结机缘 · 揭示未来线索',
+        label: '把一桩秘密告诉她，换一卦', hint: '深结机缘 · 揭示未来线索',
         cost: { month: 1 },
         outcome: {
           text: '你低声说完，竹简上竟自行浮出一行墨字，转瞬又淡去。顾青衣收笔轻叹：「原来如此。记住，化神之后若见天裂，万莫轻信接引仙光。」',
@@ -1040,7 +1040,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '以神识暗窥她怀中无字竹简', hint: '神识检定 · 犯天机之忌',
+        label: '用神识偷看她的竹简', hint: '神识检定 · 犯天机之忌',
         roll: {
           p: 0.5, attrs: { 神识: 0.012, 气运: 0.01 },
           success: {
@@ -1054,7 +1054,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '笑言「命数自己走，何须旁人落笔」', hint: '道心坚定',
+        label: '笑说：「我的命自己走，不用你算」', hint: '道心坚定',
         outcome: {
           text: '顾青衣闻言微怔，随即轻笑一声，在简角记下四个小字：「狂士可期。」靠岸时，她赠你一枚清心古丹作别。',
           effects: { items: ['qingxin_dan'], attrs: { 道心: 5 }, relation: { 顾青衣: 15 }, flag: { 识顾青衣: true } },
@@ -1069,7 +1069,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '寒江独钓，你再度遇见顾青衣。此番她不再年轻，鬓角平添三缕霜白——那是窥破太多天机招致的反噬。\n\n她展开最后一卷残简，江面瞬间映出九重天外荒凉崩裂的仙界残墟：「世人皆道飞升即是永生极乐。可天机阁查了三万年，上界灵潮早已枯竭，所谓飞升接引，不过是旧仙收割下界道果的渔网。」话音未落，云端骤然降下一道冷漠金光！',
     choices: [
       {
-        label: '拔剑护住顾青衣，迎战降临的上界巡使', hint: '死战 · 天界巡使 · 逆天护史',
+        label: '拔剑护住顾青衣，迎战金光', hint: '死战 · 天界巡使 · 逆天护史',
         cost: { month: 2 },
         combat: {
           enemy: 'heaven_envoy',
@@ -1084,7 +1084,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '以虚空法则掩去二人天机，助她补全残简', hint: '悟性/神识检定 · 智避天罚',
+        label: '用虚空法则遮住两人行踪', hint: '悟性/神识检定 · 智避天罚',
         cost: { month: 3 },
         roll: {
           p: 0.55, attrs: { 悟性: 0.012, 神识: 0.012 },
@@ -1099,7 +1099,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '合上竹简：「上界如何，待我飞升亲眼去破」', hint: '无畏道心 · 稳固前路',
+        label: '合上竹简：「那张网，等我飞升去破」', hint: '无畏道心 · 稳固前路',
         outcome: {
           text: '顾青衣凝视你许久，忽然展颜一笑：「若飞升者皆如你，那张渔网也该破了。」云端金光竟因你心无畏惧而自行退散。',
           effects: { attrs: { 道心: 10 }, demon: -20, breakBonus: 10, relation: { 顾青衣: 30 }, flag: { 上界真相: true } },
@@ -1115,7 +1115,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '荒原血月悬空，十里风声骤止。一名身披暗红大氅、面容却如中年儒生般的男子踏着血莲缓缓落下——北荒魔道第一枭雄，血煞老祖。\n\n他并未释放杀意，只随手抛来一枚温热玉符：「正道那群老东西嘴里念着苍生，背地里争灵脉比谁都狠。{name}，随本座去北荒血坛坐一坐，如何？」',
     choices: [
       {
-        label: '接过玉符，随其赴北荒血坛一观', hint: '深入虎穴 · 进入魔坛抉择',
+        label: '接过玉符，跟他去血坛看看', hint: '深入虎穴 · 进入魔坛抉择',
         cost: { month: 1 },
         outcome: {
           text: '血煞老祖大笑一声，袖袍卷起百丈血云。片刻之间，你已置身北荒万丈骨峰之巅。',
@@ -1124,7 +1124,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '断然拒绝，挥剑与魔道枭雄一决生死', hint: '死战 · 血煞化身',
+        label: '拒绝，拔剑和他拼命', hint: '死战 · 血煞化身',
         cost: { month: 1 },
         combat: {
           enemy: 'blood_elder',
@@ -1139,7 +1139,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '不接符亦不动手，淡言「道不同，各自珍重」', hint: '不卑不亢 · 从容周旋',
+        label: '不接也不打：「道不同，各自珍重」', hint: '不卑不亢 · 从容周旋',
         outcome: {
           text: '血煞老祖盯了你三息，收回玉符淡淡一笑：「倒是个明白人。北荒大门，随时为你留半扇。」',
           effects: { attrs: { 道心: 5, 魅力: 3 }, relation: { 血煞老祖: 10 } },
@@ -1152,7 +1152,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '北荒血坛之下，数十名被擒的正道修士锁在黑铁柱上，而血坛中央悬着一团凝炼千年的魔道精粹。\n\n血煞老祖背手立在坛边：「吞下这团血精，本座亲手助你破境，北荒魔道分你一半。又或者——你也可以现在拔剑，试试能不能带着下面这些人活着走下骨峰。」',
     choices: [
       {
-        label: '受其魔道传承，共掌北荒风云', hint: '堕魔求强 · 修为与魔宝暴涨，业力大减',
+        label: '吞下血精，和他结盟', hint: '堕魔求强 · 修为与魔宝暴涨，业力大减',
         cost: { month: 2 },
         outcome: {
           text: '滚烫血精没入丹田，你听见铁柱下传来正道修士的怒骂，却只觉浑身力量如海奔涌。血煞老祖将一枚传世血玉抛入你怀：「从今日起，天下正邪，你我平分。」',
@@ -1160,7 +1160,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '临阵反戈，劈碎血精死战血煞老祖', hint: '极险死战 · 魔道老怪',
+        label: '劈碎血精，和血煞老祖死战', hint: '极险死战 · 魔道老怪',
         combat: {
           enemy: 'old_monster',
           win: {
@@ -1174,7 +1174,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '以奇珍或重诺与血煞交易，赎回正道俘虏', hint: '需灵石 1500 · 智谋两全',
+        label: '花灵石赎回被关的修士', hint: '需灵石 1500 · 智谋两全',
         cost: { stones: 1500 },
         outcome: {
           text: '血煞老祖饶有兴味地收下灵石，挥手解开铁链：「既有正道心肠，又有魔道手腕，有趣。」你带着众人安然下山，正邪两道皆记住了你的名字。',
@@ -1186,12 +1186,12 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── NPC 6：林昊（两段式） ───────────── */
   {
-    id: 'sd_npc_lin_1', title: '故交 · 残碑争锋', pool: 'world', tier: 3, weight: 8, minRealm: 0,
+    id: 'sd_npc_lin_1', title: '散修 · 残碑争锋', pool: 'world', tier: 3, weight: 8, minRealm: 0,
     once: true,
-    text: '青石渡口荒山后，一座塌了半边的古碑正溢出淡淡地脉灵气。你赶到时，一名背负断刀、衣衫洗得发白的年轻修士正守在碑前——是昔年坊市见过的寒门散修林昊。\n\n他手按断刀，目光既警惕又不肯退让半步：「这缕地脉灵气，我守了七天。道友若要，便按江湖规矩办。」',
+    text: '青石渡口荒山后，一座塌了半边的古碑正溢出淡淡地脉灵气。你赶到时，一名背负断刀、衣衫洗得发白的年轻修士正守在碑前。他叫林昊，是个寒门散修。\n\n他手按断刀，目光既警惕又不肯退让半步：「这缕地脉灵气，我守了七天。道友若要，便按江湖规矩办。」',
     choices: [
       {
-        label: '提议平分地脉灵气，各守半夜', hint: '广结善缘 · 结交林昊',
+        label: '提议平分灵气，一人守半夜', hint: '广结善缘 · 结交林昊',
         cost: { month: 1 },
         outcome: {
           text: '林昊盯着你看了片刻，缓缓松开刀柄：「痛快。」那一夜你们各占石碑一侧吐纳，天亮时他抱拳道：「他日若有所成，林昊必还你这份情。」',
@@ -1199,7 +1199,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '拔剑切磋，胜者独得灵脉', hint: '战斗 · 执刀散修',
+        label: '比一场，赢的人独得灵气', hint: '战斗 · 执刀散修',
         combat: {
           enemy: 'cultivator',
           win: {
@@ -1213,7 +1213,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '拱手相让，并赠一瓶回灵丹', hint: '慷慨托情 · 需回灵丹或灵石 80',
+        label: '让给他，再送一瓶回灵丹', hint: '慷慨托情 · 需回灵丹或灵石 80',
         cost: { stones: 80 },
         outcome: {
           text: '林昊愣了很久，郑重接过丹药记在心底：「{name}，你这人不像修仙的，倒像话本里的侠客。此诺必践！」',
@@ -1226,10 +1226,10 @@ export const SECT_DEEP_EXPANSION = [
     id: 'sd_npc_lin_2', title: '林昊 · 断刀赴约', pool: 'world', tier: 5, weight: 7, minRealm: 3,
     require: 'flag("识林昊") || rel("林昊") >= 15',
     once: true,
-    text: '百年风尘一晃而过。你在西漠古道歇脚时，一阵狂沙卷开，一名玄衣刀修提着一柄重铸过的长刀走入驿站——正是林昊。他眉间多了道旧疤，气机却已凝如渊岳。\n\n他将一坛西漠烈酒重重顿在桌上：「听说前方大墓出土了化神古尸，我独自啃不下。当年欠你的那份情，今日连本带利一起算，敢不敢同去？」',
+    text: '百年风尘一晃而过。你在西漠古道歇脚时，一阵狂沙卷开，一名玄衣刀修提着一柄重铸过的长刀走入驿站——正是林昊。他眉间多了道旧疤，气势却已沉稳如山。\n\n他将一坛西漠烈酒重重顿在桌上：「听说前方大墓出土了化神古尸，我独自啃不下。当年欠你的那份情，今日连本带利一起算，敢不敢同去？」',
     choices: [
       {
-        label: '饮干烈酒，与林昊并肩闯古墓', hint: '死战 · 太古尸王 · 共分重宝',
+        label: '喝干酒，和林昊去闯古墓', hint: '死战 · 太古尸王 · 共分重宝',
         cost: { month: 2 },
         combat: {
           enemy: 'ancient_corpse',
@@ -1244,7 +1244,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '不闯险墓，只在驿站以刀剑印证百年大道', hint: '以武会友 · 悟性修为大进',
+        label: '不去古墓，就在驿站切磋', hint: '以武会友 · 悟性修为大进',
         cost: { month: 1 },
         outcome: {
           text: '你们在驿站外的胡杨林里拆了半夜招，又喝到日出。百年前同为炼气蝼蚁，如今皆成一方大能，相视大笑间，许多执念都散在风里。',
@@ -1264,7 +1264,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '化神入定，你神魂离壳登临九霄罡风层。天地不再是山川草木，而化作万千交织的本源线条。\n\n前方两道最炽烈的法则正在云海翻涌：左侧是一线割裂苍穹的孤绝剑意，右侧是代天行罚的紫霄神雷。凡人看之即盲，化神方得窥其一角。',
     choices: [
       {
-        label: '凝神参悟「剑之法则」，求一剑破万法', hint: '根骨/悟性检定 · 领悟剑道本源',
+        label: '专心参悟「剑之法则」', hint: '根骨/悟性检定 · 领悟剑道本源',
         cost: { month: 6 },
         roll: {
           p: 0.55, attrs: { 根骨: 0.01, 悟性: 0.01 },
@@ -1279,7 +1279,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '引紫霄雷光入体，参悟「雷之法则」', hint: '根骨/道心检定 · 淬炼渡劫底气',
+        label: '引雷入体，参悟「雷之法则」', hint: '根骨/道心检定 · 淬炼渡劫底气',
         cost: { month: 6 },
         roll: {
           p: 0.55, attrs: { 根骨: 0.01, 道心: 0.01 },
@@ -1294,10 +1294,10 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '剑雷兼观而不强求，收心稳固神魂', hint: '稳妥积淀',
+        label: '两边都看看，不强求', hint: '稳妥积淀',
         cost: { month: 3 },
         outcome: {
-          text: '你知贪多嚼不烂，只在罡风边缘静观三月，将所见脉络记入灵台。',
+          text: '你知贪多嚼不烂，只在罡风边缘静观三月，将所见脉络记在心里。',
           effects: { attrs: { 道心: 5, 神识: 5 }, expPct: 0.25, demon: -10 },
         },
       },
@@ -1310,7 +1310,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '静室枯坐十载，某日檐前一滴雨水忽地悬停在半空。你看见水滴里映出自己过去百年的每一步脚印，又看见无数细如蛛丝的因果金线，从你指尖延向九州四海。\n\n空间折痕、光阴长河、因果罗网——这世间最幽微的三重至理，此刻正朝你敞开一隙。',
     choices: [
       {
-        label: '逆溯「光阴法则」一息，窥见岁月真容', hint: '耗寿元 30 年 · 悟性暴涨，得虚空奇晶',
+        label: '参悟「光阴法则」，让时间倒流一瞬', hint: '耗寿元 30 年 · 悟性暴涨，得虚空奇晶',
         cost: { month: 6 },
         outcome: {
           text: '你甘愿折去三十年寿元换取一息回溯。雨水倒飞回檐角，枯叶重青的刹那，你终于明白长生并非对抗时间，而是与时间同行。',
@@ -1327,13 +1327,13 @@ export const SECT_DEEP_EXPANSION = [
             effects: { items: ['dao_fruit', 'faze_canpian'], karma: 50, attrs: { 气运: 8, 神识: 7, 道心: 6 }, expPct: 0.5, flag: { 悟因果法: true }, counter: { laws: 1 } },
           },
           lose: {
-            text: '因果反噬重如山岳，裁决虚影一指点碎你的灵台护罩。你咳血惊醒，雨水早已坠地成泥。',
+            text: '因果反噬重如山岳，裁决虚影一指点碎你的护体灵光。你咳血惊醒，雨水早已坠地成泥。',
             effects: { hp: -100, injury: 2, demon: 12, attrs: { 悟性: 4 } },
           },
         },
       },
       {
-        label: '静观雨水落下，以「空间折痕」纳须弥于芥子', hint: '神识/悟性检定 · 稳悟空间',
+        label: '参悟「空间折痕」，把空间折进水滴', hint: '神识/悟性检定 · 稳悟空间',
         cost: { month: 4 },
         roll: {
           p: 0.6, attrs: { 神识: 0.012, 悟性: 0.01 },
@@ -1356,7 +1356,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '炼虚之境，肉身与神魂半隐太虚。入定深处，你一步迈出山河界壁，落入无光无声的太虚夹层。\n\n脚下空无依凭，四顾皆是破碎的古界残片与游弋的混沌魔影。炼虚合道，便要在这片虚无里走出一条属于自己的路。',
     choices: [
       {
-        label: '在太虚深处刻下己道真名，迎战来犯虚空魔', hint: '死战 · 虚空魔影 · 合道根基',
+        label: '在太虚里刻下道名，迎战魔影', hint: '死战 · 虚空魔影 · 合道根基',
         cost: { month: 6 },
         combat: {
           enemy: 'void_fiend',
@@ -1371,12 +1371,12 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '深入太虚边缘，狩猎一缕太古混沌气', hint: '极险 · 混沌巨兽 · 得仙灵圣丹',
+        label: '去太虚边缘，猎一缕混沌气', hint: '极险 · 混沌巨兽 · 得仙灵圣丹',
         cost: { month: 6 },
         combat: {
           enemy: 'chaos_beast',
           win: {
-            text: '巨兽哀鸣遁入鸿蒙深处，留下一缕凝如白玉的混沌真气。你将其炼入元神，肉身渐生不朽道韵。',
+            text: '巨兽哀鸣遁入鸿蒙深处，留下一缕凝如白玉的混沌真气。你将其炼入元神，肉身渐渐有了不朽之相。',
             effects: { items: ['xianling_dan', 'dao_fruit'], expPct: 0.55, attrs: { 根骨: 10, 神识: 8 }, lifespan: 120, title: '太虚行者', flag: { 虚空行道: true } },
           },
           lose: {
@@ -1386,7 +1386,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '于虚实交界处垂钓星尘，以无为合天道', hint: '道心/悟性检定 · 润物无声',
+        label: '在虚实交界静坐，顺其自然', hint: '道心/悟性检定 · 润物无声',
         cost: { month: 8 },
         roll: {
           p: 0.6, attrs: { 道心: 0.012, 悟性: 0.01 },
@@ -1409,7 +1409,7 @@ export const SECT_DEEP_EXPANSION = [
     text: '合体之关，法与身合，身与道合。你盘坐洞府，周身浮现过往所修诸般神通与法则光环，彼此轰鸣排斥，几乎要将肉身撑裂。\n\n若不能将万法熔于一炉，便永生止步合体，再无望大乘飞升。',
     choices: [
       {
-        label: '以己身为炉，强融诸般法则归一', hint: '根骨/道心检定 · 证万法归身',
+        label: '硬把所有法则融成一体', hint: '根骨/道心检定 · 证万法归身',
         cost: { month: 12 },
         roll: {
           p: 0.55, attrs: { 根骨: 0.01, 道心: 0.012 },
@@ -1424,16 +1424,16 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '借天道青莲压阵，阴阳调和缓缓相融', hint: '需道心 ≥ 45 或 拥有天道青莲',
+        label: '用道心或天道青莲压住，慢慢融合', hint: '需道心 ≥ 45 或 拥有天道青莲',
         require: 'char.attrs.道心 >= 45 || has("tiandao_lotus")', requireHint: '道心未至四十五，且无天道青莲镇压',
         cost: { month: 12 },
         outcome: {
-          text: '清莲虚影在泥丸宫徐徐绽放，狂暴的法则灵流如百川归海，再无半分滞涩。此关一过，大乘之路已在脚下铺开。',
+          text: '清莲虚影在识海中徐徐绽放，狂暴的法则灵流如百川归海，再无半分滞涩。此关一过，大乘之路已在脚下铺开。',
           effects: { expPct: 0.5, attrs: { 道心: 12, 神识: 8 }, demon: -30, lifespan: 180, breakBonus: 18, flag: { 万法归身: true } },
         },
       },
       {
-        label: '舍繁就简，主动斩去冗余旁门只留主道', hint: '舍得之道 · 稳步精进',
+        label: '散掉杂学，只留主修的道', hint: '舍得之道 · 稳步精进',
         cost: { month: 6 },
         outcome: {
           text: '你亲手散去繁杂术法，只留一缕最纯粹的本命大道。虽失些许花哨神通，道基却前所未有地浑厚。',
@@ -1446,15 +1446,15 @@ export const SECT_DEEP_EXPANSION = [
   {
     id: 'sd_law_5', title: '大乘斩三尸 · 善恶二尸', pool: 'inner', tier: 6, weight: 8, minRealm: 7,
     once: true,
-    text: '大乘绝巅，飞升近在咫尺，你却感到冥冥中有三道无形枷锁拽住元神——正是古仙口中的「三尸」：善尸执于虚名伪慈，恶尸执于杀伐贪欲，执念尸藏于泥丸最深处。\n\n入定间，白衣善尸与玄衣恶尸同时步出识海，双双冷笑：「斩了我们，你便连人也不算了。」',
+    text: '大乘绝巅，飞升近在咫尺，你却感到冥冥中有三道无形枷锁拽住元神——正是古仙口中的「三尸」：善尸执于虚名伪慈，恶尸执于杀伐贪欲，执念尸藏于识海最深处。\n\n入定间，白衣善尸与玄衣恶尸同时步出识海，双双冷笑：「斩了我们，你便连人也不算了。」',
     choices: [
       {
-        label: '先斩白衣「善尸」，破一切虚名伪道', hint: '道心检定 · 斩善尸，直面执念',
+        label: '先斩白衣「善尸」', hint: '道心检定 · 斩善尸，直面执念',
         cost: { month: 6 },
         roll: {
           p: 0.6, attrs: { 道心: 0.012, 悟性: 0.01 },
           success: {
-            text: '你直视白衣身影，一剑劈碎漫天虚假赞颂：「行善为心安，不为仙名！」善尸长叹化烟，泥丸宫深处第三道阴影缓缓苏醒。',
+            text: '你直视白衣身影，一剑劈碎漫天虚假赞颂：「行善为心安，不为仙名！」善尸长叹化烟，识海深处第三道阴影缓缓苏醒。',
             effects: { attrs: { 道心: 10, 悟性: 6 }, demon: -20, expPct: 0.35, flag: { 斩善尸: true } },
             goto: 'sd_law_6',
           },
@@ -1465,7 +1465,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '先斩玄衣「恶尸」，镇杀千年贪嗔杀念', hint: '死战 · 恶尸心魔 · 斩恶尸',
+        label: '先斩玄衣「恶尸」', hint: '死战 · 恶尸心魔 · 斩恶尸',
         cost: { month: 6 },
         combat: {
           enemy: 'heart_demon',
@@ -1475,13 +1475,13 @@ export const SECT_DEEP_EXPANSION = [
             goto: 'sd_law_6',
           },
           lose: {
-            text: '恶尸借你过往血孽化作狂澜，你强行稳住灵台退出入定，浑身冷汗淋漓。',
+            text: '恶尸借你过往血孽化作狂澜，你强行稳住心神退出入定，浑身冷汗淋漓。',
             effects: { hp: -120, injury: 2, demon: 18 },
           },
         },
       },
       {
-        label: '剑起鸿蒙，善恶二尸一并斩之', hint: '极高门槛 · 需道心 ≥ 55 且 神识 ≥ 50',
+        label: '两个一起斩', hint: '极高门槛 · 需道心 ≥ 55 且 神识 ≥ 50',
         require: 'char.attrs.道心 >= 55 && char.attrs.神识 >= 50', requireHint: '道心或神识火候未足，强斩恐道消身死',
         cost: { month: 12 },
         outcome: {
@@ -1495,10 +1495,10 @@ export const SECT_DEEP_EXPANSION = [
 
   {
     id: 'sd_law_6', title: '大乘斩三尸 · 执念尸', pool: 'branch', tier: 6, weight: 0,
-    text: '善恶既去，泥丸宫深处只剩最后一道身影——它穿着你初入仙途时的粗布旧衫，眼里亮着最初那点不甘平凡的孤火。\n\n它没有拔剑，只轻声问你：「{name}，若连你为何踏上仙途的执念也一并斩去，明日飞升九霄的那个无情神仙，还是你吗？」',
+    text: '善恶既去，识海深处只剩最后一道身影——它穿着你初入仙途时的粗布旧衫，眼里亮着最初那点不甘平凡的孤火。\n\n它没有拔剑，只轻声问你：「{name}，若连你为何踏上仙途的执念也一并斩去，明日飞升九霄的那个无情神仙，还是你吗？」',
     choices: [
       {
-        label: '挥剑斩断执念尸，彻底无垢以迎天劫', hint: '死战 · 天道试炼 · 斩三尸圆满，飞升成算大增',
+        label: '一剑斩了执念尸', hint: '死战 · 天道试炼 · 斩三尸圆满，飞升成算大增',
         cost: { month: 12 },
         combat: {
           enemy: 'sky_arbiter',
@@ -1513,7 +1513,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '收剑入怀：「我不斩你——我带着你一起飞升」', hint: '以红尘本心证道 · 三尸合一',
+        label: '收剑：「我不斩你，带你一起飞升」', hint: '以红尘本心证道 · 三尸合一',
         cost: { month: 12 },
         outcome: {
           text: '你走上前，伸手握住旧衫身影微凉的手。它微微一怔，随即化作一道温暖金光融入你的心口。\n\n原来真正能渡过九重天劫的，从不是无情木石，而是历经万年仍未冷透的本心。',
@@ -1521,10 +1521,10 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '暂封执念于灵台，待九重天劫中再作了断', hint: '稳妥积蓄 · 延寿净心',
+        label: '先把它封在心里，渡劫时再了断', hint: '稳妥积蓄 · 延寿净心',
         cost: { month: 3 },
         outcome: {
-          text: '你向旧日的自己拱手一礼，将其安放于灵台深处。虽未彻底斩落，胸中气息却沉厚如渊，随时可叩渡劫之门。',
+          text: '你向旧日的自己拱手一礼，将其安放在心底。虽未彻底斩落，胸中气息却沉厚如渊，随时可叩渡劫之门。',
           effects: { expPct: 0.35, attrs: { 道心: 10 }, demon: -20, lifespan: 150, breakBonus: 12 },
         },
       },

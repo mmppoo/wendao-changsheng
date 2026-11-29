@@ -5,7 +5,7 @@ export const HIGH_EXPANSION = [
     text: '山腹裂开一道缝，缝里有光，不是火光，是阵法将熄未熄的冷光。\n\n石门上刻着三十六道禁制，最外一层早被磨平。门缝里伸出一截手指，白的，指节上套着一枚戒指。\n\n门后有什么在等你，不急。',
     choices: [
       {
-        label: '以神识逐层读禁制', hint: '悟性 ≥ 26 · 两月 · 有风险',
+        label: '用神识一层层读石门上的禁制', hint: '悟性 ≥ 26 · 两月 · 有风险',
         require: 'char.attrs.悟性 >= 26', requireHint: '悟性不足，读不通门上的字',
         cost: { month: 2, mp: 40 },
         roll: {
@@ -36,14 +36,14 @@ export const HIGH_EXPANSION = [
     text: '雷泽没有晴天。云压在水面上，每隔几十息就落一道雷，落在同一片芦苇里。\n\n芦苇不烧，只亮一下，然后继续摇。水底下有东西在呼吸，一起一伏，与雷同一个节拍，比雷慢半拍。',
     choices: [
       {
-        label: '踏着雷点走进去',
+        label: '踩着落雷的空当走进去',
         hint: '雷灵根专属 · 一月',
         require: 'char.rootId == "lei"', requireHint: '雷不认你，会先劈你',
         cost: { month: 1 },
         outcome: { text: '你数着节拍走，雷落在身后一步，落在身侧半步。走到泽心，水底那东西翻了个身，把一整片雷都吞了下去，然后安静了。你站在水上，脚下是实的。', effects: { attrs: { 根骨: 6, 悟性: 3 }, expPct: 0.4, flag: { 雷泽行: true }, counter: { 雷行: 1 } } },
       },
       {
-        label: '在泽边接雷炼体',
+        label: '站在泽边挨雷劈，炼身体',
         hint: '根骨检定 · 伤身',
         roll: {
           p: 0.45, attrs: { 根骨: 0.008, 道心: 0.004 },
@@ -64,7 +64,7 @@ export const HIGH_EXPANSION = [
     text: '海面平得像一块铁。天上没有星，星都掉进了水里，沉在几十丈下发光。\n\n你在礁上看了三夜，看出那些光在移动，不是随波，是循着一种极慢的轨迹。有人在上面排了一盘棋，还没下完，落子很轻。',
     choices: [
       {
-        label: '以海底星位推演',
+        label: '照海底星光的位置推算',
         hint: '悟性 ≥ 24 · 三月 · 折寿',
         require: 'char.attrs.悟性 >= 24', requireHint: '不够，推不出第二步',
         cost: { month: 3, mp: 60 },
@@ -89,7 +89,7 @@ export const HIGH_EXPANSION = [
   },
   {
     id: 'ev_h_sword_tomb_rim', title: '剑冢外围', pool: 'wild', tier: 4, weight: 6, minRealm: 4,
-    text: '剑冢外围插满断剑，剑柄朝上，像一片长错了的庄稼。风过时它们一起响，声音不齐，有一柄始终慢半拍。\n\n那柄剑没有锈，也没有主人。你走近，它自己出鞘三寸，露出的那一截极亮。',
+    text: '剑冢外围插满断剑，剑柄朝上，像一片长错了的庄稼。风过时它们一起响，声音不齐，有一柄始终慢半拍。\n\n那柄剑没有锈，也没有主人。你走近，它自己出鞘三寸，露出的那一截极亮。冢边还站着一个守冢的剑仆，手里握着一件东西，一直盯着你。',
     choices: [
       {
         label: '拔它出来',
@@ -137,7 +137,7 @@ export const HIGH_EXPANSION = [
         outcome: { text: '崖下没有路，你用两天踩出一条。回来时你想，绕开也是走过去的一种。那两天里你想通的一件小事，后来替你挡了一次劫。', effects: { exp: 260, attrs: { 道心: 3, 根骨: 2 }, flag: { 避开裂隙: true } } },
       },
       {
-        label: '记下裂隙，回去推演',
+        label: '记下这道裂缝，回去推算',
         hint: '悟性 ≥ 30 · 四月',
         require: 'char.attrs.悟性 >= 30', requireHint: '看不懂那道缝，记了也没用',
         cost: { month: 4 },
@@ -160,7 +160,7 @@ export const HIGH_EXPANSION = [
         },
       },
       {
-        label: '贴壁听一夜',
+        label: '贴着石壁听一夜',
         hint: '一月 · 听',
         cost: { month: 1 },
         outcome: { text: '那声音有节律，一千二百息一轮。你跟着它调息，调到第七轮，自己的心跳也慢了下来，慢到和它一样。天亮时你不确定是谁在听谁。', effects: { attrs: { 神识: 3, 道心: 2 }, exp: 200, flag: { 听地脉: true } } },
@@ -259,14 +259,14 @@ export const HIGH_EXPANSION = [
     text: '火山口没有烟，只有一层暗红的光，从底下照上来。石壁被烧成了琉璃，脚踩上去会响。\n\n岩缝里长着一株草，通体透明，根扎在最热的地方。你伸手，草叶没有温度，你的手先烫出了泡。',
     choices: [
       {
-        label: '隔着灵力去摘',
+        label: '用灵力裹住手去摘',
         hint: '道心 ≥ 25 · 一月',
         require: 'char.attrs.道心 >= 25', requireHint: '手会抖，灵力护不住',
         cost: { month: 1, mp: 50 },
         outcome: { text: '你把灵力铺成一层薄膜，包住手掌，摘的时候没有碰叶。草离土即化，只留下一点白光。岩缝底下还卡着一截雷木，你一并取出。', effects: { items: ['lingcao', 'leimu'], attrs: { 根骨: 4, 道心: 2 }, flag: { 火中草: true }, exp: 220 } },
       },
       {
-        label: '跳下去，借地火炼体',
+        label: '跳下去，用地火炼身体',
         hint: '根骨检定 · 大险',
         roll: {
           p: 0.35, attrs: { 根骨: 0.012, 气运: 0.006 },
@@ -275,10 +275,10 @@ export const HIGH_EXPANSION = [
         },
       },
       {
-        label: '在口沿上打坐三日',
+        label: '在火山口边打坐三天',
         hint: '一月 · 借势',
         cost: { month: 1 },
-        outcome: { text: '热气从脚底往上走，走到百会就散了。你什么也没得到，只把体内一层旧寒逼了出来。下山时步子比上山轻。', effects: { attrs: { 道心: 3 }, demon: 5, exp: 260, heal: 1 } },
+        outcome: { text: '热气从脚底往上走，走到头顶就散了。你什么也没得到，只把体内一层旧寒逼了出来。下山时步子比上山轻。', effects: { attrs: { 道心: 3 }, demon: 5, exp: 260, heal: 1 } },
       },
     ],
   },
@@ -287,7 +287,7 @@ export const HIGH_EXPANSION = [
     text: '这里打过一场仗，打完没有人收。铁器和骨头混在土里，草长得比人高，颜色发黑。\n\n夜里能听见列阵的鼓，一遍一遍，从东边推到西边。鼓停下时，有人在很近的地方喊了一句，你听不清，但你的手先握紧了。',
     choices: [
       {
-        label: '走进阵里去',
+        label: '朝鼓声那边走过去',
         hint: '战斗 · 列阵未散',
         combat: {
           enemy: 'ghost',
@@ -314,7 +314,7 @@ export const HIGH_EXPANSION = [
     text: '妖市开在干河床里，摊子用骨头搭，灯是活的，装在笼子里。买卖双方都不问来历，只问价钱和斤两。\n\n一个披着人皮的摊主朝你招手，掀开布。底下是一排眼睛，都还睁着，都在看不同的方向。',
     choices: [
       {
-        label: '买那对最静的',
+        label: '买下最安静的那一对眼睛',
         hint: '花费 400 灵石',
         cost: { stones: 400 },
         outcome: { text: '他把眼睛取出来，装进一只小盒，嘱咐你不要在白天开。盒底还垫着一枚洗髓丹，算是添头。你收了，回去后神识确实清明了些，只是梦里总有人在别处看东西。', effects: { items: ['xisui_dan'], attrs: { 神识: 5 }, demon: 8, flag: { 妖市眼: true } } },
@@ -422,7 +422,7 @@ export const HIGH_EXPANSION = [
     text: '人妖两边的使者在一座断桥上见面，中间摆一张案，案上只有一壶酒。\n\n妖族来的是个老人，穿着一身不合身的儒衫，行礼的手势很标准。他说：我们谈了六十年，这一次带了诚意，也带了刀。',
     choices: [
       {
-        label: '替人族执笔记约',
+        label: '替人族一方写约文',
         hint: '悟性 ≥ 20 · 两月',
         require: 'char.attrs.悟性 >= 20', requireHint: '记不住那么细的话',
         cost: { month: 2 },
@@ -763,7 +763,7 @@ export const HIGH_EXPANSION = [
         outcome: { text: '你把它折好，压进识海最底下的一层。此后提起八岁，你只记得一场高烧。这样干净，也这样省事。', effects: { attrs: { 道心: 5 }, demon: -6, flag: { 封忆: true }, exp: 150 } },
       },
       {
-        label: '托人再去问那位老人',
+        label: '托人再去问问照看你的老人',
         hint: '一月',
         cost: { month: 1 },
         outcome: { text: '回信只有半页，字是旁人代写的。老人说那年你确实病了很久，病中一直说河。信纸折了三折，纸上有水痕，不像雨。', effects: { attrs: { 悟性: 3, 道心: 2 }, karma: 5, exp: 180, flag: { 问母亲: true } } },
@@ -788,7 +788,7 @@ export const HIGH_EXPANSION = [
         label: '任它退，退到哪算哪',
         hint: '三月 · 不求',
         cost: { month: 3 },
-        outcome: { text: '你不拦，灵力退尽之后，识海里空出一大块地方，安静得能听见远处的雪。三个月后灵力慢慢回涨，你重新开始呼吸吐纳，第一个周天走得很慢，很稳。', effects: { attrs: { 道心: 12, 悟性: 6 }, lifespan: -5, demon: -10, flag: { 退境: true }, exp: 200 } },
+        outcome: { text: '你不拦，灵力退尽之后，识海里空出一大块地方，安静得能听见远处的雪。三个月后灵力慢慢回涨，你重新开始呼吸吐纳，灵力在体内走的第一圈很慢，很稳。', effects: { attrs: { 道心: 12, 悟性: 6 }, lifespan: -5, demon: -10, flag: { 退境: true }, exp: 200 } },
       },
       {
         label: '去找一个能说话的人',
@@ -858,7 +858,7 @@ export const HIGH_EXPANSION = [
     ],
   },
   {
-    id: 'ev_h_past_echo', title: '前世回声', pool: 'inner', tier: 4, weight: 6, minRealm: 4,
+    id: 'ev_h_past_echo', title: '梦里的名单', pool: 'inner', tier: 4, weight: 6, minRealm: 4,
     text: '你在梦里听见一个声音，说的是一种你不认得的语言，可你每个字都懂。它在念一份名单，念到第三十七个时停下，等你接。\n\n你醒了，嘴里还留着那个名字的余味，像含过一块冷铁。',
     choices: [
       {
@@ -923,7 +923,7 @@ export const HIGH_EXPANSION = [
         outcome: { text: '你在后山挖了个坑，把剑连鞘一起埋了，没有立碑。回来路上，抬手的毛病好了。空手走了两个月，你才发现自己的手本来也够用。', effects: { attrs: { 道心: 6 }, demon: -10, exp: 240, flag: { 埋剑: true } } },
       },
       {
-        label: '以剑意反炼自身',
+        label: '让剑意在自己体内走一遍',
         hint: '悟性 ≥ 26 · 三月',
         require: 'char.attrs.悟性 >= 26', requireHint: '炼不动，只会更乱',
         cost: { month: 3, hp: 60 },
@@ -974,7 +974,7 @@ export const HIGH_EXPANSION = [
     text: '你在劈柴。斧头落下的一瞬，你忽然明白了一件事，说不清是什么，但整个身子都轻了。\n\n柴裂开的声音很干净。你站在院子里，听见山下的水、邻家的孩子、自己的心跳，全在同一个节拍上。节拍停下时，你还站着。',
     choices: [
       {
-        label: '趁这一刻入定',
+        label: '马上原地坐下打坐',
         hint: '三月 · 错过就没了',
         cost: { month: 3 },
         outcome: { text: '你原地坐下，坐到第三天才睁眼。境界没有跳，但经脉里的东西顺了，像一条堵了很久的渠被打通。你起身，把剩下的柴劈完了。', effects: { attrs: { 悟性: 8, 道心: 6 }, expPct: 0.8, flag: { 顿悟: true }, counter: { 顿悟: 1 } } },

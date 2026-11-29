@@ -22,7 +22,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '赤月悬于北荒低空，百里焦土尽染暗红。黑石峡谷深处筑起一座九丈血祭魔坛，坛顶九根白骨幡柱正将方圆十里的灵脉煞气抽成漩涡。\n\n峡外三里，正道远征营的青色大阵摇摇欲坠，数名元婴修士御剑盘旋，却被魔坛外围列阵的妖将铁骑死死挡住。号角嘶鸣，血云压顶，大战已至一触即发之际。',
     choices: [
       {
-        label: '御剑破开妖将锋线，为远征营撕出缺口',
+        label: '冲阵打妖将，替正道营开路',
         hint: '战妖将 · 扬名北荒，挺进魔坛外郭',
         cost: { month: 1 },
         combat: {
@@ -39,7 +39,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '借血雾隐匿气息，孤身潜行摸近魔坛阵基',
+        label: '藏进血雾，独自摸到魔坛脚下',
         hint: '神识与气运检定 · 绕后窃取魔坛虚实',
         cost: { month: 1 },
         roll: {
@@ -57,7 +57,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '于高崖之上以神识推演血祭走势，暂不入局',
+        label: '站在高崖上观战，先不参与',
         hint: '稳妥观阵 · 悟得血煞与阵道玄机',
         cost: { month: 1 },
         outcome: {
@@ -77,7 +77,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `${s.flags['北荒破阵先锋'] ? '正道修士借你撕开的缺口涌入峡谷，' : '你顺着魔坛阵脚潜入内圈，'}脚下焦土忽然裂开，七面以荒兽颅骨蒙皮的巨鼓破土而出。鼓槌无风自动，每一声闷响皆震得元婴震颤，黑烟之中一名勾魂使拖着漆黑铁索缓步走来。`,
     choices: [
       {
-        label: '以雷法或剑意硬撼鼓音，斩杀勾魂使',
+        label: '顶着鼓声，斩杀勾魂使',
         hint: '战九幽勾魂使 · 震碎镇魂鼓阵',
         combat: {
           enemy: 'soul_reaper',
@@ -93,7 +93,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '反推七鼓音律节点，以阵破阵',
+        label: '摸清七面鼓的节奏，反破鼓阵',
         hint: '阵道或神识检定 · 借鼓煞反噬魔坛',
         roll: {
           p: 0.58,
@@ -111,7 +111,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '祭出镇魔符箓护住元神，直冲血坛顶层',
+        label: '用护心符护身，直冲坛顶',
         hint: '消耗护心符 · 无伤闯阵',
         require: 'has("huxin_fu")',
         requireHint: '行囊中无护心符',
@@ -134,7 +134,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `踏上九丈魔坛，坛心血池沸腾如浆。${s.flags['逆转骨鼓阵'] ? '因外阵反噬，血池灵光已现紊乱，' : ''}一名身披九幡血袍的老魔自血浪中缓缓升起，元婴化作猩红骷髅悬于脑后，冷笑道：「好大的胆子，竟敢坏本座血月炼宝之期！」`,
     choices: [
       {
-        label: '亮剑争锋，在血月之下正面斩魔',
+        label: '拔剑正面迎战血海长老',
         hint: '战血海长老 · 决定魔坛归属',
         combat: {
           enemy: 'blood_elder',
@@ -150,7 +150,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '引动自身剑意或雷法，直接轰碎血池阵眼',
+        label: '不跟他缠斗，直接砸碎血池',
         hint: '道心 ≥ 30 · 舍敌毁坛，以巧破力',
         require: 'char.attrs.道心 >= 30',
         requireHint: '道心不足三十，难在老魔威压下稳住神通',
@@ -181,7 +181,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '血月渐隐于铅云之后，九丈魔坛在阵法反噬中塌陷大半。干涸的池底静卧着一枚由千载灵血淬炼的魔核、一卷血纹骨简，以及正道诸修从魔窟中救出的数枚元婴宝丹。正道营主抱拳上前，请你先择战利。',
     choices: [
       {
-        label: '焚毁魔坛余煞，只取凝婴玉露丹与正道酬谢',
+        label: '烧掉魔坛，收下正道的谢礼',
         hint: '正道扬名 · 得凝婴玉露丹、灵石与称号',
         outcome: {
           text: '你拂袖燃起净火，将魔坛残煞焚烧殆尽。正道众修肃然起敬，奉上灵石与宝丹，自此北荒营中皆颂你威名。',
@@ -189,15 +189,15 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '暗取血纹骨简与血煞魔核，借魔道杀伐之理反哺己身',
-        hint: '得《修罗战天录》与血煞魔核 · 略增心魔',
+        label: '偷偷收起血纹骨简和赤霞血晶',
+        hint: '得《修罗战天录》与赤霞血晶 · 略增心魔',
         outcome: {
           text: '你神色不动，袖袍一卷将池底骨简与魔核收入囊中。指尖触及骨简刹那，滔天战意在识海轰然炸开。',
           effects: { items: ['yujian_xuesha', 'xuesha_jing'], lawExp: 60, lawId: 'blood', demon: 12, reputation: 60, title: '血坛夺宝客', counter: { secrets: 1 } },
         },
       },
       {
-        label: '将丹药尽数留与伤兵，独自参悟魔坛残存古阵一月',
+        label: '丹药留给伤兵，自己研究古阵一个月',
         hint: '耗一月 · 功德与阵道法则双丰收',
         cost: { month: 1 },
         outcome: {
@@ -222,7 +222,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '北荒极北的黑霜冻原上，狂风刮开百丈积灰，露出一排如山脊般绵延十里的惨白巨肋。\n\n肋骨缝隙间不断渗出幽蓝冥火，空气中弥漫着令元婴发紧的太古龙威。冻原边缘立着几座风化的魔门石碑，隐约刻着「冥龙陨处，生人勿入」八个古篆。',
     choices: [
       {
-        label: '踏着巨龙脊骨深入冢心，探寻龙髓遗泽',
+        label: '沿着龙脊骨往龙冢深处走',
         hint: '耗一月 · 步入冥骨龙冢',
         cost: { month: 1 },
         outcome: {
@@ -232,13 +232,13 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以神识先扫冢外石碑，破译古魔封禁',
+        label: '先读懂冢外石碑上的字',
         hint: '悟性与神识检定 · 预知冢内凶险',
         roll: {
           p: 0.6,
           attrs: { 悟性: 0.012, 神识: 0.012 },
           success: {
-            text: '碑文虽残，你仍从中推演出冥火潮汐的停歇时辰，并顺手掘出埋于碑下的一块九幽冥晶。',
+            text: '碑文虽残，你仍从中推演出冥火潮汐的停歇时辰，并顺手掘出埋于碑下的一块阴山冥晶。',
             effects: { items: ['jiuyou_mingjing'], attrs: { 神识: 3 }, flag: { 识破龙冢碑文: true } },
             goto: 'wrh_bh_dragon_2',
           },
@@ -250,10 +250,10 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '只在外围采集被龙威淬炼的冻土灵材便撤离',
-        hint: '稳妥 · 得星辰砂与些许修为',
+        label: '只在外围挖点灵材就走',
+        hint: '稳妥 · 得西陲磁砂与些许修为',
         outcome: {
-          text: '你未贪深入之利，仅在龙肋外侧刮取数两凝结龙气的星辰砂，转身没入风沙。',
+          text: '你未贪深入之利，仅在龙肋外侧刮取数两凝结龙气的西陲磁砂，转身没入风沙。',
           effects: { items: ['xingchen_sha'], stones: 1200, expPct: 0.12 },
         },
       },
@@ -269,7 +269,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `冰窟深处穹顶倒悬万千骨棱，阴风如泣。${s.flags['识破龙冢碑文'] ? '你恰好卡在冥火低潮的间隙潜入，' : '幽蓝冥火轰然暴涨，'}窟心黑冰王座上浮起一尊披着残破战甲的鬼王，空洞眼眶燃起两团鬼火，千百道怨嚎同时向你识海扑来。`,
     choices: [
       {
-        label: '仗剑斩鬼王，清扫龙冢外障',
+        label: '拔剑斩杀鬼王',
         hint: '战鬼王 · 胜则直抵龙心冰殿',
         combat: {
           enemy: 'ghost_king',
@@ -285,7 +285,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '诵清心道诀安抚亡魂怨气，寻隙绕过王座',
+        label: '念清心诀安抚亡魂，趁机绕过去',
         hint: '道心 ≥ 32 · 以静制动',
         require: 'char.attrs.道心 >= 32',
         requireHint: '道心未至三十二，难抗千魂哀嚎',
@@ -293,7 +293,7 @@ export const WORLD_REGIONS_HIGH = [
           p: 0.62,
           attrs: { 道心: 0.012, 悟性: 0.01 },
           success: {
-            text: '道音如清泉涤过冰窟，鬼王周身怨焰一滞。你趁它失神掠过青铜暗门，顺道窥得因果明悟。',
+            text: '道音如清泉涤过冰窟，鬼王周身怨焰一滞。你趁它失神掠过青铜暗门，顺道对因果有所领悟。',
             effects: { lawExp: 45, lawId: 'karma', demon: -12, flag: { 渡魂入龙殿: true } },
             goto: 'wrh_bh_dragon_3',
           },
@@ -316,7 +316,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '青铜暗门之后是一座沉于地脉黑水中的巨大骨殿。殿心黑潭浮着一颗黯淡却仍隐隐搏动的赤金龙珠，潭水忽翻十丈恶浪，一头借太古龙骸与冥水复生的骨蛟破水而出，森白骨翼遮蔽整座穹顶！',
     choices: [
       {
-        label: '催动全力与冥海骨蛟殊死一搏',
+        label: '全力和骨蛟拼命',
         hint: '战冥海骨蛟 · 胜则独得龙殿遗珍',
         combat: {
           enemy: 'bone_dragon',
@@ -332,7 +332,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '祭出缩地成寸符，虚晃一招直摄潭心龙珠',
+        label: '用缩地成寸符，直接抢潭心龙珠',
         hint: '消耗缩地成寸符 · 奇袭夺珠而退',
         require: 'has("suodi_fu")',
         requireHint: '行囊中无缩地成寸符',
@@ -355,19 +355,19 @@ export const WORLD_REGIONS_HIGH = [
     text: '随着黑潭灵气散尽，骨殿深处露出一截温润如玉的太古龙髓，髓心凝着两滴尚未枯竭的真龙精血，旁侧石案还留有一只封存完好的丹匣与半截古剑剑鞘。',
     choices: [
       {
-        label: '收取龙血精与元婴丹，带出冻原徐徐炼化',
-        hint: '得龙血精、元婴丹与锻骨龙象丹',
+        label: '收下古蛟血晶和元婴丹带走',
+        hint: '得古蛟血晶、元婴丹与锻骨龙象丹',
         outcome: {
-          text: '你将龙血真精小心封入玉瓶，连同石案宝丹一并收起。走出黑霜冻原时，衣袍仍萦绕龙威。',
+          text: '你将古蛟血晶小心封入玉瓶，连同石案宝丹一并收起。走出黑霜冻原时，衣袍仍萦绕龙威。',
           effects: { items: ['longxue_jing', 'yuanying_dan', 'duangu_dan'], reputation: 95, title: '冥冢探龙客', counter: { secrets: 1 } },
         },
       },
       {
-        label: '就地借黑潭龙威淬炼肉身两月，炼化龙髓入骨',
-        hint: '耗两月 · 根骨与寿元大涨，得龙血精',
+        label: '留在潭边炼体两个月',
+        hint: '耗两月 · 根骨与寿元大涨，得古蛟血晶',
         cost: { month: 2 },
         outcome: {
-          text: '你在骨殿寒潭畔枯坐六十日，引龙髓灵韵反复洗刷四肢百骸。出关之时筋骨隐作龙吟，寿元大增。',
+          text: '你在骨殿寒潭畔枯坐六十日，引龙髓的灵气反复洗刷全身。出关之时筋骨隐作龙吟，寿元大增。',
           effects: { expPct: 0.36, attrs: { 根骨: 8, 道心: 4 }, lifespan: 45, items: ['longxue_jing'], title: '龙髓淬骨身', counter: { secrets: 1 } },
         },
       },
@@ -388,7 +388,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '北荒无风谷地底藏着一座只在朔月开启的黑骨魔市。九盏以妖蛟油脂燃起的青灯悬于洞顶，灯下尽是戴着骨面具的元婴散修与魔门执事。\n\n高台之上，司仪正高举一只刻满星纹的漆黑玉盒：「太古剑修遗物《太虚斩虹剑》半残灵胚，另附凝婴灵丹两粒，价高者得！」你却隐约察觉玉盒暗藏一缕诡异神魂印记。',
     choices: [
       {
-        label: '豪掷五千灵石竞拍，静观幕后之人如何动作',
+        label: '花五千灵石拍下玉盒，再看动静',
         hint: '5000 灵石 · 顺藤摸瓜入局',
         require: 'stones >= 5000',
         requireHint: '灵石不足五千',
@@ -400,7 +400,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以神识暗中截听高台后方传音，查明骗局底细',
+        label: '用神识偷听台后的传音',
         hint: '神识与悟性检定 · 揭开暗局',
         roll: {
           p: 0.58,
@@ -418,13 +418,13 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '冷眼旁观，只在偏摊低价淘换几块九幽冥晶便离去',
+        label: '不拍，去小摊买块阴山冥晶就走',
         hint: '800 灵石 · 避开浑水',
         require: 'stones >= 800',
         requireHint: '灵石不足八百',
         cost: { stones: 800 },
         outcome: {
-          text: '你知魔市水深，在角落摊位换得一块成色极佳的九幽冥晶，趁灯火未熄提前遁出谷外。',
+          text: '你知魔市水深，在角落摊位换得一块成色极佳的阴山冥晶，趁灯火未熄提前遁出谷外。',
           effects: { items: ['jiuyou_mingjing'], attrs: { 气运: 2 } },
         },
       },
@@ -440,7 +440,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `朔月黑市散场，你刚步出无风谷口的白骨长巷，四壁阴影同时暴起！${s.flags['识破魔市陷阱'] ? '你早有防备，脚下阵步微错，' : '一道赤红剑光贴着咽喉斩来，'}一名身披血衣的堕落剑尊率众封死前后退路，阴恻恻道：「留下储物袋，本座赐你全尸。」`,
     choices: [
       {
-        label: '拔剑迎战血衣剑尊，反杀黑市幕后黑手',
+        label: '拔剑迎战血衣剑尊',
         hint: '战血衣剑尊 · 胜则直捣黑市密库',
         combat: {
           enemy: 'crimson_sword',
@@ -456,7 +456,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '当众喝破黑市杀客丑闻，引其余元婴客商合围反扑',
+        label: '当众揭穿黑市，叫客商一起反击',
         hint: '魅力与神识检定 · 借刀杀人',
         roll: {
           p: 0.6,
@@ -485,7 +485,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '风波落定，无风谷地底的黑骨密库洞门大开。库中堆积着黑市数百年掠夺而来的灵石与秘藏：一柄寒光吞吐的太虚斩虹剑真品悬于石架，旁侧更有星玉简与凝婴丹药成排摆放。',
     choices: [
       {
-        label: '取走太虚斩虹剑与凝婴玉露丹，扬长而去',
+        label: '拿走太虚斩虹剑和凝婴玉露丹',
         hint: '得灵宝太虚斩虹剑与凝婴玉露丹',
         outcome: {
           text: '飞剑入掌清鸣不止，似久旱逢甘霖。你扫空石架珍品，拂袖离去，留下一座空荡的黑骨魔市。',
@@ -493,7 +493,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '取《周天星辰诀玉简》与灵石，余财散与受骗散修',
+        label: '拿《周天星辰诀玉简》，其余分给散修',
         hint: '得星辰玉简、大功德与厚重声望',
         outcome: {
           text: '你只取走最契合大道的星辰玉简与部分灵石，将余下赃物归还众客商。一时之间，北荒散修无不传颂你的名号。',
@@ -516,7 +516,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '荒漠尽头矗立着一座早已断绝人烟的古城，城砖皆呈暗褐，仿佛浸透了千载兵燹之血。子夜血月升至中天时，城门无声洞开，十余盏白纸灯笼沿长街飘荡，鬼气森森却又夹杂着一缕极精纯的古阵灵光。',
     choices: [
       {
-        label: '仗剑入城，斩散盘踞城楼的鬼王仪仗',
+        label: '进城打掉城楼上的鬼队',
         hint: '战鬼王 · 净化枯城阴脉',
         combat: {
           enemy: 'ghost_king',
@@ -531,7 +531,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '立于城垣高处，以神识临摹城砖上的镇煞古纹',
+        label: '沿着城墙，记下砖上的古符纹',
         hint: '耗一月 · 悟阵道与神识',
         cost: { month: 1 },
         outcome: {
@@ -540,7 +540,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '于城门口燃三炷静心香，超度无主枯骨',
+        label: '在城门口烧三炷香，超度亡骨',
         hint: '道心与业力提升 · 消减心魔',
         outcome: {
           text: '青烟袅袅升入血月之下，长街哭声渐歇。一道微弱却澄澈的功德金光落于你眉心。',
@@ -558,16 +558,16 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 3,
     maxRealm: 6,
-    text: '赤岩峡谷正中陷落出一口深不见底的漆黑天坑，坑壁插满锈蚀的镇魂钉，阴风自地心卷上，吹得崖边碎石咯吱作响。坑底隐隐透出漆黑晶芒，那是无数怨魂千载沉淀凝成的九幽冥晶。',
+    text: '赤岩峡谷正中陷落出一口深不见底的漆黑天坑，坑壁插满锈蚀的镇魂钉，阴风自地心卷上，吹得崖边碎石咯吱作响。坑底隐隐透出漆黑晶芒，那是无数怨魂千载沉淀凝成的阴山冥晶。',
     choices: [
       {
-        label: '御风直坠坑底，强行开采冥晶原矿',
-        hint: '根骨与道心检定 · 险取九幽冥晶',
+        label: '飞下坑底挖冥晶',
+        hint: '根骨与道心检定 · 险取阴山冥晶',
         roll: {
           p: 0.56,
           attrs: { 根骨: 0.012, 道心: 0.012 },
           success: {
-            text: '你硬扛坑底噬魂阴风，一剑劈下两块拳大九幽冥晶，凌空一跃重返崖顶，周身气血反被阴风淬得愈发凝练。',
+            text: '你硬扛坑底噬魂阴风，一剑劈下两块拳大阴山冥晶，凌空一跃重返崖顶，周身气血反被阴风淬得愈发凝练。',
             effects: { items: [{ id: 'jiuyou_mingjing', qty: 2 }], attrs: { 根骨: 3 }, expPct: 0.2 },
           },
           fail: {
@@ -577,7 +577,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以真火灼烧坑壁镇魂钉，引天雷净化炼魂坑',
+        label: '引雷火烧坑，清掉坑里的怨气',
         hint: '雷霆法则感悟 · 大涨业力与声望',
         cost: { month: 1 },
         outcome: {
@@ -586,11 +586,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '盘坐坑缘借阴风磨砺元婴神识',
+        label: '坐在坑边，借阴风练神识',
         hint: '耗一月 · 提升神识与法力',
         cost: { month: 1 },
         outcome: {
-          text: '你守住灵台清明，任阴风刮过元婴外郭。一月之后，神识感知竟比往日多出数十里。',
+          text: '你守住心神清明，任阴风刮过元婴外郭。一月之后，神识感知竟比往日多出数十里。',
           effects: { attrs: { 神识: 5, 道心: 2 }, expPct: 0.18 },
         },
       },
@@ -608,7 +608,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '赤沙岭背风处扎着一座正道联军前哨营，护营青幕已破损三处。营中丹师愁眉不展：昨日魔潮突袭，十余名结丹弟子身中血毒，营内疗伤灵丹却已告罄，营主正四处重金求援。',
     choices: [
       {
-        label: '赠出一粒大还丹，并亲自出手拔除众修血毒',
+        label: '送出大还丹，帮伤员逼出血毒',
         hint: '消耗大还丹 · 得丰厚灵石、声望与人情',
         require: 'has("dahuan_dan")',
         requireHint: '行囊中无大还丹',
@@ -619,7 +619,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '替营地出战一局，斩杀营外叫阵的魔道妖将',
+        label: '替营地出战，斩营外叫阵的妖将',
         hint: '战妖将 · 稳住前哨士气',
         combat: {
           enemy: 'demon_general',
@@ -634,7 +634,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '留驻半月替营地修补护山阵基',
+        label: '留下半个月，帮营地修护阵',
         hint: '耗一月 · 得贡献、灵石与阵道感悟',
         cost: { month: 1 },
         outcome: {
@@ -656,7 +656,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '通往北荒腹地的唯一险关「白骨隘」由两根太古凶兽肋骨搭成门楼。门楼下矗立着一尊十丈高的玄铁巨傀，胸口灵核嗡鸣作响——它是上古魔宗遗留的守关杀器，凡越线者不论正魔皆斩！',
     choices: [
       {
-        label: '正面拆毁机关巨神傀，夺取其胸口玄核',
+        label: '正面打垮铁傀儡',
         hint: '战机关巨神傀 · 得丰厚灵石与高阶宝甲',
         combat: {
           enemy: 'iron_titan',
@@ -671,7 +671,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以神识逆推傀儡阵纹，趁换气间隙无声关停',
+        label: '看懂傀儡的阵纹，悄悄关掉它',
         hint: '悟性 ≥ 28 · 智取古傀灵核',
         require: 'char.attrs.悟性 >= 28',
         requireHint: '悟性不足二十八，难识上古机关阵纹',
@@ -679,7 +679,7 @@ export const WORLD_REGIONS_HIGH = [
           p: 0.6,
           attrs: { 悟性: 0.012, 神识: 0.01 },
           success: {
-            text: '你一指精准点中巨傀颈后三寸死穴，十丈铁躯顿时僵立不动。你从容取下阵心星辰砂与秘藏灵石。',
+            text: '你一指精准点中巨傀颈后三寸死穴，十丈铁躯顿时僵立不动。你从容取下阵心西陲磁砂与秘藏灵石。',
             effects: { items: ['xingchen_sha', 'dahuan_dan'], stones: 2800, lawExp: 45, lawId: 'array' },
           },
           fail: {
@@ -689,7 +689,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '绕行绝壁羊肠小径，避开关隘锋芒',
+        label: '走悬崖小路绕过关口',
         hint: '耗一月 · 稳健穿行北荒',
         cost: { month: 1 },
         outcome: {
@@ -711,32 +711,32 @@ export const WORLD_REGIONS_HIGH = [
     text: '赤岩溶洞深处沸腾着一汪丈许方圆的猩红血池，池水并非凡血，而是太古凶兽陨落后沉入地脉的精元煞液。池畔石壁刻满血海魔功的残缺口诀，煞气熏人欲醉，却又藏着淬炼肉身的莫大机缘。',
     choices: [
       {
-        label: '褪去外袍入池淬体，以大毅力镇压血煞入骨',
+        label: '跳进血池硬扛，淬炼肉身',
         hint: '耗两月 · 根骨暴涨与血海法则，易生心魔',
         cost: { month: 2 },
         roll: {
           p: 0.58,
           attrs: { 根骨: 0.012, 道心: 0.012 },
           success: {
-            text: '煞液如钢针透体，你紧守灵台一线清明，生生将一池精元炼入筋骨。出池之时气血如龙，杀伐之意大成。',
+            text: '煞液如钢针透体，你咬牙守住神志，生生将一池精元炼入筋骨。出池之时气血如龙，杀伐之意大成。',
             effects: { expPct: 0.3, attrs: { 根骨: 6 }, lawExp: 65, lawId: 'blood', demon: 10 },
           },
           fail: {
-            text: '血煞凶烈远超预料，煞气险些冲垮神府。你急忙跃出池面吐出一口淤血，心神躁动难平。',
+            text: '血煞凶烈远超预料，煞气险些冲垮心神。你急忙跃出池面吐出一口淤血，心神躁动难平。',
             effects: { hp: -240, demon: 18, attrs: { 根骨: 2 } },
           },
         },
       },
       {
-        label: '以玉瓶抽取池心凝晶，炼成血煞魔核带走',
-        hint: '得血煞魔核与灵石',
+        label: '隔空取走池心的血晶',
+        hint: '得赤霞血晶与灵石',
         outcome: {
           text: '你隔空施展摄物诀，将池心浮沉的血晶封入玉匣，未沾染半分池中暴戾之气。',
           effects: { items: ['xuesha_jing'], stones: 1800, lawExp: 25, lawId: 'blood' },
         },
       },
       {
-        label: '以冰心诀冻封血池，断绝魔修借此害人之路',
+        label: '把血池冻住，不让魔修再用',
         hint: '清心积德 · 道心与业力大进',
         outcome: {
           text: '寒气席卷溶洞，沸腾血池瞬息化作玄冰。你心中顿觉通透，久积的微末心魔随之冰释。',
@@ -757,7 +757,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '万丈魔渊两侧绝壁间垂着数十条粗如水桶的玄铁巨链，链端悬着九口刻满饕餮纹的青铜古棺。罡风吹过，古棺彼此撞击发出沉闷钟鸣，最下方那口棺盖已裂开三寸缝隙，渗出幽冷灵光。',
     choices: [
       {
-        label: '踏链而下，撬开青铜古棺一探究竟',
+        label: '顺铁链下去，撬开古棺',
         hint: '战九幽勾魂使 · 胜则得古棺重宝',
         combat: {
           enemy: 'soul_reaper',
@@ -772,7 +772,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '立于崖边倾听古棺撞击之韵，参悟幽冥音律',
+        label: '在崖边听古棺相撞的声音',
         hint: '耗一月 · 悟性与神识增长',
         cost: { month: 1 },
         outcome: {
@@ -794,7 +794,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '赤土丘顶斜插着一柄三尺赤红断剑，剑身虽裂，方圆百丈却寸草不生、妖魔不敢近步。墓碑无字，唯有剑鸣随北风呜咽——昔年一位深入魔域孤军奋战的剑尊葬身于此，临终剑意化魔亦化仙。',
     choices: [
       {
-        label: '以剑叩冢，与残存的血衣剑尊执念交手印证剑道',
+        label: '拔剑，和剑尊的残念过招',
         hint: '战血衣剑尊 · 胜则剑道大进',
         combat: {
           enemy: 'crimson_sword',
@@ -809,7 +809,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '斟一碗烈酒浇于剑前，静坐观剑意三日',
+        label: '往剑前洒碗酒，坐着看三天',
         hint: '敬悼前辈 · 稳得剑道感悟与道心',
         outcome: {
           text: '酒气化作红雾漫过断剑，凄厉剑鸣渐趋平和。你盘坐三日，道心澄澈，剑意隐隐精进。',
@@ -827,16 +827,16 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 3,
     maxRealm: 6,
-    text: '北荒冰裂谷深处裸露出一条长达百丈的幽黑矿脉，矿脉表面覆着一层霜白寒煞，细看之下竟夹杂着点点银亮星砂与九幽冥晶。远处似有两拨魔修为了争夺矿权正在暗中调兵。',
+    text: '北荒冰裂谷深处裸露出一条长达百丈的幽黑矿脉，矿脉表面覆着一层霜白寒煞，细看之下竟夹杂着点点银亮星砂与阴山冥晶。远处似有两拨魔修为了争夺矿权正在暗中调兵。',
     choices: [
       {
-        label: '趁两拨魔修未至，倾尽法力速掘矿心精华',
-        hint: '根骨与气运检定 · 抢采星辰砂与九幽冥晶',
+        label: '趁魔修没到，赶紧挖矿',
+        hint: '根骨与气运检定 · 抢采西陲磁砂与阴山冥晶',
         roll: {
           p: 0.6,
           attrs: { 根骨: 0.012, 气运: 0.012 },
           success: {
-            text: '你挥剑如犁，连破三层寒岩，在魔修遁光现于天际前将最精纯的星辰砂与冥晶尽数收入储物袋。',
+            text: '你挥剑如犁，连破三层寒岩，在魔修遁光现于天际前将最精纯的西陲磁砂与冥晶尽数收入储物袋。',
             effects: { items: ['xingchen_sha', 'jiuyou_mingjing'], stones: 2200 },
           },
           fail: {
@@ -846,7 +846,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在矿口暗布一重离间幻阵，坐观魔修自相残杀',
+        label: '在矿口布幻阵，让魔修互相打',
         hint: '悟性 ≥ 26 · 智取渔利',
         require: 'char.attrs.悟性 >= 26',
         requireHint: '悟性不足二十六，阵法易露破绽',
@@ -870,7 +870,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '黑石高台之上狼烟滚滚，一员身披玄甲的元婴妖将正在检阅三百披甲妖骑，似欲趁月黑南下劫掠边境仙城。点兵台后方停着三辆贴满封印符纸的辎重铁车。',
     choices: [
       {
-        label: '擒贼先擒王，直扑点兵台斩杀妖将',
+        label: '直冲点兵台，先杀妖将',
         hint: '战妖将 · 瓦解南下妖军',
         combat: {
           enemy: 'demon_general',
@@ -885,7 +885,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '火焚辎重铁车后远遁，断妖军南下粮草',
+        label: '烧了妖军的物资车就跑',
         hint: '神识与气运检定 · 奇袭建功',
         roll: {
           p: 0.65,
@@ -914,12 +914,12 @@ export const WORLD_REGIONS_HIGH = [
     text: '北荒赤土之下竟横贯着一条不知源头的漆黑暗河，河水冰寒刺骨，带着东海归墟特有的咸腥水灵。水面忽起百丈漩涡，一头顺着地脉海眼游至此处的归墟巨鲲探出青黑背脊，吞吐着海量天地灵气！',
     choices: [
       {
-        label: '迎战归墟巨鲲，夺其腹中积攒的万年海珍',
+        label: '迎战归墟巨鲲',
         hint: '战归墟巨鲲 · 极险重赏',
         combat: {
           enemy: 'abyss_leviathan',
           win: {
-            text: '你以无匹神通破开巨鲲鳞甲，巨兽悲鸣潜入暗河深处，水面浮起一颗沧海定水珠与一瓶龙血精。',
+            text: '你以无匹神通破开巨鲲鳞甲，巨兽悲鸣潜入暗河深处，水面浮起一颗菱湖定水珠与一瓶古蛟血晶。',
             effects: { items: ['canghai_zhu', 'longxue_jing'], expPct: 0.3, reputation: 90 },
           },
           lose: {
@@ -929,7 +929,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '隐于岸畔巨石后，借巨鲲吐纳外溢的精纯水灵修炼',
+        label: '躲在岸边石后，借巨鲲吐出的灵气修炼',
         hint: '耗两月 · 修为与灵力稳步大涨',
         cost: { month: 2 },
         outcome: {
@@ -951,7 +951,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '两座铁黑色峭壁夹出一条三十里长峡，常年呼啸着能直接切割修士神魂的「哭魂风」。风声时而似故人低语，时而如厉鬼索命，无数心智不坚的修士在此走火入魔，化作峡底白骨。',
     choices: [
       {
-        label: '逆风步行穿越长峡，借哭魂风千锤百炼神魂',
+        label: '顶着风走过峡谷，磨炼神魂',
         hint: '道心 ≥ 30 · 耗两月，神识与道心暴涨',
         require: 'char.attrs.道心 >= 30',
         requireHint: '道心不足三十，恐遭哭魂风吹散神魂',
@@ -960,7 +960,7 @@ export const WORLD_REGIONS_HIGH = [
           p: 0.62,
           attrs: { 道心: 0.012, 神识: 0.01 },
           success: {
-            text: '你步步生莲，任狂风刮骨而灵台不动。走出风峡那刻，你只觉神魂通透如琉璃，心魔涤尽。',
+            text: '你步步生莲，任狂风刮骨而心神不动。走出风峡那刻，你只觉神魂通透如琉璃，心魔散尽。',
             effects: { attrs: { 神识: 6, 道心: 6 }, demon: -25, expPct: 0.25 },
           },
           fail: {
@@ -970,7 +970,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '于峡口背风石洞静听风声，参悟空间裂风之理',
+        label: '躲进峡口石洞听风声',
         hint: '耗一月 · 空间法则与悟性提升',
         cost: { month: 1 },
         outcome: {
@@ -992,7 +992,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '荒沙残庙内，一名肋插黑箭的元婴魔修倚柱喘息，见你推门而入，竟不反抗反倒惨然一笑：「道友若肯护我遁出三十里甩开血堂追兵，我愿将昔年从血海古窟偷出的《修罗战天录》拓本奉上。」',
     choices: [
       {
-        label: '答应交易，替他挡下追杀而来的血海长老',
+        label: '答应他，替他挡住追兵',
         hint: '战血海长老 · 得《修罗战天录》',
         combat: {
           enemy: 'blood_elder',
@@ -1007,18 +1007,18 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '魔修之言不可轻信，只赠其一粒疗伤丹各奔前程',
+        label: '只给他一粒疗伤丹，各走各路',
         hint: '消耗疗伤丹 · 结善缘、明道心',
         require: 'has("liaoshang_dan")',
         requireHint: '行囊中无疗伤丹',
         cost: { item: 'liaoshang_dan' },
         outcome: {
-          text: '你抛下一粒疗伤丹便转身离去。那魔修愣了片刻，将一袋灵石与一枚九幽冥晶掷于你脚边权作回礼。',
+          text: '你抛下一粒疗伤丹便转身离去。那魔修愣了片刻，将一袋灵石与一枚阴山冥晶掷于你脚边权作回礼。',
           effects: { items: ['jiuyou_mingjing'], stones: 1800, karma: 20, attrs: { 道心: 2 } },
         },
       },
       {
-        label: '冷眼拒绝，任由魔门自行清理门户',
+        label: '拒绝，不管魔门的事',
         hint: '明哲保身 · 避开无谓因果',
         outcome: {
           text: '你未插手魔门内斗，绕道离去。不久后天际传来轰鸣雷火，与你再无干系。',
@@ -1039,7 +1039,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '枯死的盐碱沼泽深处，一株三尺赤莲恰逢甲子花期，十二瓣莲叶红如燃血，花蕊托着三滴晶莹赤露，药香飘散十里。沼泽四周已有数道妖兽赤瞳在黑雾中若隐若现。',
     choices: [
       {
-        label: '先发制人斩退潜伏妖兽，采尽赤莲与花露',
+        label: '先打跑妖兽，整株采走血莲',
         hint: '战妖将 · 夺取元婴灵药',
         combat: {
           enemy: 'demon_general',
@@ -1054,7 +1054,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '仅以灵气摄取三滴赤露，留莲根以待后世花开',
+        label: '只取三滴花露，不伤血莲',
         hint: '气运与神识检定 · 巧取精华',
         roll: {
           p: 0.64,
@@ -1083,7 +1083,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '一条灰雾弥漫的冥水横断北荒古道，渡口停着一叶无帆乌篷船。船头坐着一位双目蒙着黑布的枯瘦老叟，轻敲船舷道：「过河不收灵石，只收一缕尘缘执念，或换你行囊里的一段因果。」',
     choices: [
       {
-        label: '斩出一缕心魔杂念作渡资，登船听老叟论因果',
+        label: '交出一缕执念当船钱，上船',
         hint: '消心魔 · 悟因果法则，得凝婴玉露丹',
         cost: { month: 1 },
         outcome: {
@@ -1092,18 +1092,18 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以两千灵石强买船上悬着的玄幽铜灯',
-        hint: '2000 灵石 · 得九幽冥晶与神识进益',
+        label: '花两千灵石买船上的铜灯',
+        hint: '2000 灵石 · 得阴山冥晶与神识进益',
         require: 'stones >= 2000',
         requireHint: '灵石不足两千',
         cost: { stones: 2000 },
         outcome: {
-          text: '老叟嘿嘿一笑，将灯芯凝结的一块九幽冥晶与半卷神魂秘录递与你手，随即撑篙没入迷雾。',
+          text: '老叟嘿嘿一笑，将灯芯凝结的一块阴山冥晶与半卷神魂秘录递与你手，随即撑篙没入迷雾。',
           effects: { items: ['jiuyou_mingjing', 'yangshen_dan'], attrs: { 神识: 4 } },
         },
       },
       {
-        label: '不登鬼船，直接御空强渡灰雾冥水',
+        label: '不上船，自己飞过冥水',
         hint: '耗法力 · 磨砺空间与道心',
         outcome: {
           text: '你腾空百丈硬闯冥雾，虽耗去三成真元，却凭自身本事稳稳落于对岸。',
@@ -1124,7 +1124,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '红沙漫卷的荒原上斜矗着一座半塌的七层佛道古塔，塔身梵文金漆剥落大半，塔底黑烟正顺着裂口源源不断渗出。一名被镇压五百年的魔头残魂在塔内低笑，诱惑你揭去塔顶最后一道金符。',
     choices: [
       {
-        label: '以自身真元重续金塔封禁，再压魔魂三百年',
+        label: '用自己的灵力补好金塔封印',
         hint: '耗一月 · 大功德、得冰心雪莲丹与阵道感悟',
         cost: { month: 1 },
         outcome: {
@@ -1133,12 +1133,12 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '破塔放魔再当场诛杀，夺其积攒百年的血煞道果',
+        label: '打开塔放出魔魂，当场杀掉',
         hint: '战血海长老 · 险中求大利',
         combat: {
           enemy: 'blood_elder',
           win: {
-            text: '残魂刚脱困便遭你雷霆压制，连本命法宝都未及催动便形神俱灭。你收起塔底遗留的血煞魔核与大量灵石。',
+            text: '残魂刚脱困便遭你雷霆压制，连本命法宝都未及催动便形神俱灭。你收起塔底遗留的赤霞血晶与大量灵石。',
             effects: { items: ['xuesha_jing', 'yuanying_dan'], stones: 3800, expPct: 0.28 },
           },
           lose: {
@@ -1161,10 +1161,10 @@ export const WORLD_REGIONS_HIGH = [
     text: '赤红岩浆自裂谷深处涌出，热浪扭曲长空。裂谷正中悬着一座上古魔修遗留的玄铁炼炉，炉火千年未熄，隐约可见一柄灵宝剑胚在岩浆火柱中沉浮，剑气与地火交缠如龙。',
     choices: [
       {
-        label: '投入西陲磁砂与自身精血，借地火重淬灵宝剑胚',
-        hint: '消耗星辰砂 · 稳得灵宝太虚斩虹剑',
+        label: '投入西陲磁砂和精血，用地火铸剑',
+        hint: '消耗西陲磁砂 · 稳得灵宝太虚斩虹剑',
         require: 'has("xingchen_sha")',
-        requireHint: '行囊中无星辰砂',
+        requireHint: '行囊中无西陲磁砂',
         cost: { item: 'xingchen_sha', month: 2 },
         outcome: {
           text: '磁砂融化如银瀑浇于剑胚之上，六十日烈火淬炼后，一柄长虹饮血般的太虚斩虹剑破炉飞入手中！',
@@ -1172,11 +1172,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '借地火余温凝练自身真元，顺便体悟炼丹火候',
+        label: '借地火练功，顺便琢磨火候',
         hint: '耗一月 · 丹道法则与修为俱进',
         cost: { month: 1 },
         outcome: {
-          text: '你盘坐裂谷石台，引温顺地火洗炼丹田灵气，对文武火候的掌控更入化境。',
+          text: '你盘坐裂谷石台，引温顺地火洗炼丹田灵气，对炼丹火候大小的掌控更加纯熟。',
           effects: { expPct: 0.22, lawExp: 50, lawId: 'pill', attrs: { 根骨: 2, 悟性: 2 } },
         },
       },
@@ -1194,7 +1194,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '浓雾锁荒原，前方竟亮起两排大红灯笼，一座朱漆戏台凭空立于白骨堆上。台上十余名衣袂飘飘的修士正咿呀唱着一折《仙侣反目》，台下却空无一人——细看台上戏子，眼眸全无瞳仁，竟是执念所化的百年幻影。',
     choices: [
       {
-        label: '坐于台下听完此折，以道心点破戏中执念',
+        label: '坐下听完戏，点破戏中人的心结',
         hint: '道心与魅力检定 · 渡化幻境得奇缘',
         roll: {
           p: 0.6,
@@ -1210,7 +1210,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '一剑劈碎灯笼戏台，破除幽冥迷阵',
+        label: '一剑劈了戏台',
         hint: '斩妖除幻 · 得灵石与道心',
         outcome: {
           text: '剑光过处朱漆化尘，雾气尽散。白骨堆底露出一只被遗忘的储物锦囊，内藏灵石与符纸。',
@@ -1231,13 +1231,13 @@ export const WORLD_REGIONS_HIGH = [
     text: '方圆三十里遍布碗口粗的紫黑魔藤，藤身倒刺闪烁血芒，所触灵气皆被强行抽干。魔藤深处却隐隐透出一股雄浑生机，似有一截坠落于此的真龙血脉正在被群藤蚕食。',
     choices: [
       {
-        label: '以雷火开道杀入藤林腹地，夺取龙血真精',
-        hint: '根骨与雷法检定 · 险取龙血精',
+        label: '用雷火烧出一条路，杀进藤林',
+        hint: '根骨与雷法检定 · 险取古蛟血晶',
         roll: {
           p: 0.56,
           attrs: { 根骨: 0.012, 悟性: 0.01 },
           success: {
-            text: '紫雷烈焰焚尽十里魔藤，你在藤心枯木下掘出一块温热如玉的龙血精，入手澎湃生机直贯经脉。',
+            text: '紫雷烈焰焚尽十里魔藤，你在藤心枯木下掘出一块温热如玉的古蛟血晶，入手澎湃生机直贯经脉。',
             effects: { items: ['longxue_jing'], expPct: 0.22, lawExp: 35, lawId: 'thunder' },
           },
           fail: {
@@ -1247,7 +1247,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '退守林外，静观魔藤吸纳灵气之法反推吐纳诀',
+        label: '在林外看魔藤怎么吸灵气',
         hint: '耗一月 · 修为与悟性稳涨',
         cost: { month: 1 },
         outcome: {
@@ -1269,7 +1269,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '八百年前正道十宗远征北荒，十三位元婴剑修战死于此，临终各以本命剑气刻碑留法。如今石碑大多残缺风化，唯余三块仍萦绕着凌厉无匹的剑意，令过往魔云皆为之绕行。',
     choices: [
       {
-        label: '立于三碑之前闭目参剑两月',
+        label: '在三块碑前悟剑两个月',
         hint: '耗两月 · 剑道法则与悟性暴涨',
         cost: { month: 2 },
         outcome: {
@@ -1278,7 +1278,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '扶正倒塌残碑并设下防风小阵，告慰英灵',
+        label: '扶正倒下的碑，祭拜英灵',
         hint: '功德深厚 · 得剑意封灵符与声望',
         outcome: {
           text: '最后一块残碑扶正瞬间，碑缝跌出一枚封存完好的剑魄通明丹，似是英灵隔世相赠。',
@@ -1299,7 +1299,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '一座半塌的黑曜石高塔坐落于死火山口，塔内丹香混杂着刺鼻硫磺味。顶层一尊三足青铜丹炉仍在地火上微微震颤，炉盖封条早已焦黑，不知其中凝着的是绝世灵丹，还是走火入魔的毒煞废丹。',
     choices: [
       {
-        label: '以丹道手法分火泄压，稳妥启炉取丹',
+        label: '先给丹炉泄火，再开炉取丹',
         hint: '悟性与神识检定 · 得高阶元婴宝丹',
         roll: {
           p: 0.6,
@@ -1315,7 +1315,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不碰凶险丹炉，转而搜寻丹阁残存古方玉简',
+        label: '不碰丹炉，去找古丹方',
         hint: '稳妥 · 丹道感悟与灵石',
         outcome: {
           text: '你在倾倒的玉架下寻得数卷《魔域奇药录》与几瓶上好药材，顺手带走不少灵石。',
@@ -1336,7 +1336,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '风沙漫漫的北荒古道上，两头无皮骨马拉着一辆黑漆篷车悠然行过。车帘挑起，露出一个戴着笑面铜具的怪商：「荒野相逢皆是有缘。老夫车上有几样正道坊市绝迹的奇货，道友可愿一观？」',
     choices: [
       {
-        label: '出四千灵石，购入《周天星辰诀玉简》',
+        label: '花四千灵石买《周天星辰诀玉简》',
         hint: '4000 灵石 · 得地阶星辰秘典',
         require: 'stones >= 4000',
         requireHint: '灵石不足四千',
@@ -1347,18 +1347,18 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以一块血煞魔核交换凝婴玉露丹与大还丹',
-        hint: '消耗血煞魔核 · 以魔易正',
+        label: '用一块赤霞血晶换丹药',
+        hint: '消耗赤霞血晶 · 以魔易正',
         require: 'has("xuesha_jing")',
-        requireHint: '行囊中无血煞魔核',
+        requireHint: '行囊中无赤霞血晶',
         cost: { item: 'xuesha_jing' },
         outcome: {
-          text: '怪商嗅了嗅血煞魔核，甚是满意，痛快递出两瓶贴着丹霞封条的极品宝丹。',
+          text: '怪商嗅了嗅赤霞血晶，甚是满意，痛快递出两瓶贴着丹霞封条的极品宝丹。',
           effects: { items: ['ningying_dan', 'dahuan_dan'], reputation: 25 },
         },
       },
       {
-        label: '拱手辞谢，只向怪商打听近期北荒秘境风闻',
+        label: '不买，向怪商打听消息',
         hint: '无耗 · 增广见闻与神识',
         outcome: {
           text: '怪商随口说了几处血渊与古冢的禁制异动，言罢鞭响车去，转瞬隐没黄沙。',
@@ -1376,19 +1376,19 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 3,
     maxRealm: 6,
-    text: '昨夜一道白虹划破北荒血云，在黑石戈壁砸出方圆五里的巨坑。坑心焦岩仍在滋滋作响，天外陨星带来的纯粹星力竟将周遭十里的魔域煞气涤荡一空，璀璨银辉如水银泻地。',
+    text: '昨夜一道白虹划破北荒血云，在黑石戈壁砸出方圆五里的巨坑。坑心焦岩仍在滋滋作响，天外陨星带来的纯粹星力竟将周遭十里的魔域煞气冲得一干二净，璀璨银辉如水银泻地。',
     choices: [
       {
-        label: '跃入焦坑核心，趁星华未散盘坐引星淬体',
-        hint: '耗一月 · 星辰法则大涨，得星辰砂',
+        label: '跳进坑里，趁星光未散打坐',
+        hint: '耗一月 · 星辰法则大涨，得西陲磁砂',
         cost: { month: 1 },
         outcome: {
-          text: '你迎着炽热星辉盘坐三十日，只觉周身窍穴齐开，宛若星河流淌四肢，临行还收起两捧星辰砂。',
+          text: '你迎着炽热星辉盘坐三十日，只觉全身经脉通畅，像有星河在四肢流淌，临行还收起两捧西陲磁砂。',
           effects: { lawExp: 70, lawId: 'star', items: [{ id: 'xingchen_sha', qty: 2 }], expPct: 0.26, attrs: { 根骨: 3 } },
         },
       },
       {
-        label: '破开陨星外壳，探查其中是否裹挟上古遗物',
+        label: '敲开陨星，看里面有什么',
         hint: '气运检定 · 或得罕世奇珍',
         roll: {
           p: 0.55,
@@ -1398,7 +1398,7 @@ export const WORLD_REGIONS_HIGH = [
             effects: { items: ['xinghui_dan', 'faze_canpian'], attrs: { 气运: 3 } },
           },
           fail: {
-            text: '星核早已在坠落时焚化殆尽，唯余数斤上好玄铁与一捧星辰砂。',
+            text: '星核早已在坠落时焚化殆尽，唯余数斤上好玄铁与一捧西陲磁砂。',
             effects: { items: ['xingchen_sha', 'xuantie'], stones: 1500 },
           },
         },
@@ -1417,12 +1417,12 @@ export const WORLD_REGIONS_HIGH = [
     text: '干涸的古湖湖底矗立着九根三丈高的赤铁镇龙柱，柱间玄索紧锁着一头鳞骨尽裂的冥海骨蛟。骨蛟已被困数百载，煞气虚弱却仍双目猩红，见生人靠近便掀起狂沙怒吼。',
     choices: [
       {
-        label: '趁其受困出手伏诛，取其内丹与龙骨精粹',
-        hint: '战冥海骨蛟 · 胜得龙血精与丰厚灵石',
+        label: '趁骨蛟被困，动手杀了它',
+        hint: '战冥海骨蛟 · 胜得古蛟血晶与丰厚灵石',
         combat: {
           enemy: 'bone_dragon',
           win: {
-            text: '你借九柱阵势步步紧逼，终将骨蛟彻底镇杀。残骸化散后，湖底留下一滴精纯龙血精与大量灵石。',
+            text: '你借九柱阵势步步紧逼，终将骨蛟彻底镇杀。残骸化散后，湖底留下一滴精纯古蛟血晶与大量灵石。',
             effects: { items: ['longxue_jing'], stones: 3800, expPct: 0.25, karma: 20 },
           },
           lose: {
@@ -1432,7 +1432,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '细察九根赤铁柱上的太古锁龙阵铭文',
+        label: '研究九根铁柱上的阵纹',
         hint: '耗一月 · 阵道法则与悟性大涨',
         cost: { month: 1 },
         outcome: {
@@ -1454,7 +1454,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '漫天红沙之中，一座孤零零的石屋挂着半面「息戈驿」破旗。屋内炭火融融，竟坐着一名青衫剑修与一名黑袍魔老，两人修为皆深不可测，此刻却相安无事地分饮一坛烈酒，见你入屋便抬手示意同坐。',
     choices: [
       {
-        label: '落座共饮三碗，听正魔二老漫谈大道同归',
+        label: '坐下喝三碗，听二老聊天',
         hint: '耗一月 · 道心与悟性双升，心魔大减',
         cost: { month: 1 },
         outcome: {
@@ -1463,7 +1463,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以一粒松鹤延寿丹换取二老压箱底的修行心得',
+        label: '用松鹤延寿丹换二老的心得',
         hint: '消耗松鹤延寿丹 · 修为暴涨',
         require: 'has("yanshou_dan")',
         requireHint: '行囊中无松鹤延寿丹',
@@ -1474,7 +1474,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '向二人抱拳致意，只讨一碗热茶歇脚便继续赶路',
+        label: '只讨碗热茶，喝完就走',
         hint: '无耗 · 恢复状态',
         outcome: {
           text: '热茶下肚，风沙寒意尽消。你谢过二老，趁沙暴暂歇迈出石屋。',
@@ -1495,7 +1495,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '苍穹血云骤合，倾盆而下的竟是能腐蚀法宝灵光的血煞酸雨。你闪身躲入一处天然石窟，却发现窟壁早被前代修士刻满聚灵古阵，洞底更静静坐着一具玉化的古修坐化遗骸。',
     choices: [
       {
-        label: '向遗骸三拜行礼，承接其膝前玉匣与手札',
+        label: '拜三拜，收下遗骸前的玉匣',
         hint: '敬贤得宝 · 得化婴丹与阵道修为',
         outcome: {
           text: '你恭敬礼拜后启开玉匣，内藏一粒化婴丹、两千灵石与一卷避煞心得。雨歇之时，你顺手以土石掩埋遗骸。',
@@ -1503,7 +1503,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '趁外间血雨滂沱，借洞壁古阵闭关淬炼元神两月',
+        label: '借洞里的古阵闭关两个月',
         hint: '耗两月 · 修为与道心双丰收',
         cost: { month: 2 },
         outcome: {
@@ -1525,7 +1525,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '魔域边缘隐藏着一座被风沙半埋的巨型地宫，大厅中倒伏着数十尊锈蚀战傀，唯有正中铸台上一尊机关巨神傀因灵脉渗漏重新苏醒，正挥舞玄铁重锤砸毁残存玉架。',
     choices: [
       {
-        label: '抢先出手镇压失控巨傀，保全玉架上的古修珍藏',
+        label: '先打倒失控的傀儡，保住玉架',
         hint: '战机关巨神傀 · 得重宝与灵石',
         combat: {
           enemy: 'iron_titan',
@@ -1540,7 +1540,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '隔空摄取几块玄铁与灵核碎片便果断撤离',
+        label: '顺手拿几块玄铁就撤',
         hint: '稳妥 · 得玄铁与灵石',
         outcome: {
           text: '你趁巨傀转身之际卷走几块上佳炼器玄铁与散落灵石，未与这尊铁疙瘩硬碰硬。',
@@ -1561,15 +1561,15 @@ export const WORLD_REGIONS_HIGH = [
     text: '子夜无星，荒原尽头忽然响起整齐划一的铁甲铿锵声。一队不见首尾的玄甲阴兵踏着幽蓝鬼火横贯原野，旌旗上赫然绣着早已覆灭三千年的太古皇朝徽记。领军阴帅冷冷睨向你藏身之处。',
     choices: [
       {
-        label: '收敛气息退避三里，拱手目送太古英灵过境',
+        label: '退到一边，目送阴兵过去',
         hint: '敬畏古礼 · 得因果感悟与道心',
         outcome: {
-          text: '阴帅微微颔首，大军肃穆过境未犯丝毫。待马蹄声远去，原地竟落下一枚铭刻古篆的九幽冥晶。',
+          text: '阴帅微微颔首，大军肃穆过境未犯丝毫。待马蹄声远去，原地竟落下一枚铭刻古篆的阴山冥晶。',
           effects: { items: ['jiuyou_mingjing'], lawExp: 45, lawId: 'karma', attrs: { 道心: 3 }, karma: 20 },
         },
       },
       {
-        label: '拔剑拦截断后勾魂使，追查阴兵所赴之地',
+        label: '拦住断后的阴将，查阴兵去向',
         hint: '战九幽勾魂使 · 探得古战场秘闻',
         combat: {
           enemy: 'soul_reaper',
@@ -1597,12 +1597,12 @@ export const WORLD_REGIONS_HIGH = [
     text: '一道裹挟血雾的赤虹自你头顶急掠而过，遁光虽快却略显仓皇。你神识一扫，认出那是魔宫专司传递密诏的血衣剑使，其怀中玉筒隐隐散发着元婴宝丹与兵符气息。',
     choices: [
       {
-        label: '纵剑截杀魔使，截获魔宫密诏与军资',
+        label: '截杀魔使，抢下密诏',
         hint: '战血衣剑尊 · 胜得重宝与大声望',
         combat: {
           enemy: 'crimson_sword', displayName: '血衣剑使',
           win: {
-            text: '云海之中剑气纵横，你断其血遁秘术将其伏诛。打开玉筒，竟是一份魔军偷袭路线图与一粒元婴丹！',
+            text: '云海之中剑气纵横，你断其血遁秘术将其斩杀。打开玉筒，竟是一份魔军偷袭路线图与一粒元婴丹！',
             effects: { items: ['yuanying_dan', 'jiuxiao_leifu'], stones: 3500, reputation: 95, karma: 40 },
           },
           lose: {
@@ -1612,7 +1612,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不惊动魔使，只以神识烙印密诏气息暗中报与正道',
+        label: '不惊动魔使，偷偷报给正道',
         hint: '神识检定 · 稳得声望与贡献',
         roll: {
           p: 0.65,
@@ -1638,10 +1638,10 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 3,
     maxRealm: 6,
-    text: '黑色火山岩缝中涌出一口滚烫赤泉，泉水赤红如霞，升腾的蒸汽中竟夹杂着灼烧神魂的炽烈火毒。然泉底石蕊却生着几朵火中青莲，乃淬炼根骨、涤荡沉疴的绝佳灵泉。',
+    text: '黑色火山岩缝中涌出一口滚烫赤泉，泉水赤红如霞，升腾的蒸汽中竟夹杂着灼烧神魂的炽烈火毒。然泉底石蕊却生着几朵火中青莲，乃淬炼根骨、洗去旧疾的绝佳灵泉。',
     choices: [
       {
-        label: '运转真元硬抗火毒，坐入赤泉洗髓两月',
+        label: '扛住火毒，在赤泉里泡两个月',
         hint: '耗两月 · 根骨与气血大涨',
         cost: { month: 2 },
         roll: {
@@ -1658,7 +1658,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '只采泉底火中青莲炼化为清心灵丹',
+        label: '只摘泉底的青莲炼丹',
         hint: '得冰心雪莲丹与丹道感悟',
         outcome: {
           text: '你以剑气裹挟清水隔空摘下青莲，就地以真火收汁，竟炼出一粒极品冰心雪莲丹。',
@@ -1679,7 +1679,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '方圆五十里的赤褐平原上，密密麻麻插着数以万计的残破战旗。此刻明明万里无风，所有断旗却一齐猎猎作响，沙场杀伐之气冲霄而起，化作肉眼可见的血色罡风。',
     choices: [
       {
-        label: '步入旗阵中央，借万古战意磨砺血海或剑道法则',
+        label: '坐进旗阵中央，借古战场杀气修炼',
         hint: '耗两月 · 血海与剑道感悟齐升',
         cost: { month: 2 },
         outcome: {
@@ -1688,7 +1688,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '循着最强剑意搜寻古将遗兵',
+        label: '顺着最强的剑意找古兵器',
         hint: '气运与神识检定 · 或得高阶战利',
         roll: {
           p: 0.56,
@@ -1717,12 +1717,12 @@ export const WORLD_REGIONS_HIGH = [
     text: '荒原雾起，唢呐声凄厉刺耳。八名纸人抬着一顶猩红大轿踏雾而来，轿帘微掀，露出一张倾国倾城却毫无生气的苍白面容。轿后十余丈外，一尊鬼王正隐在黑云中等待活人修士自投罗网。',
     choices: [
       {
-        label: '一眼看穿诱饵，直接凌空斩向黑云中的鬼王',
+        label: '不理花轿，直接砍黑云里的鬼王',
         hint: '战鬼王 · 破局得宝',
         combat: {
           enemy: 'ghost_king',
           win: {
-            text: '鬼王没料到你直奔本体而来，仓促接战被你打得魂飞魄散。红轿随之瓦解，掉落一枚驻颜宝丹与九幽冥晶。',
+            text: '鬼王没料到你直奔本体而来，仓促接战被你打得魂飞魄散。红轿随之瓦解，掉落一枚驻颜宝丹与阴山冥晶。',
             effects: { items: ['zhuyan_dan', 'jiuyou_mingjing'], stones: 3000, karma: 35, reputation: 65 },
           },
           lose: {
@@ -1732,10 +1732,10 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '祭出九霄神雷符轰散仪仗，不留半分余地',
-        hint: '消耗九霄神雷符 · 雷霆诛邪',
+        label: '用紫霄神雷符轰掉整支队伍',
+        hint: '消耗紫霄神雷符 · 雷霆诛邪',
         require: 'has("jiuxiao_leifu")',
-        requireHint: '行囊中无九霄神雷符',
+        requireHint: '行囊中无紫霄神雷符',
         cost: { item: 'jiuxiao_leifu' },
         outcome: {
           text: '紫雷如天瀑倾泻，纸人红轿连同黑云鬼王顷刻灰飞烟灭，天地一片清朗。',
@@ -1756,7 +1756,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '北荒绝域之中竟有一座终年雷鸣不止的青石峡谷，九天紫电时不时劈落谷底，将一切魔域黑雾轰得一干二净。谷壁焦黑古木间，隐约可见雷液汇成的晶莹小潭。',
     choices: [
       {
-        label: '冒着天雷余威潜入谷底，汲取雷液淬炼元婴',
+        label: '冒雷下到谷底，吸取雷液',
         hint: '耗两月 · 雷霆法则与根骨暴涨',
         cost: { month: 2 },
         roll: {
@@ -1773,10 +1773,10 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在谷口收集被天雷劈过的万年雷击木',
-        hint: '稳妥 · 得雷击木与九霄神雷符',
+        label: '在谷口捡雷击木',
+        hint: '稳妥 · 得雷击木与紫霄神雷符',
         outcome: {
-          text: '你沿着谷缘细细寻觅，收获两截灵韵十足的雷击木，并借残余雷气画成一张神雷符。',
+          text: '你沿着谷缘细细寻觅，收获两截灵气十足的雷击木，并借残余雷气画成一张神雷符。',
           effects: { items: [{ id: 'leimu', qty: 2 }, 'jiuxiao_leifu'], expPct: 0.16 },
         },
       },
@@ -1794,7 +1794,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '跨越千丈黑壑的天然骨桥中央，盘坐着一名赤袍染尘的独臂剑修。他身前横着一柄血色古剑，见你踏桥而来，抬眼笑道：「吾名血鸿，困于瓶颈三百年。阁下若肯与我倾力一剑，胜负皆有厚赠。」',
     choices: [
       {
-        label: '应下问剑之约，与血鸿倾力一战',
+        label: '答应比剑，和血鸿打一场',
         hint: '战血衣剑尊 · 胜则剑道大成、得厚礼',
         combat: {
           enemy: 'crimson_sword', displayName: '独臂剑修血鸿',
@@ -1809,7 +1809,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不以兵刃相向，与他坐于桥头以指画空论剑三日',
+        label: '不动兵器，坐在桥头和他论剑',
         hint: '耗一月 · 悟性与剑道稳进',
         cost: { month: 1 },
         outcome: {
@@ -1828,10 +1828,10 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 3,
     maxRealm: 6,
-    text: '北荒与中州交界处矗立着一座十丈白玉镇界碑，碑身布满刀劈斧凿的魔爪深痕，却仍稳如泰山，源源不断散出护佑九州的清正灵韵。数名游历至此的散修正在碑前静坐调息。',
+    text: '北荒与中州交界处矗立着一座十丈白玉镇界碑，碑身布满刀劈斧凿的魔爪深痕，却仍稳如泰山，源源不断散出护佑九州的清正灵气。数名游历至此的散修正在碑前静坐调息。',
     choices: [
       {
-        label: '注入自身精纯法力温养界碑灵纹',
+        label: '往界碑里注入灵力',
         hint: '护佑九州 · 得厚重功德、声望与心魔涤荡',
         outcome: {
           text: '白玉古碑嗡鸣回应，一道温润清辉反哺你周身经脉，北荒行旅积攒的血煞戾气一扫而空。',
@@ -1839,7 +1839,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '于碑下闭关一月，临摹太古阵纹与空间封界法',
+        label: '在碑下闭关一个月，临摹阵纹',
         hint: '耗一月 · 阵道与空间法则感悟',
         cost: { month: 1 },
         outcome: {
@@ -1868,7 +1868,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州圣域白玉京钟鸣九响，三百六十座浮空青玉擂台在祥云间依次升起。九州各宗化神、炼虚天骄齐聚仙都，御街之上剑虹如织、宝光冲霄。\n\n司礼长老凌空展卷，声震百里：「今岁问道大比，不拘正魔散修，凡能过三关登临天枢玉台者，赐圣域重宝、准入太古法则碑林参悟！」',
     choices: [
       {
-        label: '递上名帖踏上剑台，以实力搏取头筹',
+        label: '报名上剑台比武',
         hint: '战太古剑灵残影 · 闯大比初试',
         cost: { month: 1 },
         combat: {
@@ -1885,7 +1885,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '先登万象文坛以大道义理夺魁，免战入复赛',
+        label: '去文坛论道，争取免战晋级',
         hint: '悟性 ≥ 34 · 文斗惊四座',
         require: 'char.attrs.悟性 >= 34',
         requireHint: '悟性不足三十四，难压万象书院众儒',
@@ -1905,7 +1905,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不入擂台争锋，只在观礼云台观摩各州绝学',
+        label: '不参赛，坐在看台上看比武',
         hint: '耗一月 · 稳健吸收百家之长',
         cost: { month: 1 },
         outcome: {
@@ -1925,7 +1925,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `大比复试设于「镜心幻台」，需在古阵映出的千重虚妄中稳守道心。${s.flags['中州文坛魁首'] ? '你文坛夺魁招来世家嫉恨，' : '你初试锋芒毕露，'}刚入阵中便觉阴风袭神，竟有人暗中作梗，将一尊幻界心魔尊引渡进了你的试炼阵眼！`,
     choices: [
       {
-        label: '将计就计，当场斩杀幻界心魔尊震慑宵小',
+        label: '当场斩杀幻界心魔尊',
         hint: '战幻界心魔尊 · 胜则直入天枢终战',
         combat: {
           enemy: 'mirror_demon',
@@ -1941,7 +1941,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以因果大道反溯阵眼丝线，将心魔反送回暗算者席间',
+        label: '顺着暗线，把心魔送回下手的人',
         hint: '道心 ≥ 38 且神识 ≥ 35 · 因果反噬',
         require: 'char.attrs.道心 >= 38 && char.attrs.神识 >= 35',
         requireHint: '道心或神识不足，难逆转心魔牵引',
@@ -1972,7 +1972,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '终战之日，万里长空碧洗如玉。最高的天枢玉台之上并无活人对手，白玉京之主亲手启封了一道万年前炼虚剑圣留下的无上道影。那道白衣残影抬剑一指，整座白玉京十万柄佩剑齐齐嗡鸣出鞘三寸！',
     choices: [
       {
-        label: '倾尽毕生所学，与陨落剑圣影堂堂正正决胜天枢',
+        label: '全力和剑圣残影正面一战',
         hint: '战陨落剑圣影 · 问鼎中州第一',
         combat: {
           enemy: 'blade_saint_shade',
@@ -1989,7 +1989,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不求击碎剑圣道影，只求在其威压下撑过百息以证道心',
+        label: '不求打赢，只求撑住不退',
         hint: '稳健应战 · 根骨与道心检定',
         roll: {
           p: 0.64,
@@ -2018,7 +2018,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `问道大比尘埃落定，白玉京圣殿内钟磬悠扬。${s.flags['中州大比夺魁'] ? '你力压九州英杰夺得大比魁首，圣主亲自捧出三件镇殿奇珍任你择一：' : '你在天枢玉台展现出的风采深得圣域赞赏，执事长老奉上玉盘请你择取赏赐：'}星河羽扇、镇狱古钟，抑或《天机因果秘录》与化神宝丹。`,
     choices: [
       {
-        label: '择取天阶灵宝「星河羽扇」与周天星辉丹',
+        label: '选星河羽扇和周天星辉丹',
         hint: '攻守兼备 · 星辰灵宝与荣耀称号',
         outcome: {
           text: '星河羽扇入手轻若无物，一挥之间漫天星辉如瀑。你拜别圣殿，自此中州无人不识君名。',
@@ -2026,15 +2026,15 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '择取「镇狱古钟」与太虚炼神丹，厚积薄发',
+        label: '选镇狱古钟和太虚炼神丹',
         hint: '重宝护道 · 防御灵宝与炼虚圣丹',
         outcome: {
-          text: '玄黄古钟低鸣一声没入你袖中，厚重镇压之气令周身法力愈发稳固。',
+          text: '镇狱古钟低鸣一声没入你袖中，厚重镇压之气令周身法力愈发稳固。',
           effects: { items: ['donghuang_zhong', 'lianxu_dan'], stones: 6500, reputation: 150, title: '白玉京座上宾', counter: { secrets: 1 } },
         },
       },
       {
-        label: '择取《天机因果秘录》与法则残片，直指大道本源',
+        label: '选《天机因果秘录》和法则残片',
         hint: '秘典悟道 · 天阶因果玉简与法则残片',
         outcome: {
           text: '你接过无字天书般的因果秘录，圣主微笑颔首：「不恋器物而求大道，阁下他日必登九霄。」',
@@ -2055,10 +2055,10 @@ export const WORLD_REGIONS_HIGH = [
     minRealm: 4,
     maxRealm: 7,
     once: true,
-    text: '中州极西的九层观星古塔今夜异象频生——本应顺时针运转的周天星盘竟陡然倒转，紫微星芒暗淡无光，一道隐秘银柱直刺云霄之外。\n\n塔外守卫却尽数面色木然，仿佛被无形神念篡改了灵智。你神识微动，隐约听见塔顶传来不属于下界语调的冷傲对话。',
+    text: '中州极西的九层观星古塔今夜异象频生——本应顺时针运转的巨大星盘竟陡然倒转，紫微星芒暗淡无光，一道隐秘银柱直刺云霄之外。\n\n塔外守卫却尽数面色木然，仿佛被无形神念篡改了灵智。你神识微动，隐约听见塔顶传来不属于下界语调的冷傲对话。',
     choices: [
       {
-        label: '趁夜潜入观星塔底层，查探星轨逆乱之由',
+        label: '夜里潜入观星塔查探',
         hint: '神识与气运检定 · 潜入古塔',
         roll: {
           p: 0.6,
@@ -2076,7 +2076,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '直接亮明化神以上威压，正面登塔质问星官',
+        label: '亮出修为，直接上塔质问星官',
         hint: '堂堂正正 · 步入塔中正殿',
         outcome: {
           text: '你一步跨出百丈，长啸震醒门外昏沉守卫，大步迈入星光璀璨的塔内大殿。',
@@ -2085,7 +2085,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '暂不贸然登塔，只于塔外截留一丝逸散星华参悟',
+        label: '不进塔，在外面吸点星光就走',
         hint: '明哲保身 · 星辰法则小进',
         outcome: {
           text: '你深知涉及上界之事必有大凶险，在百丈外静吸星华三日便悄然退走。',
@@ -2101,10 +2101,10 @@ export const WORLD_REGIONS_HIGH = [
     pool: 'branch',
     tier: 5,
     weight: 0,
-    text: (s) => `登上观星塔第五层，周天星图化作实质星河在头顶流转。${s.flags['强闯观星塔'] ? '塔内钟禁齐鸣，两尊沉眠千年的青铜守卫已持戈列阵，' : '你刚欲踏上六层玉阶，角落里一尊镶满星辰砂的青铜巨人睁开双目，银光大盛，'}沉声轰鸣：「非持星君法旨者，止步！」`,
+    text: (s) => `登上观星塔第五层，满天星图化作实质星河在头顶流转。${s.flags['强闯观星塔'] ? '塔内钟禁齐鸣，两尊沉眠千年的青铜守卫已持戈列阵，' : '你刚欲踏上六层玉阶，角落里一尊镶满西陲磁砂的青铜巨人睁开双目，银光大盛，'}沉声轰鸣：「非持星君法旨者，止步！」`,
     choices: [
       {
-        label: '正面击溃观星古守卫，强闯第七层密室',
+        label: '打倒青铜守卫，闯进密室',
         hint: '战观星古守卫 · 夺路登顶',
         combat: {
           enemy: 'star_golem',
@@ -2120,7 +2120,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以星辰法则共鸣星图，令青铜守卫误认己为星官',
+        label: '画出星印，骗守卫你是星官',
         hint: '星辰法则 ≥ 1 或悟性 ≥ 38 · 智过星关',
         require: 'law("star") >= 1 || char.attrs.悟性 >= 38',
         requireHint: '需初窥星辰法则或悟性达到三十八',
@@ -2133,7 +2133,7 @@ export const WORLD_REGIONS_HIGH = [
             goto: 'wrh_zz_star_3',
           },
           fail: {
-            text: '古印差了半分真意，青铜守卫震戟扫来，你硬扛一击借势窜入上层石门。',
+            text: '古印画得差了半分，青铜守卫震戟扫来，你硬扛一击借势窜入上层石门。',
             effects: { hp: -260 },
             goto: 'wrh_zz_star_3',
           },
@@ -2151,7 +2151,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '观星塔绝顶罡风猎猎，一名身披银甲的上界巡查使正以一座玉钵强行抽取中州九条主星脉的本源星髓！塔畔两名中州大星官已被其法旨定身不得动弹。\n\n见你现身，银甲巡使冷笑俯瞰：「下界蝼蚁也敢窥伺上界征税？跪下磕头，饶你元神不灭。」',
     choices: [
       {
-        label: '「下界灵脉，岂容尔等私盗！」——拔剑血战巡查使',
+        label: '「下界灵脉，不许你偷！」拔剑迎战',
         hint: '战上界巡查使 · 极险，护佑中州气运',
         combat: {
           enemy: 'heaven_envoy',
@@ -2167,7 +2167,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不硬拼天威，趁其全神催动玉钵时直碎接引银柱',
+        label: '不跟他硬拼，趁机打断接引银柱',
         hint: '神识 ≥ 38 · 破阵逼退巡使',
         require: 'char.attrs.神识 >= 38',
         requireHint: '神识不足三十八，难觅接引银柱弱点',
@@ -2198,15 +2198,15 @@ export const WORLD_REGIONS_HIGH = [
     text: '九层观星古塔恢复朗朗星辉，重获自由的两位白发星官长揖到地：「若非道友挺身而出，中州百年星运险遭窃尽！此间巡使遗落的星髓玉钵与本阁珍藏，尽请道友笑纳。」',
     choices: [
       {
-        label: '收下周天星辉丹、法则残片与《周天星辰诀玉简》',
+        label: '收下观星阁送的所有谢礼',
         hint: '星辰大丰收 · 得称号「护星尊者」',
         outcome: {
-          text: '星髓入体，周天星辰似与你呼吸共鸣。自这一夜起，中州观星阁将你尊为护星大客卿。',
+          text: '星髓入体，满天星辰似与你呼吸共鸣。自这一夜起，中州观星阁将你尊为护星大客卿。',
           effects: { items: ['xinghui_dan', 'faze_canpian', 'yujian_xingchen'], lawExp: 85, lawId: 'star', reputation: 180, title: '护星尊者', counter: { secrets: 1 } },
         },
       },
       {
-        label: '将星髓反哺中州星脉，只借观星顶层独悟半年',
+        label: '把星髓还给星脉，借塔顶闭关半年',
         hint: '耗半年 · 全属性与星辰大道飞跃',
         cost: { month: 6 },
         outcome: {
@@ -2231,7 +2231,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '浩荡玉带江上空毫无征兆地裂开一道三十丈漆黑缝隙，江水竟违背常理倒卷入天！裂缝边缘空间扭曲如破碎琉璃，数道隐于虚实夹缝中的诡谲暗影正顺着裂口渗入人间，两岸城郭警钟大作。',
     choices: [
       {
-        label: '踏浪凌空，截杀率先钻出裂隙的裂界暗影',
+        label: '飞上江面，截杀钻出来的暗影',
         hint: '战裂界暗影 · 稳住江面战线',
         combat: {
           enemy: 'void_stalker',
@@ -2247,7 +2247,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以精纯法力先于江面布下四象封界阵，延缓裂隙扩张',
+        label: '先在江面布阵，挡住裂缝变大',
         hint: '阵道或空间检定 · 稳控大局',
         roll: {
           p: 0.62,
@@ -2276,7 +2276,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `${s.flags['江面布封阵'] ? '封界清光剧烈震颤，' : '漆黑裂隙骤扩三倍，'}一只无形无相、却令天地法则齐齐哀鸣的域外虚空魔硬生生挤出半个身躯！它周身浮现万千坍塌小界虚影，所过之处连灵气本身都被吞噬一空！`,
     choices: [
       {
-        label: '以身作阵眼硬撼域外虚空魔，将其打回界海',
+        label: '硬拼虚空魔，把它打回去',
         hint: '战域外虚空魔 · 炼虚级生死恶战',
         combat: {
           enemy: 'void_fiend',
@@ -2292,7 +2292,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '抛出一块虚空晶引爆空间坍缩，强行合拢界壁',
+        label: '扔出虚空晶炸塌空间，封住裂缝',
         hint: '消耗虚空晶 · 以空补空，绝境封魔',
         require: 'has("xukong_jing")',
         requireHint: '行囊中无虚空晶',
@@ -2312,10 +2312,10 @@ export const WORLD_REGIONS_HIGH = [
     pool: 'branch',
     tier: 5,
     weight: 0,
-    text: '玉带江云开雾散，两岸万千百姓与修士齐齐焚香遥拜。界壁重新愈合之处，虚空灵韵凝结出两颗璀璨的虚空晶，一卷自界海乱流中跌出的古朴空间玉匣亦静静漂浮于江心。',
+    text: '玉带江云开雾散，两岸万千百姓与修士齐齐焚香遥拜。界壁重新愈合之处，残余的空间之力凝结出两颗璀璨的虚空晶，一卷自界海乱流中跌出的古朴空间玉匣亦静静漂浮于江心。',
     choices: [
       {
-        label: '收取《太虚挪移经》与虚空晶，参悟断界之道',
+        label: '拿《太虚挪移经》和虚空晶',
         hint: '得天阶空间玉简、虚空晶与称号',
         outcome: {
           text: '开启玉匣刹那，无数银色空间符纹映入识海。你收起虚空晶与秘典，举步之间已隐有缩地千里之象。',
@@ -2323,10 +2323,10 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '炼化虚空残韵入体，并收取太虚炼神丹巩固境界',
+        label: '吸收江心余气，拿太虚炼神丹',
         hint: '修为与炼虚宝丹双丰收',
         outcome: {
-          text: '你将江心残余的界壁清气纳回紫府，又取走玉匣中封存的太虚炼神丹，破境之路豁然开朗。',
+          text: '你将江心残余的灵气吸入丹田，又取走玉匣中封存的太虚炼神丹，破境之路豁然开朗。',
           effects: { items: ['lianxu_dan', 'xukong_jing'], expPct: 0.42, attrs: { 神识: 6, 悟性: 5 }, title: '镇空护道者', counter: { secrets: 1 } },
         },
       },
@@ -2346,7 +2346,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '白玉京十里青石御街之上，三座太古剑亭无风自鸣。一名白袍负剑的太玄剑宗太上长老正以指代剑，在长空划出三千里剑气长河，引得满城剑修驻足凝视，剑心共振。',
     choices: [
       {
-        label: '拔剑回应长空剑鸣，与太上剑意隔空交锋',
+        label: '拔剑回应，和天上的剑意过招',
         hint: '剑道检定 · 悟剑大进',
         roll: {
           p: 0.62,
@@ -2362,11 +2362,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '静立檐下细悟剑河起承转合，不争锋芒',
+        label: '站在屋檐下，静看剑河',
         hint: '耗一月 · 剑道与悟性稳步精进',
         cost: { month: 1 },
         outcome: {
-          text: '剑河散尽后余韵仍在御街流连三十日。你日夜体悟，终明「剑在念先」之理。',
+          text: '剑河散尽后，剑意仍在御街萦绕三十日。你日夜体悟，终明「剑在念先」之理。',
           effects: { lawExp: 60, lawId: 'sword', attrs: { 悟性: 4 }, expPct: 0.2 },
         },
       },
@@ -2384,7 +2384,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '万象书院百年一度的「杏坛讲道」于翠微峰举行，三百名化神、炼虚修士围坐古柏之下。大儒抛出命题：「天道无情而人有情，求长生者究竟当斩情合道，抑或携情渡劫？」',
     choices: [
       {
-        label: '倡言「以情证道，无心何以载长生」',
+        label: '主张「有情才能修长生」',
         hint: '道心与魅力检定 · 涤荡心魔，得大儒嘉许',
         roll: {
           p: 0.64,
@@ -2400,7 +2400,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '倡言「太上忘情，唯有澄空方纳天地法则」',
+        label: '主张「断了感情才好修道」',
         hint: '悟性检定 · 悟性与法则感悟齐升',
         roll: {
           p: 0.64,
@@ -2429,7 +2429,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州千年古族「麟川姜氏」开启祖祠玉殿，邀请九州英杰共试太古麒麟威压。殿心玉柱供奉着一截祥光流转的麒麟玉角，唯能踏过九重祥瑞压力而不屈膝者，方可得古族厚赐。',
     choices: [
       {
-        label: '运转气血硬抗太古瑞兽威压，直登九重玉阶',
+        label: '硬扛威压，一口气登上九级台阶',
         hint: '根骨 ≥ 35 · 得奇珍麒麟玉角',
         require: 'char.attrs.根骨 >= 35',
         requireHint: '根骨不足三十五，难承九重麒麟威压',
@@ -2447,7 +2447,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以功德清气呼应祥瑞，温和登殿不逞血气之勇',
+        label: '凭一身功德，平和地走上去',
         hint: '业力 ≥ 50 · 以德感麟',
         require: 'karma >= 50',
         requireHint: '业力不足五十，难引祥瑞共鸣',
@@ -2470,12 +2470,12 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州太岳山巅悬着一口方圆百丈的紫霄雷池，池中并非凡水，而是亿万年积聚的天劫液态雷浆。池心盘踞着一尊紫电凝形的先天雷灵，正吞吐雷光俯瞰众生。',
     choices: [
       {
-        label: '入池斗战紫霄雷灵，夺取池心先天雷元',
-        hint: '战紫霄雷灵 · 胜得雷元丹与九霄神雷符',
+        label: '下雷池和雷灵打一场',
+        hint: '战紫霄雷灵 · 胜得雷元丹与紫霄神雷符',
         combat: {
           enemy: 'thunder_sovereign',
           win: {
-            text: '万钧雷霆炸裂长空，你将雷灵击散回纯正雷浆，顺势收走池心凝结的紫霄雷元丹与两张九霄神雷符。',
+            text: '万钧雷霆炸裂长空，你将雷灵击散回纯正雷浆，顺势收走池心凝结的紫霄雷元丹与两张紫霄神雷符。',
             effects: { items: ['leiyuan_dan', { id: 'jiuxiao_leifu', qty: 2 }], lawExp: 80, lawId: 'thunder', expPct: 0.28 },
           },
           lose: {
@@ -2485,7 +2485,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在雷池边缘借溢散电弧淬炼经脉两月',
+        label: '在雷池边借电光炼体两个月',
         hint: '耗两月 · 雷霆法则与根骨稳涨',
         cost: { month: 2 },
         outcome: {
@@ -2504,15 +2504,15 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 4,
     maxRealm: 7,
-    text: '云海仙山之上，一座传承两千年的中州丹道大宗正门庭紧闭。一名银甲上界巡查使脚踏金莲悬于山门之前，居高临下索要该宗镇山灵炉与十炉九转金丹，宗主白发苍苍却敢怒不敢言。',
+    text: '云海仙山之上，一座传承两千年的中州丹道大宗正门庭紧闭。一名银甲上界巡查使脚踏金莲悬于山门之前，居高临下索要该宗镇山灵炉与十炉九转续命丹，宗主白发苍苍却敢怒不敢言。',
     choices: [
       {
-        label: '路见不平拔剑相助，硬撼上界巡查使',
-        hint: '战上界巡查使 · 扬威中州，得九转金丹谢礼',
+        label: '拔剑相助，迎战上界巡查使',
+        hint: '战上界巡查使 · 扬威中州，得九转续命丹谢礼',
         combat: {
           enemy: 'heaven_envoy',
           win: {
-            text: '你凌空截断银甲巡使的天律锁链，将其打得法甲龟裂遁逃九天。丹宗上下齐齐下拜，宗主含泪献上一粒镇宗九转金丹！',
+            text: '你凌空截断银甲巡使的天律锁链，将其打得法甲龟裂遁逃九天。丹宗上下齐齐下拜，宗主含泪献上一粒镇宗九转续命丹！',
             effects: { items: ['jiuzhuan_dan'], reputation: 220, karma: 90, expPct: 0.3 },
           },
           lose: {
@@ -2522,7 +2522,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以中州律法与上界巡天旧例据理力争，迫其收敛',
+        label: '搬出律法和他讲理',
         hint: '魅力 ≥ 30 且道心 ≥ 38 · 以理服天官',
         require: 'char.attrs.魅力 >= 30 && char.attrs.道心 >= 38',
         requireHint: '魅力或道心不足，难以威慑上界使者',
@@ -2553,16 +2553,16 @@ export const WORLD_REGIONS_HIGH = [
     text: '三百年一遇的「七星连珠」之夜，中州古观星台上方星河垂落如银瀑，将整座白玉山巅映成琉璃仙境。天地间星辰法则清晰得仿佛触手可及，无数修士早已抢占山头打坐。',
     choices: [
       {
-        label: '独上绝顶迎着星瀑吐纳两月，凝炼周天星辉',
+        label: '独自上山顶，吸星光修炼两个月',
         hint: '耗两月 · 星辰法则暴涨，得周天星辉丹',
         cost: { month: 2 },
         outcome: {
-          text: '银色星浆如百川归海灌入紫府，待星象消退，你掌中竟自发凝成一枚璀璨的周天星辉丹！',
+          text: '银色星浆如百川归海灌入丹田，待星象消退，你掌中竟自发凝成一枚璀璨的周天星辉丹！',
           effects: { items: ['xinghui_dan'], lawExp: 85, lawId: 'star', expPct: 0.34, attrs: { 神识: 4 } },
         },
       },
       {
-        label: '于山腰布设聚星玉阵，与众散修共享星辉',
+        label: '在山腰布阵，和散修分享星光',
         hint: '惠及同道 · 业力、声望与修为三赢',
         outcome: {
           text: '聚星阵将狂暴星瀑化作温润星雨洒遍山腰，百余散修同声称谢，你亦于众人共鸣中道心大明。',
@@ -2583,12 +2583,12 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州南麓地脉崩裂，一头沉睡数千年的万毒黑龙冲破封禁，墨绿毒雾瞬息笼罩方圆百里。下游三座凡人郡城与灵田眼看就要化作死域，附近仙门紧急鸣钟求援！',
     choices: [
       {
-        label: '凌空拦在毒雾之前，孤身死战万毒黑龙',
-        hint: '战万毒黑龙 · 救万民，得大功德与龙血精',
+        label: '挡在毒雾前，单挑万毒黑龙',
+        hint: '战万毒黑龙 · 救万民，得大功德与古蛟血晶',
         combat: {
           enemy: 'venom_wyrm',
           win: {
-            text: '剑雷交加撕裂百里毒云，万毒黑龙哀嚎坠入深渊伏诛。漫天清雨随之降下，你从龙尸逆鳞下取出一滴龙血精与大批灵石谢礼。',
+            text: '剑雷交加撕裂百里毒云，万毒黑龙哀嚎坠入深渊而死。漫天清雨随之降下，你从龙尸逆鳞下取出一滴古蛟血晶与大批灵石谢礼。',
             effects: { items: ['longxue_jing', 'huashen_dan'], stones: 6500, karma: 110, reputation: 170 },
           },
           lose: {
@@ -2598,7 +2598,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '施展丹道解毒真火先护下游百姓迁徙',
+        label: '先用解毒火护送百姓撤走',
         hint: '丹道感悟 · 稳得大功德与声望',
         cost: { month: 1 },
         outcome: {
@@ -2620,13 +2620,13 @@ export const WORLD_REGIONS_HIGH = [
     text: '赤霞染红的绝壁悬崖顶上，一株焦黑梧桐古树竟在烈火中抽出一枝嫩芽。树冠旧巢内静卧着一根燃着不灭赤金真炎的朱雀真羽，周遭十里飞禽皆伏地朝拜不敢飞越。',
     choices: [
       {
-        label: '以真元化作净水清风，礼敬古巢迎取朱雀真羽',
+        label: '恭敬行礼，请出朱雀真羽',
         hint: '道心与气运检定 · 得奇珍朱雀真羽',
         roll: {
           p: 0.62,
           attrs: { 道心: 0.012, 气运: 0.012 },
           success: {
-            text: '真炎感你心诚，竟温顺收敛锋芒。朱雀真羽化作一道赤金流光轻落掌心，令你周身气韵顿生华彩。',
+            text: '真炎感你心诚，竟温顺收敛锋芒。朱雀真羽化作一道赤金流光轻落掌心，令你整个人神采焕发。',
             effects: { items: ['fenghuang_yu'], attrs: { 悟性: 3, 魅力: 3 }, expPct: 0.24 },
           },
           fail: {
@@ -2636,7 +2636,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在焦桐树下盘坐一月，借不灭真炎淬炼丹火',
+        label: '在焦桐树下坐一个月炼丹火',
         hint: '耗一月 · 丹道法则与寿元俱增',
         cost: { month: 1 },
         outcome: {
@@ -2658,7 +2658,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州灵气最盛的紫云山谷近来草木枯黄、灵泉发腥。你循脉深入地底千丈，赫然撞见北荒血渊魔主竟暗渡陈仓潜伏于此，正以血河大阵窃吸中州圣域的一条支脉灵龙！',
     choices: [
       {
-        label: '趁其行功紧要关头突袭发难，斩杀血渊魔主',
+        label: '趁魔主练功，突袭杀他',
         hint: '战血渊魔主 · 护圣域灵脉，获重赏',
         combat: {
           enemy: 'blood_fiend_king',
@@ -2673,7 +2673,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以传讯玉符密报白玉京执法殿，自己外围截断血线',
+        label: '传信白玉京执法殿，自己断血线',
         hint: '稳健智取 · 得灵石、贡献与阵道感悟',
         outcome: {
           text: '你悄然斩断三处外围血引，随即配合赶至的执法大能合围迫退魔主，毫不贪功却获厚赏。',
@@ -2694,7 +2694,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州洛氏仙族近日怪事频发，三位化神长老照过祖传「太虚鎏金镜」后相继癫狂闭关。族主重金延请高人查验，你刚步入镜堂，镜面波纹一荡，竟映出你心底最不愿面对的过往：镜中蛰伏着一尊幻界心魔尊！',
     choices: [
       {
-        label: '一指点碎虚幻镜影，逼出幻界心魔尊就地伏诛',
+        label: '点碎镜影，逼出心魔尊斩杀',
         hint: '战幻界心魔尊 · 胜得重金与冰心宝丹',
         combat: {
           enemy: 'mirror_demon',
@@ -2709,7 +2709,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不毁古镜，反借镜中幻象打磨自身道心一月',
+        label: '不毁镜子，借幻象磨炼道心一个月',
         hint: '道心 ≥ 42 · 耗一月，道心暴涨',
         require: 'char.attrs.道心 >= 42',
         requireHint: '道心不足四十二，恐遭心魔反客为主',
@@ -2733,7 +2733,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '天柱山脉东壁被一记斜斩削平千丈，崖面光洁如镜，历经万年风雨仍隐隐吞吐霜寒剑气。传说万年前一位中州剑圣临飞升前在此试剑，凡剑心通明者立于崖下，皆可见其道影重现。',
     choices: [
       {
-        label: '激发崖面剑痕，与陨落剑圣影过招悟剑',
+        label: '引动崖上剑痕，和剑圣残影过招',
         hint: '战陨落剑圣影 · 极险，剑道大成机缘',
         combat: {
           enemy: 'blade_saint_shade',
@@ -2748,7 +2748,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '背手立于崖下静观剑痕两月，细细临摹其意',
+        label: '站在崖下看剑痕两个月',
         hint: '耗两月 · 稳获剑道法则与修为',
         cost: { month: 2 },
         outcome: {
@@ -2770,7 +2770,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州名刹「净云观」上空黑云压境，一道阴司鬼门轰然洞开。身披黑甲的黄泉镇狱帅手执长戟步出鬼门，竟欲强行勾走尚有百年阳寿的净云观主元神，观中众弟子泣血死战却节节败退！',
     choices: [
       {
-        label: '挡于鬼门之前，逼退越界行凶的黄泉镇狱帅',
+        label: '挡在鬼门前，逼退黄泉镇狱帅',
         hint: '战黄泉镇狱帅 · 救古观，得寿元与因果厚报',
         combat: {
           enemy: 'nether_marshal',
@@ -2785,7 +2785,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以因果法则质询生死簿契，查明观主阳寿真伪',
+        label: '查生死簿，看观主阳寿是否真尽',
         hint: '因果法则 ≥ 1 或神识 ≥ 40 · 智断阴阳案',
         require: 'law("karma") >= 1 || char.attrs.神识 >= 40',
         requireHint: '需初窥因果法则或神识达到四十',
@@ -2816,7 +2816,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '素有「圣域明珠」之称的万里镜湖忽掀百丈黑涛，湖底通往东海归墟的古水门意外洞开。八条遮天蔽日的漆黑触腕破水而出——竟是一头炼虚级的太虚魔章顺水闯入中州腹地！',
     choices: [
       {
-        label: '凌波御剑斩断魔触，将太虚魔章驱回古水门',
+        label: '御剑砍断触手，赶走魔章',
         hint: '战太虚魔章 · 炼虚海怪，重赏灵宝与灵石',
         combat: {
           enemy: 'abyss_kraken',
@@ -2831,7 +2831,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '引动空间与阵道之力，从外围先行锁死湖底古水门',
+        label: '先从外面锁死湖底水门',
         hint: '耗一月 · 空间与阵道大进，稳妥封患',
         cost: { month: 1 },
         outcome: {
@@ -2853,7 +2853,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州北境雄关外黑云蔽日，一尊身披兽皮大氅的妖王孤身立于阵前，手持半块三千年前人妖两族共刻的青铜盟碑：「昔年人族借吾族三条灵脉建城，许诺三千年后归还一脉。今期已至，中州可敢履约？」',
     choices: [
       {
-        label: '出关与妖王一战，以拳剑重定人妖新约',
+        label: '出关和妖王打一场',
         hint: '战妖王 · 胜则压服妖族气焰',
         combat: {
           enemy: 'demon_king',
@@ -2868,7 +2868,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '出面斡旋，提议人妖共治边境灵脉、互开坊市',
+        label: '出面调解，提议两族通商',
         hint: '魅力 ≥ 32 · 以和为贵，大涨功德与声望',
         require: 'char.attrs.魅力 >= 32',
         requireHint: '魅力不足三十二，难以说动傲慢妖王',
@@ -2899,18 +2899,18 @@ export const WORLD_REGIONS_HIGH = [
     text: '白玉京深巷一扇看似寻常的朱漆木门内，实则以空间折叠藏着一座方圆十里的「须弥暗阁」。白发掌柜轻摇羽扇笑道：「此处只迎化神以上道友，凡阁中奇珍，皆可明码换取。」',
     choices: [
       {
-        label: '豪掷两万灵石，购入空间灵宝「乾坤须弥戒」',
+        label: '花两万灵石买乾坤须弥戒',
         hint: '20000 灵石 · 得天阶灵宝乾坤须弥戒',
         require: 'stones >= 20000',
         requireHint: '灵石不足两万',
         cost: { stones: 20000 },
         outcome: {
-          text: '玉戒戴上指尖，一股浩瀚空间灵韵涌入经脉，你丹田法力与攻防气象皆为之一振。',
+          text: '玉戒戴上指尖，一股浩瀚的空间之力涌入经脉，你的法力与攻防都随之大涨。',
           effects: { items: ['qiankun_jie'], lawExp: 45, lawId: 'space' },
         },
       },
       {
-        label: '出八千灵石，买下一粒太虚炼神丹与一块法则残片',
+        label: '花八千灵石买丹药和法则残片',
         hint: '8000 灵石 · 破境悟道佳品',
         require: 'stones >= 8000',
         requireHint: '灵石不足八千',
@@ -2921,7 +2921,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '细察暗阁空间折叠之术，与掌柜闲谈一盏茶便告辞',
+        label: '不买，喝杯茶看看就走',
         hint: '无耗 · 空间法则小悟',
         outcome: {
           text: '步出朱漆木门回首望去，陋巷空空如也。你闭目回味方才步距变化，颇有所得。',
@@ -2942,7 +2942,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '雨落青瓦，天机阁一袭青衣的执笔先生独坐长廊下推演铜钱。见你踏雨而来，他指尖三枚古钱骤然停于半空，轻笑道：「道友命格牵动九州风云，今日既逢一卦，不妨各取所需。」',
     choices: [
       {
-        label: '请先生以因果秘术点破自身破境命门',
+        label: '花五千灵石请先生指点突破',
         hint: '耗五千灵石 · 大幅提升下次突破成算与因果感悟',
         require: 'stones >= 5000',
         requireHint: '灵石不足五千',
@@ -2953,11 +2953,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以自身历练奇闻交换一卷因果参悟心得',
+        label: '拿自己的见闻换他的心得',
         hint: '无耗 · 悟因果法则，消减心魔',
         cost: { month: 1 },
         outcome: {
-          text: '你与先生对坐品茗一月，以凡尘游历印证天机推演。临别时他赠你数页手书与清心灵韵。',
+          text: '你与先生对坐品茗一月，以凡尘游历印证天机推演。临别时他赠你数页手书，你心中杂念也清了大半。',
           effects: { lawExp: 60, lawId: 'karma', demon: -24, expPct: 0.2, attrs: { 道心: 3 } },
         },
       },
@@ -2975,7 +2975,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州荒废的古传送阵台中央立着半块银灰残碑，碑身被虚空乱流切出平整斜口。每逢日落，斜口处便会映出千年前九州连通上界的古阵光影，玄奥晦涩却直指空间与阵道本源。',
     choices: [
       {
-        label: '守候日落残影两月，全力推演太古传送大阵',
+        label: '守两个月，研究碑上的传送阵',
         hint: '耗两月 · 阵道与空间法则齐涨',
         cost: { month: 2 },
         outcome: {
@@ -2984,7 +2984,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以虚空晶贴合碑口，引出碑内封存的太古阵眼残核',
+        label: '把虚空晶嵌进碑口',
         hint: '消耗虚空晶 · 得《太虚挪移经》',
         require: 'has("xukong_jing")',
         requireHint: '行囊中无虚空晶',
@@ -3008,7 +3008,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州第一炼器世家「玄黄器阁」历经百年合铸出一副「八卦玄黄甲」，然宝甲器灵桀骜难驯，连三位化神器师都无法令其认主。阁主广邀天下强修入殿试甲：「谁能令玄黄甲主动护体，便以半价结缘！」',
     choices: [
       {
-        label: '运转阵道与厚重真元压服器灵，再出九千灵石结缘',
+        label: '压住器灵，花九千灵石买下宝甲',
         hint: '9000 灵石 · 根骨与悟性检定，得八卦玄黄甲',
         require: 'stones >= 9000',
         requireHint: '灵石不足九千',
@@ -3027,7 +3027,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '只在一旁观摩众修试甲，暗记炼器铭阵之道',
+        label: '只在旁边看别人试甲',
         hint: '无耗 · 阵道与悟性小涨',
         outcome: {
           text: '数名强者接连折戟，你却从器灵反震的节律中看出甲片阵法玄机，默默记下受益良多。',
@@ -3048,7 +3048,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '药王圣殿于中州翠烟峰召开十年一度的「九转丹会」，九尊紫金大鼎同时燃起三昧真火，丹香飘散三百里。丹会正悬赏高阶丹师助阵控火，以防压轴的九转续命丹在凝丹刹那炸炉。',
     choices: [
       {
-        label: '登台接管巽位丹火，以神识细致调和药性',
+        label: '上台帮忙控火',
         hint: '神识 ≥ 34 · 悟性与神识检定，获赠化神丹',
         require: 'char.attrs.神识 >= 34',
         requireHint: '神识不足三十四，难控九鼎真火',
@@ -3067,7 +3067,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在丹会外坊以六千灵石收购一炉刚出世的化神丹',
+        label: '花六千灵石买刚出炉的化神丹',
         hint: '6000 灵石 · 稳得化神丹与大还丹',
         require: 'stones >= 6000',
         requireHint: '灵石不足六千',
@@ -3091,7 +3091,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州青云长街人来人往，正午骄阳之下，一名刚出书院的炼虚儒修身侧空间突然裂开一道黑缝！一尊潜伏多时的裂界暗影无声刺出漆黑虚空刃，满街修士竟无一人来得及反应！',
     choices: [
       {
-        label: '瞬间祭出神通截断虚空刃，当街斩杀裂界暗影',
+        label: '挡下暗刃，当街斩杀刺客',
         hint: '战裂界暗影 · 救大儒，获重谢与高声望',
         combat: {
           enemy: 'void_stalker',
@@ -3106,7 +3106,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '高喝预警并以护体清光替大儒挡下致命一刺',
+        label: '大喊示警，替大儒挡下一刀',
         hint: '稳妥救人 · 获功德、灵石与法力体悟',
         outcome: {
           text: '暗影见偷袭落空即刻遁入空间缝隙无影无踪。大儒惊魂甫定，执意赠你一粒养神玉清丹与三千灵石。',
@@ -3127,16 +3127,16 @@ export const WORLD_REGIONS_HIGH = [
     text: '暮色四合时，矗立于中州古都城楼之巅的玄黄镇狱大钟无风自鸣，厚重钟波化作金色涟漪席卷百里。城中妖邪无不抱头哀嚎，寻常修士闻之气血翻涌，唯有道心通透者能从钟声中听出太古安魂大道。',
     choices: [
       {
-        label: '立于城楼之下迎着钟波盘坐调息一月',
+        label: '在城楼下迎着钟声打坐一个月',
         hint: '耗一月 · 心魔大消，根骨与道心并进',
         cost: { month: 1 },
         outcome: {
-          text: '九十九声古钟余韵涤荡五脏六腑，你心中郁结尽消，肉身经脉亦在震荡中愈发坚韧。',
+          text: '九十九声钟响震遍五脏六腑，你心中郁结尽消，肉身经脉亦在震荡中愈发坚韧。',
           effects: { demon: -35, attrs: { 道心: 5, 根骨: 4 }, expPct: 0.24 },
         },
       },
       {
-        label: '施展神识探入钟身古篆，体悟镇压法则',
+        label: '用神识读钟上的古字',
         hint: '神识检定 · 悟阵道与混沌法则',
         roll: {
           p: 0.6,
@@ -3165,7 +3165,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '一道拖着七彩尾焰的残破玉舟划破中州夜空，轰然坠毁于无名丘陵。舟身刻满九州未见的奇异仙纹，船舱早已被界海罡风撕碎，唯有主舵台上的星核灯匣仍在微弱闪烁。',
     choices: [
       {
-        label: '趁圣域执法使赶到前抢入船舱，开启星核灯匣',
+        label: '抢先进舱，打开灯匣',
         hint: '气运与神识检定 · 或得仙舟遗宝',
         roll: {
           p: 0.58,
@@ -3175,13 +3175,13 @@ export const WORLD_REGIONS_HIGH = [
             effects: { items: ['xukong_jing', 'lianxu_dan'], lawExp: 55, lawId: 'space', counter: { secrets: 1 } },
           },
           fail: {
-            text: '残舟禁制因撞击彻底崩毁爆燃，你急忙退避，只从余烬里抢出两捧星辰砂。',
+            text: '残舟禁制因撞击彻底崩毁爆燃，你急忙退避，只从余烬里抢出两捧西陲磁砂。',
             effects: { items: [{ id: 'xingchen_sha', qty: 2 }], hp: -190 },
           },
         },
       },
       {
-        label: '细细拓印船身奇异仙纹后，主动通知万象书院接管',
+        label: '拓下船上的纹路，再通知书院',
         hint: '稳健结缘 · 得悟性、灵石与声望',
         outcome: {
           text: '万象书院大喜过望，不仅赠你四千灵石与法则研读手札，更对你无私之举大加赞誉。',
@@ -3202,7 +3202,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州紫竹林深处隐着一间茅顶茶寮，白衣老翁正用灵泉烹煮一壶青叶茶。茶香初闻淡雅，细嗅竟隐含光阴流转之韵。眼前老翁气息内敛如凡人，实则深不可测。',
     choices: [
       {
-        label: '礼敬前辈，奉上千枚灵石求饮三杯岁月灵茶',
+        label: '奉上一千灵石，求喝三杯茶',
         hint: '1000 灵石 · 延寿悟光阴，修为精进',
         require: 'stones >= 1000',
         requireHint: '灵石不足一千',
@@ -3213,7 +3213,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '与老翁对弈一局烂柯棋，不问姓名只论玄机',
+        label: '和老翁下一盘棋',
         hint: '悟性检定 · 胜则得岁月朝露',
         roll: {
           p: 0.58,
@@ -3242,7 +3242,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州灵气主干之一的青龙地脉忽现百丈断层，狂暴地气喷涌而出，眼看就要震塌方圆百里的灵山洞府。几名宗门阵师拼死支撑却难以为继，正急呼同道驰援！',
     choices: [
       {
-        label: '倾尽灵力施展阵道合脉术，稳住青龙地脉一月',
+        label: '全力修补断裂的地脉',
         hint: '耗一月 · 功德、声望与阵道法则暴涨',
         cost: { month: 1 },
         outcome: {
@@ -3251,7 +3251,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '趁地气喷涌之际，以玄铁玉瓶收取逸散的先天灵煞',
+        label: '不管求救，趁机吸收喷出的灵气',
         hint: '重利轻义 · 得大量修为与灵石，略损业力',
         outcome: {
           text: '你未理会阵师呼救，专心鲸吞喷涌而出的精纯地脉灵气，修为暴增却惹来周围修士怒目而视。',
@@ -3272,7 +3272,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州极北矗立着一道由万千古剑气凝成的百里青墙，专司抵御域外罡风与魔渊渗漏。今夜星风狂暴，独守城头的独眼剑修老迈力竭，邀你替他共守三夜剑墙。',
     choices: [
       {
-        label: '欣然登墙并肩守夜，以剑意补全剑墙缺口',
+        label: '上墙和他一起守夜',
         hint: '耗一月 · 剑道暴涨，得剑魄通明丹与大功德',
         cost: { month: 1 },
         outcome: {
@@ -3281,10 +3281,10 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '留下一张九霄神雷符助其镇风，再赠两千灵石劳军',
-        hint: '消耗九霄神雷符 · 功德与声望大涨',
+        label: '留一张紫霄神雷符助他守城',
+        hint: '消耗紫霄神雷符 · 功德与声望大涨',
         require: 'has("jiuxiao_leifu")',
-        requireHint: '行囊中无九霄神雷符',
+        requireHint: '行囊中无紫霄神雷符',
         cost: { item: 'jiuxiao_leifu' },
         outcome: {
           text: '神雷符悬于城头震慑百里妖风，独眼剑修抱拳长拜，将一枚自罡风中拾得的法则残片回赠于你。',
@@ -3305,7 +3305,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '群山掩映着一座废弃数百年的观星偏阁，阁内禁制年久失修，一尊镇守偏阁的观星古守卫因星核失衡彻底狂暴，挥舞青铜巨戟将古籍玉架砸得粉碎！',
     choices: [
       {
-        label: '迎击失控的观星古守卫，抢救偏阁上古星典',
+        label: '打停失控守卫，抢救星典',
         hint: '战观星古守卫 · 得星辰重宝与灵石',
         combat: {
           enemy: 'star_golem',
@@ -3320,7 +3320,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以空间摄物法抢出半部星典便即刻远离坍塌古阁',
+        label: '隔空抢出几卷星典就跑',
         hint: '稳妥 · 星辰感悟与灵石',
         outcome: {
           text: '你探手隔空摄出两块玉简与一袋磁砂，随即飞身离去，片刻后古阁轰然倾塌。',
@@ -3341,7 +3341,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州两大化神世家因三百年前一桩婚约与灵矿旧怨剑拔弩张，数百修士于云梦泽对峙。你开启神识细察，却见两家主脉上空缠绕着诡异猩红因果线，分明有人在暗中催动怨劫！',
     choices: [
       {
-        label: '以因果或剑道神通当空斩断怨劫红线，平息两家血仇',
+        label: '斩断猩红因果线，化解仇怨',
         hint: '悟性 ≥ 34 · 化干戈为玉帛，得重谢',
         require: 'char.attrs.悟性 >= 34',
         requireHint: '悟性不足三十四，难辨怨劫真线',
@@ -3351,7 +3351,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '静坐云端观因果缠绕之象，不涉世家私怨',
+        label: '在旁边看着，不管世家恩怨',
         hint: '无耗 · 因果法则感悟',
         outcome: {
           text: '你袖手旁观因果聚散，对「种瓜得瓜、业火自燃」的法则多了一层冷峻体悟。',
@@ -3372,7 +3372,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '圣域钦天监设宴款待九州名修，席间一位风度翩翩的紫袍副监频频向你敬酒。酒杯相碰刹那，你却毛骨悚然——他袖口竟没有影子，举手投足间周遭灵气都在悄无声息地被虚无吞噬！',
     choices: [
       {
-        label: '骤然发难击碎紫袍伪装，当殿诛杀域外虚空魔',
+        label: '当场揭穿紫袍人，动手杀魔',
         hint: '战域外虚空魔 · 炼虚强敌，震撼圣域',
         combat: {
           enemy: 'void_fiend',
@@ -3387,7 +3387,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不动声色传音钦天监正，待大阵合围再共除魔物',
+        label: '悄悄通知钦天监正，等大阵围杀',
         hint: '神识检定 · 智破卧底，稳获厚酬',
         roll: {
           p: 0.65,
@@ -3416,7 +3416,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州断云谷古松之下，半枚流淌银辉的秘境残钥破土而出，引来两尊大妖与数名邪修疯狂抢夺。残钥灵光直冲云霄，指向一座尘封数千年的上古丹器秘藏。',
     choices: [
       {
-        label: '横扫群雄，力斩领头妖王夺取残钥',
+        label: '打败众人，抢下残钥',
         hint: '战妖王 · 胜得秘藏重宝',
         combat: {
           enemy: 'demon_king',
@@ -3431,7 +3431,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '趁群修混战之际隔空拓印残钥空间气机，暗寻秘藏偏门',
+        label: '趁乱另找秘室的后门',
         hint: '气运与神识检定 · 巧夺先机',
         roll: {
           p: 0.6,
@@ -3460,7 +3460,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '皇城废苑深处有一口干涸的古荷池，池心插着一截青石剑碑。秋风吹过枯荷叶，一缕孤高清绝的太古剑灵残影自池底升起，轻声发问：「世人修剑多求杀伐称雄，阁下持剑，究竟为何？」',
     choices: [
       {
-        label: '拔剑以招作答，与太古剑灵残影以剑论心',
+        label: '拔剑，用剑招回答',
         hint: '战太古剑灵残影 · 胜则剑心通明',
         combat: {
           enemy: 'sword_phantom',
@@ -3475,7 +3475,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '收剑拱手答曰「一剑护己身，一剑斩不平，一剑问长生」',
+        label: '答：「护自己，斩不平，求长生。」',
         hint: '道心大进 · 稳获剑道感悟与清心',
         outcome: {
           text: '剑灵残影注视你良久，颔首化作一缕青光没入你眉心。',
@@ -3493,26 +3493,26 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 4,
     maxRealm: 7,
-    text: '秋分惊雷劈开云雾，中州天雷峰半山腰显露出一座仅在雷夜现世的古符秘殿。殿内石案上供奉着数张闪烁紫金电光的九霄神雷符，殿顶更有无数上古雷篆随电弧明灭不定。',
+    text: '秋分惊雷劈开云雾，中州天雷峰半山腰显露出一座仅在雷夜现世的古符秘殿。殿内石案上供奉着数张闪烁紫金电光的紫霄神雷符，殿顶更有无数上古雷篆随电弧明灭不定。',
     choices: [
       {
-        label: '硬抗殿门护法雷网，取走石案上的九霄神雷符',
-        hint: '根骨检定 · 得九霄神雷符与雷元丹',
+        label: '硬闯进殿，拿走石桌上的雷符',
+        hint: '根骨检定 · 得紫霄神雷符与雷元丹',
         roll: {
           p: 0.62,
           attrs: { 根骨: 0.012, 道心: 0.01 },
           success: {
-            text: '你周身灵罡硬顶三道紫电，从容将两张九霄神雷符与一粒紫霄雷元丹收入行囊。',
+            text: '你周身灵罡硬顶三道紫电，从容将两张紫霄神雷符与一粒紫霄雷元丹收入行囊。',
             effects: { items: [{ id: 'jiuxiao_leifu', qty: 2 }, 'leiyuan_dan'], lawExp: 50, lawId: 'thunder' },
           },
           fail: {
-            text: '护法雷网猛然收缩，你只抢出一张九霄神雷符便被弹飞出殿。',
+            text: '护法雷网猛然收缩，你只抢出一张紫霄神雷符便被弹飞出殿。',
             effects: { items: ['jiuxiao_leifu'], hp: -220 },
           },
         },
       },
       {
-        label: '不贪符箓，只仰首临摹殿顶上古雷篆至天明',
+        label: '不拿符，抄殿顶的雷纹到天亮',
         hint: '耗一月 · 雷霆法则暴涨',
         cost: { month: 1 },
         outcome: {
@@ -3534,18 +3534,18 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州皇家药圃突发怪异岁枯劫：圃中数十株三千年灵药一夜枯萎衰败，似被无形光阴抽干了寿元。药圃守使急得团团转，重金求高人稳住灵田！',
     choices: [
       {
-        label: '引动光阴或丹道法则逆转药圃枯荣之气',
+        label: '施法让枯萎的药田回春',
         hint: '光阴/丹道或悟性 ≥ 36 · 救药圃得厚赐',
         require: 'law("time") >= 1 || law("pill") >= 1 || char.attrs.悟性 >= 36',
         requireHint: '需初窥光阴/丹道法则或悟性达到三十六',
         cost: { month: 1 },
         outcome: {
-          text: '你以指尖灵韵抚平药圃紊乱的岁时气机，枯黄灵叶竟肉眼可见重焕青翠！守使大喜，奉上岁月朝露与大量灵石。',
+          text: '你以指尖灵力理顺药圃错乱的时节，枯黄灵叶竟肉眼可见重焕青翠！守使大喜，奉上岁月朝露与大量灵石。',
           effects: { items: ['guangyin_lu'], stones: 5500, lawExp: 70, lawId: 'time', reputation: 125, karma: 60 },
         },
       },
       {
-        label: '献出一粒松鹤延寿丹化作药雨浇灌药圃',
+        label: '用松鹤延寿丹化雨浇药田',
         hint: '消耗松鹤延寿丹 · 换取化神丹与九转丹方',
         require: 'has("yanshou_dan")',
         requireHint: '行囊中无松鹤延寿丹',
@@ -3569,7 +3569,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '星河倒映玉带江，一艘通体以白玉雕琢的凌空画舫在百丈高空缓缓游弋。舫上丝竹悠扬，汇聚了中州最负盛名的七位化神天骄与炼虚客卿，正以茶代酒交换各自对十大天地法则的独到见解。',
     choices: [
       {
-        label: '登舫献上自身大道感悟，与七位天骄互相印证',
+        label: '上船和七位天骄论道',
         hint: '耗一月 · 全方位悟道，声望与修为并进',
         cost: { month: 1 },
         outcome: {
@@ -3578,7 +3578,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以三千灵石换取画舫主人珍藏的法则残片',
+        label: '花三千灵石买一块法则残片',
         hint: '3000 灵石 · 稳得法则残片',
         require: 'stones >= 3000',
         requireHint: '灵石不足三千',
@@ -3602,7 +3602,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '中州万宝总阁顶层今夜仅发九枚鎏金请柬，压轴之物竟是两卷难得一见的天阶玉简——《太虚挪移经》与《天机因果秘录》，另附一枚极品炼虚宝丹。珠帘之后暗流涌动，皆是挥金如土的一方老祖。',
     choices: [
       {
-        label: '豪掷一万五千灵石，一举竞下《太虚挪移经》',
+        label: '花一万五千灵石拍《太虚挪移经》',
         hint: '15000 灵石 · 得天阶空间秘典',
         require: 'stones >= 15000',
         requireHint: '灵石不足一万五千',
@@ -3613,7 +3613,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '出价一万两千灵石，拍下太虚炼神丹与法则残片组',
+        label: '花一万两千灵石拍丹药和残片',
         hint: '12000 灵石 · 得炼虚宝丹与法则残片',
         require: 'stones >= 12000',
         requireHint: '灵石不足一万二千',
@@ -3624,7 +3624,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '只作壁上观，暗中结交邻席一位炼虚丹道名宿',
+        label: '不拍，和邻座老丹师聊聊',
         hint: '无耗 · 魅力与丹道小进',
         outcome: {
           text: '你与邻席老丹师相谈甚欢，获赠一粒大还丹与数句丹道提点，满载而归。',
@@ -3649,10 +3649,10 @@ export const WORLD_REGIONS_HIGH = [
     minRealm: 5,
     maxRealm: 8,
     once: true,
-    text: '昆仑墟界九万里罡风忽分左右，一座断壁残垣却仍气势恢宏的白玉仙宫自时空迷雾中缓缓浮现。宫门牌匾「玉虚」二字虽被太古神通斩去半边，余韵却仍令天地灵气自主朝拜。\n\n白玉阶前满地皆是干涸万载的金色仙血与碎裂法宝残片，一缕穿透万古的沧桑钟声自大殿深处悠悠传来。',
+    text: '昆仑墟界九万里罡风忽分左右，一座断壁残垣却仍气势恢宏的白玉仙宫自时空迷雾中缓缓浮现。宫门牌匾「玉虚」二字虽被太古神通斩去半边，残存的威势仍令天地灵气自行汇聚。\n\n白玉阶前满地皆是干涸万载的金色仙血与碎裂法宝残片，一缕穿透万古的沧桑钟声自大殿深处悠悠传来。',
     choices: [
       {
-        label: '踏过仙血玉阶，直入玉虚残宫正殿',
+        label: '走上玉阶，直进正殿',
         hint: '步入仙宫 · 探寻太古仙藏',
         cost: { month: 1 },
         outcome: {
@@ -3662,7 +3662,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '先以神识细察宫门剑痕，体悟上古仙战法则',
+        label: '先研究宫门上的剑痕',
         hint: '悟性与神识检定 · 预得仙道体悟',
         roll: {
           p: 0.62,
@@ -3673,14 +3673,14 @@ export const WORLD_REGIONS_HIGH = [
             goto: 'wrh_kl_palace_2',
           },
           fail: {
-            text: '残存仙威霸道绝伦，险些震散你的神识海。你强稳心神迈入宫门，气血微亏。',
+            text: '残存仙威霸道绝伦，险些震散你的神识。你强稳心神迈入宫门，气血微亏。',
             effects: { hp: -280, expPct: 0.14 },
             goto: 'wrh_kl_palace_2',
           },
         },
       },
       {
-        label: '仅在阶前拾取数块染血仙石与法则残片便退走',
+        label: '只在台阶前捡点东西就走',
         hint: '稳妥 · 不犯古宫凶险',
         outcome: {
           text: '你深知太古仙宫步步杀机，于阶下拾得一块法则残片与些许仙晶灵石便飘然离去。',
@@ -3699,7 +3699,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `玉虚前殿广逾十里，三十六根盘龙玉柱半数倾颓。${s.flags['悟透玉虚门痕'] ? '你巧避两处潜藏杀阵，' : '你刚踏过殿心太极图，'}一尊通体由昆仑暖玉雕琢的十丈神将骤然亮起古篆金纹！它手持玄玉重戟，虽灵智已失，仍本能地向闯入者轰出镇山河之威！`,
     choices: [
       {
-        label: '施展法相神通硬撼昆仑古玉神将',
+        label: '正面硬拼昆仑古玉神将',
         hint: '战昆仑古玉神将 · 合体级恶战',
         combat: {
           enemy: 'kunlun_guardian',
@@ -3715,7 +3715,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以空间与阵道法则错位挪移，越过神将直闯内殿',
+        label: '瞬移绕过神将，直闯内殿',
         hint: '空间/阵道 ≥ 2 或神识 ≥ 48 · 智过玉将',
         require: 'law("space") >= 2 || law("array") >= 2 || char.attrs.神识 >= 48',
         requireHint: '需空间/阵道略有小成或神识达到四十八',
@@ -3746,7 +3746,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '玉虹长桥尽头竟是一座悬于星渊之上的剑池，百余柄折断的太古仙剑斜插白玉池底，杀伐之气割得虚空不断渗出黑痕。剑池中央百剑残意合凝，化作一尊无面持剑的「仙剑冢镇灵」，冷冷指向你眉心！',
     choices: [
       {
-        label: '以无畏道心直面仙剑冢镇灵，争锋太古仙剑意',
+        label: '正面挑战剑冢镇灵',
         hint: '战仙剑冢镇灵 · 大乘级死斗，极险重宝',
         combat: {
           enemy: 'immortal_sword_remnant',
@@ -3762,7 +3762,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '凭道心硬承三剑，求取通行资格',
+        label: '不还手，硬接三剑求放行',
         hint: '道心 ≥ 55 · 耗两月，以守代攻',
         require: 'char.attrs.道心 >= 55',
         requireHint: '道心不足五十五，难承太古仙剑三斩',
@@ -3790,18 +3790,18 @@ export const WORLD_REGIONS_HIGH = [
     pool: 'branch',
     tier: 6,
     weight: 0,
-    text: '玉虚后殿空旷寂寥，万载时光令多数丹药化作飞灰，唯有三座先天玉台上的至宝历经沧桑仍神光不灭：一面定界「昆仑照界镜」、半截杀伐无双的「诛仙残剑」，以及玉碗中一颗霞光万丈的「悟道果」与「混元合道丹」。',
+    text: '玉虚后殿空旷寂寥，万载时光令多数丹药化作飞灰，唯有三座先天玉台上的至宝历经沧桑仍神光不灭：一面定界「赤霞照界镜」、半截杀伐无双的「诛仙断刃」，以及玉碗中一颗霞光万丈的「悟道果」与「混元合道丹」。',
     choices: [
       {
-        label: '收取仙器「诛仙残剑」与混元合道丹',
+        label: '拿诛仙断刃和混元合道丹',
         hint: '太古杀伐仙器 · 称号「玉虚承剑尊」',
         outcome: {
-          text: '诛仙残剑入手轰鸣，九天云海竟为之退避百里！你收起合道圣丹走出仙宫，天地大道尽在脚下。',
+          text: '诛仙断刃入手轰鸣，九天云海竟为之退避百里！你收起合道圣丹走出仙宫，天地大道尽在脚下。',
           effects: { items: ['zhuxian_canjian', 'heti_dan'], reputation: 260, lawExp: 90, lawId: 'sword', title: '玉虚承剑尊', counter: { secrets: 1 } },
         },
       },
       {
-        label: '收取灵宝「昆仑照界镜」与悟道果',
+        label: '拿赤霞照界镜和悟道果',
         hint: '镇空神镜与太古道果 · 称号「照界仙君」',
         outcome: {
           text: '照界镜光一闪定住方圆十里罡风，你摘下悟道果飘然离宫，合体大乘之路再无阻隔。',
@@ -3825,7 +3825,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑极北雪渊深处横亘着一条千丈宽的琉璃冰河，河水早已凝固成透明玄冰，然冰层之下却清晰封冻着无数太古瞬影——展翅欲飞的火凤、劈开山岳的剑仙、甚至一朵正要绽放的混沌青莲，全被光阴法则冻结在半息之间！',
     choices: [
       {
-        label: '踏上琉璃冻河，循着光阴气息逆流探寻源头',
+        label: '走上冻河，往上游找源头',
         hint: '耗一月 · 步入冰封岁月长河',
         cost: { month: 1 },
         outcome: {
@@ -3835,7 +3835,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '立于河岸俯瞰冰下万古众生相，静悟光阴长河',
+        label: '站在岸边，看冰下封着的景象',
         hint: '耗两月 · 稳获光阴法则与寿元',
         cost: { month: 2 },
         outcome: {
@@ -3855,7 +3855,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '冻河中游冰崖如剑戟林立，崖畔冰莲座上骤然凝出一道白衣胜雪、眉目冷若霜华的太古女帝神魂。她素手轻抬，万里灵气刹那凝结成冰：「何方后辈，敢扰本帝封岁长眠？」',
     choices: [
       {
-        label: '催动至阳真元破冰迎战玄冥寒帝残魂',
+        label: '破冰迎战玄冥寒帝残魂',
         hint: '战玄冥寒帝残魂 · 合体绝巅强敌',
         combat: {
           enemy: 'frost_empress',
@@ -3871,7 +3871,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以光阴法则或高深道心共鸣冰河，向女帝请教封岁之秘',
+        label: '向女帝请教冻住岁月的法门',
         hint: '光阴法则 ≥ 2 或道心 ≥ 52 · 论道感寒帝',
         require: 'law("time") >= 2 || char.attrs.道心 >= 52',
         requireHint: '需光阴法则略有小成或道心达到五十二',
@@ -3902,7 +3902,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '抵达冻河尽头，冰层在此融化成一口黑白双鱼流转的灵潭，潭心竟生着一截通天建木嫩枝与九品青莲！然潭畔早有一位避世三万载的大乘「阴阳混元古尊」负手而立，笑道：「小友能走到此处着实不易，但潭中奇珍，须过老夫太极两仪关。」',
     choices: [
       {
-        label: '倾力硬撼阴阳混元古尊，以战证道夺灵潭',
+        label: '全力和古尊打一场',
         hint: '战阴阳混元古尊 · 大乘老尊恶战',
         combat: {
           enemy: 'yin_yang_elder',
@@ -3918,7 +3918,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不争胜负，以自身对生死阴阳的体悟与古尊坐论半年',
+        label: '不打，和古尊坐谈半年',
         hint: '耗半年 · 悟性 ≥ 50，智取古尊认可',
         require: 'char.attrs.悟性 >= 50',
         requireHint: '悟性不足五十，难以跟上大乘古尊思路',
@@ -3946,18 +3946,18 @@ export const WORLD_REGIONS_HIGH = [
     pool: 'branch',
     tier: 6,
     weight: 0,
-    text: '黑白灵潭雾气散去，建木嫩枝滴落滚烫生机，一朵九品「天道莲」正在潭心缓缓舒展花瓣，涤荡一切心魔尘垢。岁月长河的浩瀚造化，尽悬于你指尖。',
+    text: '黑白灵潭雾气散去，建木嫩枝滴落滚烫生机，一朵九品「天道莲」正在潭心缓缓舒展花瓣，能洗去一切心魔杂念。岁月长河的浩瀚造化，尽悬于你指尖。',
     choices: [
       {
-        label: '采下天道莲与昆仑建木枝，备作大乘破境底牌',
-        hint: '得仙阶天道莲、昆仑建木枝与称号',
+        label: '采天道莲和赤霞古木枝',
+        hint: '得仙阶天道莲、赤霞古木枝与称号',
         outcome: {
           text: '天道莲与建木枝刚入玉匣，你便感寿元大增、道心清澈无瑕，已然立于问鼎大乘之巅。',
           effects: { items: ['tiandao_lotus', 'kunlun_shenmu'], lifespan: 120, demon: -35, reputation: 220, title: '岁河溯源客', counter: { secrets: 1 } },
         },
       },
       {
-        label: '取岁月朝露与昆仑建木枝，于灵潭畔感悟光阴轮回一载',
+        label: '拿岁月朝露，在潭边闭关一年',
         hint: '耗一年 · 光阴法则与寿元暴涨',
         cost: { month: 12 },
         outcome: {
@@ -3979,10 +3979,10 @@ export const WORLD_REGIONS_HIGH = [
     minRealm: 5,
     maxRealm: 8,
     once: true,
-    text: '昆仑墟界最深处裂开一道深不见底的灰金大渊，渊内五行不存、时空混沌，一缕缕重若山岳的玄黄混沌母气自地底升腾而起。\n\n渊口盘踞着一头刚自太古沉眠中苏醒的混沌巨兽，鳞甲吞吐灰雾，正贪婪吸食着升腾的混沌母气！',
+    text: '昆仑墟界最深处裂开一道深不见底的灰金大渊，渊内五行不存、时空混沌，一缕缕重若山岳的混沌母气自地底升腾而起。\n\n渊口盘踞着一头刚自太古沉眠中苏醒的混沌巨兽，鳞甲吞吐灰雾，正贪婪吸食着升腾的混沌母气！',
     choices: [
       {
-        label: '迎击太古混沌兽，强占渊口混沌灵眼',
+        label: '打退混沌兽，占住渊口',
         hint: '战太古混沌兽 · 胜则深入太初渊底',
         combat: {
           enemy: 'chaos_beast',
@@ -3998,7 +3998,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以混沌或五行归元法悄然分流母气，避兽锋芒滑入深渊',
+        label: '混进雾气，偷偷溜进深渊',
         hint: '悟性 ≥ 46 且神识 ≥ 44 · 暗度陈仓',
         require: 'char.attrs.悟性 >= 46 && char.attrs.神识 >= 44',
         requireHint: '悟性或神识不足，难在混沌兽眼皮下潜入',
@@ -4006,7 +4006,7 @@ export const WORLD_REGIONS_HIGH = [
           p: 0.62,
           attrs: { 悟性: 0.01, 神识: 0.01 },
           success: {
-            text: '你身化清浊灰气与渊雾融为一体，竟在混沌兽毫未察觉间悄然掠入深渊下层！',
+            text: '你身化一团灰气与渊雾融为一体，竟在混沌兽毫未察觉间悄然掠入深渊下层！',
             effects: { lawExp: 70, lawId: 'chaos', attrs: { 神识: 4 }, flag: { 潜入混沌渊底: true } },
             goto: 'wrh_kl_chaos_2',
           },
@@ -4029,7 +4029,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '灰金渊底竟漂浮着一池乳白色的「混沌初开灵液」，池畔石壁刻满先天太初道文！就在此刻，渊顶漆黑苍穹猛地撕裂，一只遮天魔掌探入裂渊，大乘级「虚空魔帝」竟隔着界海投下分身，欲将整口混沌灵池连根掠走！',
     choices: [
       {
-        label: '「下界机缘，岂容域外魔帝染指！」死战虚空魔帝投影',
+        label: '拼死迎战魔帝的投影',
         hint: '战虚空魔帝 · 惊天动地的大乘死战',
         combat: {
           enemy: 'void_emperor',
@@ -4045,13 +4045,13 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '引动渊底混沌母气自爆冲击界壁，斩断魔帝投影降临通道',
+        label: '引爆混沌母气，炸断魔帝来路',
         hint: '消耗混沌母气 · 断界驱帝，奇谋制胜',
         require: 'has("hundun_muqi")',
         requireHint: '行囊中无混沌母气',
         cost: { item: 'hundun_muqi' },
         outcome: {
-          text: '混沌母气轰然炸开玄黄风暴，生生将魔帝跨界通道震得粉碎！魔帝怒啸被隔绝在界海之外，渊底灵池安然无恙。',
+          text: '混沌母气轰然炸开一场灰金风暴，生生将魔帝跨界通道震得粉碎！魔帝怒啸被隔绝在界海之外，渊底灵池安然无恙。',
           effects: { expPct: 0.35, reputation: 220, karma: 95, lawExp: 90, lawId: 'chaos', flag: { 爆气断魔帝路: true } },
           goto: 'wrh_kl_chaos_3',
         },
@@ -4068,15 +4068,15 @@ export const WORLD_REGIONS_HIGH = [
     text: '渊底重归太古静谧，乳白混沌灵液氤氲飘香，石壁上《混沌太初仙典》的先天道文逐一亮起金光，仿佛等待了亿万年方迎来真正能承接混沌大道的传人。',
     choices: [
       {
-        label: '拓印仙阶秘典《混沌太初仙典》，并收取混沌初开灵液',
+        label: '拓下《混沌太初仙典》，装走灵液',
         hint: '得仙阶混沌玉简、混沌灵液与至高称号',
         outcome: {
-          text: '道文如星瀑涌入识海，灵液入瓶清香扑鼻。你一步踏出混沌裂渊，周身清浊流转，已有太古仙神气象。',
+          text: '道文如星瀑涌入识海，灵液入瓶清香扑鼻。你一步踏出混沌裂渊，周身灵气流转，已有太古仙神的气度。',
           effects: { items: ['yujian_hundun', 'hundun_lingye'], lawExp: 120, lawId: 'chaos', reputation: 260, title: '太初混沌传人', counter: { secrets: 1 } },
         },
       },
       {
-        label: '就地饮尽半池混沌灵液，闭关脱胎换骨半年',
+        label: '喝下半池灵液，闭关半年',
         hint: '耗半年 · 修为与混沌法则大进',
         cost: { month: 6 },
         outcome: {
@@ -4100,7 +4100,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '黑曜石断峰之巅斜插着半截百丈黄金战车残骸，车轮曾碾碎星辰，如今却布满焦黑爪痕与凝固仙血。车厢破口处隐隐闪烁着宝丹霞光，一尊残破古玉神将仍忠心守在车辕之前。',
     choices: [
       {
-        label: '击败护车昆仑古玉神将，清点太古天车遗珍',
+        label: '打败守车神将，搜查天车',
         hint: '战昆仑古玉神将 · 得仙灵丹与丰厚灵石',
         combat: {
           enemy: 'kunlun_guardian',
@@ -4115,7 +4115,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '观摩车轮上残留的太古碾空符纹一月',
+        label: '研究车轮上的符纹一个月',
         hint: '耗一月 · 空间与阵道法则双进',
         cost: { month: 1 },
         outcome: {
@@ -4137,15 +4137,15 @@ export const WORLD_REGIONS_HIGH = [
     text: '传闻上古连通天地人三界的通天建木早于仙战中折断，如今在昆仑雾谷仍留有一截方圆十里的巨大树桩。枯桩断口处竟奇迹般抽出一枝翠绿嫩芽，周围生机浓郁得化作碧色灵雨。',
     choices: [
       {
-        label: '以温润灵力轻折一截昆仑建木枝，反哺树桩灵脉',
-        hint: '得奇珍昆仑建木枝与光阴感悟',
+        label: '先给树桩输灵力，再折一截枝',
+        hint: '得奇珍赤霞古木枝与光阴感悟',
         outcome: {
           text: '你先以精纯灵力滋润古桩，随即取下那截翠绿嫩枝。枯桩微微轻颤，似对你的敬意报以祝福。',
           effects: { items: ['kunlun_shenmu'], lawExp: 65, lawId: 'time', lifespan: 50, karma: 40 },
         },
       },
       {
-        label: '不折灵枝，只在碧色灵雨下静坐吐纳两月',
+        label: '不折枝，在灵雨下打坐两个月',
         hint: '耗两月 · 寿元暴增，伤势心魔尽愈',
         cost: { month: 2 },
         outcome: {
@@ -4167,7 +4167,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑赤壑深处竟藏着一座太古魔渊祭坛，漫天红潮如帷幕垂落。祭坛正中，大乘级的「血海古祖」一缕神念借万年残血重聚魔躯，挥袖之间方圆百里皆化作滔天血海！',
     choices: [
       {
-        label: '正面硬撼血海古祖，以无上神通蒸干太古血潮',
+        label: '正面迎战血海古祖',
         hint: '战血海古祖 · 大乘恶战，重赏无双',
         combat: {
           enemy: 'blood_ocean_lord',
@@ -4182,7 +4182,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在百里外静观血海法则运转，待潮汐退去便悄然离去',
+        label: '远远观看，等血潮退了就走',
         hint: '稳健避战 · 悟血海法则与道心',
         outcome: {
           text: '你知大乘魔祖不可轻犯，隐匿气息观摩血海生灭三日，将杀伐之理化入自身剑意。',
@@ -4203,7 +4203,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑深谷夜空诡异漆黑，连星辰银辉都被一只盘踞山巅的异兽鲸吞入腹——那是横渡界海而来的「噬星天妖」，周身旋转着数道漆黑星涡，谷底散落着它消化不了的星辰仙玉。',
     choices: [
       {
-        label: '斩杀噬星天妖，夺取谷底星辰秘藏',
+        label: '斩杀噬星天妖',
         hint: '战噬星天妖 · 胜得星辉丹、法则残片与巨额灵石',
         combat: {
           enemy: 'star_devourer',
@@ -4218,7 +4218,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '趁天妖仰首吞星时潜入谷底暗取星核碎片',
+        label: '趁天妖吞星，偷溜到谷底拿宝',
         hint: '气运与神识检定 · 虎口拔牙',
         roll: {
           p: 0.58,
@@ -4247,7 +4247,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑万山祖脉极巅云雾翻涌，一头身长千丈的五爪金龙盘踞雪峰，每一片龙鳞皆如大日铸就。见你御空登临，金龙王缓缓睁开黄金竖瞳，龙威压得虚空咯吱作响：「人族修士，敢来本王龙庭何事？」',
     choices: [
       {
-        label: '昂首向太古金龙王请教一战，以龙威锻打大乘体魄',
+        label: '向金龙王请战',
         hint: '战太古金龙王 · 大乘龙威试炼',
         combat: {
           enemy: 'golden_dragon_king',
@@ -4256,13 +4256,13 @@ export const WORLD_REGIONS_HIGH = [
             effects: { items: ['longxue_jing', 'xianling_dan'], attrs: { 根骨: 8, 气运: 5 }, reputation: 300 },
           },
           lose: {
-            text: '五爪金龙王实力深不可测，你虽被一爪拍落雪峰，然金龙王赞你胆气非凡，抛下一滴龙血精相赠。',
+            text: '五爪金龙王实力深不可测，你虽被一爪拍落雪峰，然金龙王赞你胆气非凡，抛下一滴古蛟血晶相赠。',
             effects: { hp: -580, items: ['longxue_jing'], reputation: 90 },
           },
         },
       },
       {
-        label: '执古礼拱手相敬，献上一粒混元合道丹求换龙庭秘悟',
+        label: '献上混元合道丹，求龙王指点',
         hint: '消耗混元合道丹 · 获真龙赐福与长生果',
         require: 'has("heti_dan")',
         requireHint: '行囊中无混元合道丹',
@@ -4273,7 +4273,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '恭敬行礼后退下龙脉雪峰，远观真龙吐纳风云',
+        label: '行礼退下，远远看龙王',
         hint: '稳妥 · 根骨与气运微增',
         outcome: {
           text: '金龙王微微闭目不再理会。你退至三十里外静观龙气吞吐三日，修为有所精进。',
@@ -4294,7 +4294,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑西南一片焦赤原野上杀气冲天，一尊三头六臂、手持六件断仙兵的「修罗古战魔」正在仰天狂吼。它生于上古血战煞气之中，只求痛快一战，见你踏足原野便携血色风暴直扑而来！',
     choices: [
       {
-        label: '拔剑迎击修罗古战魔，以杀止杀磨砺极境战意',
+        label: '拔剑迎战修罗古战魔',
         hint: '战修罗古战魔 · 合体狂战，得重宝与血道法则',
         combat: {
           enemy: 'crimson_asura',
@@ -4309,7 +4309,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以空间挪移术引开战魔，避其锋芒另寻他路',
+        label: '用瞬移甩开战魔，绕路走',
         hint: '耗灵力 · 空间法则小悟',
         outcome: {
           text: '你在原野上连踏七步空间折跃，成功甩开悍不畏死的修罗战魔。',
@@ -4330,7 +4330,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '雪崖半腰悬着一间歪斜草庐，庐前坐着一位浑身灰袍、连自己出身人族还是妖族都早已忘却的「万古老怪」。它正以三颗缩小星辰作炭火煮一壶清茶，浑浊老眼忽地转向你：「小家伙，陪老朽喝杯茶，还是给老朽当点心？」',
     choices: [
       {
-        label: '从容落座共饮星茶，讲述当代九州风物换其欢心',
+        label: '坐下喝茶，给老怪讲九州新鲜事',
         hint: '魅力与道心检定 · 胜则得老怪重宝',
         roll: {
           p: 0.62,
@@ -4346,12 +4346,12 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不惧威压拔剑迎战万古老怪，以实力赢得平等对话',
+        label: '不怕威压，拔剑和老怪打',
         hint: '战万古老怪 · 合体老怪，胜则满载而归',
         combat: {
           enemy: 'old_monster',
           win: {
-            text: '老怪连连拍手：「好小子，骨头够硬！」随即乖乖奉上混元合道丹与两万灵石，放你离去。',
+            text: '老怪连连拍手：「好家伙，骨头够硬！」随即乖乖奉上混元合道丹与两万灵石，放你离去。',
             effects: { items: ['heti_dan', 'faze_canpian'], stones: 20000, reputation: 190 },
           },
           lose: {
@@ -4374,7 +4374,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑剑谷中插满上百柄折断的太古仙剑，虽历经万古风霜，剑锋依然寒气逼人。每逢朔风吹过，百剑齐鸣如太古剑修悲歌，谷心剑气风暴已凝出半道无上仙剑法则。',
     choices: [
       {
-        label: '独坐剑谷中心三个月，以元神承接百柄断仙剑意',
+        label: '坐在剑谷中心，承受剑意三个月',
         hint: '耗三月 · 剑道法则暴涨，得剑魄通明丹',
         cost: { month: 3 },
         outcome: {
@@ -4383,12 +4383,12 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '挑动剑谷最深处那柄完整半刃，硬抗镇灵夺剑',
-        hint: '战仙剑冢镇灵 · 极险，胜得诛仙残剑',
+        label: '去拔最深处那柄断剑',
+        hint: '战仙剑冢镇灵 · 极险，胜得诛仙断刃',
         combat: {
           enemy: 'immortal_sword_remnant',
           win: {
-            text: '镇灵剑影崩散，那柄杀气滔天的诛仙残剑铮鸣一声化作流光落入你手！',
+            text: '镇灵剑影崩散，那柄杀气滔天的诛仙断刃铮鸣一声化作流光落入你手！',
             effects: { items: ['zhuxian_canjian'], lawExp: 100, lawId: 'sword', reputation: 260 },
           },
           lose: {
@@ -4411,7 +4411,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '茫茫昆仑雪原之上，一具身披黄金残甲的古仙尸傀正机械地沿十里圆环日夜巡逻。尸傀生前必是大乘绝巅大能，虽死去万年，怀中仍死死护着一只密封完好的紫金丹瓶与法则玉简。',
     choices: [
       {
-        label: '迎击古仙尸傀，超度大能遗蜕并继承其遗宝',
+        label: '打败古尸，将它安葬',
         hint: '战古仙尸傀 · 大乘死斗，得大乘紫气丹',
         combat: {
           enemy: 'ancient_corpse',
@@ -4426,7 +4426,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '向雪原古仙尸傀遥遥一拜，绕行十里不扰前辈安宁',
+        label: '远远一拜，绕路走',
         hint: '敬畏古贤 · 道心与业力精进',
         outcome: {
           text: '古仙尸傀似乎微微顿足一瞬，旋即继续孤寂巡逻。你心中升起对万古英杰的敬意，道心愈固。',
@@ -4447,7 +4447,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '两座相距十里的雪峰之间横挂着一张由灵光织成的巨大棋盘，棋子皆是百丈大小的黑白陨星。大乘老尊「阴阳混元古尊」坐于东峰之上，隔空朝你招手：「此局残缺万年，小友可敢执黑子落下一着？」',
     choices: [
       {
-        label: '御空至西峰执黑子破局，以大道推演应对古尊',
+        label: '飞上西峰，执黑子和古尊下棋',
         hint: '悟性 ≥ 48 · 悟性与神识检定，得仙灵丹与混沌感悟',
         require: 'char.attrs.悟性 >= 48',
         requireHint: '悟性不足四十八，难撼万里星辰棋局',
@@ -4456,7 +4456,7 @@ export const WORLD_REGIONS_HIGH = [
           p: 0.64,
           attrs: { 悟性: 0.009, 神识: 0.009 },
           success: {
-            text: '你一子落下竟令整座天元星阵起死回生！古尊拍案大喜，当空掷来一粒仙灵丹与一缕混沌大道妙悟！',
+            text: '你一子落下竟令整座天元星阵起死回生！古尊拍案大喜，当空掷来一粒仙灵丹，还点拨了你几句混沌大道！',
             effects: { items: ['xianling_dan'], lawExp: 100, lawId: 'chaos', attrs: { 悟性: 6, 神识: 5 }, reputation: 190 },
           },
           fail: {
@@ -4466,7 +4466,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '辞谢对弈，只请古尊允许在棋盘下观摩阴阳流转一月',
+        label: '不下棋，在旁边看一个月',
         hint: '耗一月 · 阵道与混沌稳涨',
         cost: { month: 1 },
         outcome: {
@@ -4488,7 +4488,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '终年不见天日的玄冰裂谷底端停放着一具万载寒晶雕成的冰棺，棺中女子面容如生，周身寒气竟将方圆千丈内的空气凝成寒晶。棺椁四隅各嵌着一枚晶莹灵珍，冰寒杀意却暗藏其间。',
     choices: [
       {
-        label: '唤醒冰棺守护残魂，以堂皇之战求取冰棺奇珍',
+        label: '唤醒守棺残魂，正面一战',
         hint: '战玄冥寒帝残魂 · 得岁月朝露与冰心至宝',
         combat: {
           enemy: 'frost_empress',
@@ -4503,11 +4503,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '借冰棺外溢寒气静坐涤荡心魔两月',
+        label: '借冰棺寒气打坐，清除心魔',
         hint: '耗两月 · 心魔尽消，道心大进',
         cost: { month: 2 },
         outcome: {
-          text: '极寒气息如明镜照心，你积攒多年的杂念心魔尽数冻碎化虚，神台澄澈无垢。',
+          text: '极寒气息如明镜照心，你积攒多年的杂念心魔尽数冻碎化虚，心神澄澈无垢。',
           effects: { demon: -50, attrs: { 道心: 7, 神识: 4 }, expPct: 0.24 },
         },
       },
@@ -4525,7 +4525,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑墟界本就脆弱的苍穹再度撕开万里黑缝，一双冰冷魔瞳自域外俯瞰下方，大乘级的「虚空魔帝」投影踏空而下，试图攫取昆仑龙脉核心以炼化魔域！',
     choices: [
       {
-        label: '横刀立马拦于龙脉之前，死战虚空魔帝',
+        label: '挡在龙脉前，迎战虚空魔帝',
         hint: '战虚空魔帝 · 护昆仑龙脉，获举世殊荣',
         combat: {
           enemy: 'void_emperor',
@@ -4540,7 +4540,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '激活附近上古昆仑残阵借天地之力联手驱魔',
+        label: '启动附近的古阵驱魔',
         hint: '阵道 ≥ 2 或消耗虚空晶 · 智退魔帝',
         require: 'law("array") >= 2 || has("xukong_jing")',
         requireHint: '需阵道略有小成或持有虚空晶',
@@ -4561,10 +4561,10 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 5,
     maxRealm: 8,
-    text: '荒凉石原正中忽地塌陷，一道粗如水缸的灰金色玄黄气柱冲天而起，所过之处巨岩立成齑粉，竟是一口千年难遇的混沌母气地泉喷发！每一缕母气重若山岳，寻常修士靠近即会被压爆肉身。',
+    text: '荒凉石原正中忽地塌陷，一道粗如水缸的灰金色气柱冲天而起，所过之处巨岩立成齑粉，竟是一口千年难遇的混沌母气地泉喷发！每一缕母气重若山岳，寻常修士靠近即会被压爆肉身。',
     choices: [
       {
-        label: '硬抗山岳重压踏近泉眼，强行截取一缕混沌母气',
+        label: '顶着重压走近泉眼，取混沌母气',
         hint: '根骨 ≥ 46 · 根骨与道心检定，得仙阶混沌母气',
         require: 'char.attrs.根骨 >= 46',
         requireHint: '根骨不足四十六，肉身恐被玄黄重压碾碎',
@@ -4572,21 +4572,21 @@ export const WORLD_REGIONS_HIGH = [
           p: 0.62,
           attrs: { 根骨: 0.009, 道心: 0.009 },
           success: {
-            text: '你周身骨骼咯吱作响却寸步不退，硬生生将一缕沉重玄黄混沌母气收入玉瓶，肉身亦借压蜕变！',
+            text: '你周身骨骼咯吱作响却寸步不退，硬生生将一缕沉重的混沌母气收入玉瓶，肉身亦借压蜕变！',
             effects: { items: ['hundun_muqi'], attrs: { 根骨: 6 }, lawExp: 70, lawId: 'chaos' },
           },
           fail: {
-            text: '母气骤然狂涌，将你震飞数十丈吐血不止，好在仍吸纳了半缕外溢玄黄清气。',
+            text: '母气骤然狂涌，将你震飞数十丈吐血不止，好在仍吸纳了半缕外溢的灵气。',
             effects: { hp: -420, lawExp: 40, lawId: 'chaos', attrs: { 根骨: 2 } },
           },
         },
       },
       {
-        label: '于十里外引散逸玄黄清气淬炼法宝与经脉两月',
+        label: '在十里外吸收余气修炼两个月',
         hint: '耗两月 · 稳健修为与混沌法则大进',
         cost: { month: 2 },
         outcome: {
-          text: '你立于安全距离外吐纳玄黄余韵六十日，真元变得沉凝如岳，攻防威势齐涨。',
+          text: '你立于安全距离外吸收外溢的灵气六十日，真元变得沉凝如岳，攻防威势齐涨。',
           effects: { expPct: 0.36, lawExp: 75, lawId: 'chaos', attrs: { 根骨: 4, 悟性: 3 } },
         },
       },
@@ -4604,7 +4604,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '万丈孤峰峭壁间斜生着一株半枯半荣的太古悟道古树，今夜恰逢三千年一度的花落成实之期。漫天紫金花瓣随山风飘落如雨，每片花瓣上皆浮现一道天然大道真纹，枝头更结着一枚晶莹悟道果！',
     choices: [
       {
-        label: '飞身摘取枝头悟道果，留作日后破境的圣药',
+        label: '飞上去摘悟道果',
         hint: '得悟道果与悟性提升',
         outcome: {
           text: '你轻掠孤峰稳稳接住瓜熟蒂落的悟道果，清香透鼻，顿觉识海灵光如泉涌出。',
@@ -4612,7 +4612,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不摘道果，只盘坐漫天花雨下听道三月',
+        label: '不摘果，坐在花雨下悟道三个月',
         hint: '耗三月 · 大道感悟大进',
         cost: { month: 3 },
         outcome: {
@@ -4634,13 +4634,13 @@ export const WORLD_REGIONS_HIGH = [
     text: '白玉废墟中央矗立着一座八角镜台，镜框空空如也，然台上残留的太古照界神光却仍将方圆百丈的落雪定格在半空之中——雪花悬停不动，时间与空间仿佛在此同时凝固。',
     choices: [
       {
-        label: '步入凝固雪幕中推演定界法则，寻找古镜真身线索',
-        hint: '神识与气运检定 · 或得天阶灵宝昆仑照界镜',
+        label: '走进停住的雪里找古镜',
+        hint: '神识与气运检定 · 或得天阶灵宝赤霞照界镜',
         roll: {
           p: 0.56,
           attrs: { 神识: 0.01, 气运: 0.012 },
           success: {
-            text: '你循着镜光折射角度掘开台下三尺玉砖，赫然起出尘封万载的灵宝「昆仑照界镜」！',
+            text: '你循着镜光折射角度掘开台下三尺玉砖，赫然起出尘封万载的灵宝「赤霞照界镜」！',
             effects: { items: ['kunlun_jing'], lawExp: 75, lawId: 'space', counter: { secrets: 1 } },
           },
           fail: {
@@ -4650,11 +4650,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '于镜台之外观摩雪花定格之象两月',
+        label: '在镜台外看停住的雪花两个月',
         hint: '耗两月 · 空间与光阴法则并进',
         cost: { month: 2 },
         outcome: {
-          text: '你静观悬雪六十日，明悟了时空交错时那一线微不可察的停滞契机。',
+          text: '你静观悬雪六十日，看懂了时空交错时那一瞬几乎察觉不到的停顿。',
           effects: { lawExp: 80, lawId: 'time', attrs: { 悟性: 5, 神识: 4 }, expPct: 0.25 },
         },
       },
@@ -4672,7 +4672,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑丹霞谷底沉睡着一座上古丹仙洗药用的白玉灵池，池水干涸大半，然池底淤积的万年药垢竟已化作赤紫晶髓，散发出令合体、大乘修士元神震颤的浓郁丹香！',
     choices: [
       {
-        label: '以丹道真火提纯池底药髓，重炼太古宝丹',
+        label: '用池底的药髓重新炼丹',
         hint: '耗两月 · 悟性与丹道检定，得混元合道丹或大乘紫气丹',
         cost: { month: 2 },
         roll: {
@@ -4689,7 +4689,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '直接以白玉池药雾浸泡肉身调息一月',
+        label: '直接泡在药雾里调息一个月',
         hint: '耗一月 · 延寿疗伤、修为大涨',
         cost: { month: 1 },
         outcome: {
@@ -4711,7 +4711,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '千丈雪壁之上一条银练飞瀑竟违背常理自潭底倒卷冲天！几片枯黄落叶被水花卷入瀑中，升至半空竟由枯转绿、抽成春日嫩芽。此瀑分明浸透了太古光阴逆流之力！',
     choices: [
       {
-        label: '立于倒悬飞瀑之下冲刷凡躯，逆转岁月沧桑',
+        label: '站到倒流的瀑布下冲身体',
         hint: '耗两月 · 寿元大涨，得岁月朝露与光阴法则',
         cost: { month: 2 },
         outcome: {
@@ -4720,7 +4720,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以玉瓶收集瀑心逆流灵水，反推岁月加速之法',
+        label: '在瀑布边借时间差闭关苦修',
         hint: '悟性提升 · 修为大幅跃进',
         cost: { month: 1 },
         outcome: {
@@ -4739,10 +4739,10 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 5,
     maxRealm: 8,
-    text: '昆仑摘星峰顶矗立着一座由三百六十五根星石柱环绕的古坛，坛心悬浮着一副星光璀璨的「玄天星辰仙甲」。然星柱阵法尚存三成威能，唯有引动周天星力与之共鸣者方可破锁取甲。',
+    text: '昆仑摘星峰顶矗立着一座由三百六十五根星石柱环绕的古坛，坛心悬浮着一副星光璀璨的「玄天星辰仙甲」。然星柱阵法尚存三成威能，唯有引动星辰之力与之共鸣者方可破锁取甲。',
     choices: [
       {
-        label: '以星辰法则与周天真元逐一点亮三百六十五星柱',
+        label: '逐一点亮三百六十五根星柱',
         hint: '星辰法则 ≥ 2 或悟性 ≥ 52 · 险取玄天星辰仙甲',
         require: 'law("star") >= 2 || char.attrs.悟性 >= 52',
         requireHint: '需星辰法则略有小成或悟性达到五十二',
@@ -4761,7 +4761,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在星柱之间盘坐两月，借古坛星辉淬炼神魂气血',
+        label: '坐在星柱间修炼两个月',
         hint: '耗两月 · 星辰法则与根骨神识齐涨',
         cost: { month: 2 },
         outcome: {
@@ -4783,7 +4783,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '浓雾锁住的雪谷中央有一汪暖气蒸腾的混沌灵池，池心独生一株九品青莲，莲瓣流转先天清气——正是大乘渡劫修士梦寐以求的仙珍「天道莲」！然池畔已伏着一头浑身煞气的太古混沌兽正虎视眈眈。',
     choices: [
       {
-        label: '斩杀池畔太古混沌兽，堂堂正正摘取天道莲',
+        label: '打跑混沌兽，摘天道莲',
         hint: '战太古混沌兽 · 胜得天道莲与混沌灵液',
         combat: {
           enemy: 'chaos_beast',
@@ -4798,7 +4798,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以天阶玉简或两枚法则残片布下幻阵引开混沌兽再采莲',
+        label: '布幻阵引开混沌兽，再摘莲',
         hint: '悟性 ≥ 50 · 智取天道莲',
         require: 'char.attrs.悟性 >= 50',
         requireHint: '悟性不足五十，幻阵难瞒太古凶兽',
@@ -4829,7 +4829,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '两座晶莹玉壁夹出一条幽静回音谷，十万年前两位真仙曾在此论道三载。玉壁记下了他们如雷霆、如清泉的大道仙音，至今只要灵气触壁，便会再度回响诸天至理。',
     choices: [
       {
-        label: '盘坐回音谷中静听太古真仙论道三月',
+        label: '坐在谷中听古仙论道三个月',
         hint: '耗三月 · 悟性、道心与修为暴涨',
         cost: { month: 3 },
         outcome: {
@@ -4838,11 +4838,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以神识逆溯仙音轨迹，摘取一缕太古因果真意',
+        label: '用神识顺着仙音往回追',
         hint: '因果与混沌法则大进',
         cost: { month: 1 },
         outcome: {
-          text: '你自真仙问答之间捉住一丝天道运转的因果脉络，灵台豁然澄明。',
+          text: '你自真仙问答之间捉住一丝天道运转的因果脉络，心中豁然澄明。',
           effects: { lawExp: 95, lawId: 'karma', attrs: { 神识: 5 }, expPct: 0.24 },
         },
       },
@@ -4860,7 +4860,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑虚空裂缝上方漂浮着九块崩碎的太古星辰碎片，彼此以无形引力牵引，形成一座通向彼岸浮岛的断续星桥。彼岸浮岛隐约可见一座古老药阁，然桥间空间乱流足以撕碎炼虚以下修士。',
     choices: [
       {
-        label: '施展空间挪移踏星桥而过，探访彼岸浮岛药阁',
+        label: '跳过断桥，去对岸药阁',
         hint: '神识与空间检定 · 夺得仙灵丹与虚空晶',
         roll: {
           p: 0.62,
@@ -4876,8 +4876,8 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '留在桥头采集星骸边缘剥落的星辰砂与虚空晶屑',
-        hint: '稳妥 · 得虚空晶与星辰砂',
+        label: '留在桥头捡西陲磁砂',
+        hint: '稳妥 · 得虚空晶与西陲磁砂',
         outcome: {
           text: '你不冒断桥之险，沿第一块星骸细细搜刮，收获颇丰。',
           effects: { items: ['xukong_jing', 'xingchen_sha'], expPct: 0.18 },
@@ -4897,8 +4897,8 @@ export const WORLD_REGIONS_HIGH = [
     text: '千里冰川被人从正中一剑劈作两半，裂口深达千丈，底部斜插着半截漆黑如墨的断剑。虽已折断万载，断刃吞吐的森然杀意仍令九天劫云不敢靠近半步。',
     choices: [
       {
-        label: '以剑心压服断刃滔天杀意，将其拔出冰川',
-        hint: '剑道 ≥ 2 且道心 ≥ 50 · 险取诛仙残剑',
+        label: '压住断剑杀气，把它拔出来',
+        hint: '剑道 ≥ 2 且道心 ≥ 50 · 险取诛仙断刃',
         require: 'law("sword") >= 2 && char.attrs.道心 >= 50',
         requireHint: '需剑道略有小成且道心达到五十',
         roll: {
@@ -4915,7 +4915,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '沿冰川裂口步行百里，细观昔年一剑开山之势',
+        label: '沿着剑痕走百里，看剑势',
         hint: '耗一月 · 剑道与修为稳进',
         cost: { month: 1 },
         outcome: {
@@ -4934,10 +4934,10 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 5,
     maxRealm: 8,
-    text: '昆仑西麓立着九块高逾百丈的青灰石碑，碑面绘有人身紫府与元神法相合二为一的太古道图。碑林正中石案上留有一只未曾开启的石匣，显然是古修为后世冲击合体大境所留机缘。',
+    text: '昆仑西麓立着九块高逾百丈的青灰石碑，碑面绘着肉身与元神合二为一的太古修炼图。碑林正中石案上留有一只未曾开启的石匣，显然是古修为后世冲击合体大境所留机缘。',
     choices: [
       {
-        label: '循九碑道图运转周天两月，领悟身法合一之理',
+        label: '照着碑上的图练功两个月',
         hint: '耗两月 · 修为、根骨与破境成算齐涨',
         cost: { month: 2 },
         outcome: {
@@ -4946,7 +4946,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '破开石案禁制，取走匣中混元合道丹与法则残片',
+        label: '打开石匣取宝',
         hint: '得混元合道丹与法则残片',
         outcome: {
           text: '石匣禁制历经万载已然松动，你轻指一弹便揭开石盖，喜得合体圣丹与法则残片。',
@@ -4967,7 +4967,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '陨石坑积蓄亿万年星辉形成一口银白星潭，一头浑身覆满混沌鳞片的太古巨兽正俯首痛饮星液。潭边灵气凝成水珠滚落，每一滴皆堪比高阶灵丹。',
     choices: [
       {
-        label: '出手驱离太古混沌兽，独占整口星液灵潭',
+        label: '赶走混沌兽，独占星潭',
         hint: '战太古混沌兽 · 胜得海量修为与周天星辉丹',
         combat: {
           enemy: 'chaos_beast',
@@ -4982,7 +4982,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '静候巨兽饮饱离去，再取潭边残余星液修炼',
+        label: '等巨兽喝完走了，再去潭边',
         hint: '耗一月 · 稳健无伤，星辰与修为并进',
         cost: { month: 1 },
         outcome: {
@@ -5004,7 +5004,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑风雪之中竟透出一点温暖橘光——三名避世隐修的合体老怪在一座避风雪洞里燃起建木枯枝烤着灵兽肉，见你踏雪而至，举起酒葫芦笑道：「昆仑冷清了三百年，难得来个活人，坐下换换货、聊聊九州近况如何？」',
     choices: [
       {
-        label: '以两万五千灵石向老怪换取一枚珍藏的悟道果',
+        label: '花两万五千灵石买悟道果',
         hint: '25000 灵石 · 稳得悟道果',
         require: 'stones >= 25000',
         requireHint: '灵石不足两万五千',
@@ -5015,7 +5015,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '分享中州与北荒最新秘闻，与三老围炉论道一月',
+        label: '和三老围炉聊一个月',
         hint: '耗一月 · 修为、悟性与神识大涨',
         cost: { month: 1 },
         outcome: {
@@ -5037,7 +5037,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '玉石古广场正中倒伏着一座高逾十丈的水晶沙漏，漏身早已破裂，金灿灿的光阴流沙铺满半座广场。微风吹过流沙，竟在空中映出此地十万年前仙人往来的繁华旧景。',
     choices: [
       {
-        label: '伸手掬起一捧光阴流沙，强行回溯当年仙战真相',
+        label: '捧起流沙，看当年仙战',
         hint: '道心与悟性检定 · 悟光阴法则，或得岁月朝露',
         roll: {
           p: 0.62,
@@ -5047,13 +5047,13 @@ export const WORLD_REGIONS_HIGH = [
             effects: { items: ['guangyin_lu'], lawExp: 95, lawId: 'time', attrs: { 悟性: 6 }, counter: { secrets: 1 } },
           },
           fail: {
-            text: '流沙反噬抽走了你二十载寿元，你急忙甩手后退，幸好仍记下一段光阴法则残韵。',
+            text: '流沙反噬抽走了你二十载寿元，你急忙甩手后退，幸好仍记下一段光阴法则的感悟。',
             effects: { lifespan: -20, lawExp: 50, lawId: 'time' },
           },
         },
       },
       {
-        label: '静坐广场边缘观览万古兴衰画卷两月',
+        label: '坐在广场边，看两个月往事',
         hint: '耗两月 · 道心、悟性与寿元稳步增长',
         cost: { month: 2 },
         outcome: {
@@ -5075,7 +5075,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '雪峰夹峙间有一条常年被五彩霞雾笼罩的幽谷，雾气入鼻甘甜清冽，竟是昔年丹殿崩塌后百炉仙丹灵气散逸万年不散所致！吸上一口便抵得过数月苦修。',
     choices: [
       {
-        label: '深入谷心凝雾成丹，收取残存的绝品仙灵丹',
+        label: '进谷心，把丹雾凝成丹',
         hint: '耗两月 · 得仙灵丹与丹道感悟',
         cost: { month: 2 },
         outcome: {
@@ -5084,7 +5084,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '盘坐谷口敞开周身窍穴鲸吞霞雾一月',
+        label: '坐在谷口吸丹雾一个月',
         hint: '耗一月 · 修为暴涨、气血法力尽复',
         cost: { month: 1 },
         outcome: {
@@ -5103,10 +5103,10 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 5,
     maxRealm: 8,
-    text: '昆仑深崖隐着一面天然生就的乳白巨璧，璧面并非人工雕凿，却自然生成九道宛若天地初开般的玄奥纹理。凡直视玉璧者，识海皆会响起洪钟大吕般的鸿蒙道音。',
+    text: '昆仑深崖隐着一面天然生就的乳白巨璧，璧面并非人工雕凿，却自然生成九道宛若天地初开般的玄奥纹理。凡直视玉璧者，脑中都会响起洪钟般的远古道音。',
     choices: [
       {
-        label: '耗尽心血于玉璧前枯坐半年，拓印《混沌太初仙典》',
+        label: '坐半年，拓下《混沌太初仙典》',
         hint: '悟性 ≥ 54 · 耗半年，极概率得仙阶混沌玉简',
         require: 'char.attrs.悟性 >= 54',
         requireHint: '悟性不足五十四，难以承载先天道文',
@@ -5125,7 +5125,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '只观第一道阴阳初分之纹两月，量力而行',
+        label: '只看第一道纹，看两个月',
         hint: '耗两月 · 稳获混沌法则与悟性',
         cost: { month: 2 },
         outcome: {
@@ -5147,7 +5147,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '一面十丈方圆、以真龙皮蒙就的太古战鼓沉在清澈见底的霜湖湖底，鼓身缠绕着丝丝紫霄电光。传闻上古仙军出征前必敲此鼓三声，以振军魂、破万魔幻阵。',
     choices: [
       {
-        label: '潜入霜湖击响太古战鼓三声，以鼓音淬炼神魂',
+        label: '潜入湖底，敲三下战鼓',
         hint: '根骨与道心检定 · 涤荡心魔，雷霆与气血大涨',
         roll: {
           p: 0.64,
@@ -5163,7 +5163,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在霜湖岸畔静坐观鼓一月，体会静极生动之势',
+        label: '在湖边坐着看鼓一个月',
         hint: '耗一月 · 修为与道心稳涨',
         cost: { month: 1 },
         outcome: {
@@ -5185,17 +5185,17 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑废墟半空悬浮着一架三丈高的白玉天平，两端托盘空无一物，却随着过往修士的一念善恶缓缓倾侧。古秤底座刻着八字古篆：「善恶有报，因果自偿。」',
     choices: [
       {
-        label: '将一生行止坦然呈于古秤之前，接受天地因果裁量',
+        label: '让古秤称一称你的一生',
         hint: '业力 ≥ 80 得仙赐，否则亦明道心',
         require: 'karma >= 80',
         requireHint: '业力不足八十，难以引动古秤功德赐福',
         outcome: {
-          text: '白玉天平骤放万丈金光！一道厚重功德垂落，天平托盘竟凭空凝出一枚悟道果与《天机因果秘录》真韵！',
+          text: '白玉天平骤放万丈金光！一道厚重金光垂落，天平托盘竟凭空凝出一枚悟道果，因果之理也随之涌入心中！',
           effects: { items: ['dao_fruit'], lawExp: 100, lawId: 'karma', demon: -45, lifespan: 80, reputation: 180 },
         },
       },
       {
-        label: '放下一万灵石于左盘以偿尘世欠债，求一份因果清净',
+        label: '在秤上放一万灵石还债',
         hint: '10000 灵石 · 心魔大消，因果与业力大增',
         require: 'stones >= 10000',
         requireHint: '灵石不足一万',
@@ -5206,7 +5206,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '拱手致礼而不碰古秤，自言「我之因果，当由我剑自担」',
+        label: '不碰古秤：「我的因果我自己担。」',
         hint: '孤高剑心 · 道心与剑道提升',
         outcome: {
           text: '古秤轻轻一晃仿佛失笑。你转身迈入风雪，心中无畏无惧。',
@@ -5227,8 +5227,8 @@ export const WORLD_REGIONS_HIGH = [
     text: '一座焦黑山坳内残存着上古雷仙布下的「九霄引雷阵」，阵心石柱上仍封存着几道万年未散的紫霄神雷，电弧跳跃间散发出令大乘修士心悸的毁灭气息。',
     choices: [
       {
-        label: '以身入阵引紫霄神雷淬炼元神法相两月',
-        hint: '耗两月 · 雷霆法则暴涨，得九霄紫雷核线索',
+        label: '走进阵里，引雷炼体两个月',
+        hint: '耗两月 · 雷霆法则暴涨，得天火雷核线索',
         cost: { month: 2 },
         roll: {
           p: 0.62,
@@ -5244,10 +5244,10 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '拆解外围雷阵符石，收获高阶雷符与阵道心得',
-        hint: '稳妥 · 得九霄神雷符与阵道感悟',
+        label: '拆外圈的雷阵符石',
+        hint: '稳妥 · 得紫霄神雷符与阵道感悟',
         outcome: {
-          text: '你避开阵心暴雷，将外圈尚完好的符纹剥离制成两张九霄神雷符收入行囊。',
+          text: '你避开阵心暴雷，将外圈尚完好的符纹剥离制成两张紫霄神雷符收入行囊。',
           effects: { items: [{ id: 'jiuxiao_leifu', qty: 2 }], lawExp: 65, lawId: 'array' },
         },
       },
@@ -5265,7 +5265,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑绝壁云雾散开一瞬，露出一株早已枯死万载的太古仙桃残干。令人震惊的是，枯干最末梢竟还垂着一枚金红剔透、犹如婴儿脉动般的「太乙长生果」，散发出令人垂涎的续命仙气！',
     choices: [
       {
-        label: '不顾绝壁空间罡风，飞身摘取太乙长生果',
+        label: '冒着狂风飞去摘太乙长生果',
         hint: '气运与根骨检定 · 险夺仙珍太乙长生果',
         roll: {
           p: 0.6,
@@ -5281,7 +5281,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '消耗一枚虚空晶隔空挪移摘果，万无一失',
+        label: '用一块虚空晶隔空摘果',
         hint: '消耗虚空晶 · 必得太乙长生果',
         require: 'has("xukong_jing")',
         requireHint: '行囊中无虚空晶',
@@ -5302,19 +5302,19 @@ export const WORLD_REGIONS_HIGH = [
     weight: 4,
     minRealm: 5,
     maxRealm: 8,
-    text: '昆仑极东有一座伸出云海千丈的白玉祭坛，每逢百年鸿蒙初阳升起，三万里东来紫气便会率先汇于此台。今晨朝霞漫天，正值百年紫气大潮降临！',
+    text: '昆仑极东有一座伸出云海千丈的白玉祭坛，每逢百年一次的初阳升起，三万里东来紫气便会率先汇于此台。今晨朝霞漫天，正值百年紫气大潮降临！',
     choices: [
       {
-        label: '盘坐白玉祭坛迎纳三万里鸿蒙紫气',
+        label: '坐上祭坛吸收紫气',
         hint: '耗两月 · 得大乘紫气丹，修为暴涨',
         cost: { month: 2 },
         outcome: {
-          text: '滚滚紫气如天河倒灌入你紫府，六十日后霞光敛尽，你身前竟凝成一粒流光溢彩的大乘紫气丹！',
+          text: '滚滚紫气如天河倒灌入你丹田，六十日后霞光敛尽，你身前竟凝成一粒流光溢彩的大乘紫气丹！',
           effects: { items: ['dacheng_dan'], expPct: 0.42, attrs: { 道心: 5, 气运: 4 } },
         },
       },
       {
-        label: '散开紫气余韵洒向昆仑下界群山，自取一缕感悟大道',
+        label: '把紫气分给下界，自己只留一点',
         hint: '泽被苍生 · 功德、声望与悟性齐升',
         outcome: {
           text: '你袖袍一卷令紫气泽被九州山川，自身虽只留三分，却得天地功德加身、悟性大增！',
@@ -5335,7 +5335,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '昆仑最高雪巅立着一座孤寂残破的青铜石门，穿过石门向上仰望，九霄云海尽头隐约可见雷光万丈的南天门虚影。古往今来无数大乘老祖在此驻足回首，或饮恨止步，或一去不返。',
     choices: [
       {
-        label: '立于石门之下静观九霄雷海三月，提前磨砺渡劫道心',
+        label: '在石门下看雷海三个月',
         hint: '耗三月 · 道心与渡劫成算大幅提升',
         cost: { month: 3 },
         outcome: {
@@ -5344,7 +5344,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在石门青铜柱上留下一句道偈，赠与后来问仙之人',
+        label: '在铜柱上刻一句话给后人',
         hint: '留名青史 · 得声望、业力与仙符机缘',
         outcome: {
           text: '你以剑指在铜柱刻下平生悟道之言，铜柱嗡鸣回应，竟自基座弹出一张太乙护道仙符！',
@@ -5372,7 +5372,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九万里云海之上，万丈白玉天门巍然耸立于紫电雷海深处。天门之前垂下九千九百九十九级星光玉阶，每一阶皆有紫霄罡雷翻涌。\n\n玉阶中段，一尊由劫雷凝成的「紫霄天劫法身」手握雷戟凌空而立，声如天宪：「欲叩天门者，先过吾身雷关！」',
     choices: [
       {
-        label: '直踏玉阶迎击紫霄天劫法身，以无敌之姿开路',
+        label: '踏上玉阶，迎战紫霄天劫法身',
         hint: '战紫霄天劫法身 · 渡劫第一关',
         combat: {
           enemy: 'thunder_tribulation_avatar',
@@ -5388,7 +5388,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '祭出九霄紫雷核或天劫丹引雷入体，化劫为资粮登阶',
+        label: '用天劫丹引雷入体，借雷登阶',
         hint: '消耗天劫丹 · 稳渡雷关，根骨与雷法大进',
         require: 'has("tianjie_dan")',
         requireHint: '行囊中无天劫丹',
@@ -5400,7 +5400,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '立于玉阶之外静观紫雷起落三月，暂不强叩天门',
+        label: '先不登阶，在外看三个月雷',
         hint: '耗三月 · 蓄势磨砺雷道与道心',
         cost: { month: 3 },
         outcome: {
@@ -5420,7 +5420,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `踏上第八千级玉阶，${s.flags['踏破天门雷关'] ? '劫雷余烬仍在你衣袂流转，' : '紫电绕身而走，'}前方云海骤然凝成一座万丈法庭。身披无情雷铠的「九霄天门裁决者」居高临下审视你的元神：「下界修士，汝一路逆天争命，杀伐无数，凭何称仙？」`,
     choices: [
       {
-        label: '「大道本无私，成仙凭本心！」——挥剑战裁决者',
+        label: '说「成仙凭本心！」挥剑迎战',
         hint: '战九霄天门裁决者 · 以战证道',
         combat: {
           enemy: 'sky_arbiter',
@@ -5436,7 +5436,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '展露自身圆满功德与澄澈道心，令天律无从挑剔',
+        label: '亮出一身功德，接受审查',
         hint: '道心 ≥ 75 且业力 ≥ 100 · 以德合天律',
         require: 'char.attrs.道心 >= 75 && karma >= 100',
         requireHint: '道心不足七十五或业力不足一百，难过天律审视',
@@ -5458,7 +5458,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '终于立于九霄天门正前！门扇高逾十万丈，仙光透缝而出，凡尘一切仿佛微若尘埃。门前屹立着一尊真正的真仙守将——「南天门仙将」，金鳞仙甲流转不朽神辉，手持镇界长戈低喝：「过吾三百招，或败吾身，天门秘库为你而开！」',
     choices: [
       {
-        label: '燃烧全部法则之力，与南天门仙将倾力一战！',
+        label: '全力和南天门仙将一战',
         hint: '战南天门仙将 · 真仙境巅峰试炼',
         combat: {
           enemy: 'celestial_warden',
@@ -5475,7 +5475,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '祭出太乙护道仙符与全部护身底牌，死守三百招证不朽道骨',
+        label: '用太乙护道仙符护身，硬撑三百招',
         hint: '消耗太乙护道仙符 · 稳健过关',
         require: 'has("taiyi_hudaofu")',
         requireHint: '行囊中无太乙护道仙符',
@@ -5498,7 +5498,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `南天门轰然裂开十丈金缝，漫天仙乐自上界倾泻而下。${s.flags['胜南天门仙将'] ? '因你正面胜过南天门仙将，天门赐下最高等阶的先天仙宝任你择一，' : '你以非凡道心通过天门考验，仙门降下两件惊世厚赐任你择一，'}更有渡劫玄黄丹伴随仙光飘落掌前。`,
     choices: [
       {
-        label: '迎取先天仙器「混沌太初钟」与渡劫玄黄丹',
+        label: '选混沌太初钟和渡劫玄黄丹',
         hint: '攻防一体无上仙钟 · 称号「叩门问仙尊」',
         outcome: {
           text: '混沌太初钟轻鸣一声震散九天劫云，渡劫玄黄丹紧随落入玉匣。自今日起，九霄诸天皆铭刻你的真名！',
@@ -5506,7 +5506,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '迎取绝世仙兵「太初问道仙剑」与天道莲',
+        label: '选太初问道仙剑和天道莲',
         hint: '太初大道仙剑 · 称号「九霄第一剑」',
         outcome: {
           text: '太初问道仙剑入手清越如龙吟，仿佛天地初开第一道剑光重现人间！你提剑望向无垠星海，仙路坦荡无阻。',
@@ -5530,7 +5530,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄天门东南千里外漂浮着一片死寂灰云海，云海之上竟林立着数百座断剑冢——此处葬着古今飞升失败、转修九劫散仙却终究陨落于此的绝代剑修。\n\n墓园深处一具身披残破星袍的「古仙尸傀」缓缓站起，拦在通往核心仙陵的白玉桥前。',
     choices: [
       {
-        label: '以礼拔剑，击败古仙尸傀踏入坠仙云墓深处',
+        label: '拔剑打败古尸，进墓园深处',
         hint: '战古仙尸傀 · 启程探访坠世散仙传承',
         combat: {
           enemy: 'ancient_corpse',
@@ -5546,7 +5546,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在墓园外围叩首三拜，听残剑风声参悟散仙遗恨',
+        label: '在墓外拜三拜，听断剑风声',
         hint: '稳妥 · 剑道与道心双涨',
         cost: { month: 2 },
         outcome: {
@@ -5566,7 +5566,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '穿过百座残冢，中央云崖上斜倚着一位青衫染血、发丝雪白的「坠世散仙」。他曾距真仙仅差半步，却在第九重天劫中功亏一篑。见你走来，他拔出锈迹斑斑的断剑冷笑：「又一个做着飞升美梦的蠢货？接我一剑试试，看你配不配读先辈遗书！」',
     choices: [
       {
-        label: '坦然拔剑迎战坠世散仙，以手中剑回应万古不甘',
+        label: '拔剑迎战坠世散仙',
         hint: '战坠世散仙 · 渡劫剑修巅峰交锋',
         combat: {
           enemy: 'fallen_immortal',
@@ -5582,7 +5582,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不拔兵刃，反献上一粒太乙长生果抚其万载残伤',
+        label: '不拔剑，送他一枚太乙长生果',
         hint: '消耗太乙长生果 · 以仁化恨，感动散仙',
         require: 'has("changsheng_guo")',
         requireHint: '行囊中无太乙长生果',
@@ -5605,7 +5605,7 @@ export const WORLD_REGIONS_HIGH = [
     text: (s) => `${s.flags['仙果渡散仙'] ? '坠世散仙躬身退于亭外，' : '坠世散仙含笑消散为星火，'}云海尽头竟浮现一座孤零零的青石剑亭。亭中虚坐着一缕映照九霄的「太古剑仙意念」，青衫微扬间星河倒悬，淡然道：「能过九劫遗冢者，可接吾一缕太初剑意否？」`,
     choices: [
       {
-        label: '直面太古剑仙意念，以毕生剑道与法则印证真仙境界',
+        label: '和剑仙残念正面比剑',
         hint: '战太古剑仙意念 · 真仙剑道至高试炼',
         combat: {
           enemy: 'primordial_sword_immortal',
@@ -5622,7 +5622,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '恭敬拜师听剑半年，以谦逊之心承接太古剑仙指点',
+        label: '拜师，听剑仙讲剑半年',
         hint: '耗半年 · 剑道与悟性平稳暴涨',
         cost: { month: 6 },
         outcome: {
@@ -5643,7 +5643,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '青石剑亭渐渐化作星雾消散于云海深处，唯留三件太古剑仙与坠世散仙留下的绝世重宝浮于你身前：一柄吞吐太初清光的仙剑、一枚续命五百载的太乙长生果，以及一卷先天混沌玉简。',
     choices: [
       {
-        label: '承接「太初问道仙剑」与仙灵丹，誓以手中剑破开仙门',
+        label: '收下太初问道仙剑和仙灵丹',
         hint: '绝世仙剑与仙灵丹 · 称号「太古剑亭传人」',
         outcome: {
           text: '仙剑鸣空震动九霄，你背剑立于云崖回望九州，胸中豪气直贯天宇！',
@@ -5651,7 +5651,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '承接《混沌太初仙典》与太乙长生果，万法归宗谋长生',
+        label: '收下《混沌太初仙典》和太乙长生果',
         hint: '仙阶混沌玉简与长生仙果 · 称号「九霄问剑客」',
         outcome: {
           text: '仙典入识海，长生果护寿元，你向空荡云崖深深一揖，飘然迈向无垠九霄。',
@@ -5675,7 +5675,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄星海突生罕见异象——原本金紫交辉的祥云竟在瞬间染成诡异暗红，万古渡劫败亡者的怨念汇成无边黑潮，一尊头戴业火王冠的「万劫心魔皇」踏着劫灰自云海升起，所过之处诸天星光尽皆黯淡！',
     choices: [
       {
-        label: '以不灭道心直面万劫心魔皇，斩灭纪元劫煞',
+        label: '守住道心，斩杀万劫心魔皇',
         hint: '战万劫心魔皇 · 渡劫心魔至强考校',
         combat: {
           enemy: 'karmic_demon_lord',
@@ -5685,13 +5685,13 @@ export const WORLD_REGIONS_HIGH = [
             goto: 'wrh_jx_omen_2',
           },
           lose: {
-            text: '古今失败者的绝望情绪如海啸灌入神府，你吐血退避千里，道心险些蒙尘。',
+            text: '古今失败者的绝望情绪如海啸灌入脑海，你吐血退避千里，道心险些蒙尘。',
             effects: { hp: -860, demon: 30, injury: 2 },
           },
         },
       },
       {
-        label: '祭出九品天道莲净化劫云怨念，瓦解心魔皇根基',
+        label: '用九品天道莲净化劫云',
         hint: '消耗天道莲 · 净世清光破魔皇',
         require: 'has("tiandao_lotus")',
         requireHint: '行囊中无天道莲',
@@ -5714,7 +5714,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '暗红劫云彻底撕裂，一尊自上界堕入界海深渊的真仙级「域外魔仙」现身九霄！他脚踏崩碎星辰，声音如寒冰刮骨：「这方下界灵气将枯，随本座堕入界海魔域，赐尔真仙永生；若敢阻拦，连尔带九州一并抹去！」',
     choices: [
       {
-        label: '「宁折不弯，九州苍生岂容魔仙涂炭！」——血战域外魔仙',
+        label: '「休想祸害九州！」拼死迎战魔仙',
         hint: '战域外魔仙 · 终极真仙死战，惊动诸天',
         combat: {
           enemy: 'abyssal_immortal_demon',
@@ -5731,7 +5731,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以混沌法则强行引爆九霄紫雷云海，借天地天威同驱魔仙',
+        label: '引爆紫雷云海，借天雷赶走魔仙',
         hint: '混沌或雷霆法则 ≥ 4 · 借天威破魔仙',
         require: 'law("chaos") >= 4 || law("thunder") >= 4',
         requireHint: '需混沌或雷霆法则达登峰造极',
@@ -5759,18 +5759,18 @@ export const WORLD_REGIONS_HIGH = [
     pool: 'branch',
     tier: 6,
     weight: 0,
-    text: '暗红劫云尽散，九霄云海洒下万年未见的金色天道功德雨！九州凡间与仙门抬头望天，皆见云霞之上浮现你的法相虚影。天道嘉奖随之凝聚——九霄紫雷核、混沌初开灵液与太乙护道仙符齐齐垂落你身前！',
+    text: '暗红劫云尽散，九霄云海洒下万年未见的金色天道功德雨！九州凡间与仙门抬头望天，皆见云霞之上浮现你的巨大身影。天道嘉奖随之凝聚——天火雷核、混沌初开灵液与太乙护道仙符齐齐垂落你身前！',
     choices: [
       {
-        label: '恭领天道三宝，铸就九州万古护道传奇',
-        hint: '得九霄紫雷核、混沌初开灵液、太乙护道仙符与至尊称号',
+        label: '收下天降的三件宝物',
+        hint: '得天火雷核、混沌初开灵液、太乙护道仙符与至尊称号',
         outcome: {
-          text: '三大仙珍入手生辉，你周身缠绕浩瀚天地功德，从此渡劫如履平地，万魔辟易！',
+          text: '三大仙珍入手生辉，你周身缠绕浩瀚的天地之力，从此渡劫如履平地，万魔辟易！',
           effects: { items: ['jiuxiao_leijie', 'hundun_lingye', 'taiyi_hudaofu'], lifespan: 500, breakBonus: 35, reputation: 500, title: '九州护界仙尊', counter: { secrets: 1 } },
         },
       },
       {
-        label: '将大半天道功德反哺下界衰竭灵脉，只留九霄紫雷核自用',
+        label: '只留天火雷核，其余还给下界',
         hint: '无上大德 · 全属性暴涨，心魔永寂',
         outcome: {
           text: '九州枯竭千年的灵脉齐齐复苏，山川百花盛放！天道清辉再度加身，你的心魔彻底化作虚无，大道圆满无缺！',
@@ -5790,11 +5790,11 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 7,
     maxRealm: 9,
-    text: '两道万丈雷云墙在九霄云海夹出一条百里「紫雷长廊」，廊内永昼不息地游走着如真龙般粗细的紫霄神雷。廊心深处一颗拳头大小的「九霄紫雷核」在电浆中沉浮不定。',
+    text: '两道万丈雷云墙在九霄云海夹出一条百里「紫雷长廊」，廊内永昼不息地游走着如真龙般粗细的紫霄神雷。廊心深处一颗拳头大小的「天火雷核」在电浆中沉浮不定。',
     choices: [
       {
-        label: '步入紫雷长廊硬抗九十九道神雷，直取九霄紫雷核',
-        hint: '根骨 ≥ 60 · 根骨与道心检定，得仙珍九霄紫雷核',
+        label: '走进长廊，硬扛九十九道雷',
+        hint: '根骨 ≥ 60 · 根骨与道心检定，得仙珍天火雷核',
         require: 'char.attrs.根骨 >= 60',
         requireHint: '根骨不足六十，难承紫雷长廊洗礼',
         cost: { month: 2 },
@@ -5802,7 +5802,7 @@ export const WORLD_REGIONS_HIGH = [
           p: 0.64,
           attrs: { 根骨: 0.008, 道心: 0.008 },
           success: {
-            text: '九十九道神雷洗尽你体内最后一丝凡胎杂质！你安然走到廊心摘下九霄紫雷核，周身电光如龙盘绕！',
+            text: '九十九道神雷洗尽你体内最后一丝凡胎杂质！你安然走到廊心摘下天火雷核，周身电光如龙盘绕！',
             effects: { items: ['jiuxiao_leijie'], lawExp: 120, lawId: 'thunder', attrs: { 根骨: 8 } },
           },
           fail: {
@@ -5812,7 +5812,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '盘坐长廊入口借溢散紫电温养仙躯两月',
+        label: '坐在长廊口，借电光炼体两个月',
         hint: '耗两月 · 雷霆法则与渡劫成算双涨',
         cost: { month: 2 },
         outcome: {
@@ -5834,7 +5834,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '云海孤礁上立着三十六块风蚀玉碑，皆是昔年止步于九霄门外的渡劫大能临终手刻。碑文或狂傲、或苍凉，字里行间尽藏着他们以性命换来的渡劫教训与破境心得。',
     choices: [
       {
-        label: '逐一诵读三十六块残碑，以先贤血泪鉴己身之道',
+        label: '把三十六块碑文都读一遍',
         hint: '耗三月 · 悟性、道心与破境成算暴涨',
         cost: { month: 3 },
         outcome: {
@@ -5843,7 +5843,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '整理残碑香火，拾起碑下前辈遗留的渡劫丹囊',
+        label: '修补残碑，上香祭拜',
         hint: '敬贤得礼 · 得天劫丹与功德',
         outcome: {
           text: '你修补裂碑、燃香致意。最古那块玉碑裂口滑落一只锦囊，内藏一粒天劫丹与一粒大乘紫气丹。',
@@ -5864,7 +5864,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄金云托起一座残破的白玉药园，园中荒草尽是万年灵芝，中央两株古木分别悬着一枚霞光流转的「悟道果」与一枚延寿五百载的「太乙长生果」，空气中仙灵之气浓得化不开。',
     choices: [
       {
-        label: '摘取太乙长生果与悟道果，并将园中枯泉重新引通',
+        label: '摘太乙长生果和悟道果，疏通枯泉',
         hint: '得仙阶长生果与悟道果 · 结下善果',
         outcome: {
           text: '你采果之余不忘疏通玉园灵泉，令两株太古仙树重焕勃勃生机，冥冥中倍增气运！',
@@ -5872,11 +5872,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在仙园药香之中静坐悟道四月，不摘一果',
+        label: '一果不摘，在园中打坐四个月',
         hint: '耗四月 · 修为、全属性与法则大幅飞跃',
         cost: { month: 4 },
         outcome: {
-          text: '你只吸纳仙园漫溢的先天道韵静修百二十日，起身时整座玉园灵树皆向你摇枝致意。',
+          text: '你只吸纳仙园漫溢的灵气静修一百二十日，起身时整座玉园灵树皆向你摇枝致意。',
           effects: { expPct: 0.58, lawExp: 130, lawId: 'pill', attrs: { 悟性: 8, 根骨: 8, 道心: 8 }, lifespan: 200 },
         },
       },
@@ -5894,12 +5894,12 @@ export const WORLD_REGIONS_HIGH = [
     text: '云海中央浮着一座无尘天镜台，镜面映出的并非你的容貌，而是善念、恶念、执念化形而出的「三尸」法身。太古真仙传言：唯有斩尽三尸、明见本我，方可在九霄天劫下元神不灭！',
     choices: [
       {
-        label: '拔剑直斩三尸法身，以铁血道心断尽尘世拖累',
+        label: '拔剑斩掉三尸',
         hint: '战终极心魔 · 胜则心魔永消、道心暴涨',
         combat: {
           enemy: 'heart_demon',
           win: {
-            text: '三剑落定，善恶执三尸尽数化作先天清气归于元神！你灵台通明无垢，宛如琉璃仙身！',
+            text: '三剑落定，善恶执三尸尽数化作先天清气归于元神！你心神通明无垢，宛如琉璃仙身！',
             effects: { demon: -100, attrs: { 道心: 14, 神识: 10 }, expPct: 0.48, breakBonus: 25 },
           },
           lose: {
@@ -5909,13 +5909,13 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '盘坐天镜前笑纳三尸归元，不斩亦不避，化执为道',
+        label: '不斩三尸，把它们收回自身',
         hint: '道心 ≥ 80 · 耗三月，超然蜕变',
         require: 'char.attrs.道心 >= 80',
         requireHint: '道心不足八十，恐遭三尸反噬',
         cost: { month: 3 },
         outcome: {
-          text: '「善恶皆是我，执妄亦本心。」三尸闻言相视一笑，竟主动化光融入你紫府！寿元与全维度道行骤增！',
+          text: '「善恶皆是我，执妄亦本心。」三尸闻言相视一笑，竟主动化光融入你体内！寿元、道心与悟性骤增！',
           effects: { demon: -100, attrs: { 道心: 14, 悟性: 10, 魅力: 6 }, lifespan: 260, expPct: 0.5 },
         },
       },
@@ -5933,17 +5933,17 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄星河交汇处垂下一架星光凝成的巨秤，秤盘一端闪耀着你自炼气至今积下的所有善缘功德，另一端翻涌着一路杀伐沾染的血债因果。飞升之前，天地必作清算。',
     choices: [
       {
-        label: '坦然步上星秤接受天地清算，无愧平生',
+        label: '走上星秤，让它称你的功过',
         hint: '业力 ≥ 120 获大仙赐，否则亦悟因果至理',
         require: 'karma >= 120',
         requireHint: '业力未至一百二十，难引星秤极致嘉奖',
         outcome: {
-          text: '功德星盘金光冲破九重天！星秤赐下一粒渡劫玄黄丹与海量因果大道真悟，令你气运登峰造极！',
+          text: '功德星盘金光冲破九重天！星秤赐下一粒渡劫玄黄丹与大量因果感悟，令你气运登峰造极！',
           effects: { items: ['dujie_shengdan'], lawExp: 140, lawId: 'karma', attrs: { 气运: 10, 道心: 8 }, demon: -50 },
         },
       },
       {
-        label: '以一缕本命真元化作香火愿力回向九州，了却前尘旧债',
+        label: '为九州祈福，还清旧债',
         hint: '耗三月 · 业力大涨、心魔尽扫、因果精进',
         cost: { month: 3 },
         outcome: {
@@ -5965,7 +5965,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '无垠星海边缘忽现阴影遮蔽千里云涛——一头横亘星空的太初巨兽「混沌吞界鲲」正摆尾游弋，背脊鳞甲硬撼九霄仙雷毫发无损，尾鳍扫过之处竟洒落点点混沌初开灵液！',
     choices: [
       {
-        label: '凌空挑战混沌吞界鲲，争夺太初凶兽护身的混沌宝液',
+        label: '飞上去挑战混沌吞界鲲',
         hint: '战混沌吞界鲲 · 渡劫巨兽，胜得重宝',
         combat: {
           enemy: 'chaos_leviathan',
@@ -5980,7 +5980,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '御空尾随巨鲲三千里，默默拾取尾鳍散落的混沌灵珠',
+        label: '跟在巨鲲后面，捡它掉落的东西',
         hint: '气运与空间检定 · 智取混沌奇珍',
         roll: {
           p: 0.65,
@@ -5990,7 +5990,7 @@ export const WORLD_REGIONS_HIGH = [
             effects: { items: ['hundun_lingye'], lawExp: 80, lawId: 'space', expPct: 0.3 },
           },
           fail: {
-            text: '巨鲲忽地翻身掀起空间乱流，你急忙远遁，仅收得一缕混沌余韵。',
+            text: '巨鲲忽地翻身掀起空间乱流，你急忙远遁，仅收得一缕混沌之气。',
             effects: { hp: -420, lawExp: 55, lawId: 'chaos' },
           },
         },
@@ -6006,10 +6006,10 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 7,
     maxRealm: 9,
-    text: '九霄云海之上金鼓微鸣，一队天庭巡逻仙兵簇拥着一位真仙级「南天门仙将」巡视界壁。仙将目光如电扫过你周身道韵，停步长戈一点：「下界竟然出了如此道骨？可敢接本将十招试手？」',
+    text: '九霄云海之上金鼓微鸣，一队天庭巡逻仙兵簇拥着一位真仙级「南天门仙将」巡视界壁。仙将目光如电扫过你周身，停步长戈一点：「下界竟然出了如此道骨？可敢接本将十招试手？」',
     choices: [
       {
-        label: '慨然应战，与南天门仙将在云海放手切磋',
+        label: '答应和仙将切磋',
         hint: '战南天门仙将 · 真仙交锋，得仙阶厚赏',
         combat: {
           enemy: 'celestial_warden',
@@ -6024,7 +6024,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '拱手行礼请教上界仙域风貌，不逞无谓血气',
+        label: '行礼，向仙将打听上界的事',
         hint: '稳妥 · 增广见闻、悟性与声望齐升',
         outcome: {
           text: '仙将见你进退有度，颇为赏识，随口指点了数句渡劫化仙诀窍与上界格局，便率兵乘云离去。',
@@ -6045,7 +6045,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄夜空群星璀璨，唯独天河正中被一道十万年前留下的青色剑痕截断至今未能愈合。今夜星光汇聚，竟在剑痕之上重现了一缕「太古剑仙意念」挥剑断星河的无上风姿！',
     choices: [
       {
-        label: '纵身跃入星河剑痕，与太古剑仙意念对剑问极境',
+        label: '跳进剑痕，和剑仙残念对剑',
         hint: '战太古剑仙意念 · 胜则剑道登峰造极',
         combat: {
           enemy: 'primordial_sword_immortal',
@@ -6060,7 +6060,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '盘坐星河畔痴看那一剑起落三月，细细印证己身剑诀',
+        label: '坐在星河边看那一剑三个月',
         hint: '耗三月 · 剑道法则与悟性大涨',
         cost: { month: 3 },
         outcome: {
@@ -6082,7 +6082,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '云海边缘空间幽暗，一道魔影隔着界海裂缝向你低语——竟是真仙级「域外魔仙」的一缕化身！他掷出一团跳动的紫黑魔元，诱惑道：「何必苦熬天门雷劫？吞下此元，即刻跳过渡劫，随吾纵横无尽魔界！」',
     choices: [
       {
-        label: '怒叱魔仙妖言惑众，挥剑斩碎魔元正面迎战',
+        label: '喝斥魔仙，一剑斩碎魔元',
         hint: '战域外魔仙 · 守正道本心，得逆天重赏',
         combat: {
           enemy: 'abyssal_immortal_demon',
@@ -6097,7 +6097,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '心念不动，以因果神通直接封印裂缝断绝魔音',
+        label: '不理他，直接封住裂缝',
         hint: '道心大涨 · 心魔尽消，因果与功德丰收',
         outcome: {
           text: '你连看都未多看那团魔元一眼，挥袖以清气封死界缝。魔音戛然而止，你的道心澄明更胜往昔。',
@@ -6115,15 +6115,15 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 7,
     maxRealm: 9,
-    text: '一阵无声黑风吹过九霄云台，眼前仙山楼阁倏忽化作漫天焦土尸骸——渡劫大魔「万劫心魔皇」借你心中潜藏的一丝疲惫悄然现身，幻化出你昔日陨落同道与故人的泣血面容！',
+    text: '一阵无声黑风吹过九霄云台，眼前仙山楼阁倏忽化作漫天焦土尸骸——渡劫大魔「万劫心魔皇」借你心中潜藏的一丝疲惫悄然现身，幻化出无数陨落修士的泣血面容！',
     choices: [
       {
-        label: '直破虚妄幻海，斩杀万劫心魔皇证不朽真我',
+        label: '冲破幻境，斩杀万劫心魔皇',
         hint: '战万劫心魔皇 · 胜则心魔永除、得大乘渡劫珍宝',
         combat: {
           enemy: 'karmic_demon_lord',
           win: {
-            text: '黑风散尽，云台重明！万劫心魔皇化作一缕纯净无垢的太古道韵融入你眉心，天道莲香随之盈袖！',
+            text: '黑风散尽，云台重明！万劫心魔皇化作一缕纯净无垢的太古灵光融入你眉心，天道莲香随之盈袖！',
             effects: { items: ['tiandao_lotus'], demon: -100, attrs: { 道心: 12, 神识: 8 }, expPct: 0.42 },
           },
           lose: {
@@ -6133,13 +6133,13 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '当场服下一粒九转金丹稳固神魂，闭目诵道经破幻',
-        hint: '消耗九转金丹 · 稳破魔皇，寿元道心双升',
+        label: '服下九转续命丹，闭眼念经破幻境',
+        hint: '消耗九转续命丹 · 稳破魔皇，寿元道心双升',
         require: 'has("jiuzhuan_dan")',
-        requireHint: '行囊中无九转金丹',
+        requireHint: '行囊中无九转续命丹',
         cost: { item: 'jiuzhuan_dan' },
         outcome: {
-          text: '九转仙力冲散漫天魔障，万劫心魔皇无隙可钻只得怒啸退散，你的气血道心反臻化境！',
+          text: '九转仙力冲散漫天魔障，万劫心魔皇无隙可钻只得怒啸退散，你的气血与道心反而更上一层！',
           effects: { demon: -80, attrs: { 道心: 10 }, lifespan: 180, expPct: 0.35 },
         },
       },
@@ -6157,12 +6157,12 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄雷海深处矗立着一根接天连地的紫金雷柱，柱顶「紫霄天劫法身」正日夜演练九重天罚枪法。枪影舞动间，每一式皆蕴含灭世与新生并存的雷霆至理。',
     choices: [
       {
-        label: '跃上雷柱顶与紫霄天劫法身过招试劫',
-        hint: '战紫霄天劫法身 · 胜得九霄紫雷核与大破境助力',
+        label: '跳上雷柱，与紫霄天劫法身过招',
+        hint: '战紫霄天劫法身 · 胜得天火雷核与大破境助力',
         combat: {
           enemy: 'thunder_tribulation_avatar',
           win: {
-            text: '雷柱震响九天！法身于万道紫电中崩散，柱心露出一枚璀璨夺目的九霄紫雷核！',
+            text: '雷柱震响九天！法身于万道紫电中崩散，柱心露出一枚璀璨夺目的天火雷核！',
             effects: { items: ['jiuxiao_leijie'], lawExp: 135, lawId: 'thunder', breakBonus: 28, expPct: 0.38 },
           },
           lose: {
@@ -6172,7 +6172,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '于雷柱十里外静观法身演武两月，细悟天罚节奏',
+        label: '在十里外看它出招两个月',
         hint: '耗两月 · 雷霆法则与渡劫成算稳涨',
         cost: { month: 2 },
         outcome: {
@@ -6194,7 +6194,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '白玉雷云凝聚出一座宏伟无朋的裁决古殿，「九霄天门裁决者」端坐天律王座，手持天道金册发问：「上界秩序森严，下界凡修却常逆天改命。若尔成仙，当顺天律，抑或开新道？」',
     choices: [
       {
-        label: '「天律合道则顺，天律蔽民则斩！」——以拳剑明志',
+        label: '说「天律害民，我就斩！」并出手',
         hint: '战九霄天门裁决者 · 震撼天庭，获重宝',
         combat: {
           enemy: 'sky_arbiter',
@@ -6209,7 +6209,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '「天律本为护众生大道，顺逆皆在一心公道」',
+        label: '答「天律本是为护众生。」',
         hint: '悟性 ≥ 70 且道心 ≥ 70 · 舌服裁决者',
         require: 'char.attrs.悟性 >= 70 && char.attrs.道心 >= 70',
         requireHint: '悟性或道心未至七十，难撼天律之辩',
@@ -6232,7 +6232,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄罡风吹不到的背风云崖上，一名身负破旧葫芦的「坠世散仙」正对着下界星火独饮。见你路过，他扬手抛来一只青玉酒杯：「飞升失败一千年，最难熬的不是雷劫，是连个喝酒拆招的对手都没有！」',
     choices: [
       {
-        label: '满饮仙酿，随后与坠世散仙在云崖酣畅斗剑一场',
+        label: '喝完酒，和散仙比一场剑',
         hint: '战坠世散仙 · 以武会友，得仙珍厚赠',
         combat: {
           enemy: 'fallen_immortal',
@@ -6247,11 +6247,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '只坐于云崖陪他痛饮一月，听他讲遍千年九霄旧闻',
+        label: '只陪他喝酒一个月，听他讲往事',
         hint: '耗一月 · 延寿、悟道与心魔大消',
         cost: { month: 1 },
         outcome: {
-          text: '酒过三巡，散仙把自己当年渡劫落败的每一处破绽倾囊相告。临别时你寿元大涨，渡劫成算飙升！',
+          text: '酒过三巡，散仙把自己当年渡劫落败的每一处破绽倾囊相告。临别时你寿元大涨，渡劫把握大增！',
           effects: { breakBonus: 26, lifespan: 120, demon: -45, expPct: 0.35, attrs: { 道心: 7 } },
         },
       },
@@ -6269,18 +6269,18 @@ export const WORLD_REGIONS_HIGH = [
     text: '云海孤石之上留着一道三尺深、宽仅一指的剑槽。传闻太初时代「太初问道仙剑」曾插于此石千年，剑虽已入九霄深处，石槽中残留的一缕太初剑韵却仍能令大乘剑修原地顿悟。',
     choices: [
       {
-        label: '以本命剑意探入石槽，接引那缕万古太初剑韵',
+        label: '用自己的剑意去接石槽里的剑意',
         hint: '剑道 ≥ 3 · 悟性检定，剑道法则暴涨',
         require: 'law("sword") >= 3',
         requireHint: '需剑道法则达融会贯通，方能承载太初剑韵',
         cost: { month: 2 },
         outcome: {
-          text: '剑槽骤放白虹贯日！太初剑韵化作无上道意贯入你的元神，你的剑道已隐隐触摸到真仙极境！',
+          text: '剑槽骤放白虹贯日！太初剑意贯入你的元神，你的剑道已隐隐触摸到真仙极境！',
           effects: { lawExp: 165, lawId: 'sword', expPct: 0.45, attrs: { 悟性: 9, 根骨: 6 } },
         },
       },
       {
-        label: '在剑石畔静坐一月，借石槽剑气打磨周身法力',
+        label: '在剑石边打坐一个月',
         hint: '耗一月 · 修为与剑道稳涨',
         cost: { month: 1 },
         outcome: {
@@ -6299,22 +6299,22 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 7,
     maxRealm: 9,
-    text: '九霄星云聚成一座无形空谷，谷内每隔七日便会回荡起一声仿佛来自开天辟地之初的洪亮钟鸣——那是先天仙器「混沌太初钟」留于九霄的万古余音，一震可涤万法、定乾坤。',
+    text: '九霄星云聚成一座无形空谷，谷内每隔七日便会回荡起一声仿佛来自开天辟地之初的洪亮钟鸣——那是先天仙器「混沌太初钟」留于九霄的万古余音，一声就能震散万般法术、镇住天地。',
     choices: [
       {
-        label: '于谷心端坐七七四十九日，硬承七声太初钟音洗礼',
+        label: '坐在谷心四十九天，硬扛七声钟响',
         hint: '耗两月 · 混沌法则暴涨，根骨道心飞跃',
         cost: { month: 2 },
         outcome: {
-          text: '七声太初钟音震碎你体内一切滞涩与心魔杂尘！起身之时周身清浊交融，仿佛自成一小方混沌天地！',
+          text: '七声太初钟音震碎你体内一切滞涩与心魔杂尘！起身之时周身灵气交融，仿佛自成一小方混沌天地！',
           effects: { lawExp: 150, lawId: 'chaos', demon: -65, attrs: { 根骨: 9, 道心: 9 }, expPct: 0.42 },
         },
       },
       {
-        label: '以玉瓶封存一缕钟音回响，炼化为护道底牌',
+        label: '用玉瓶装下一缕钟声',
         hint: '得护体仙光与混沌母气',
         outcome: {
-          text: '钟音凝实成一缕玄黄母气落入瓶中，更在你身周结下三重无形护体清光。',
+          text: '钟音凝实成一缕混沌母气落入瓶中，更在你身周结下三重无形护体清光。',
           effects: { items: ['hundun_muqi'], shield: 3, lawExp: 75, lawId: 'chaos' },
         },
       },
@@ -6332,7 +6332,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '白玉浮台中央静立着一尊半融的玄黄仙炉，炉火早已熄灭万年，然炉壁内侧却沾染着一层流光溢彩的玄黄丹霜——分明曾在此炼制过绝世神丹「渡劫玄黄丹」！',
     choices: [
       {
-        label: '以丹道法则与自身真火重燃残炉，刮霜再炼一炉玄黄宝丹',
+        label: '重新点燃残炉，再炼一炉丹',
         hint: '丹道 ≥ 2 或悟性 ≥ 65 · 耗两月，得渡劫玄黄丹',
         require: 'law("pill") >= 2 || char.attrs.悟性 >= 65',
         requireHint: '需丹道略有小成或悟性达到六十五',
@@ -6351,7 +6351,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '直接刮取玄黄丹霜炼化入体，稳妥延寿增修',
+        label: '直接刮下炉壁丹霜服下',
         hint: '稳妥 · 修为暴涨、气血灵力尽复',
         outcome: {
           text: '玄黄丹霜入口即化，化作滚滚暖流冲刷百脉，你的寿元与修为双双跃升！',
@@ -6372,7 +6372,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '云海高处悬浮着一座古仙遗留的紫玉符坛，坛上静静悬着两道紫气氤氲的「太乙护道仙符」。坛周布着重重古仙阵纹，唯有解开九宫锁阵方能无损请符。',
     choices: [
       {
-        label: '以阵道与神识步步推演破开九宫锁阵，请下太乙护道仙符',
+        label: '破开锁阵，取太乙护道仙符',
         hint: '神识与悟性检定 · 得太乙护道仙符',
         roll: {
           p: 0.66,
@@ -6388,11 +6388,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '临摹紫玉符坛阵纹两月，不强取仙符',
+        label: '不取符，临摹坛上阵纹两个月',
         hint: '耗两月 · 阵道法则暴涨',
         cost: { month: 2 },
         outcome: {
-          text: '古仙符阵玄奥无穷，你苦心钻研六十日，举手布阵已有真仙气韵。',
+          text: '古仙符阵玄奥无穷，你苦心钻研六十日，举手布阵已有真仙风范。',
           effects: { lawExp: 145, lawId: 'array', attrs: { 悟性: 7, 神识: 7 }, expPct: 0.32 },
         },
       },
@@ -6410,15 +6410,15 @@ export const WORLD_REGIONS_HIGH = [
     text: '金色云海翻涌如麦浪，一朵扎根于混沌云髓中的九品「天道莲」顺着九霄清风缓缓漂过。莲瓣吞吐先天清光，所经之处连肆虐的九霄罡风都温顺如春风。',
     choices: [
       {
-        label: '御风轻摘九品天道莲，留作渡劫飞升压箱之宝',
+        label: '飞过去摘九品天道莲',
         hint: '得仙珍天道莲 · 涤心延寿',
         outcome: {
-          text: '天道莲轻落玉匣，清雅莲香瞬间将你识海积存的微末心魔涤荡一空。',
+          text: '天道莲轻落玉匣，清雅莲香瞬间将你积存的细小心魔清除一空。',
           effects: { items: ['tiandao_lotus'], demon: -40, attrs: { 气运: 5 } },
         },
       },
       {
-        label: '立于云海随天道莲同行一月，借先天莲韵冲关悟道',
+        label: '不摘，跟着莲花在云里飘一个月',
         hint: '耗一月 · 全属性与修为飙升',
         cost: { month: 1 },
         outcome: {
@@ -6437,10 +6437,10 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 7,
     maxRealm: 9,
-    text: '九霄穹顶忽现三百六十五颗大星垂落清辉，凝成一面横跨百里的虚幻星棋盘。星盘对端端坐着一道朦胧仙影——正是上界「司命星君」映照下界的一缕法念，含笑请你落子。',
+    text: '九霄穹顶忽现三百六十五颗大星垂落清辉，凝成一面横跨百里的虚幻星棋盘。星盘对端端坐着一道朦胧仙影——正是上界「司命星君」映照下界的一缕神念，含笑请你落子。',
     choices: [
       {
-        label: '以周天星辰与因果大道落子应局，与星君隔界对弈',
+        label: '和星君下这盘棋',
         hint: '悟性 ≥ 68 · 胜则得星辰仙悟与周天星辉丹',
         require: 'char.attrs.悟性 >= 68',
         requireHint: '悟性未至六十八，难以承接司命星君棋势',
@@ -6449,7 +6449,7 @@ export const WORLD_REGIONS_HIGH = [
           p: 0.65,
           attrs: { 悟性: 0.008, 神识: 0.008 },
           success: {
-            text: '你巧借星移斗转走出一步天外飞仙！星君法念抚掌大笑，赐你周天星辉丹与无上星辰法则真悟！',
+            text: '你巧借星移斗转走出一步天外飞仙！星君神念抚掌大笑，赐你周天星辉丹，并点拨了你星辰法则！',
             effects: { items: ['xinghui_dan', 'faze_canpian'], lawExp: 160, lawId: 'star', attrs: { 气运: 8, 悟性: 8 }, reputation: 340 },
           },
           fail: {
@@ -6459,10 +6459,10 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '恭敬稽首，请星君赐下一句关于自身飞升劫数的箴言',
+        label: '行礼，请星君讲讲你的飞升劫',
         hint: '稳妥 · 渡劫成算与气运大增',
         outcome: {
-          text: '星君法念轻点你眉心留下一缕星辉：「劫从心生，亦由心灭。」言罢星盘散去，你气运与成算倍增！',
+          text: '星君神念轻点你眉心留下一缕星辉：「劫从心生，亦由心灭。」言罢星盘散去，你气运与渡劫把握倍增！',
           effects: { breakBonus: 28, attrs: { 气运: 8, 道心: 6 }, demon: -35 },
         },
       },
@@ -6480,7 +6480,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄极西云海静止不动，一叶无桨白玉孤舟缓缓驶过。舟上蓑衣老客气息与时间长河浑然一体，轻歌道：「万古英雄尽作土，唯余孤舟渡光阴。道友，可愿一观光阴尽头？」',
     choices: [
       {
-        label: '登舟同行三月，在时间静止处参悟不朽光阴大道',
+        label: '上船同行三个月',
         hint: '耗三月 · 光阴法则与寿元飙升，得岁月朝露',
         cost: { month: 3 },
         outcome: {
@@ -6489,13 +6489,13 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '向孤舟老客献上一粒仙灵丹，求换一截建木光阴髓',
-        hint: '消耗仙灵丹 · 得昆仑建木枝与光阴朝露',
+        label: '送老客一粒仙灵丹，换他的宝物',
+        hint: '消耗仙灵丹 · 得赤霞古木枝与光阴朝露',
         require: 'has("xianling_dan")',
         requireHint: '行囊中无仙灵丹',
         cost: { item: 'xianling_dan' },
         outcome: {
-          text: '老客呵呵一笑收下仙丹，自船舱取出昆仑建木枝与岁月朝露赠你，转身撑篙消失在时间迷雾中。',
+          text: '老客呵呵一笑收下仙丹，自船舱取出赤霞古木枝与岁月朝露赠你，转身撑篙消失在时间迷雾中。',
           effects: { items: ['kunlun_shenmu', 'guangyin_lu'], lifespan: 150, lawExp: 90, lawId: 'time' },
         },
       },
@@ -6513,7 +6513,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '一座崩塌半边的白玉牌楼下，一具身披金羽仙衣的「古仙尸傀」面朝南天门长跪万年。你走近瞬间，尸傀执念骤然复苏，竟误将你认作昔年阻它飞升的天庭仇敌，挥掌轰来！',
     choices: [
       {
-        label: '全力迎击古仙尸傀，助其彻底解脱万年执怨',
+        label: '全力打败古尸，让它解脱',
         hint: '战古仙尸傀 · 得大乘紫气丹与仙灵丹',
         combat: {
           enemy: 'ancient_corpse',
@@ -6528,7 +6528,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以因果超度诀化解其万年怨气，不战而平执念',
+        label: '不动手，念经超度它',
         hint: '因果法则 ≥ 2 或道心 ≥ 72 · 慈悲渡古仙',
         require: 'law("karma") >= 2 || char.attrs.道心 >= 72',
         requireHint: '需因果法则略有小成或道心达到七十二',
@@ -6548,11 +6548,11 @@ export const WORLD_REGIONS_HIGH = [
     weight: 3,
     minRealm: 7,
     maxRealm: 9,
-    text: '万里紫黑劫云在九霄极北疯狂旋转，形成一只直径十里的巨大风暴雷眼。雷眼正中并无狂暴电蛇，反而静谧得如同太古深海，一颗不断脉动的先天「九霄紫雷核」正在其中缓缓孕育！',
+    text: '万里紫黑劫云在九霄极北疯狂旋转，形成一只直径十里的巨大风暴雷眼。雷眼正中并无狂暴电蛇，反而静谧得如同太古深海，一颗不断脉动的先天「天火雷核」正在其中缓缓孕育！',
     choices: [
       {
-        label: '孤身闯入劫云雷眼，趁其尚未引爆前强夺九霄紫雷核',
-        hint: '神识与根骨检定 · 险夺仙珍九霄紫雷核',
+        label: '闯进雷云中心，抢天火雷核',
+        hint: '神识与根骨检定 · 险夺仙珍天火雷核',
         roll: {
           p: 0.62,
           attrs: { 根骨: 0.008, 神识: 0.008 },
@@ -6567,7 +6567,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在劫云外围以空间法则截取逸散雷液，炼化护身',
+        label: '在雷云外围收集散出的雷液',
         hint: '稳妥 · 雷霆与空间法则并进',
         cost: { month: 1 },
         outcome: {
@@ -6589,7 +6589,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄云海与域外虚空交界处悬着一团水球般的乳白泉眼，每一滴泉水落地皆会化生一缕阴阳二气——正是天地未分时残存至今的仙珍「混沌初开灵液」！',
     choices: [
       {
-        label: '以先天玉瓶收取一瓶混沌初开灵液，并悟阴阳化生之理',
+        label: '装一瓶混沌初开灵液带走',
         hint: '得仙珍混沌初开灵液与混沌感悟',
         outcome: {
           text: '灵液入瓶重若万钧，你顺势参悟泉眼生灭数日，对混沌大道的体悟陡然跃升！',
@@ -6597,11 +6597,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '当场饮下三口混沌灵液，于界海边缘闭关重塑仙胎三月',
+        label: '当场喝三口灵液，闭关三个月',
         hint: '耗三月 · 修为与全属性暴涨',
         cost: { month: 3 },
         outcome: {
-          text: '乳白灵液化作天地初开般的洪流冲刷元神与肉身。三月后你破关而出，气机圆满直逼真仙！',
+          text: '乳白灵液化作天地初开般的洪流冲刷元神与肉身。三月后你破关而出，修为圆满直逼真仙！',
           effects: { expPct: 0.62, lawExp: 140, lawId: 'chaos', attrs: { 根骨: 10, 悟性: 10, 气运: 8 }, lifespan: 250 },
         },
       },
@@ -6619,7 +6619,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '一条清冽银亮的星河环绕南天门外围，名为「忘尘河」。上界古训云：渡此河者若饮一瓢忘尘水，便可彻底断绝凡间一切喜怒哀乐与恩怨羁绊，渡劫时再无心魔牵扯；若不饮，则须带着整个人间走上天阶。',
     choices: [
       {
-        label: '俯身饮尽一瓢忘尘水，太上忘情以求极致仙途',
+        label: '喝下忘尘水，忘掉凡尘',
         hint: '心魔归零 · 悟性与破境成算暴涨',
         outcome: {
           text: '星河水入喉冰冷澄澈，尘世过往如退潮般远去。你眼神清冷如九天寒星，修为与悟性瞬息攀至绝巅！',
@@ -6627,7 +6627,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '拂袖泼去忘尘水——「人间冷暖皆我道骨，一分不舍，一寸不忘！」',
+        label: '泼掉忘尘水：「人间事，我都不忘。」',
         hint: '携情证道 · 道心与气运登峰造极，获长生寿元',
         outcome: {
           text: '星河微震，竟自你脚下绽开万千朵红尘金莲！不舍人间反成大圆满，你的道心坚不可摧！',
@@ -6645,10 +6645,10 @@ export const WORLD_REGIONS_HIGH = [
     weight: 4,
     minRealm: 7,
     maxRealm: 9,
-    text: '立于九霄云海极巅俯瞰下界，茫茫九州缩成一幅掌中画卷：青牛山脉的晨雾、落霞仙城的灯火、东海归墟的怒涛、北荒血月与中州白玉京尽收眼底。百年沧桑如白驹过隙，初入仙途那年的青衫少年仿佛就在昨日。',
+    text: '立于九霄云海极巅俯瞰下界，茫茫九州缩成一幅掌中画卷：青牛山脉的晨雾、落霞仙城的灯火、东海归墟的怒涛、北荒血月与中州白玉京尽收眼底。百年沧桑如白驹过隙，初入仙途那年的自己仿佛就在昨日。',
     choices: [
       {
-        label: '隔空向青牛山脉与九州山河挥袖撒下一场灵雨，泽被后辈',
+        label: '给九州下一场灵雨',
         hint: '无上善缘 · 大功德、声望与道心圆满',
         outcome: {
           text: '千里灵雨化作甘霖普降九州，无数炼气散修与凡人抬头欢呼。一缕璀璨人道气运逆流冲上九霄融入你身！',
@@ -6656,11 +6656,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '静静凝望人间烟火三月，复盘一生修行点滴',
+        label: '静静看人间三个月，回想这一生',
         hint: '耗三月 · 修为暴涨、全法则融会贯通',
         cost: { month: 3 },
         outcome: {
-          text: '由凡入仙的每一道关窍在眼前豁然贯通，你轻轻一笑，转身面向九霄天门再无牵挂。',
+          text: '由凡入仙的每一道关口在眼前豁然贯通，你轻轻一笑，转身面向九霄天门再无牵挂。',
           effects: { expPct: 0.55, lawExp: 130, lawId: 'karma', attrs: { 悟性: 10, 道心: 10 } },
         },
       },
@@ -6678,13 +6678,13 @@ export const WORLD_REGIONS_HIGH = [
     text: '一座漂浮于九霄雷云间隙的赤玉浮礁上，竟卡着两只自上界丹宫意外坠落的紫金宝瓶！瓶塞虽有细微裂纹，溢出的丝丝仙丹霞气已将整座浮礁染作七彩琉璃。',
     choices: [
       {
-        label: '冒罡风之险稳稳摄回两只上界紫金丹瓶',
+        label: '冒着狂风取回两只丹瓶',
         hint: '气运与神识检定 · 获天劫丹与仙灵丹',
         roll: {
           p: 0.68,
           attrs: { 气运: 0.008, 神识: 0.008 },
           success: {
-            text: '两只紫金宝瓶安然入掌，开封刹那仙香直透神府——竟是一粒天劫丹与一粒仙灵丹！',
+            text: '两只紫金宝瓶安然入掌，开封刹那仙香直冲脑门——竟是一粒天劫丹与一粒仙灵丹！',
             effects: { items: ['tianjie_dan', 'xianling_dan'], attrs: { 气运: 5 } },
           },
           fail: {
@@ -6694,11 +6694,11 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '就地炼化浮礁四周已染满丹气的赤玉霞光一月',
+        label: '在礁石上吸收丹气一个月',
         hint: '耗一月 · 稳健增长修为与寿元',
         cost: { month: 1 },
         outcome: {
-          text: '你盘坐七彩赤玉礁吐纳三十日，气血法力充盈欲溢，寿元亦增百载。',
+          text: '你盘坐七彩赤玉礁打坐修炼三十日，气血法力充盈欲溢，寿元亦增百载。',
           effects: { expPct: 0.42, lifespan: 100, hpPct: 1, mpPct: 1 },
         },
       },
@@ -6716,7 +6716,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄天门北侧悬着一页十丈见方的先天玉书，书页洁白无字，然当你走近凝视，玉书表面竟自行浮现出你此生所有的抉择、奇遇、恩仇与未来无数条命运分叉！',
     choices: [
       {
-        label: '以神识通读无字天书，洞穿三生因果脉络',
+        label: '用神识读无字天书',
         hint: '耗两月 · 因果法则暴涨，得《天机因果秘录》真传',
         cost: { month: 2 },
         outcome: {
@@ -6725,7 +6725,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '在天书空白处挥指题下「我命由我」四字便洒然离去',
+        label: '在天书上写下「我命由我」就走',
         hint: '豪迈问道 · 道心暴涨、渡劫成算大增',
         outcome: {
           text: '四字落处金光四射，无字天书轰然共振！你的道心与破境威势攀上全新高峰！',
@@ -6746,22 +6746,22 @@ export const WORLD_REGIONS_HIGH = [
     text: '云海下方万丈虚空铭刻着一座运转了百万年的「周天封界仙阵」，正是这座旷世奇阵护佑着九州不致在界海风暴中解体。此刻阵图一角星光略显黯淡，似有细微岁月裂痕。',
     choices: [
       {
-        label: '耗费两月法力修补仙阵裂痕，顺便参悟太古仙阵总纲',
+        label: '花两个月修补古阵裂痕',
         hint: '耗两月 · 阵道法则暴涨，大功德与丰厚仙赐',
         cost: { month: 2 },
         outcome: {
-          text: '仙阵重现璀璨星光！你不仅收获护界大功德，更将太古周天阵理彻悟大半！',
+          text: '仙阵重现璀璨星光！你不仅收获护界大功德，更将太古仙阵的道理彻悟大半！',
           effects: { lawExp: 170, lawId: 'array', karma: 180, reputation: 340, attrs: { 悟性: 9, 神识: 8 } },
         },
       },
       {
-        label: '以一块虚空晶嵌入受损星眼，瞬间补全仙阵',
+        label: '用一块虚空晶补上破损处',
         hint: '消耗虚空晶 · 得太乙护道仙符与大功德',
         require: 'has("xukong_jing")',
         requireHint: '行囊中无虚空晶',
         cost: { item: 'xukong_jing' },
         outcome: {
-          text: '虚空晶完美填补裂隙，周天仙阵回馈出一道清光，竟凝成一张太乙护道仙符与海量空间阵道感悟！',
+          text: '虚空晶完美填补裂隙，仙阵回馈出一道清光，竟凝成一张太乙护道仙符与海量空间阵道感悟！',
           effects: { items: ['taiyi_hudaofu'], lawExp: 130, lawId: 'space', karma: 160, reputation: 280 },
         },
       },
@@ -6779,7 +6779,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '南天门缝隙今日罕见地舒展了一瞬，一缕上界琼池仙水溢落九霄，化作绵绵金色仙露洒遍方圆千里云海。凡沐此仙露者，凡骨蜕仙、寿元延绵，连积年道伤亦能顷刻痊愈！',
     choices: [
       {
-        label: '张开双臂痛快淋一场上界先天仙露雨',
+        label: '张开双臂淋一场仙露雨',
         hint: '伤势尽愈 · 寿元、修为与全属性大涨',
         outcome: {
           text: '金色仙露渗入每一寸仙躯，你周身绽出淡淡仙芒，寿元暴增三百载，修为直冲云霄！',
@@ -6787,7 +6787,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '以玉壶广收仙露凝丹，留作日后决战或渡劫之用',
+        label: '用玉壶收集仙露炼丹',
         hint: '得仙灵丹与太乙长生果',
         outcome: {
           text: '你催动丹道手法将漫天仙露收束凝实，竟收获仙灵丹与一粒生机浩瀚的太乙长生果！',
@@ -6808,7 +6808,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄天劫劈出的万丈焦黑劫灰堆中，死寂无声，寸灵不存。唯有你低头凝视时，竟见厚厚劫灰缝隙里顶出一株纤细却璀璨的青莲幼芽——毁灭之极处，恰是生机萌发之始。',
     choices: [
       {
-        label: '盘坐劫灰之旁静观一芽破死而生，体悟毁灭与造化之道',
+        label: '坐在一旁看幼芽长大',
         hint: '耗两月 · 混沌与光阴法则齐进，道心升华',
         cost: { month: 2 },
         outcome: {
@@ -6817,7 +6817,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '洒下一捧自身精纯灵力滋养青莲幼芽，令其早日绽放',
+        label: '给青莲幼芽输灵力',
         hint: '种下大因 · 获天道莲与海量功德',
         outcome: {
           text: '幼芽瞬息抽枝结蕾，化作一朵熠熠生辉的九品天道莲轻飘入你掌心！',
@@ -6838,7 +6838,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄天门两侧终年吹拂着能将寻常灵宝瞬间吹作飞灰的「先天罡风」。无数剑仙飞升前皆曾在此以罡风砺剑，崖石早已被无数道无上剑风削得如镜面般寒光凛冽。',
     choices: [
       {
-        label: '逆着先天罡风挥剑万次，磨去剑招中最后一丝滞涩',
+        label: '顶着狂风挥剑一万次',
         hint: '耗两月 · 剑道与根骨大成',
         cost: { month: 2 },
         outcome: {
@@ -6847,7 +6847,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '顺着罡风流向参悟风空相融之理',
+        label: '顺着风向练步法',
         hint: '耗两月 · 空间法则大进',
         cost: { month: 2 },
         outcome: {
@@ -6869,16 +6869,16 @@ export const WORLD_REGIONS_HIGH = [
     text: '黑压压的雷云深处斜插着半截万丈紫金神碑，碑面刻着上古雷帝巡狩诸天时留下的十道灭劫雷篆。每一道雷篆皆在自行吞吐紫电，引得方圆千里雷海齐齐朝拜。',
     choices: [
       {
-        label: '以元神直接拓印十道雷帝古篆，参悟灭劫神雷',
+        label: '用神识拓下十道雷帝古字',
         hint: '耗两月 · 雷霆法则暴涨，得天劫丹',
         cost: { month: 2 },
         outcome: {
-          text: '十道雷篆轰然烙入紫府，九霄雷海竟对你露出温顺之意！碑底更震出一粒太古遗留的天劫丹！',
+          text: '十道雷篆轰然烙入识海，九霄雷海竟对你露出温顺之意！碑底更震出一粒太古遗留的天劫丹！',
           effects: { items: ['tianjie_dan'], lawExp: 170, lawId: 'thunder', breakBonus: 25, attrs: { 悟性: 7 } },
         },
       },
       {
-        label: '借雷帝神碑之威洗刷肉身经脉一月',
+        label: '借神碑雷力炼体一个月',
         hint: '耗一月 · 根骨与抗劫体魄大涨',
         cost: { month: 1 },
         outcome: {
@@ -6900,18 +6900,18 @@ export const WORLD_REGIONS_HIGH = [
     text: '南天门外一朵不起眼的青云后藏着一座玉亭，两名值守仙库的白袍仙吏正偷偷摆开小案，笑眯眯招呼过往大能：「上界灵石不缺，缺的是下界奇珍与高阶灵晶。道友若有厚资，咱们不妨换几样渡劫保命的仙家货色？」',
     choices: [
       {
-        label: '豪掷八万灵石，换取绝世神丹「渡劫玄黄丹」',
+        label: '花八万灵石买渡劫玄黄丹',
         hint: '80000 灵石 · 稳得渡劫玄黄丹',
         require: 'stones >= 80000',
         requireHint: '灵石不足八万',
         cost: { stones: 80000 },
         outcome: {
-          text: '仙吏眉开眼笑收下灵石，双手奉上一只玄黄玉盒——渡劫底牌就此稳妥！',
+          text: '仙吏眉开眼笑收下灵石，双手奉上一只玉盒——渡劫底牌就此稳妥！',
           effects: { items: ['dujie_shengdan'], reputation: 120 },
         },
       },
       {
-        label: '出价五万灵石，换取「太乙长生果」与「太乙护道仙符」',
+        label: '花五万灵石买太乙长生果和太乙护道仙符',
         hint: '50000 灵石 · 延寿护道双至宝',
         require: 'stones >= 50000',
         requireHint: '灵石不足五万',
@@ -6922,7 +6922,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '不涉仙吏私市，拱手一笑飘然离去',
+        label: '不买，笑着离开',
         hint: '清高自守 · 道心与业力提升',
         outcome: {
           text: '你淡淡一笑婉拒私易，心中澄明无染，反觉道心更纯一分。',
@@ -6943,7 +6943,7 @@ export const WORLD_REGIONS_HIGH = [
     text: '九霄星海万里无云，天门金光与漫天星辉交织成一道通天彻地的浩瀚光幕。修行至此，已立于人间最高之巅，距离推开真仙之门仅余咫尺。天风浩荡，吹动衣袍猎猎作响，诸天星辰正静待你许下成仙前最后一句大道誓言。',
     choices: [
       {
-        label: '「吾愿以真仙之躯，护九州长存、开万世仙路！」',
+        label: '立誓：「我要守护九州。」',
         hint: '弘毅宏愿 · 功德、声望、道心与破境成算齐升',
         outcome: {
           text: '话音未落，九霄星海同明！天地大道回应你的宏愿，降下一道璀璨紫气灌注仙躯，令你距离圆满飞升仅一步之遥！',
@@ -6951,7 +6951,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '「吾唯求大道极境，纵诸天星海尽头，亦要亲眼一观！」',
+        label: '立誓：「我要走到大道尽头。」',
         hint: '问道至诚 · 悟性、神识、全法则感悟大幅飙升',
         outcome: {
           text: '群星轰鸣震荡，似被你一往无前的求道之心折服！一道太初星辉没入识海，你的法则与修为瞬间暴涨！',

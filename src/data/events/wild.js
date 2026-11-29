@@ -110,7 +110,7 @@ export const WILD_EVENTS = [
         },
       },
       {
-        label: '捏碎一枚引气丹引出丹火，烧掉玉牌', hint: '消耗一枚丹药引火',
+        label: '用引气丹的丹火烧掉玉牌', hint: '消耗一枚丹药引火',
         require: 'has("yinqi_dan")', requireHint: '没有可烧的东西',
         cost: { item: 'yinqi_dan' },
         outcome: {
@@ -193,7 +193,7 @@ export const WILD_EVENTS = [
         },
       },
       {
-        label: '以根骨硬闯', hint: '极凶 · 九死一生',
+        label: '凭体魄硬闯雷池', hint: '极凶 · 九死一生',
         require: 'char.attrs.根骨 >= 25', requireHint: '根骨不足',
         roll: {
           p: 0.35, attrs: { 根骨: 0.008 },
@@ -235,7 +235,7 @@ export const WILD_EVENTS = [
           },
         },
       },
-      { label: '不采，替它把草拔了', hint: '善缘',
+      { label: '不采，替它拔拔杂草', hint: '善缘',
         outcome: { text: '你拔了半天草，手上全是泥。走的时候，那株灵草朝你的方向弯了一下。', effects: { karma: 10, attrs: { 道心: 2 } } } },
     ],
   },
@@ -245,7 +245,7 @@ export const WILD_EVENTS = [
     text: '荒草里立着半截石碑，碑文被风化了大半，只认得出几个字：\n\n「……不可以……」「……归……」\n\n你摸上去时，指尖有一阵刺痛，像被针扎。',
     choices: [
       {
-        label: '以神识读碑', hint: '神识检定 · 得残篇',
+        label: '用神识读碑文', hint: '神识检定 · 得残篇',
         roll: {
           p: 0.55, attrs: { 神识: 0.01 },
           success: {
@@ -340,7 +340,7 @@ export const WILD_EVENTS = [
         },
       },
       {
-        label: '问他为何不修仙了', hint: '悟性 +1',
+        label: '问他为什么不修仙了', hint: '悟性 +1',
         outcome: { text: '「修啊。」他说，「我只是不飞了。」\n\n你没听懂。他也没再解释。', effects: { attrs: { 悟性: 1, 道心: 2 } } },
       },
       {
@@ -453,7 +453,7 @@ export const WILD_EVENTS = [
         },
       },
       {
-        label: '在坑边等它凉', hint: '一月',
+        label: '在坑边等石头凉下来', hint: '一月',
         cost: { month: 1 },
         outcome: { text: '你在坑边守了一个月。石头凉了，光也散了，最后只剩一块普通的陨铁。', effects: { items: ['xuantie'], attrs: { 悟性: 2 } } },
       },
@@ -498,7 +498,7 @@ export const WILD_EVENTS = [
         },
       },
       {
-        label: '砸碎湖面', hint: '暴力解法',
+        label: '一剑劈向湖面', hint: '暴力解法',
         outcome: { text: '你一剑劈在水上。水花溅起三丈，落下时，湖里只剩你自己的倒影，一脸惊魂未定。', effects: { attrs: { 根骨: 2 }, demon: 5 } },
       },
     ],

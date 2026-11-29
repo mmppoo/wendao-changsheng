@@ -27,7 +27,7 @@ export const STORY_EVENTS = [
     text: '玉牌里的声音继续说：\n\n「我们是同一块料子做的。每死一个，就换一个。你是第九个。」\n\n「那我死了呢？」\n「第十个。」',
     choices: [
       {
-        label: '问：怎么破', hint: '',
+        label: '问：怎么破解', hint: '',
         outcome: { text: '「破不了。」它说，「除非你活得比它久。」\n\n「它是谁？」\n\n「它是写这块牌子的人。」', effects: { flag: { 玉牌来历: true } }, goto: 'story_jade_3' },
       },
       {
@@ -159,7 +159,7 @@ export const STORY_EVENTS = [
       },
       {
         label: '再等等', hint: '抗拒天门牵引（承受天威反噬，三次拒飞升可证红尘仙）',
-        outcome: { text: '你硬顶天门威压退回山巅，气血翻涌，神魂受天道排斥剧震。神将漠然合门，天际云海渐散。', effects: { counter: { refuse_ascend: 1 }, hpPct: -0.25, demon: 12, reputation: 50 } },
+        outcome: { text: '你硬扛着天门的威压退回山巅，气血翻涌，神魂被天道排斥，震得生疼。神将面无表情地关上了门，天边的云海慢慢散了。', effects: { counter: { refuse_ascend: 1 }, hpPct: -0.25, demon: 12, reputation: 50 } },
       },
     ],
   },

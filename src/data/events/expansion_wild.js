@@ -23,7 +23,7 @@ export const WILD_EXPANSION = [
           fail: { text: '松脂泼在雪上，火一下窜起来，也把你自己逼退了两步。狼没退，你的袖子先烧了。', effects: { hp: -25, injury: 1 } },
         },
       },
-      { label: '割开行囊，扔出干粮', outcome: { text: '你把半袋干粮甩进雪地。头狼叼起来，看了你一眼，带着狼群走了。\n\n后半夜你没睡，饿到天亮。', effects: { hp: -8, karma: 5, attrs: { 道心: 1 } } } },
+      { label: '把干粮扔给狼群', outcome: { text: '你把半袋干粮甩进雪地。头狼叼起来，看了你一眼，带着狼群走了。\n\n后半夜你没睡，饿到天亮。', effects: { hp: -8, karma: 5, attrs: { 道心: 1 } } } },
     ],
   },
   {
@@ -198,7 +198,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '以神识描一遍阵形', hint: '神识 ≥ 25',
+        label: '用神识把阵形记一遍', hint: '神识 ≥ 25',
         require: 'char.attrs.神识 >= 25', requireHint: '神识不足，描不全阵形',
         cost: { month: 1 },
         outcome: { text: '你把十三块石头的位置一一记进识海，记到第九块，鼻子开始流血。\n\n记完之后你才明白，这不是困人的阵，是一座坟的排布。', effects: { attrs: { 神识: 4, 悟性: 2 }, hp: -20, expPct: 0.15 } },
@@ -211,7 +211,7 @@ export const WILD_EXPANSION = [
     text: '泉眼只有一口锅大，水是从石缝里渗出来的，很凉。\n\n月亮升到正中时，泉面上浮起一层白气，气散得极慢，像被什么压着。\n\n你在泉边坐下，觉得自己的心跳慢了下来。',
     choices: [
       {
-        label: '饮一口泉水', hint: '洗炼 · 有代价',
+        label: '喝一口泉水', hint: '洗炼 · 有代价',
         cost: { month: 1 },
         roll: {
           p: 0.55, attrs: { 气运: 0.01, 根骨: 0.006 },
@@ -220,7 +220,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '取水回去炼丹', hint: '一月 · 得材料',
+        label: '取些泉水带走', hint: '一月 · 得材料',
         cost: { month: 1 },
         outcome: { text: '你用三只玉瓶装满，瓶口封了三层蜡。走出十里，瓶身还是凉的。\n\n后来你拿这三瓶水跟药铺换了一株百年灵草，还找回几十块灵石。', effects: { items: ['lingcao'], stones: 50, attrs: { 神识: 1 } } },
       },
@@ -312,7 +312,7 @@ export const WILD_EXPANSION = [
     text: '石缝里涌出一股热气，混着腥。\n\n你数了数，洞口以下的坡上盘着二十几条蛇，最粗的那条有小腿粗，正把头搁在石头上晒太阳。\n\n它们都没动，只是齐齐地把头转向你。',
     choices: [
       {
-        label: '以火驱蛇', hint: '需火灵根或符',
+        label: '用火赶蛇', hint: '需火灵根或符',
         require: 'char.rootId === "huo" || has("huxin_fu")', requireHint: '你没有能生火的东西',
         cost: { mp: 12 },
         outcome: { text: '火顺着坡烧上去，蛇群像退潮一样缩回石缝里。烟散了以后，洞里露出一堆蛇蜕，最上面那层还带着鳞光。\n\n蛇蜕底下压着一株被蛇群守了多年的灵草，你连根挖了。', effects: { items: ['lingcao'], exp: 60, attrs: { 神识: 1 } } },
@@ -369,7 +369,7 @@ export const WILD_EXPANSION = [
         label: '只刻一句话给自己', hint: '',
         outcome: { text: '你在最下面找了个空处，刻了三个字：还在走。\n\n刻完你退开看，发现自己那三个字比上面所有的字都丑。', effects: { attrs: { 道心: 3 }, exp: 45, flag: { 崖上留字: true } } },
       },
-      { label: '找他数到八万之后', hint: '神识 ≥ 20',
+      { label: '找找他数完之后去了哪', hint: '神识 ≥ 20',
         require: 'char.attrs.神识 >= 20', requireHint: '看不出后面还有什么',
         outcome: { text: '字迹旁边有一片被手指磨出的凹痕，凹痕往里，是一个只容一人的石窝，窝里有人坐化的痕迹。\n\n他的膝盖朝着崖壁，不是朝着路。', effects: { attrs: { 神识: 3, 道心: 2 }, expPct: 0.12, flag: { 石窝: true } } } },
     ],
@@ -385,7 +385,7 @@ export const WILD_EXPANSION = [
         outcome: { text: '你迎着风往上走，风从你身上穿过去，像穿一件旧衣服。\n\n走到谷顶时，风停了，你听见自己的呼吸声第一次这么清楚。', effects: { expPct: 0.5, attrs: { 根骨: 5, 神识: 3 }, lifespan: 10, title: '过风口', flag: { 过风谷: true } } },
       },
       {
-        label: '以根骨硬撑', hint: '凶险',
+        label: '凭根骨硬爬上去', hint: '凶险',
         require: 'char.attrs.根骨 >= 22', requireHint: '根骨不足',
         roll: {
           p: 0.4, attrs: { 根骨: 0.01 },
@@ -409,7 +409,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '不说过，原路回去', hint: '',
+        label: '什么也不说，原路回去', hint: '',
         outcome: { text: '你转身。他在背后说：「你刚才想说谎。」\n\n你没有回头，但走了三里，耳朵里还是有那个笑声。', effects: { demon: 5, attrs: { 道心: 2 } } },
       },
       {
@@ -458,7 +458,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '引泉入瓶', hint: '一月 · 得材料',
+        label: '装几瓶泉水带走', hint: '一月 · 得材料',
         cost: { month: 1 },
         outcome: { text: '你灌了五瓶，瓶塞压不住，气从缝里往外冒。\n\n回到城里，一个炼丹的老头看见瓶子，眼神变了，当场拿两枚回灵丹和一袋灵石换走了。', effects: { items: [{ id: 'huiling_dan', qty: 2 }], stones: 80 } },
       },
@@ -474,7 +474,7 @@ export const WILD_EXPANSION = [
         outcome: { text: '「给地下的。」他说，「他们比我渴。」\n\n他站起来，拍拍衣服，往你手里塞了一枚旧铜钱，说这钱他揣了四十年，没用过。', effects: { attrs: { 道心: 3, 悟性: 2 }, karma: 10, flag: { 旧铜钱: true } } },
       },
       {
-        label: '供他一顿斋饭', hint: '一月 · 结缘',
+        label: '供他吃住，陪他走一段', hint: '一月 · 结缘',
         cost: { month: 1 },
         outcome: { text: '你陪他走了三天，一路上他什么也不讲，只在有人家门口停了停，念两句。\n\n分手时他说：你身上有杀气，压一压。这话别人也说过，只有他说的你记住了。', effects: { demon: -10, attrs: { 道心: 4 }, exp: 40 } },
       },
@@ -518,7 +518,7 @@ export const WILD_EXPANSION = [
         outcome: { text: '你走进去，冰没有伤你。它顺着你的经脉走了一遍，把里面那些年积下的燥气都刮掉了。\n\n出来时，你的呼吸在空气里凝成一条白线，很久才散。', effects: { expPct: 0.55, attrs: { 根骨: 6, 神识: 3 }, demon: -15, title: '冰窟洗脉', flag: { 冰窟: true } } },
       },
       {
-        label: '以根骨硬闯', hint: '极险',
+        label: '凭根骨硬闯进去', hint: '极险',
         require: 'char.attrs.根骨 >= 28', requireHint: '根骨不足',
         roll: {
           p: 0.35, attrs: { 根骨: 0.008 },
@@ -577,7 +577,7 @@ export const WILD_EXPANSION = [
     text: '崖壁上凿了很多方洞，每个洞里搁着一口棺材，几十口，对着江。\n\n最高的那一口没有盖严，缝里垂下一截红绸，被风吹了很多年，颜色还没褪。\n\n崖下没有路，只有一条凿出来的脚窝，窄得放不下整只脚。',
     choices: [
       {
-        label: '爬上去看那口红绸', hint: '根骨 · 极险',
+        label: '爬上去看那截红绸', hint: '根骨 · 极险',
         roll: {
           p: 0.4, attrs: { 根骨: 0.01, 气运: 0.01 },
           success: {
@@ -768,7 +768,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '以血换功', hint: '魔道 · 代价重',
+        label: '割破手，把血滴进池里', hint: '魔道 · 代价重',
         cost: { hp: 40 },
         outcome: { text: '你割开手掌，血滴进池里。池水翻起来，顺着你的手臂往上爬，凉得像蛇。\n\n三天后你的修为涨了一大截，但那三天里你一直想吃肉，生的。', effects: { expPct: 0.5, attrs: { 根骨: 4 }, demon: 25, karma: -25 } },
       },
@@ -811,7 +811,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '以剑搅乱水面', hint: '战斗 · 心魔',
+        label: '用剑搅乱水面', hint: '战斗 · 心魔',
         combat: {
           enemy: 'heart_demon',
           win: { text: '水被搅成一片碎光，底下的人形一个个翻过身去。\n\n你收剑时手是稳的。这是很久没有过的事。', effects: { expPct: 0.3, attrs: { 道心: 6 }, demon: -20 } },
@@ -977,7 +977,7 @@ export const WILD_EXPANSION = [
     text: '洞厅很大，摆着几十个人形的木偶，都穿着衣服，脸上涂了粉。\n\n它们排成两列，中间是一条通道，通向最里面的一个台子。\n\n你走进去，木偶的头同时转过来，关节响成一片。',
     choices: [
       {
-        label: '抢在它们动之前冲', hint: '战斗 · 木傀',
+        label: '趁木偶没动，冲向台子', hint: '战斗 · 木傀',
         combat: {
           enemy: 'rogue', displayName: '木傀',
           win: { text: '你冲到台子上，木偶在你身后一排排倒下。台上是一枚玉简，里面刻着一套操纵之术，底下还压着一张神行符。', effects: { expPct: 0.3, items: ['shenxing_fu'], attrs: { 神识: 3 }, flag: { 得傀术: true } } },
@@ -1022,7 +1022,7 @@ export const WILD_EXPANSION = [
     text: '地裂开一道口子，宽三十步，深得看不见底。\n\n风从下面往上吹，带着水气和铁锈味。\n\n对面崖壁上长着一株草，叶片反光，隔着这道深渊。',
     choices: [
       {
-        label: '御器过去', hint: '需筑基以上',
+        label: '御剑飞过去', hint: '需筑基以上',
         require: 'realm >= 1', requireHint: '修为不足，飞不过去',
         cost: { mp: 25 },
         roll: {
@@ -1077,7 +1077,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '翻他自己的东西卖', hint: '神识',
+        label: '翻他摊子底下的布袋', hint: '神识',
         roll: {
           p: 0.5, attrs: { 神识: 0.01 },
           success: { text: '你从他摊子底下的布袋里挑出一枚丹药，品相不错。他愣了一下，说：「客人眼毒。」按市价卖了你。', effects: { items: ['yinqi_dan'], stones: -20, attrs: { 神识: 1 } } },
@@ -1285,7 +1285,7 @@ export const WILD_EXPANSION = [
     text: '渡船走到江心，岸上忽然撑出四条快船。\n\n船上的人不喊话，直接甩钩，铁钩钉进船帮，绳子一绷，船就横了。\n\n船家把橹一丢，蹲下去，只说了两个字：「完了。」',
     choices: [
       {
-        label: '上前', hint: '战斗 · 水匪',
+        label: '上前打水匪', hint: '战斗 · 水匪',
         combat: {
           enemy: 'bandit', displayName: '水匪',
           win: { text: '你砍断两条钩绳，跳上最近的快船。船上的人没料到，被逼得跳了江。\n\n渡船靠岸时，一船人都在看你。', effects: { exp: 120, stones: 100, reputation: 20, karma: 15 } },
@@ -1319,9 +1319,9 @@ export const WILD_EXPANSION = [
       },
       { label: '喝完就走', outcome: { text: '你喝完茶，付了钱。走出茶棚时听见他们在背后说「多管闲事」。\n\n你回头看了一眼，他们已经低头喝茶了。', effects: { hp: 5 } } },
       {
-        label: '说：那个村子我去过', hint: '需在山中行走有年',
+        label: '说：山里这种事我见过', hint: '需在山中行走有年',
         require: 'count("山行") >= 2', requireHint: '你还没在山里走够',
-        outcome: { text: '你说了山里那些空村子：门都开着，锅还架在灶上，饭摆在桌上没人动过。\n\n茶棚里安静下来。两个行商对看了一眼，其中一个把茶碗推开，低声问：那你还敢不敢再去。', effects: { attrs: { 神识: 2 }, exp: 60, reputation: 5, flag: { 六指手印: true }, counter: { 传话: 1 } } },
+        outcome: { text: '你说起这些年在山里见过的怪事，说得很平，没有添油加醋。\n\n茶棚里安静下来。两个行商对看了一眼，其中一个把茶碗推开，低声问：那北边那个村子，你敢不敢去。', effects: { attrs: { 神识: 2 }, exp: 60, reputation: 5, flag: { 六指手印: true }, counter: { 传话: 1 } } },
       },
     ],
   },
@@ -1504,7 +1504,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '夜里劫了他', hint: '违法 · 风险',
+        label: '夜里打晕差役，放了他', hint: '违法 · 风险',
         roll: {
           p: 0.35, attrs: { 根骨: 0.008, 气运: 0.01 },
           success: { text: '你打晕两个差役，砸了木枷。他跑了，跑之前回头说：城西姓周的。\n\n三天后你听说，那户姓周的人家一夜之间全死了。', effects: { karma: -15, demon: 8, flag: { 放走囚犯: true }, exp: 60 } },
@@ -1528,7 +1528,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '问他要不要买家', hint: '江湖',
+        label: '问他：有没有活儿可接', hint: '江湖',
         outcome: { text: '他给你引了一个人，蒙着脸。那人要买一样东西：一个筑基修士的命。\n\n你没有答应，也没有拒绝。你把价问了，对方先塞给你一百灵石当定钱。', effects: { stones: 100, karma: -10, flag: { 有人买命: true } } },
       },
       { label: '什么也不买，记住这个地方', outcome: { text: '你走了一圈，把每个人的脸都记了。\n\n出门时掌柜的说：「仙师下次来，还是买糙米？」你说买。', effects: { attrs: { 神识: 2 }, flag: { 知黑市: true } } } },
@@ -1547,7 +1547,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '说：我不杀人，但我能让他们看不见', hint: '谋',
+        label: '说：「我不杀人，但能布雾挡住他们」', hint: '谋',
         cost: { month: 1 },
         outcome: { text: '你布了一个月的雾阵，把整条河谷罩住。敌军摸不清虚实，退了。\n\n将军在帐里看了很久的图，最后说：「这比杀人难。」', effects: { exp: 150, reputation: 45, attrs: { 神识: 3, 悟性: 2 }, flag: { 布雾退敌: true } } },
       },
@@ -1633,7 +1633,7 @@ export const WILD_EXPANSION = [
         outcome: { text: '他写的是一个人的一生，从出生写到今天，最后一句是：他站在门口，不敢进来。\n\n你低头看纸，纸上没有你的名字。你抬头，屋里空了，笔还在动。', effects: { attrs: { 悟性: 4, 神识: 2 }, expPct: 0.2, demon: 5, flag: { 阵中院: true } } },
       },
       {
-        label: '吃一个院子里的菜', hint: '怪',
+        label: '摘院子里的菜吃', hint: '怪',
         roll: {
           p: 0.55, attrs: { 气运: 0.012 },
           success: { text: '萝卜是甜的，甜得不像话。你吃了两个，肚子暖了很久。\n\n走出院子时，你已经站在阵外，十三块石头重新排好，一块也没有多。', effects: { hp: 40, attrs: { 根骨: 2 }, exp: 60 } },
@@ -1687,7 +1687,7 @@ export const WILD_EXPANSION = [
     text: '缝只有一个指头宽，里面很黑，黑得不像洞，像一块布。\n\n你贴近去看，黑里也有一双眼睛贴近来看，隔着一层什么。\n\n它开口，声音像从很深的水底浮上来：「符，是你揭的？」',
     choices: [
       {
-        label: '说是', hint: '硬碰',
+        label: '说：「是我揭的」', hint: '硬碰',
         combat: {
           enemy: 'demon_general', displayName: '封石里的东西',
           win: { text: '它从缝里挤出来的只是一部分，你砍了三次才砍断。\n\n缝合上了。你的手在抖，但你没有退。', effects: { expPct: 0.6, attrs: { 根骨: 5, 道心: 4 }, karma: 25, title: '补缝人', flag: { 补过封印: true } } },
@@ -1695,7 +1695,7 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '说：不是我', hint: '谎',
+        label: '说：「不是我」', hint: '谎',
         roll: {
           p: 0.4, attrs: { 道心: 0.012, 悟性: 0.008 },
           success: { text: '它看了你很久，说：「那你帮我揭。」\n\n你说好。你伸手，把最后那枚铜钉按回去，按进了石头里。它在里面叫了一声，缝合上了。', effects: { karma: 30, attrs: { 道心: 5 }, expPct: 0.35, flag: { 封住缝: true } } },

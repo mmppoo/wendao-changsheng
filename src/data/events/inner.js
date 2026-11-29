@@ -32,7 +32,7 @@ export const INNER_EVENTS = [
         outcome: { text: '「你到底想要什么？」\n\n「我想要你想要的东西。」它说，「我只是比你诚实。」\n\n你沉默了很久。', effects: { demon: 12, attrs: { 悟性: 3 } } },
       },
       {
-        label: '以清心咒镇压', hint: '需道心 ≥ 30',
+        label: '念清心咒压住它', hint: '需道心 ≥ 30',
         require: 'char.attrs.道心 >= 30', requireHint: '道心不足',
         outcome: { text: '咒音一起，识海里的声音像被烫到一样缩了回去。\n\n你听见它最后说了一句：「你会来找我的。」', effects: { demon: -15, attrs: { 道心: 3 } } },
       },

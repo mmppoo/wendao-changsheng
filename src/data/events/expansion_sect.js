@@ -217,7 +217,7 @@ export const SECT_EXPANSION = [
         },
       },
       {
-        label: '把牌子摘下来，插回自己门口', hint: '狂',
+        label: '把牌子摘下，插到自己门口', hint: '狂',
         outcome: { text: '第二天牌子不见了，你的床铺被搬到园子最外边的棚里。棚子漏风，药香也淡。', effects: { reputation: -25, attrs: { 道心: 3 }, demon: 3 } },
       },
     ],
@@ -521,7 +521,7 @@ export const SECT_EXPANSION = [
         outcome: { text: '你撬了四块砖。傀儡掉下去，砸穿两层楼板。坊主没露面，只传下一句话：「修好。」你修了两年。', effects: { contribution: -300, attrs: { 悟性: 4 }, exp: 200 } },
       },
       {
-        label: '站着，让人去报',
+        label: '不动手，赶紧去报信',
         outcome: { text: '你去报了。回来时它已撞塌一堵墙，然后自己停了。没人怪你，也没人记得你在场。', effects: { attrs: { 道心: 2 }, contribution: 20 } },
       },
     ],
@@ -622,7 +622,7 @@ export const SECT_EXPANSION = [
         roll: {
           p: 0.45, attrs: { 道心: 0.012 },
           success: { text: '你站到天亮。回来时师姐说你身上有股「想人」的味道。你笑了一下，没否认。', effects: { attrs: { 魅力: 5, 道心: 2 }, demon: 5, contribution: 100 } },
-          fail: { text: '你在林子里迷了七日，醒来时满身花瓣，修为倒退一层，衣服上全是别人的香。', effects: { hp: -40, demon: 10, attrs: { 魅力: 2 } } },
+          fail: { text: '你在林子里迷了七日，醒来时满身花瓣，浑身发软，衣服上全是别人的香。', effects: { hp: -40, demon: 10, attrs: { 魅力: 2 } } },
         },
       },
       {
@@ -666,7 +666,7 @@ export const SECT_EXPANSION = [
         outcome: { text: '你说了一夜。天亮时他把饼分了一半给你。你收下了，虽然你不能吃。他上船时回头挥了挥手。', effects: { attrs: { 道心: 4 }, karma: 25, exp: 100 } },
       },
       {
-        label: '强收', hint: '神识检定',
+        label: '不劝了，强行把他收走', hint: '神识检定',
         roll: {
           p: 0.5, attrs: { 神识: 0.012 },
           success: { text: '锁魂绳一套，他就小了，缩成一颗豆子。你把他放在船头。船开时，豆子还在跳。', effects: { contribution: 150, karma: -20, demon: 6, attrs: { 神识: 2 } } },
@@ -763,7 +763,7 @@ export const SECT_EXPANSION = [
         outcome: { text: '你捏了捏布袋，比上月轻。回去的路上，你把三枚灵石塞给了新入门的小师弟。', effects: { stones: 70, attrs: { 道心: 2 }, contribution: 20, karma: 5 } },
       },
       {
-        label: '问：修山门为何扣外门的', hint: '道心检定',
+        label: '问：修山门凭什么扣月例', hint: '道心检定',
         roll: {
           p: 0.4, attrs: { 道心: 0.01, 魅力: 0.008 },
           success: { text: '执事抬起头看你很久，然后把你的布袋添满。「问得对。」他说，「但你下个月别问了。」', effects: { stones: 100, attrs: { 道心: 3 }, reputation: 15, flag: { 问过月例: true } } },
@@ -806,7 +806,7 @@ export const SECT_EXPANSION = [
     text: '师弟来借灵石，三百，说要去换一枚筑基丹。\n\n他把自己的剑押在你桌上，那是他爹留下的。「三个月。」他说，「我要是没回来，剑归你。」',
     choices: [
       {
-        label: '借，剑还他', hint: '三百灵石',
+        label: '借钱，把剑还给他', hint: '三百灵石',
         require: 'stones >= 300', requireHint: '灵石不足',
         cost: { stones: 300 },
         outcome: { text: '他把剑推回来，红着眼走了。三个月后他回来了，境界稳在筑基，第一件事是来给你磕了个头。', effects: { relation: { 师弟: 60 }, attrs: { 道心: 4 }, flag: { 借过灵石: true } } },
@@ -1023,7 +1023,7 @@ export const SECT_EXPANSION = [
     text: '梦里有个老人在教你吐纳，手按在你背上的位置很准，一句一句讲得很慢。\n\n你看不清他的脸，只有一团模糊的白。你问他叫什么，他说：「说了你就忘。」这样的梦已经第七夜了。',
     choices: [
       {
-        label: '第八夜，主动入梦寻他', hint: '神识检定',
+        label: '第八夜，进梦里去找他', hint: '神识检定',
         roll: {
           p: 0.5, attrs: { 神识: 0.012 },
           success: { text: '你找到他的屋子，屋里只有一张空蒲团，和一本翻到一半的书。你把书看完，醒来时嘴里有墨味。', effects: { items: ['changchun_gong'], attrs: { 神识: 3, 悟性: 3 }, exp: 120 } },
@@ -1071,7 +1071,7 @@ export const SECT_EXPANSION = [
     text: '你在水里照见自己。水面上的脸是对的，眼睛不对——它在看你的身后。\n\n你回头看，没有人。再看水面，它已经在笑了，嘴角比你高半分。你退后一步，水里的倒影没有退。',
     choices: [
       {
-        label: '入识海，与它打一场', hint: '战斗 · 心魔',
+        label: '进识海，和它打一场', hint: '战斗 · 心魔',
         combat: {
           enemy: 'heart_demon',
           win: { text: '你把它按在识海的水底，它没有挣扎，只是笑着化开。你上岸时天亮了，身上没有伤。', effects: { demon: -25, attrs: { 道心: 8, 神识: 4 }, expPct: 0.2, title: '斩心魔' } },
@@ -1094,7 +1094,7 @@ export const SECT_EXPANSION = [
     text: '雨下了七天。你坐在檐下听，听不出什么。\n\n第六天夜里，一滴水从瓦上落下来，落在石阶上，碎了。你看清它碎的方式。就那一瞬，有什么东西在你身体里对上了。',
     choices: [
       {
-        label: '抓住，闭死关', hint: '耗时三月',
+        label: '抓住这点感觉，闭死关', hint: '耗时三月',
         cost: { month: 3 },
         outcome: { text: '三个月后你出关，境界稳了一整层。屋外的雨早已停了，石阶上还留着那一点湿。', effects: { expPct: 0.5, attrs: { 悟性: 6, 道心: 4 }, lifespan: 15, title: '听雨', flag: { 听雨: true } } },
       },
@@ -1204,7 +1204,7 @@ export const SECT_EXPANSION = [
       },
       {
         label: '把血收进小瓶，拿去问人',
-        outcome: { text: '相熟的一位老丹师看了很久，把瓶塞回去：「别让人看见。」他压低声音，「上一个这样的，被大宗门请去做客，再没回来。」', effects: { attrs: { 神识: 2 }, demon: 4, flag: { 金血: true } } },
+        outcome: { text: '你找到一位老丹师，他看了很久，把瓶塞回去：「别让人看见。」他压低声音，「上一个这样的，被大宗门请去做客，再没回来。」', effects: { attrs: { 神识: 2 }, demon: 4, flag: { 金血: true } } },
       },
     ],
   },
@@ -1259,7 +1259,7 @@ export const SECT_EXPANSION = [
     text: '闭关时，你开始数自己杀过的人。\n\n第一个是山道上的劫匪，你还记得他的刀柄缠着红布。第二个想不起来了。数到第十七个，脸都没了，只剩一堆姿势。数到第三十个，你数不下去。',
     choices: [
       {
-        label: '数完', hint: '道心检定',
+        label: '接着数，一个不落', hint: '道心检定',
         roll: {
           p: 0.45, attrs: { 道心: 0.012 },
           success: { text: '你数到第四十一个，然后一个一个把名字想回来。想不回来的，你替他起了个名字。那夜你睡得很好。', effects: { attrs: { 道心: 7, 神识: 3 }, demon: -15, karma: 15 } },
@@ -1282,11 +1282,11 @@ export const SECT_EXPANSION = [
     text: '子时，山里的灵气忽然涨了，像海。\n\n你坐在闭关室里，灵气从四面八方挤进来，挤得肋骨发响。这个时辰，修行多年的老人都知道不该修炼，但没人说过为什么。',
     choices: [
       {
-        label: '开大周天，硬吞', hint: '根骨检定',
+        label: '全力运功，把灵气硬吞下去', hint: '根骨检定',
         roll: {
           p: 0.45, attrs: { 根骨: 0.012, 道心: 0.008 },
           success: { text: '你吞了半个时辰，经脉胀得发亮。潮退时境界跳了一线，鼻血流了一脸。', effects: { expPct: 0.35, attrs: { 根骨: 4 }, hp: -30, flag: { 吞潮: true } } },
-          fail: { text: '灵气太猛，十二条经脉断了三条。你在床上躺两个月，境界还退了一层。', effects: { hp: -70, injury: 3, attrs: { 根骨: -2 } } },
+          fail: { text: '灵气太猛，十二条经脉断了三条。你在床上躺了两个月。', effects: { hp: -70, injury: 3, attrs: { 根骨: -2 } } },
         },
       },
       {
@@ -1351,7 +1351,7 @@ export const SECT_EXPANSION = [
     text: '入定到极深处，你站在一扇门前。\n\n门是石头的，没有缝，也没有把手。门上刻着一行字，你认得每一个字，连起来却读不懂。你已经在门前站了很久，不记得自己是什么时候进来的。',
     choices: [
       {
-        label: '推', hint: '道心检定',
+        label: '伸手推门', hint: '道心检定',
         roll: {
           p: 0.35, attrs: { 道心: 0.014, 根骨: 0.008 },
           success: { text: '门开了半寸。里面没有光，也没有黑。你听见自己的名字被念了一遍，用一个很老的声音。然后门自己合上了。', effects: { attrs: { 道心: 10, 悟性: 6 }, expPct: 0.6, lifespan: 40, title: '叩门者', flag: { 叩门: true } } },
