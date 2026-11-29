@@ -4,8 +4,33 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#0d111a" />
+<meta name="wendao-taptap-rewarded-ad-unit" content="" />
+<meta name="wendao-privacy-url" content="" />
 <title>问道长生 · 像素修仙模拟器</title>
 <meta name="description" content="像素国风修仙模拟：十一种出身、九种金手指，从凡人修起，身死之后带着记忆轮回重修。" />
+<script>
+  /* 老版本手机 WebView 轻量化兼容补丁（Chrome 79+ / Safari 13+） */
+  (function () {
+    if (!String.prototype.replaceAll) {
+      String.prototype.replaceAll = function (s, r) {
+        return this.split(String(s)).join(String(r));
+      };
+    }
+    if (!Object.hasOwn) {
+      Object.hasOwn = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+    }
+    if (!Array.prototype.at) {
+      Array.prototype.at = function (n) {
+        var i = Math.trunc(n) || 0;
+        if (i < 0) i += this.length;
+        return i < 0 || i >= this.length ? undefined : this[i];
+      };
+    }
+    if (typeof globalThis.structuredClone !== 'function') {
+      globalThis.structuredClone = function (v) { return JSON.parse(JSON.stringify(v)); };
+    }
+  })();
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230d111a'/%3E%3Crect x='1' y='1' width='14' height='14' fill='none' stroke='%23e6b95c' stroke-width='1'/%3E%3Crect x='7' y='3' width='2' height='10' fill='%23e6b95c'/%3E%3Crect x='5' y='10' width='6' height='1' fill='%23d44d38'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="styles/main.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/fusion-pixel-12px-proportional-sc@5.3.0/index.css" media="print" onload="this.media='all'" />
@@ -48,7 +73,10 @@
         <button id="btn-shop" class="btn btn-ghost">轮回宝阁</button>
         <button id="btn-gallery" class="btn btn-ghost">命途图鉴</button>
       </div>
-      <button id="btn-ui-title" class="ui-switch" type="button">界面风格</button>
+      <div class="title-sub-links">
+        <button id="btn-ui-title" class="ui-switch" type="button">界面风格</button>
+        <button id="btn-privacy-title" class="ui-switch" type="button">隐私政策</button>
+      </div>
       <div class="title-highlights" aria-label="游戏特性">
         <span>十一种出身</span>
         <span>轮回记忆 · 改写史册</span>
@@ -324,9 +352,48 @@
         <button class="menu-item" id="menu-restart">重入轮回</button>
         <button class="menu-item" id="menu-title">返回卷首</button>
         <button class="menu-item" id="menu-help">修行指引</button>
+        <button class="menu-item" id="menu-privacy">隐私政策</button>
         <button class="menu-item" id="menu-about">关于本作</button>
       </div>
       <div class="menu-body" id="menu-body"></div>
+    </div>
+  </div>
+
+  <!-- 隐私政策（TapTap 合规内置声明） -->
+  <div class="overlay" id="privacy-overlay" hidden>
+    <div class="modal px-frame">
+      <header class="modal-head">
+        <h3>《问道长生》隐私政策</h3>
+        <button class="icon-btn" data-close="privacy-overlay" aria-label="关闭">×</button>
+      </header>
+      <div class="codex-body privacy-body">
+        <p><b>开发者：</b>浩然游戏工作室</p>
+        <p><b>1. 本地存档与基础数据</b>：本游戏为单机像素文字修仙游戏，您的角色进度、轮回手札、轮回积分与设置均保存在设备本地存储（localStorage），不强制要求注册账号，亦不会在未经许可时上传您的个人敏感信息。</p>
+        <p><b>2. 激励视频广告说明</b>：在 TapTap 平台游玩时，游戏内提供完全自愿的激励视频功能（如逆天改命原地复活、锁定出身/金手指本世免费试用、额外测灵、终局轮回积分翻倍与每日赐福）。仅当您主动点击观看按钮时，才会调用 TapTap 官方广告组件（TapADN / TapTap 小游戏激励视频）加载并播放广告；不观看广告完全不影响正常免费通关。</p>
+        <p><b>3. 权限与未成年人保护</b>：本游戏不申请通讯录、相册、定位或麦克风等无关系统权限。如您为未成年人，请在监护人指导下合理安排游玩时间。</p>
+        <p><b>4. 联系与反馈</b>：如对隐私或游戏内容有任何疑问，欢迎通过 TapTap 游戏详情页「浩然游戏工作室」官方入口联系反馈。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 本地测试用激励视频模拟播放器（TapTap 正式打包自动禁用） -->
+  <div class="overlay" id="ad-sim-overlay" hidden>
+    <div class="modal modal-narrow px-frame ad-sim-box">
+      <header class="modal-head">
+        <h3 id="ad-sim-title">激励视频（本地模拟）</h3>
+      </header>
+      <div class="ad-sim-body">
+        <p class="ad-sim-reward" id="ad-sim-reward"></p>
+        <div class="ad-sim-stage">
+          <div class="ad-sim-badge">TapTap 激励视频预览</div>
+          <div class="ad-sim-timer" id="ad-sim-timer">还需观看 2 秒</div>
+          <div class="bar exp"><i id="ad-sim-bar" style="width:0%"></i></div>
+        </div>
+        <div class="ad-sim-actions">
+          <button type="button" class="btn btn-primary" id="ad-sim-claim" disabled>观看中…</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="ad-sim-abort">提前退出（不发奖）</button>
+        </div>
+      </div>
     </div>
   </div>
 

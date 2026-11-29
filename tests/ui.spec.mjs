@@ -491,10 +491,34 @@ async function main() {
       await setViewport(1440, 900);
       await sleep(300);
       // v9.0：从结局结算卡直达轮回宝阁，解锁先天自由点与金手指，并验证建角页加点与解锁生效
+      // v9.1：先测试终局激励视频积分 ×2
+      const ptsBeforeDouble = await client.eval('(window.__game?.state?.meta?.karmaPoints) || 0');
+      const hasDoubleBtn = await client.eval('Boolean(document.querySelector("#life-review [data-ad-double]"))');
+      if (!hasDoubleBtn) throw new Error('结局页缺少「看视频 · 积分 ×2」按钮');
+      await click('#life-review [data-ad-double]');
+      await waitFor(() => client.eval('!document.getElementById("ad-sim-overlay").hidden'));
+      await sleep(220);
+      await client.screenshot(path.join(ART, '06f-adsim-desktop.jpg'));
+      await waitFor(() => client.eval('!document.getElementById("ad-sim-claim").disabled'), 5000);
+      await click('#ad-sim-claim');
+      await waitFor(() => client.eval('document.getElementById("ad-sim-overlay").hidden'));
+      const ptsAfterDouble = await client.eval('(window.__game?.state?.meta?.karmaPoints) || 0');
+      if (ptsAfterDouble <= ptsBeforeDouble) throw new Error(`终局广告双倍未增加积分: ${ptsBeforeDouble} -> ${ptsAfterDouble}`);
+
       await click('#life-review [data-open-shop]');
       await waitFor(() => client.eval('!document.getElementById("shop-overlay").hidden'));
       await sleep(150);
       await client.screenshot(path.join(ART, '06c-shop-desktop.jpg'));
+      // v9.1：轮回宝阁每日看视频领 +5 轮回点
+      const ptsBeforeDailyAd = await client.eval('(window.__game?.state?.meta?.karmaPoints) || 0');
+      await click('#shop-body button[data-shop-daily-ad]');
+      await waitFor(() => client.eval('!document.getElementById("ad-sim-claim").disabled'), 5000);
+      await click('#ad-sim-claim');
+      await waitFor(() => client.eval('document.getElementById("ad-sim-overlay").hidden'));
+      const ptsAfterDailyAd = await client.eval('(window.__game?.state?.meta?.karmaPoints) || 0');
+      if (ptsAfterDailyAd !== ptsBeforeDailyAd + 5) {
+        throw new Error(`轮回宝阁每日看视频未领到 +5 点: ${ptsBeforeDailyAd} -> ${ptsAfterDailyAd}`);
+      }
       const ptsBeforeShop = await client.eval('(window.__game?.state?.meta?.karmaPoints) || 0');
       await click('#shop-tabs .tab[data-stab="upgrades"]');
       await sleep(100);
@@ -505,6 +529,25 @@ async function main() {
       await click('[data-close="shop-overlay"]');
       await click('#choices .choice.is-primary');
       await waitFor(() => client.eval('!document.getElementById("create-screen").hidden'));
+      // v9.1：建角页验证锁定金手指「提前退出不发奖 + 完整观看临时试用一世」
+      const lockedGfBtn = await client.eval('document.querySelector("#gf-grid .pick-chip.is-locked")?.dataset?.gf || ""');
+      if (!lockedGfBtn) throw new Error('预期建角页存在未解锁金手指供试用测试');
+      await click(`#gf-grid .pick-chip[data-gf="${lockedGfBtn}"]`);
+      await sleep(100);
+      // 1) 提前退出 -> 不得解锁
+      await click(`#gf-detail button[data-trial-gf="${lockedGfBtn}"]`);
+      await waitFor(() => client.eval('!document.getElementById("ad-sim-overlay").hidden'));
+      await click('#ad-sim-abort');
+      await waitFor(() => client.eval('document.getElementById("ad-sim-overlay").hidden'));
+      const stillLocked = await client.eval(`document.querySelector('#gf-grid .pick-chip[data-gf="${lockedGfBtn}"]')?.classList.contains('is-locked')`);
+      if (!stillLocked) throw new Error('提前退出广告不应解锁临时试用金手指');
+      // 2) 完整观看 -> 解锁本世试用并自动选中
+      await click(`#gf-detail button[data-trial-gf="${lockedGfBtn}"]`);
+      await waitFor(() => client.eval('!document.getElementById("ad-sim-claim").disabled'), 5000);
+      await click('#ad-sim-claim');
+      await waitFor(() => client.eval('document.getElementById("ad-sim-overlay").hidden'));
+      const trialed = await client.eval(`document.querySelector('#gf-grid .pick-chip[data-gf="${lockedGfBtn}"]')?.classList.contains('is-trial')`);
+      if (!trialed) throw new Error('看完视频后未标记临时试用金手指 is-trial');
       // 验证建角页出现先天加点面板且可点击 + 加点
       const allocBtns = await client.eval('document.querySelectorAll("#alloc-block .alloc-btn").length');
       if (allocBtns < 12) throw new Error(`先天加点器未渲染 btns=${allocBtns}`);
@@ -515,6 +558,43 @@ async function main() {
       const allocBoosted = await client.eval('document.querySelectorAll("#alloc-block .alloc-cell.is-boosted").length');
       if (allocBoosted !== 2) throw new Error(`先天加点未高亮 boosted=${allocBoosted}`);
       await click('#btn-back-title');
+      // v9.1：标题页隐私政策弹窗
+      await click('#btn-privacy-title');
+      await waitFor(() => client.eval('!document.getElementById("privacy-overlay").hidden'));
+      const privText = await client.eval('document.getElementById("privacy-overlay").textContent');
+      if (!privText.includes('本地存档') || !privText.includes('激励视频')) throw new Error('隐私政策正文缺失');
+      await click('[data-close="privacy-overlay"]');
+
+      // v9.1：战死触发「逆天改命」广告复活流程 E2E
+      await client.eval(`(() => {
+        window.__debugStart({ name: '逆命者', originId: 'fallen_clan', rootId: 'shuangling' });
+        const g = window.__game;
+        g.state.char.hp = 0;
+        g.finishEnding('e_fallen_battle', { kind: 'combat' });
+        window.__render();
+      })()`);
+      await waitFor(() => client.eval('window.__game?.state?.scene?.id === "reviveOffer"'));
+      await sleep(200);
+      await client.screenshot(path.join(ART, '06e-revive-desktop.jpg'));
+      await click('#choices .choice.is-primary');
+      await waitFor(() => client.eval('!document.getElementById("ad-sim-claim").disabled'), 5000);
+      await click('#ad-sim-claim');
+      await waitFor(() => client.eval('document.getElementById("ad-sim-overlay").hidden'));
+      const revivedHp = await client.eval('window.__game?.state?.char?.hp || 0');
+      const revivedFlag = await client.eval('Boolean(window.__game?.state?.flags?.adRevived)');
+      if (revivedHp <= 0 || !revivedFlag) throw new Error(`逆天改命复活异常 hp=${revivedHp} flag=${revivedFlag}`);
+      // 同世第二次战死应直入终局（每世限 1 次），转世后自动清 0 号槽
+      await client.eval(`(() => {
+        const g = window.__game;
+        g.state.scene.result = null;
+        g.finishEnding('e_fallen_battle', { kind: 'combat' });
+        window.__render();
+      })()`);
+      await waitFor(() => client.eval('window.__game?.state?.scene?.id === "ending"'));
+      await click('#choices .choice.is-primary');
+      await waitFor(() => client.eval('!document.getElementById("create-screen").hidden'));
+      await click('#btn-back-title');
+
       await click('#btn-gallery');
       const tabs = await client.eval('document.querySelectorAll("#codex-tabs .tab").length');
       await click('#codex-tabs .tab[data-tab="achievements"]');

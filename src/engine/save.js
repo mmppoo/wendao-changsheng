@@ -60,6 +60,18 @@ export function mergeMeta(primary = {}, secondary = {}) {
     ? a.pendingLegacy
     : (Array.isArray(b.pendingLegacy) ? b.pendingLegacy : []);
   const settledRuns = Array.from(new Set([...(b.settledRuns || []), ...(a.settledRuns || [])])).slice(-64);
+  const doubledRuns = Array.from(new Set([...(b.doubledRuns || []), ...(a.doubledRuns || [])])).slice(-64);
+  // 每日激励视频赐福次数合并：取最新日期；同一天取较大已领次数，防读档重置每日上限
+  const dbA = a.adDailyBonus;
+  const dbB = b.adDailyBonus;
+  let adDailyBonus = null;
+  if (dbA?.date && dbB?.date) {
+    if (dbA.date > dbB.date) adDailyBonus = { date: dbA.date, count: Number(dbA.count) || 0 };
+    else if (dbB.date > dbA.date) adDailyBonus = { date: dbB.date, count: Number(dbB.count) || 0 };
+    else adDailyBonus = { date: dbA.date, count: Math.max(Number(dbA.count) || 0, Number(dbB.count) || 0) };
+  } else {
+    adDailyBonus = dbA?.date ? { date: dbA.date, count: Number(dbA.count) || 0 } : (dbB?.date ? { date: dbB.date, count: Number(dbB.count) || 0 } : null);
+  }
   return {
     ...b,
     ...a,
@@ -69,6 +81,8 @@ export function mergeMeta(primary = {}, secondary = {}) {
     purchasedOrigins,
     purchasedGF,
     settledRuns,
+    doubledRuns,
+    adDailyBonus,
     handbook,
     jieshuCleared,
     bestLifeScore,

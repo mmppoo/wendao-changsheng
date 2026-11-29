@@ -2408,3 +2408,177 @@ test('v9.0 商业化轮回积分结算、双路径解锁（出身/金手指）�
   assert.equal(gOldExp.state.flags.finished, true, '游历推进 3 月寿尽应立即终局');
   assert.equal(gOldExp.state.scene.id, 'ending');
 });
+
+test('v9.1 TapTap H5 商业化激励视频：SDK 严格发奖/清理、逆天改命复活（含天劫回退）、终局翻倍防刷、每日赐福守恒', async () => {
+  const {
+    playTapTapRewardedAd, watchRewardedAd, isAdAvailable,
+    claimDailyAdKarma, dailyAdBonusUsed, dailyAdBonusRemaining,
+    AD_DAILY_KARMA_LIMIT, AD_DAILY_KARMA_AMOUNT,
+  } = await import('../src/engine/ads.js');
+  const { mergeMeta } = await import('../src/engine/save.js');
+
+  // 1. playTapTapRewardedAd：严格仅 isEnded===true 发奖，中途关闭/出错/Abort 均不发奖且必清理监听器与实例
+  function makeMockTap(mode) {
+    const calls = { load: 0, show: 0, offClose: 0, offError: 0, destroy: 0 };
+    const tap = {
+      createRewardedVideoAd(opts) {
+        assert.equal(opts.adUnitId, '999001');
+        assert.equal(opts.multiton, true);
+        let onCloseCb = null;
+        let onErrorCb = null;
+        return {
+          onClose(cb) { onCloseCb = cb; },
+          onError(cb) { onErrorCb = cb; },
+          offClose() { calls.offClose += 1; },
+          offError() { calls.offError += 1; },
+          destroy() { calls.destroy += 1; },
+          load() {
+            calls.load += 1;
+            if (mode === 'load_err') return Promise.reject(new Error('LOAD_FAIL'));
+            return Promise.resolve();
+          },
+          show() {
+            calls.show += 1;
+            if (mode === 'ended') queueMicrotask(() => onCloseCb?.({ isEnded: true }));
+            else if (mode === 'aborted') queueMicrotask(() => onCloseCb?.({ isEnded: false }));
+            else if (mode === 'err') queueMicrotask(() => onErrorCb?.(new Error('SHOW_FAIL')));
+            return Promise.resolve();
+          },
+        };
+      },
+    };
+    return { tap, calls };
+  }
+
+  const m1 = makeMockTap('ended');
+  const r1 = await playTapTapRewardedAd(m1.tap, '999001');
+  assert.equal(r1.rewarded, true);
+  assert.equal(m1.calls.destroy, 1);
+  assert.equal(m1.calls.offClose, 1);
+
+  const m2 = makeMockTap('aborted');
+  const r2 = await playTapTapRewardedAd(m2.tap, '999001');
+  assert.equal(r2.rewarded, false, '未看完关闭（isEnded:false）绝不能发奖');
+  assert.equal(m2.calls.destroy, 1);
+
+  const m3 = makeMockTap('err');
+  await assert.rejects(() => playTapTapRewardedAd(m3.tap, '999001'));
+  assert.equal(m3.calls.destroy, 1);
+
+  const ac = new AbortController();
+  ac.abort();
+  const m4 = makeMockTap('ended');
+  const r4 = await playTapTapRewardedAd(m4.tap, '999001', ac.signal);
+  assert.equal(r4.rewarded, false);
+
+  // watchRewardedAd + TapTap 全局桥接 + 音频暂停恢复
+  const prevTap = globalThis.tap;
+  const prevId = globalThis.__WENDAO_AD_UNIT_ID;
+  try {
+    globalThis.tap = makeMockTap('ended').tap;
+    globalThis.__WENDAO_AD_UNIT_ID = '';
+    assert.equal(isAdAvailable(), false, '未配置 adUnitId 时应静默隐藏广告入口');
+
+    globalThis.__WENDAO_AD_UNIT_ID = '999001';
+    assert.equal(isAdAvailable(), true);
+    let suspended = 0;
+    let resumed = 0;
+    const wr = await watchRewardedAd('revive', {
+      onSuspendAudio: () => { suspended += 1; },
+      onResumeAudio: () => { resumed += 1; },
+    });
+    assert.equal(wr.rewarded, true);
+    assert.equal(wr.providerKind, 'taptap_h5');
+    assert.equal(suspended, 1);
+    assert.equal(resumed, 1);
+  } finally {
+    globalThis.tap = prevTap;
+    globalThis.__WENDAO_AD_UNIT_ID = prevId;
+  }
+
+  // 2. 每日广告赐福：每日上限 3 次 × +5 点，隔日重置，mergeMeta 严格保留同日最大已领次数防刷
+  const metaDaily = { metaVersion: 9, karmaPoints: 0, karmaEarned: 0 };
+  for (let i = 1; i <= AD_DAILY_KARMA_LIMIT; i += 1) {
+    const res = claimDailyAdKarma(metaDaily, '2026-11-29');
+    assert.equal(res.ok, true);
+    assert.equal(res.used, i);
+  }
+  assert.equal(metaDaily.karmaPoints, AD_DAILY_KARMA_LIMIT * AD_DAILY_KARMA_AMOUNT);
+  assert.equal(dailyAdBonusRemaining(metaDaily, '2026-11-29'), 0);
+  assert.equal(claimDailyAdKarma(metaDaily, '2026-11-29').ok, false, '当日领满 3 次后应拒绝第 4 次');
+  assert.equal(dailyAdBonusRemaining(metaDaily, '2026-11-30'), AD_DAILY_KARMA_LIMIT, '次日应自动刷新次数');
+  const mergedDaily = mergeMeta(
+    { metaVersion: 9, karmaPoints: 0, karmaEarned: 0, adDailyBonus: { date: '2026-11-29', count: 1 } },
+    metaDaily,
+  );
+  assert.equal(dailyAdBonusUsed(mergedDaily, '2026-11-29'), 3, '读旧档合并后同日广告领取次数不可回退');
+
+  // 3. 逆天改命（每世限 1 次）：战死可复活，二次战死直入终局；寿尽与兵解不弹复活
+  const gRev = new Game({ meta: { runs: 0, metaVersion: 9 } });
+  gRev.adAvailable = true;
+  gRev.newRun({ seed: 9101, name: '复活试炼', gender: '女', originId: 'fallen_clan', rootId: 'shuangling', goldenFingerId: 'gf_bottle' });
+  gRev.state.char.realm = 1;
+  gRev.state.char.hp = 0;
+  gRev.state.char.demon = 88;
+  gRev.state.char.injuries = 3;
+  gRev.state.char.stones = 666;
+  gRev.finishEnding('e_fallen_battle', { kind: 'combat' });
+  assert.equal(gRev.state.scene.id, 'reviveOffer', '战死且广告可用时应先弹逆天改命复活提示');
+  assert.ok(!gRev.state.flags.finished);
+  const revOk = gRev.applyAdRevive();
+  assert.equal(revOk.ok, true);
+  assert.equal(gRev.state.char.hp, gRev.state.char.maxHp);
+  assert.equal(gRev.state.char.mp, gRev.state.char.maxMp);
+  assert.equal(gRev.state.char.injuries, 0);
+  assert.ok(gRev.state.char.demon <= 30);
+  assert.equal(gRev.state.char.stones, 666);
+  assert.equal(gRev.state.flags.adRevived, true);
+  // 同世第二次战死 -> 直接终局，不可无限复活
+  gRev.finishEnding('e_fallen_battle', { kind: 'combat' });
+  assert.equal(gRev.state.flags.finished, true, '每世仅限 1 次复活，第二次应直接进入终局');
+  assert.equal(gRev.state.scene.id, 'ending');
+
+  // 天劫身陨复活：安全回退至上一大境界圆满满修为
+  const gTrib = new Game({ meta: { runs: 0, metaVersion: 9 } });
+  gTrib.adAvailable = true;
+  gTrib.newRun({ seed: 9102, name: '渡劫复活', gender: '男', originId: 'fallen_clan', rootId: 'shuangling', goldenFingerId: 'gf_bottle' });
+  gTrib.state.char.realm = 2; // 金丹期渡元婴劫失败
+  gTrib.state.char.layer = 0;
+  gTrib.state.char.hp = 0;
+  gTrib.finishEnding('e_tribulation', { kind: 'tribulation' });
+  assert.equal(gTrib.state.scene.id, 'reviveOffer');
+  gTrib.applyAdRevive();
+  assert.equal(gTrib.state.char.realm, 1, '天劫失败复活应退回筑基大圆满以便重整再渡');
+  assert.equal(gTrib.state.char.hp, gTrib.state.char.maxHp);
+  assert.ok(gTrib.state.char.exp > 0);
+
+  // 寿尽与主动兵解绝不弹复活
+  const gOld = new Game({ meta: { runs: 0, metaVersion: 9 } });
+  gOld.adAvailable = true;
+  gOld.newRun({ seed: 9103, name: '寿尽测试', gender: '男', originId: 'farmer', rootId: 'wuling', goldenFingerId: 'gf_none' });
+  gOld.finishEnding('e_mortal_dust', { kind: 'old_age' });
+  assert.equal(gOld.state.flags.finished, true);
+  assert.equal(gOld.state.scene.id, 'ending');
+
+  // 4. 终局轮回积分 ×2：每世限一次 + mergeMeta 合并 doubledRuns 杜绝读档反复翻倍
+  const gDbl = new Game({ meta: { runs: 0, metaVersion: 9, karmaPoints: 0, karmaEarned: 0 } });
+  gDbl.adAvailable = true;
+  gDbl.newRun({ seed: 9104, name: '双倍结算', gender: '女', originId: 'fallen_clan', rootId: 'shuangling', goldenFingerId: 'gf_bottle', meta: { runs: 0, metaVersion: 9, karmaPoints: 0, karmaEarned: 0 } });
+  gDbl.state.char.realm = 1;
+  gDbl.state.char.age = 192 + 60 * 12;
+  gDbl.finishEnding('e_mortal_dust', { kind: 'old_age' });
+  const baseTotal = gDbl.state.endingReport.karma.total;
+  const ptsBeforeDbl = gDbl.state.meta.karmaPoints;
+  assert.equal(gDbl.canDoubleEndingKarma(), true);
+  const dblRes = gDbl.doubleEndingKarmaAfterAd();
+  assert.equal(dblRes.ok, true);
+  assert.equal(dblRes.bonus, baseTotal);
+  assert.equal(gDbl.state.meta.karmaPoints, ptsBeforeDbl + baseTotal);
+  assert.equal(gDbl.canDoubleEndingKarma(), false, '同一世不可二次翻倍');
+  assert.equal(gDbl.doubleEndingKarmaAfterAd().ok, false);
+  const mergedDbl = mergeMeta(
+    { metaVersion: 9, karmaPoints: 0, karmaEarned: 0, doubledRuns: [] },
+    gDbl.state.meta,
+  );
+  assert.ok(mergedDbl.doubledRuns.includes(gDbl.state.runId), 'mergeMeta 必须保留已翻倍 runId 集合防读档重刷');
+});

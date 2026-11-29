@@ -1,7 +1,7 @@
 {
   "name": "wendao-changsheng",
-  "version": "9.0.1",
-  "description": "《问道长生》v9.0 商业化肉鸽轮回积分与解锁体系（轮回宝阁、双路径解锁出身/金手指、先天自由加点、八卦重测/灵脉祈福/轮回印记/渡囊扩槽、十二天赋五重与严格积分守恒）。",
+  "version": "9.1.0",
+  "description": "《问道长生》v9.1 TapTap H5 商业化接入版（全自愿 5 处激励视频广告位、轮回宝阁、隐私政策、TapTap 宿主安全区/胶囊适配、老手机 WebView 兼容与一键 H5 ZIP 打包）。",
   "type": "module",
   "private": false,
   "scripts": {
@@ -11,7 +11,8 @@
     "validate": "node tests/validate.mjs",
     "simulate": "node tests/simulate.mjs 12",
     "test:all": "node --test tests/engine.test.mjs && node tests/validate.mjs",
-    "build": "node scripts/build-single.mjs"
+    "build": "node scripts/build-single.mjs",
+    "build:taptap": "node scripts/build-taptap-h5.mjs"
   },
   "keywords": [
     "ink",

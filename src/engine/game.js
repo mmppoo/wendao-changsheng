@@ -110,6 +110,11 @@ export class Game {
     this.rng = new RNG(Date.now() >>> 0);
     this.lastLines = [];
     this.onChange = null;
+    this.adAvailable = false;
+  }
+
+  isAdReady() {
+    return typeof this.adAvailable === 'function' ? Boolean(this.adAvailable()) : Boolean(this.adAvailable);
   }
 
   /* ---------------- lifecycle ---------------- */
@@ -244,6 +249,7 @@ export class Game {
       case 'recruit': return this.buildRecruitNode();
       case 'breakthrough': return this.buildBreakthroughNode();
       case 'tribulation': return this.buildTribulationNode();
+      case 'reviveOffer': return this.buildReviveOfferNode();
       case 'ending': return this.buildEndingNode();
       default: {
         const node = this.registry.get(s.scene.id);
@@ -3409,7 +3415,7 @@ export class Game {
   useInventoryItem(id) {
     const s = this.state;
     if (!s || s.flags.finished) return { error: '此生已尽' };
-    if (s.scene.id === 'combat' || s.scene.id === 'tribulation' || s.scene.id === 'ending') {
+    if (s.scene.id === 'combat' || s.scene.id === 'tribulation' || s.scene.id === 'reviveOffer' || s.scene.id === 'ending') {
       return { error: '此刻分身乏术，无法开启储物袋' };
     }
     const def = ITEM_BY_ID[id];
@@ -5052,10 +5058,146 @@ export class Game {
 
   /* ---------------- 结局 / 成就（跨世死亡计数 + 成就换轮回点） ---------------- */
 
-  finishEnding(id, cause = null) {
+  canOfferAdRevive(cause = null) {
+    const s = this.state;
+    if (!s || s.flags?.finished || s.flags?.adRevived) return false;
+    if (!this.isAdReady()) return false;
+    return ['combat', 'wound', 'tribulation', 'demon'].includes(cause?.kind);
+  }
+
+  buildReviveOfferNode() {
+    const s = this.state;
+    const pd = s.pendingDeath || {};
+    const causeText = {
+      combat: `你与${pd.cause?.enemy || '强敌'}一战力竭重创，生机将绝`,
+      wound: '经脉寸断、气血枯竭，眼前已渐归沉暗',
+      tribulation: `冲击${REALMS[s.char.realm]?.name || '高境'}天劫失手，紫雷贯体，道躯濒临崩解`,
+      demon: '心魔破关反噬，神识将要坠入无尽幻魇',
+    }[pd.cause?.kind] || '性命垂危，一息尚存';
+    const lastSnippet = pd.lastText ? `\n\n${pd.lastText}` : '';
+    return {
+      id: 'reviveOffer',
+      title: '一线生机 · 逆天改命',
+      text: `${causeText}。${lastSnippet}\n\n冥冥之中似有一缕紫气垂落——此刻可借「逆天改命」秘法保住此世修为与家当原地生还，亦可顺应天命直接结算轮回积分。\n\n（每世仅限 1 次，不看视频完全不影响正常轮回结算）`,
+      choices: [
+        {
+          label: '逆天改命 · 看视频原地复活',
+          hint: '满血满蓝复原、清伤压魔，保住本世修为与所有宝物（每世限 1 次）',
+          action: 'adRevive',
+          effect: 'primary',
+        },
+        {
+          label: '顺应天命，步入轮回',
+          hint: '直接进入终局评定与轮回积分结算',
+          action: 'declineRevive',
+        },
+      ],
+    };
+  }
+
+  act_adRevive(ch = {}) {
+    if (ch?.params?.rewarded === true) return this.applyAdRevive();
+    return { needAd: 'revive' };
+  }
+
+  act_declineRevive() {
+    const s = this.state;
+    const pd = s?.pendingDeath;
+    if (!pd) return this.finishEnding(this.pickNaturalEnding({ kind: 'wound' }), { kind: 'wound' }, { skipReviveOffer: true });
+    s.pendingDeath = null;
+    return this.finishEnding(pd.endingId, pd.cause, { skipReviveOffer: true, fallbackLastScene: pd.lastScene || null });
+  }
+
+  applyAdRevive() {
+    const s = this.state;
+    const pd = s?.pendingDeath;
+    if (!s || s.flags.finished || s.flags.adRevived || !pd) return { error: '当前无法触发逆天改命' };
+    const c = s.char;
+    const wasTrib = pd.cause?.kind === 'tribulation' || Boolean(s.tribulation || s.flags['渡劫失败']);
+    s.flags.adRevived = true;
+    s.pendingDeath = null;
+    s.combat = null;
+    s.faceSlap = null;
+    const notes = ['气血与灵力已回满', '所有内伤已尽数化解'];
+    if (wasTrib && c.realm > 0) {
+      s.tribulation = null;
+      delete s.flags['渡劫失败'];
+      c.realm = Math.max(0, c.realm - 1);
+      c.layer = Math.max(0, (REALMS[c.realm]?.layers || 1) - 1);
+      const fullExp = needExp(c);
+      if (Number.isFinite(fullExp)) c.exp = fullExp;
+      notes.push(`天劫已散，安然保住${realmLabel(c)}修为，可整备后再冲关`);
+    }
+    if ((c.demon || 0) > 30) {
+      c.demon = 30;
+      notes.push('心魔已强行镇压至 30');
+    }
+    c.injuries = 0;
+    recomputeDerived(c);
+    c.hp = c.maxHp;
+    c.mp = c.maxMp;
+    let returnTo = wasTrib || pd.cause?.kind === 'demon' || pd.cause?.kind === 'wound' ? 'cave' : 'hub';
+    if (s.delve) {
+      notes.push(...this.bankDelveHaul(1, false));
+      returnTo = 'regionHub';
+    }
+    this.pushLog(`第${worldYear(s)}年，逆天改命于绝境生还`);
+    s.scene = {
+      id: returnTo,
+      result: {
+        text: '紫气垂落识海，断脉重续，散逸的真元重新归于丹田。你睁开双眼，劫后余生，一身修为与宝物分毫未失。',
+        lines: notes,
+        fx: 'breakthrough',
+        returnTo,
+      },
+    };
+    this.emit();
+    return { ok: true, revived: true };
+  }
+
+  canDoubleEndingKarma() {
+    const s = this.state;
+    if (!s || !s.flags?.finished || s.flags?.endingKarmaDoubled) return false;
+    if (s.runId && (s.meta?.doubledRuns || []).includes(s.runId)) return false;
+    return (s.endingReport?.karma?.total || 0) > 0;
+  }
+
+  doubleEndingKarmaAfterAd() {
+    const s = this.state;
+    if (!this.canDoubleEndingKarma()) return { ok: false, reason: '本世积分不可再翻倍' };
+    const bonus = s.endingReport.karma.total;
+    if (s.meta.karmaEarned == null) s.meta.karmaEarned = (s.meta.karmaPoints || 0) + spentTotalKarma(s.meta);
+    s.meta.karmaPoints = (s.meta.karmaPoints || 0) + bonus;
+    s.meta.karmaEarned += bonus;
+    s.flags.endingKarmaDoubled = true;
+    s.endingReport.doubledBonus = bonus;
+    if (s.runId) {
+      s.meta.doubledRuns = Array.from(new Set([...(s.meta.doubledRuns || []), s.runId])).slice(-64);
+    }
+    this.emit();
+    return { ok: true, bonus, totalPoints: s.meta.karmaPoints };
+  }
+
+  finishEnding(id, cause = null, { skipReviveOffer = false, fallbackLastScene = null } = {}) {
     const s = this.state;
     const ending = ENDING_BY_ID[id] || ENDINGS[ENDINGS.length - 1];
     if (s.flags.finished) return;
+    // 战死/伤重/渡劫/心魔陨落且本世未复活过、激励视频可用时，先给玩家「一线生机·逆天改命」选择
+    if (!skipReviveOffer && this.canOfferAdRevive(cause)) {
+      const prev = s.scene || {};
+      const prevNode = prev.id && this.registry.get(prev.id);
+      const lastText = cause?.scene?.text
+        ? cause.scene.text
+        : (prev.result?.text ? formatText(prev.result.text, s) : '');
+      const lastScene = cause?.scene?.text
+        ? { title: cause.scene.title || '', text: cause.scene.text }
+        : (lastText ? { title: prevNode?.title || '', text: lastText } : null);
+      s.pendingDeath = { endingId: ending.id, cause, lastText, lastScene };
+      s.char.hp = Math.max(0, s.char.hp);
+      s.scene = { id: 'reviveOffer', result: null };
+      this.emit();
+      return;
+    }
     // 生平评定在标记结束之前算（trackLife 结束后不再记）
     const review = buildLifeReview(s, cause || { kind: s.char.hp <= 0 ? 'wound' : 'old_age' });
     // 临终那一幕（事件结果、战报）别被结局画面吞掉，留到结局里先交代
@@ -5064,10 +5206,12 @@ export class Game {
     const lastText = prev.result?.text ? formatText(prev.result.text, s) : '';
     // 只有死在这一幕里（战死、伤重、渡劫、事件致死、心魔）才交代；寿终、兵解时上一件事和死无关
     const diedHere = ['combat', 'wound', 'tribulation', 'event', 'demon'].includes(review.cause?.kind);
-    review.lastScene = cause?.scene?.text
-      ? { title: cause.scene.title || '', text: cause.scene.text }
-      : (diedHere && lastText ? { title: prevNode?.title || '', text: lastText } : null);
+    review.lastScene = fallbackLastScene
+      || (cause?.scene?.text
+        ? { title: cause.scene.title || '', text: cause.scene.text }
+        : (diedHere && lastText ? { title: prevNode?.title || '', text: lastText } : null));
     if (review.cause) delete review.cause.scene;
+    s.pendingDeath = null;
     s.flags.finished = true;
     s.flags.endingId = ending.id;
     // 结局条件已经判过；人物栏别显示负的气血
@@ -5156,6 +5300,8 @@ export class Game {
       choices,
       review: rep.review || null,
       karmaReport: rep.karma || null,
+      canDoubleKarma: this.canDoubleEndingKarma(),
+      doubledBonus: rep.doubledBonus || 0,
       runAchKarma: s.runAchKarma || 0,
       unlocks: rep.unlocks || [],
       firstTime: Boolean(rep.firstTime),
@@ -5470,7 +5616,7 @@ export class Game {
       this.state.faceSlap = null;
     }
     const s = this.state;
-    if (!s || s.flags.finished) return;
+    if (!s || s.flags.finished || s.pendingDeath || s.scene?.id === 'reviveOffer') return;
     if (s.char.demon >= 100) return this.finishEnding(this.pickNaturalEnding({ kind: 'demon' }), { kind: 'demon' });
     if (isDead(s)) {
       const cause = s.char.hp <= 0 ? { kind: 'wound' } : { kind: 'old_age' };

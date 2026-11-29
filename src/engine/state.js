@@ -620,6 +620,8 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
       purchasedOrigins: meta.purchasedOrigins || [],
       purchasedGF: meta.purchasedGF || [],
       settledRuns: meta.settledRuns || [],
+      doubledRuns: meta.doubledRuns || [],
+      adDailyBonus: meta.adDailyBonus || null,
       unlockedEndings: meta.unlockedEndings || [],
       achievements: meta.achievements || {},
       rootsSeen,

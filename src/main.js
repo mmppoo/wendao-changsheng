@@ -30,6 +30,12 @@ import { GOLDEN_FINGERS, GOLDEN_FINGER_BY_ID, PET_BY_ID } from './data/golden_fi
 import { SpiritCanvas, SoundFX, triggerScreenFx } from './ui/fx.js';
 import { handbookEntries, worldYear, DOMAIN_NAMES } from './engine/history.js';
 import { PixelStage, sceneThemeFor, renderPixelPortrait, PIXEL_ICONS } from './ui/pixelScene.js';
+import { initTapTapHost } from './ui/taptapHost.js';
+import {
+  isAdAvailable, watchRewardedAd, registerAdSimulator,
+  AD_REROLL_MAX_PER_CREATE, AD_DAILY_KARMA_LIMIT, AD_DAILY_KARMA_AMOUNT,
+  dailyAdBonusRemaining, claimDailyAdKarma,
+} from './engine/ads.js';
 
 function formatNum(n) {
   if (!Number.isFinite(n)) return '∞';
@@ -55,6 +61,10 @@ const ui = {
   gender: '女',
   rolledRoot: null,
   rerollsSpent: 0,
+  adRerollsUsed: 0,
+  trialOrigins: new Set(),
+  trialGF: new Set(),
+  adBusy: false,
   allocAttrs: {},
   shopTab: 'unlocks',
   codexTab: 'handbook',
@@ -102,6 +112,9 @@ function commitMeta(meta) {
 /* ---------------------------------- 启动 ---------------------------------- */
 
 function boot() {
+  initTapTapHost();
+  initAdSimulator();
+  game.adAvailable = () => isAdAvailable();
   seedTitleMeta();
   initCreate();
   wireTopbar();
@@ -113,6 +126,89 @@ function boot() {
   window.addEventListener('beforeunload', () => {
     if (game.state && !game.state.flags.finished) store.save(0, game);
   });
+}
+
+function initAdSimulator() {
+  registerAdSimulator((placement, signal) => new Promise((resolve) => {
+    const ov = $('ad-sim-overlay');
+    const titleEl = $('ad-sim-title');
+    const rewardEl = $('ad-sim-reward');
+    const timerEl = $('ad-sim-timer');
+    const barEl = $('ad-sim-bar');
+    const claimBtn = $('ad-sim-claim');
+    const abortBtn = $('ad-sim-abort');
+    if (!ov || !claimBtn || !abortBtn) { resolve({ rewarded: false }); return; }
+
+    let done = false;
+    let tick = 0;
+    const totalTicks = 20; // 2 秒倒计时（本地测试流畅不拖沓）
+    titleEl.textContent = `${placement?.title || '激励视频'}（本地模拟）`;
+    rewardEl.textContent = `观看完毕将获得：${placement?.rewardDesc || '对应奖励'}`;
+    timerEl.textContent = '还需观看 2 秒';
+    barEl.style.width = '0%';
+    claimBtn.disabled = true;
+    claimBtn.textContent = '观看中…';
+    ov.hidden = false;
+
+    const finish = (rewarded) => {
+      if (done) return;
+      done = true;
+      clearInterval(iv);
+      signal?.removeEventListener('abort', onAbort);
+      claimBtn.onclick = null;
+      abortBtn.onclick = null;
+      ov.hidden = true;
+      resolve({ rewarded });
+    };
+    const onAbort = () => finish(false);
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    const iv = setInterval(() => {
+      tick++;
+      const pct = Math.min(100, Math.round((tick / totalTicks) * 100));
+      barEl.style.width = `${pct}%`;
+      const remain = Math.max(0, Math.ceil(((totalTicks - tick) * 100) / 1000));
+      if (tick >= totalTicks) {
+        clearInterval(iv);
+        timerEl.textContent = '观看完成 · 可领取奖励';
+        claimBtn.disabled = false;
+        claimBtn.textContent = '领取奖励并返回';
+      } else {
+        timerEl.textContent = `还需观看 ${remain} 秒`;
+      }
+    }, 100);
+
+    claimBtn.onclick = () => { if (!claimBtn.disabled) finish(true); };
+    abortBtn.onclick = () => finish(false);
+  }));
+}
+
+async function runRewardedAd(placementId, onRewarded, failMsg = '视频未看完或暂不可用，未发放奖励，可重试') {
+  if (ui.adBusy) return false;
+  ui.adBusy = true;
+  const prevSfx = sfx.enabled;
+  try {
+    const res = await watchRewardedAd(placementId, {
+      onSuspendAudio: () => { if (sfx.enabled) sfx.enabled = false; },
+      onResumeAudio: () => { sfx.enabled = prevSfx; },
+    });
+    if (res.rewarded) {
+      onRewarded?.();
+      return true;
+    }
+    toast(res.error || failMsg);
+    return false;
+  } finally {
+    ui.adBusy = false;
+  }
+}
+
+function openPrivacy() {
+  const extUrl = document.querySelector('meta[name="wendao-privacy-url"]')?.getAttribute('content')?.trim();
+  if (extUrl && /^https?:\/\//i.test(extUrl) && typeof globalThis.tap?.openUrl === 'function') {
+    try { globalThis.tap.openUrl({ url: extUrl }); return; } catch { /* fallback to modal */ }
+  }
+  $('privacy-overlay').hidden = false;
 }
 
 function syncPreferenceButtons() {
@@ -167,12 +263,15 @@ function renderCreateChoices() {
   const grid = $('origin-grid');
   grid.innerHTML = '';
   // 默认选中第一个能选的出身：不让人以为选中了其实没选上
-  if (!ui.originId || !originUnlocked(meta, ui.originId)) ui.originId = ORIGINS.find((o) => originUnlocked(meta, o.id))?.id || null;
+  const canPickOrigin = (id) => originUnlocked(meta, id) || ui.trialOrigins.has(id);
+  if (!ui.originId || !canPickOrigin(ui.originId)) ui.originId = ORIGINS.find((o) => canPickOrigin(o.id))?.id || null;
   ORIGINS.forEach((o) => {
-    const open = originUnlocked(meta, o.id);
+    const permOpen = originUnlocked(meta, o.id);
+    const isTrial = !permOpen && ui.trialOrigins.has(o.id);
+    const open = permOpen || isTrial;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'origin-card pick-chip' + (open ? '' : ' is-locked') + (ui.originId === o.id ? ' is-active' : '');
+    btn.className = 'origin-card pick-chip' + (open ? '' : ' is-locked') + (isTrial ? ' is-trial' : '') + (ui.originId === o.id ? ' is-active' : '');
     btn.dataset.origin = o.id;
     btn.setAttribute('role', 'radio');
     btn.setAttribute('aria-checked', String(ui.originId === o.id));
@@ -185,17 +284,20 @@ function renderCreateChoices() {
     grid.appendChild(btn);
   });
   const curO = ORIGINS.find((o) => o.id === ui.originId);
-  if (curO) showPickDetail('origin-detail', curO.name, curO.desc, originStart(curO));
+  if (curO) showPickDetail('origin-detail', `${curO.name}${!originUnlocked(meta, curO.id) && ui.trialOrigins.has(curO.id) ? '（本世试用）' : ''}`, curO.desc, originStart(curO));
   $('btn-roll').disabled = !ui.originId;
 
-  if (!goldenFingerUnlocked(meta, ui.goldenFingerId)) ui.goldenFingerId = 'gf_bottle';
+  const canPickGF = (id) => goldenFingerUnlocked(meta, id) || ui.trialGF.has(id);
+  if (!canPickGF(ui.goldenFingerId)) ui.goldenFingerId = 'gf_bottle';
   const gfGrid = $('gf-grid');
   gfGrid.innerHTML = '';
   GOLDEN_FINGERS.forEach((gf) => {
-    const open = goldenFingerUnlocked(meta, gf.id);
+    const permOpen = goldenFingerUnlocked(meta, gf.id);
+    const isTrial = !permOpen && ui.trialGF.has(gf.id);
+    const open = permOpen || isTrial;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'gf-card pick-chip' + (gf.id === ui.goldenFingerId ? ' is-active' : '') + (open ? '' : ' is-locked');
+    btn.className = 'gf-card pick-chip' + (gf.id === ui.goldenFingerId ? ' is-active' : '') + (open ? '' : ' is-locked') + (isTrial ? ' is-trial' : '');
     btn.dataset.gf = gf.id;
     btn.setAttribute('role', 'radio');
     btn.setAttribute('aria-checked', String(gf.id === ui.goldenFingerId));
@@ -208,7 +310,7 @@ function renderCreateChoices() {
     gfGrid.appendChild(btn);
   });
   const curG = GOLDEN_FINGER_BY_ID[ui.goldenFingerId];
-  if (curG) showPickDetail('gf-detail', `${curG.name} · ${curG.tag}`, curG.desc, curG.perk);
+  if (curG) showPickDetail('gf-detail', `${curG.name} · ${curG.tag}${!goldenFingerUnlocked(meta, curG.id) && ui.trialGF.has(curG.id) ? '（本世试用）' : ''}`, curG.desc, curG.perk);
   renderAllocBlock(meta);
   updateCreateHint();
 
@@ -237,6 +339,9 @@ function showLockedOriginDetail(o, meta) {
   const pts = meta.karmaPoints || 0;
   const cost = rule?.cost || 0;
   const canBuy = cost > 0 && pts >= cost;
+  const trialBtn = isAdAvailable()
+    ? `<button type="button" class="btn btn-primary btn-sm" data-trial-origin="${o.id}">看视频 · 本世免费试用</button>`
+    : '';
   el.classList.add('is-locked');
   el.innerHTML = `
     <div class="pick-lock-top">
@@ -246,9 +351,12 @@ function showLockedOriginDetail(o, meta) {
         <span>${escapeHtml(originStart(o))}</span>
       </div>
       <div class="pick-lock-act">
-        <button type="button" class="btn btn-primary-outline btn-sm" data-unlock-origin="${o.id}" ${canBuy ? '' : 'disabled'}>
-          ${canBuy ? `耗 ${cost} 轮回点解锁` : `需 ${cost} 轮回点`}
-        </button>
+        <div class="pick-lock-btns">
+          ${trialBtn}
+          <button type="button" class="btn btn-primary-outline btn-sm" data-unlock-origin="${o.id}" ${canBuy ? '' : 'disabled'}>
+            ${canBuy ? `耗 ${cost} 点永久解锁` : `需 ${cost} 轮回点`}
+          </button>
+        </div>
         <small>或达成：${escapeHtml(rule?.hint || '')}</small>
       </div>
     </div>`;
@@ -261,6 +369,9 @@ function showLockedGFDetail(gf, meta) {
   const pts = meta.karmaPoints || 0;
   const cost = rule?.cost || 0;
   const canBuy = cost > 0 && pts >= cost;
+  const trialBtn = isAdAvailable()
+    ? `<button type="button" class="btn btn-primary btn-sm" data-trial-gf="${gf.id}">看视频 · 本世免费试用</button>`
+    : '';
   el.classList.add('is-locked');
   el.innerHTML = `
     <div class="pick-lock-top">
@@ -270,9 +381,12 @@ function showLockedGFDetail(gf, meta) {
         <span>${escapeHtml(gf.perk || '')}</span>
       </div>
       <div class="pick-lock-act">
-        <button type="button" class="btn btn-primary-outline btn-sm" data-unlock-gf="${gf.id}" ${canBuy ? '' : 'disabled'}>
-          ${canBuy ? `耗 ${cost} 轮回点解锁` : `需 ${cost} 轮回点`}
-        </button>
+        <div class="pick-lock-btns">
+          ${trialBtn}
+          <button type="button" class="btn btn-primary-outline btn-sm" data-unlock-gf="${gf.id}" ${canBuy ? '' : 'disabled'}>
+            ${canBuy ? `耗 ${cost} 点永久解锁` : `需 ${cost} 轮回点`}
+          </button>
+        </div>
         <small>或达成：${escapeHtml(rule?.hint || '')}</small>
       </div>
     </div>`;
@@ -387,11 +501,37 @@ function initCreate() {
     buyTalent(btn.dataset.talent);
   });
   $('origin-detail')?.addEventListener('click', (e) => {
+    const trialBtn = e.target.closest('button[data-trial-origin]');
+    if (trialBtn) {
+      const id = trialBtn.dataset.trialOrigin;
+      const o = ORIGINS.find((x) => x.id === id);
+      runRewardedAd('trial_origin', () => {
+        ui.trialOrigins.add(id);
+        ui.originId = id;
+        renderCreateChoices();
+        sfx.play('chime');
+        toast(`已解锁本世免费试用：出身「${o?.name || id}」`, 'gold');
+      });
+      return;
+    }
     const btn = e.target.closest('button[data-unlock-origin]');
     if (!btn) return;
     unlockOriginByKarma(btn.dataset.unlockOrigin, true);
   });
   $('gf-detail')?.addEventListener('click', (e) => {
+    const trialBtn = e.target.closest('button[data-trial-gf]');
+    if (trialBtn) {
+      const id = trialBtn.dataset.trialGf;
+      const g = GOLDEN_FINGER_BY_ID[id];
+      runRewardedAd('trial_gf', () => {
+        ui.trialGF.add(id);
+        ui.goldenFingerId = id;
+        renderCreateChoices();
+        sfx.play('chime');
+        toast(`已解锁本世免费试用：机缘「${g?.name || id}」`, 'gold');
+      });
+      return;
+    }
     const btn = e.target.closest('button[data-unlock-gf]');
     if (!btn) return;
     unlockGFByKarma(btn.dataset.unlockGf, true);
@@ -417,6 +557,18 @@ function initCreate() {
     updateCreateHint();
   });
   $('life-review')?.addEventListener('click', (e) => {
+    const dblBtn = e.target.closest('button[data-ad-double]');
+    if (dblBtn && game.state?.flags?.finished && game.canDoubleEndingKarma()) {
+      runRewardedAd('double_karma', () => {
+        const r = game.doubleEndingKarmaAfterAd();
+        if (!r.ok) { toast(r.reason); return; }
+        commitMeta(mergeMeta(game.state.meta, store.meta()));
+        sfx.play('breakthrough');
+        triggerScreenFx('breakthrough');
+        toast(`轮回积分翻倍成功！额外获得 +${r.bonus} 轮回点`, 'gold');
+      });
+      return;
+    }
     const btn = e.target.closest('[data-open-shop]');
     if (!btn) return;
     sfx.play('click');
@@ -428,12 +580,14 @@ function initCreate() {
   $('btn-gallery').addEventListener('click', () => { sfx.play('click'); openCodex(); });
   $('btn-shop')?.addEventListener('click', () => { sfx.play('click'); openShop('unlocks'); });
   $('btn-create-shop')?.addEventListener('click', () => { sfx.play('click'); openShop('unlocks'); });
+  $('btn-privacy-title')?.addEventListener('click', () => { sfx.play('click'); openPrivacy(); });
 
   $('roll-actions').addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.act === 'accept') acceptRoot();
     if (btn.dataset.act === 'reroll') rerollRoot();
+    if (btn.dataset.act === 'adReroll') adRerollRoot();
   });
 }
 
@@ -618,9 +772,15 @@ function showRolledRoot(root, withFx = true) {
   }
 
   const canReroll = rerollsLeft > 0;
+  const adRem = Math.max(0, AD_REROLL_MAX_PER_CREATE - (ui.adRerollsUsed || 0));
+  const rerollBtnHtml = canReroll
+    ? `<button class="btn btn-ghost" data-act="reroll">重测一次（余 ${rerollsLeft} 次）</button>`
+    : (isAdAvailable() && adRem > 0
+      ? `<button class="btn btn-primary-outline" data-act="adReroll">看视频 · 再测一次（余 ${adRem} 次）</button>`
+      : '<button class="btn btn-ghost" data-act="reroll" disabled>重测已用尽</button>');
   $('roll-actions').innerHTML = `
     <button class="btn btn-primary" data-act="accept">就此入世</button>
-    <button class="btn btn-ghost" data-act="reroll" ${canReroll ? '' : 'disabled'}>${canReroll ? `重测一次（余 ${rerollsLeft} 次）` : '重测已用尽'}</button>
+    ${rerollBtnHtml}
   `;
 }
 
@@ -645,6 +805,22 @@ function rerollRoot() {
   $('bagua-stage').classList.add('is-spinning');
   sfx.play('click');
   spinRoll();
+}
+
+function adRerollRoot() {
+  if ((ui.adRerollsUsed || 0) >= AD_REROLL_MAX_PER_CREATE) return;
+  runRewardedAd('reroll_root', () => {
+    ui.adRerollsUsed = (ui.adRerollsUsed || 0) + 1;
+    ui.rolledRoot = null;
+    $('roll-actions').innerHTML = '';
+    $('roll-result').classList.add('spinning');
+    $('roll-result').classList.remove('revealed');
+    $('roll-grade').textContent = '重测中';
+    $('roll-stats').innerHTML = '';
+    $('bagua-stage').classList.add('is-spinning');
+    sfx.play('click');
+    spinRoll();
+  });
 }
 
 function weightedRoot(luckMult = 1) {
@@ -681,6 +857,9 @@ function startRun(opts) {
   const seed = (Math.random() * 0xffffffff) >>> 0;
   ui.rolledRoot = null;
   ui.rerollsSpent = 0;
+  ui.adRerollsUsed = 0;
+  ui.trialOrigins.clear();
+  ui.trialGF.clear();
   game.newRun({ ...opts, seed, meta: readCurrentMeta(), jieshu: ui.jieshu || 0, allocAttrs: opts.allocAttrs || null });
   // 轮回遗泽已带入，清掉存档里的待领记录（置为空数组确保 mergeMeta 明确清零）
   const m = store.meta();
@@ -955,6 +1134,7 @@ function kickerFor(node) {
   if (id === 'auction') return '商会拍卖';
   if (id === 'market' || id === 'sell') return '灵材商行';
   if (id === 'recruit') return '投身门户';
+  if (id === 'reviveOffer') return '一线生机';
   if (id === 'ending') return '此生终章';
     if (node.history) return node.history.domain ? `${DOMAIN_NAMES[node.history.domain]}大事` : '天下大事';
   return node.pool === 'sect' ? '门户' : node.pool === 'inner' ? '静修' : node.pool === 'story' ? '因缘' : '见闻';
@@ -1217,11 +1397,13 @@ function renderLifeReview(node) {
     : '';
   const kr = node.karmaReport || null;
   const runAchKarma = node.runAchKarma || 0;
+  const doubledBonus = node.doubledBonus || 0;
   const curPts = game.state?.meta?.karmaPoints ?? (store.meta()?.karmaPoints || 0);
   const unlocks = node.unlocks || [];
   let karmaHtml = '';
   if (kr) {
     const chips = (kr.items || []).map((it) => `<span class="lr-kchip">${escapeHtml(it.label)} <b>+${it.pts}</b></span>`);
+    if (doubledBonus > 0) chips.push(`<span class="lr-kchip is-mult">视频翻倍 <b>+${doubledBonus}</b></span>`);
     if (runAchKarma > 0) chips.push(`<span class="lr-kchip is-mult">此生成就另获 <b>+${runAchKarma}</b></span>`);
     if (kr.total > 0 && (kr.jieshuMult || 1) > 1) chips.push(`<span class="lr-kchip is-mult">劫数倍率 <b>×${kr.jieshuMult.toFixed(2)}</b></span>`);
     if (kr.total > 0 && (kr.rateMult || 1) > 1) chips.push(`<span class="lr-kchip is-mult">轮回印记 <b>×${kr.rateMult.toFixed(2)}</b></span>`);
@@ -1230,15 +1412,19 @@ function renderLifeReview(node) {
       : kr.earlyBingjie
         ? '入世不足 5 载且未筑基即主动重来，此世不计轮回点'
         : '';
+    const doubleBtn = node.canDoubleKarma && isAdAvailable()
+      ? `<button type="button" class="btn btn-primary btn-sm" data-ad-double="1">看视频 · 积分 ×2（+${kr.total}）</button>`
+      : (doubledBonus > 0 ? '<span class="shop-done">✓ 已翻倍</span>' : '');
     karmaHtml = `
       <div class="lr-karma-card">
         <div class="lr-karma-head">
           <div>
             <div class="lr-karma-kicker">此生轮回积分结算</div>
-            <div class="lr-karma-total">+${kr.total} <small>轮回点</small></div>
+            <div class="lr-karma-total">+${kr.total + doubledBonus} <small>轮回点</small></div>
           </div>
           <div class="lr-karma-wallet">
             <span>现有可用 <b>${curPts}</b> 点</span>
+            ${doubleBtn}
             <button type="button" class="btn btn-primary-outline btn-sm" data-open-shop="unlocks">前往轮回宝阁</button>
           </div>
         </div>
@@ -1281,6 +1467,7 @@ function choiceIconFor(ch) {
     cityEncounter: 'city', openFair: 'treasury', fairPlay: 'treasury', openGrudgeBook: 'fate', grudgeRevenge: 'sword', cycleAuraStance: 'guard', faceSlapResolve: 'sword',
     openNpcHub: 'npc', meetNpc: 'npc', openNpc: 'npc', npcChat: 'npc', npcGift: 'treasury', npcSpar: 'sword', npcTeach: 'book', npcBond: 'npc',
     fate: 'fate',
+    adRevive: 'breakthrough', declineRevive: 'fate',
     combatAttack: 'sword', combatSpell: 'spell', combatArt: 'art', combatGuard: 'guard', combatTalisman: 'spell', combatDomain: 'breakthrough', combatPill: 'pill', combatFlee: 'flee',
   };
   const key = map[ch.action];
@@ -1337,6 +1524,7 @@ function pick(index) {
 function handleResult(res, prev = null) {
   if (res?.error) { toast(res.error); return; }
   if (res?.reincarnate) { startReincarnation(res.meta); return; }
+  if (res?.needAd === 'revive') { triggerAdRevive(prev); return; }
 
   const curr = snapshotChar();
   const deltas = computeDeltas(prev || ui.lastSnapshot, curr);
@@ -1393,6 +1581,22 @@ function announceNewAchievements() {
   }
 }
 
+function triggerAdRevive(prev = null) {
+  runRewardedAd('revive', () => {
+    const r = game.applyAdRevive();
+    if (r?.error) { toast(r.error); return; }
+    ui.lastSnapshot = snapshotChar();
+    triggerScreenFx('breakthrough');
+    fxCanvas.burst('breakthrough');
+    pixelStage.triggerFx('breakthrough');
+    sfx.play('breakthrough');
+    store.save(0, game);
+    renderAll();
+    scrollStory();
+    toast('逆天改命成功！满血满蓝复原，保住本世修为与宝物', 'gold');
+  }, '视频未看完，未能触发逆天改命——可重试或选择顺应天命');
+}
+
 function startReincarnation(meta) {
   const merged = mergeMeta(meta, store.meta());
   store.saveMeta(merged);
@@ -1402,6 +1606,9 @@ function startReincarnation(meta) {
   ui.rolledRoot = null;
   ui.originId = null;
   ui.rerollsSpent = 0;
+  ui.adRerollsUsed = 0;
+  ui.trialOrigins.clear();
+  ui.trialGF.clear();
   ui.allocAttrs = {};
   ui.lastSnapshot = null;
   $('btn-roll').disabled = true;
@@ -1582,6 +1789,7 @@ function wireOverlays() {
   document.querySelectorAll('.overlay').forEach((ov) => {
     ov.addEventListener('click', (e) => {
       if (e.target !== ov) return;
+      if (ov.id === 'ad-sim-overlay') return;
       if (ov.id === 'roll-overlay' && ui.rollTimer) return;
       ov.hidden = true;
     });
@@ -1659,6 +1867,20 @@ function wireOverlays() {
   });
 
   $('shop-body')?.addEventListener('click', (e) => {
+    const dailyBtn = e.target.closest('button[data-shop-daily-ad]');
+    if (dailyBtn) {
+      const m0 = readCurrentMeta();
+      if (dailyAdBonusRemaining(m0) <= 0) { toast('今日轮回赐福已领满'); return; }
+      runRewardedAd('daily_karma', () => {
+        const m = readCurrentMeta();
+        const r = claimDailyAdKarma(m);
+        if (!r.ok) { toast(r.reason); return; }
+        commitMeta(m);
+        sfx.play('chime');
+        toast(`轮回赐福：获得 +${r.amount} 轮回点（今日余 ${r.remaining}/${AD_DAILY_KARMA_LIMIT} 次）`, 'gold');
+      });
+      return;
+    }
     const oBtn = e.target.closest('button[data-shop-origin]');
     if (oBtn) { unlockOriginByKarma(oBtn.dataset.shopOrigin, false); return; }
     const gBtn = e.target.closest('button[data-shop-gf]');
@@ -1667,6 +1889,11 @@ function wireOverlays() {
     if (uBtn) { buyUpgradeByKarma(uBtn.dataset.shopUpgrade); return; }
     const tBtn = e.target.closest('button[data-shop-talent]');
     if (tBtn) { buyTalent(tBtn.dataset.shopTalent); return; }
+  });
+
+  $('menu-privacy')?.addEventListener('click', () => {
+    $('menu-overlay').hidden = true;
+    openPrivacy();
   });
 
   $('menu-restart').addEventListener('click', () => {
@@ -1679,6 +1906,9 @@ function wireOverlays() {
       ui.originId = null;
       ui.rolledRoot = null;
       ui.rerollsSpent = 0;
+      ui.adRerollsUsed = 0;
+      ui.trialOrigins.clear();
+      ui.trialGF.clear();
       ui.allocAttrs = {};
       $('btn-roll').disabled = true;
       document.querySelectorAll('.origin-card').forEach((c) => {
@@ -1775,6 +2005,18 @@ function renderShop() {
   const sum = $('shop-summary');
   const body = $('shop-body');
   if (!sum || !body) return;
+  const dailyRem = dailyAdBonusRemaining(meta);
+  const dailyAdBar = isAdAvailable()
+    ? `<div class="shop-ad-bar">
+        <div>
+          <b>轮回赐福 · 看视频免费领 +${AD_DAILY_KARMA_AMOUNT} 轮回点</b>
+          <small>不看不影响游玩 · 今日剩余 ${dailyRem} / ${AD_DAILY_KARMA_LIMIT} 次</small>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-shop-daily-ad="1" ${dailyRem <= 0 ? 'disabled' : ''}>
+          ${dailyRem > 0 ? `看视频领 +${AD_DAILY_KARMA_AMOUNT} 点` : '今日已领满'}
+        </button>
+      </div>`
+    : '';
 
   if (ui.shopTab === 'unlocks') {
     const openO = availableOrigins(meta).length;
@@ -1824,7 +2066,7 @@ function renderShop() {
         </div>
       </div>`;
     }).join('');
-    body.innerHTML = `
+    body.innerHTML = `${dailyAdBar}
       <div class="shop-sec-title">随身机缘（金手指 · ${openG}/${GOLDEN_FINGERS.length}）</div>
       <div class="shop-grid">${gfCards}</div>
       <div class="shop-sec-title">出身流派（${openO}/${ORIGINS.length}）</div>
@@ -1833,7 +2075,7 @@ function renderShop() {
     const totalLv = META_UPGRADES.reduce((a, u) => a + metaUpgradeLevel(meta, u.id), 0);
     const maxLv = META_UPGRADES.reduce((a, u) => a + u.maxLevel, 0);
     sum.textContent = `常驻轮回特权 · 总进度 ${totalLv}/${maxLv} 级（解锁后历世永久生效，可在建角页直接分配先天属性点）`;
-    body.innerHTML = `<div class="shop-grid">${META_UPGRADES.map((u) => {
+    body.innerHTML = `${dailyAdBar}<div class="shop-grid">${META_UPGRADES.map((u) => {
       const lv = metaUpgradeLevel(meta, u.id);
       const maxed = lv >= u.maxLevel;
       const cost = metaUpgradeCost(u.id, lv + 1);
@@ -1993,6 +2235,7 @@ function wireKeyboard() {
     if (e.target instanceof HTMLInputElement) return;
     if (e.key === 'Escape') {
       document.querySelectorAll('.overlay').forEach((ov) => {
+        if (ov.id === 'ad-sim-overlay') return;
         if (ov.id === 'roll-overlay' && ui.rollTimer) return;
         ov.hidden = true;
       });

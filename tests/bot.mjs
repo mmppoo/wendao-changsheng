@@ -8,6 +8,7 @@ export function policy(g) {
   const by = (kw) => list.find((ch) => ch.label.includes(kw));
   const byId = (id) => list.find((ch) => ch.id === id);
   if (s.scene.result) return { index: 0 };
+  if (s.scene.id === 'reviveOffer') return by('轮回') || list[list.length - 1];
 
   if (s.scene.id === 'combat') {
     if (c.hp < c.maxHp * 0.32) {

@@ -1,0 +1,232 @@
+/**
+ * TapTap H5 激励视频广告适配器与商业化策略（v9.1）：
+ *
+ * 1. TapTap 小游戏/H5 正式环境：使用官方 `tap.createRewardedVideoAd({ adUnitId, multiton: true })`，
+ *    严格仅在 `onClose(res)` 且 `res?.isEnded === true` 时返回 `{ rewarded: true }`；
+ *    带 15s 加载超时、180s 关闭超时、AbortSignal 保护与 `offClose/offError/destroy` 资源清理。
+ * 2. 预留原生 Capacitor 插件桥接（`Capacitor.Plugins.WendaoRewardedAds`）。
+ * 3. 本地开发/演示环境（127.0.0.1 / localhost 或 ?adsim=1，且未设置 disable-sim meta）：
+ *    走可交互模拟播放器，便于本地体验与自动化测试验证「看完发奖 / 提前退出不发奖」双路径；
+ *    TapTap 正式打包脚本会自动注入 `wendao-taptap-disable-sim="true"`，线上绝不出现模拟弹窗。
+ * 4. 所有激励视频均为 100% 自愿、零强制，不看不影响免费完整游玩。
+ */
+import { spentTotalKarma } from './meta.js';
+
+export const AD_REVIVE_MAX_PER_RUN = 1;
+export const AD_REROLL_MAX_PER_CREATE = 2;
+export const AD_DOUBLE_MAX_PER_RUN = 1;
+export const AD_DAILY_KARMA_LIMIT = 3;
+export const AD_DAILY_KARMA_AMOUNT = 5;
+
+export const AD_PLACEMENTS = {
+  revive: {
+    id: 'revive',
+    title: '逆天改命 · 原地复活',
+    rewardDesc: '满血满蓝复原、清伤压魔，保住本世全部修为与家当',
+  },
+  trial_origin: {
+    id: 'trial_origin',
+    title: '临时试用 · 锁定出身',
+    rewardDesc: '本世免费体验该高阶出身流派与专属开局',
+  },
+  trial_gf: {
+    id: 'trial_gf',
+    title: '临时试用 · 锁定金手指',
+    rewardDesc: '本世免费携带该随身机缘踏入仙途',
+  },
+  reroll_root: {
+    id: 'reroll_root',
+    title: '八卦重测 · 额外测灵',
+    rewardDesc: '额外重新测一次五行灵根（叠加灵脉祈福权重）',
+  },
+  double_karma: {
+    id: 'double_karma',
+    title: '轮回翻倍 · 此世积分 ×2',
+    rewardDesc: '将本世终局结算轮回点再领一份',
+  },
+  daily_karma: {
+    id: 'daily_karma',
+    title: '轮回赐福 · 免费领积分',
+    rewardDesc: `立即获得 +${AD_DAILY_KARMA_AMOUNT} 轮回点（每日限 ${AD_DAILY_KARMA_LIMIT} 次）`,
+  },
+};
+
+export function todayKey(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function dailyAdBonusUsed(meta, date = todayKey()) {
+  const rec = meta?.adDailyBonus;
+  if (!rec || rec.date !== date) return 0;
+  return Math.max(0, Math.min(AD_DAILY_KARMA_LIMIT, Number(rec.count) || 0));
+}
+
+export function dailyAdBonusRemaining(meta, date = todayKey()) {
+  return Math.max(0, AD_DAILY_KARMA_LIMIT - dailyAdBonusUsed(meta, date));
+}
+
+export function claimDailyAdKarma(meta, date = todayKey()) {
+  if (!meta) return { ok: false, reason: '存档未就绪' };
+  const used = dailyAdBonusUsed(meta, date);
+  if (used >= AD_DAILY_KARMA_LIMIT) {
+    return { ok: false, reason: `今日已领满 ${AD_DAILY_KARMA_LIMIT} 次，明日再来` };
+  }
+  if (meta.karmaEarned == null) {
+    meta.karmaEarned = (meta.karmaPoints || 0) + spentTotalKarma(meta);
+  }
+  meta.karmaPoints = (meta.karmaPoints || 0) + AD_DAILY_KARMA_AMOUNT;
+  meta.karmaEarned += AD_DAILY_KARMA_AMOUNT;
+  meta.adDailyBonus = { date, count: used + 1 };
+  return {
+    ok: true,
+    amount: AD_DAILY_KARMA_AMOUNT,
+    used: used + 1,
+    remaining: AD_DAILY_KARMA_LIMIT - (used + 1),
+  };
+}
+
+/** TapTap H5 官方激励视频播放封装：严格仅在 isEnded === true 时发奖。 */
+export function playTapTapRewardedAd(tap, adUnitId, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      resolve({ rewarded: false });
+      return;
+    }
+
+    const ad = tap.createRewardedVideoAd({ adUnitId, multiton: true });
+    let showing = false;
+    let settled = false;
+    let timeout;
+
+    function settle(error, rewarded = false) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      signal?.removeEventListener('abort', onAbort);
+      if (error) reject(error);
+      else resolve({ rewarded });
+
+      try {
+        ad.offClose?.(onClose);
+        ad.offError?.(onError);
+        ad.destroy?.();
+      } catch (cleanupError) {
+        console.warn(
+          'TapTap rewarded video cleanup failed',
+          cleanupError?.errCode || cleanupError?.code || 'AD_CLEANUP_FAILED',
+        );
+      }
+    }
+
+    function onClose(result) {
+      if (showing) settle(null, result?.isEnded === true);
+    }
+    function onError(error) {
+      settle(error || new Error('TapTap rewarded video failed'));
+    }
+    function onAbort() {
+      settle(null, false);
+    }
+
+    try {
+      ad.onClose(onClose);
+      ad.onError(onError);
+      signal?.addEventListener('abort', onAbort, { once: true });
+      timeout = setTimeout(() => onError(new Error('TapTap rewarded video load timed out')), 15000);
+      Promise.resolve(ad.load())
+        .then(() => {
+          if (settled) return;
+          clearTimeout(timeout);
+          timeout = setTimeout(() => onError(new Error('TapTap rewarded video close timed out')), 180000);
+          showing = true;
+          return ad.show();
+        })
+        .catch(onError);
+    } catch (error) {
+      onError(error);
+    }
+  });
+}
+
+function readMetaTag(name) {
+  if (typeof document === 'undefined') return '';
+  return document.querySelector(`meta[name="${name}"]`)?.getAttribute('content')?.trim() || '';
+}
+
+export function configuredAdUnitId() {
+  if (globalThis.__WENDAO_AD_UNIT_ID) return String(globalThis.__WENDAO_AD_UNIT_ID).trim();
+  return readMetaTag('wendao-taptap-rewarded-ad-unit');
+}
+
+function isSimAllowed() {
+  if (readMetaTag('wendao-taptap-disable-sim') === 'true') return false;
+  if (typeof location === 'undefined') return false;
+  try {
+    const q = new URLSearchParams(location.search).get('adsim');
+    if (q === '0') return false;
+    if (q === '1') return true;
+  } catch { /* ignore */ }
+  const host = location.hostname || '';
+  return host === '127.0.0.1' || host === 'localhost';
+}
+
+let simHandler = null;
+export function registerAdSimulator(fn) {
+  simHandler = typeof fn === 'function' ? fn : null;
+}
+
+export function resolveAdProvider() {
+  // 1. 原生壳（Capacitor 插件）
+  const native = globalThis.Capacitor;
+  if (native?.isPluginAvailable?.('WendaoRewardedAds')) {
+    return {
+      kind: 'native',
+      show: () => native.Plugins.WendaoRewardedAds.show(),
+    };
+  }
+  // 2. TapTap H5 正式容器（须同时存在 adUnitId 与官方 tap.createRewardedVideoAd）
+  const tap = globalThis.tap;
+  const adUnitId = configuredAdUnitId();
+  if (adUnitId && typeof tap?.createRewardedVideoAd === 'function') {
+    return {
+      kind: 'taptap_h5',
+      adUnitId,
+      show: (signal) => playTapTapRewardedAd(tap, adUnitId, signal),
+    };
+  }
+  // 3. 本地开发/演示模拟（线上打包自动关闭）
+  if (isSimAllowed() && simHandler) {
+    return {
+      kind: 'sim',
+      show: (signal, placement) => simHandler(placement, signal),
+    };
+  }
+  return null;
+}
+
+export function isAdAvailable() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  return Boolean(resolveAdProvider());
+}
+
+/** 统一的激励视频播放入口：自动静音回调、异常兜底，返回 { rewarded, providerKind, error }。 */
+export async function watchRewardedAd(placementId, { onSuspendAudio, onResumeAudio, signal } = {}) {
+  const provider = resolveAdProvider();
+  if (!provider) return { rewarded: false, providerKind: null, error: '当前环境暂未接入激励视频' };
+  const placement = AD_PLACEMENTS[placementId] || { id: placementId, title: '激励视频', rewardDesc: '' };
+  const controller = signal ? null : new AbortController();
+  const useSignal = signal || controller.signal;
+  try {
+    onSuspendAudio?.();
+    const res = await provider.show(useSignal, placement);
+    return { rewarded: res?.rewarded === true, providerKind: provider.kind };
+  } catch (err) {
+    console.warn('激励视频暂不可用', err?.errCode || err?.code || err?.message || 'AD_UNAVAILABLE');
+    return { rewarded: false, providerKind: provider.kind, error: '广告暂不可用，请稍后重试' };
+  } finally {
+    onResumeAudio?.();
+  }
+}

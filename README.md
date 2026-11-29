@@ -1,4 +1,4 @@
-# 问道长生 · 宁朝五域（v9.0）
+# 问道长生 · 宁朝五域（v9.1）
 
 一款像素风格的修仙文字游戏。故事发生在宁朝五域的第一纪元：从第 1 年南泽青石镇的河湾渡口开始，到第 10000 年纪元终结，每百年一章，共一百章。开局可选 **11 种出身** 与 **9 种活态旁白随身机缘**，配备 **21 处宗门与地方势力**、**五域五大可挑战榜单（按五域真实修士人口金字塔建榜：百强/七十二/三十六/二十四/十二/九尊，前十全员本境大圆满 + 动态成长抢位《五域骨龄天骄榜》 / 逆伐越阶榜 / 神兵试剑榜 / 生死通缉黑榜）**、**拍卖二楼坑杀与流拍捡漏**、**破境天地异象与映画化斗法**、**随岁月更迭的人脉交游（故人老去、后人接掌）**、**气机姿态（敛息藏锋 / 顺其自然 / 威压外放）**、**恩怨簿登门清算**、**坊间盛会（赌石鉴宝 / 丹器斗法 / 天骄茶会）** 与 **动态遇事交锋系统**。身陨之后魂识重返第 1 年，携前世手札重走山河，改写史册走向。
 
@@ -9,6 +9,7 @@
 - **在线游玩（GitHub Pages，电脑、手机均可）**：<https://mmppoo.github.io/wendao-changsheng/>
 - **本地启动**：`npm run serve` → 打开 <http://127.0.0.1:4173>
 - **单文件离线版**：下载 [`dist/wendao-changsheng.html`](dist/wendao-changsheng.html)，双击即可离线游玩。
+- **TapTap H5 商业包一键构建**：`npm run build:taptap`（支持 `--rewarded-ad-unit <ID>` 与 `--privacy-url <URL>` 注入），生成符合 TapTap H5 上传规范的离线自包含包 `dist/taptap-h5/wendao-h5-<ver>.zip`。
 
 ## 核心玩法
 
@@ -48,15 +49,22 @@
 
 ```bash
 npm run serve          # 本地启动静态服务 http://127.0.0.1:4173
-npm test               # 58 项引擎与逻辑回归单元测试
+npm test               # 61 项引擎、商业化激励视频与逻辑回归单元测试
 npm run validate       # 全部事件、32 大遇事场景、结局、成就、190 部功法、21 宗门校验（0 error）
 npm run simulate       # 多种子平衡模拟
 node tests/playtime.mjs 80   # 多世轮回时长估算
 npm run test:ui        # 三视口（1440×900 / 390×844 / 375×667）端到端实机测试（Chrome CDP）
 npm run build          # 纯 Node 零依赖打包单文件 dist/wendao-changsheng.html
+npm run build:taptap   # 一键构建 TapTap H5 离线自包含 ZIP（可传 --rewarded-ad-unit <ID>）
 ```
 
 ## 变更记录
+
+- **v9.1.0（TapTap H5 商业化激励视频接入、隐私合规、宿主安全区与老内核兼容版）**：
+  - **全自愿 5 处 TapTap 激励视频广告位（零强制、零开屏、零插屏）**：接入 TapTap H5 官方 `tap.createRewardedVideoAd({ adUnitId, multiton: true })`（严格仅在 `onClose(res)` 且 `res.isEnded === true` 发奖，自带超时与实例清理），支持：1) 战死/渡劫/心魔陨落「逆天改命」原地满血满蓝复活（每世限 1 次，天劫自动安全回退上一境圆满，寿尽/兵解不弹）；2) 建角页锁定出身与金手指「本世免费试用」；3) 测灵阵额外八卦重测（至多 2 次）；4) 终局轮回积分 ×2（每世限 1 次，防读档复刷）；5) 轮回宝阁「每日轮回赐福」+5 轮回点（每日 3 次，`mergeMeta` 严格防刷）。未配置正式 `adUnitId` 时线上静默隐藏广告入口，本地开发环境内置交互式模拟器。
+  - **TapTap H5 容器适配与老手机 WebView 兼容**：新增 `src/ui/taptapHost.js` 动态读取 `tap.getSystemInfoSync()` 与 `tap.getMenuButtonBoundingClientRect()` 避让刘海与右上角胶囊；补齐 `100vh / --app-vh` 兜底、`inset:` 展开与 `replaceAll/Object.hasOwn/.at/structuredClone` 轻量化 polyfill；新增游戏内「隐私政策」弹窗与 `scripts/build-taptap-h5.mjs` 一键离线自包含 ZIP 打包器。
+- **v9.0.0 / v9.0.1（商业化肉鸽轮回积分与解锁体系）**：
+  - 全新轮回积分逐项结算卡、轮回宝阁（双路径解锁出身/金手指、先天自由加点池、八卦重测、灵脉祈福、轮回印记、渡囊扩槽、十二天赋五重）与严格 `mergeMeta` 积分守恒防刷。
 
 - **v8.8.0（五域五榜高压争锋版 · 同境大圆满阶梯 + 动态成长抢位《五域骨龄天骄榜》）**：
   - **同境天骄榜与兵器谱小阶梯重构**：不再按玩家当前小层缩水！炼气榜从第 5 名炼气五层逐级递增至第 1 名「炼气九层大圆满」，筑基至渡劫从本境中期逐级递增至第 1 名「本境大圆满」（真仙至「真仙大圆满·绝顶」），初入本境硬挑榜首面临真实跨小阶压迫，越层夺魁触发五域轰动与额外重赏。

@@ -38,6 +38,13 @@
     repeating-linear-gradient(0deg, rgba(255, 240, 200, 0.018) 0 1px, transparent 1px 4px),
     repeating-linear-gradient(90deg, rgba(255, 240, 200, 0.014) 0 1px, transparent 1px 4px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --tap-safe-top: 0px;
+  --tap-safe-bottom: 0px;
+  --tap-capsule-right: 0px;
+}
+
+:root[data-taptap-h5="1"] {
+  --safe-bottom: var(--tap-safe-bottom, 0px);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -57,6 +64,8 @@ html, body {
 body {
   background-color: var(--ink-0);
   background-image: var(--px-grid-bg);
+  min-height: 100vh;
+  min-height: var(--app-vh, 100vh);
   min-height: 100dvh;
   overflow-x: hidden;
 }
@@ -94,7 +103,10 @@ canvas {
 
 .fx-canvas {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
@@ -103,7 +115,10 @@ canvas {
 
 .fx-flash {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   pointer-events: none;
   z-index: 60;
   opacity: 0;
@@ -144,6 +159,8 @@ button { cursor: pointer; }
 /* ---------------------------------- 标题页 --------------------------------- */
 
 .title-screen {
+  min-height: 100vh;
+  min-height: var(--app-vh, 100vh);
   min-height: 100dvh;
   display: grid;
   place-items: center;
@@ -153,7 +170,10 @@ button { cursor: pointer; }
 
 .title-bg {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 0;
   overflow: hidden;
 }
@@ -167,7 +187,10 @@ button { cursor: pointer; }
 
 .title-bg-vignette {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background:
     radial-gradient(ellipse 80% 70% at 50% 50%, rgba(10, 14, 22, 0.04), rgba(10, 14, 22, 0.5) 92%),
     linear-gradient(180deg, rgba(10, 14, 22, 0.2) 0%, rgba(10, 14, 22, 0) 45%, rgba(10, 14, 22, 0.55) 100%);
@@ -344,6 +367,8 @@ button { cursor: pointer; }
 /* -------------------------------- 建角界面 ------------------------------- */
 
 .create-screen {
+  min-height: 100vh;
+  min-height: var(--app-vh, 100vh);
   min-height: 100dvh;
   display: grid;
   place-items: center;
@@ -521,7 +546,11 @@ button { cursor: pointer; }
 /* -------------------------------- 主界面 -------------------------------- */
 
 .game-screen {
+  height: 100vh;
+  height: var(--app-vh, 100vh);
   height: 100dvh;
+  max-height: 100vh;
+  max-height: var(--app-vh, 100vh);
   max-height: 100dvh;
   overflow: hidden;
   display: flex;
@@ -820,7 +849,10 @@ button { cursor: pointer; }
 .scene-banner::after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   pointer-events: none;
   z-index: 4;
   background: var(--px-rivets);
@@ -835,7 +867,10 @@ button { cursor: pointer; }
 
 .scene-banner-grad {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   pointer-events: none;
   background: linear-gradient(180deg, rgba(10, 14, 22, 0.12) 0%, transparent 62%, rgba(10, 14, 22, 0.62) 100%);
 }
@@ -1288,7 +1323,10 @@ button { cursor: pointer; }
 
 .overlay {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 50;
   display: grid;
   place-items: center;
@@ -1300,6 +1338,7 @@ button { cursor: pointer; }
 .modal,
 .overlay-card {
   width: min(580px, 100%);
+  max-height: 86vh;
   max-height: 86dvh;
   display: flex;
   flex-direction: column;
@@ -1405,7 +1444,7 @@ button { cursor: pointer; }
 .roll-kicker { margin: 0 0 0.72rem; font-size: 0.72rem; font-family: var(--font-mono); letter-spacing: 0.38em; color: var(--jade); }
 
 .bagua-stage { position: relative; width: 204px; height: 204px; margin: 0 auto 0.85rem; display: grid; place-items: center; }
-.bagua-wheel { position: absolute; inset: 0; width: 100%; height: 100%; animation: spin-slow 24s linear infinite; }
+.bagua-wheel { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; animation: spin-slow 24s linear infinite; }
 .bagua-stage.is-spinning .bagua-wheel { animation: spin-fast 0.75s linear infinite; }
 .bagua-core { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 0.24rem; }
 .roll-grade { font-size: 0.68rem; font-family: var(--font-mono); letter-spacing: 0.2em; padding: 0.12rem 0.52rem; border: 1px solid var(--gold); color: var(--gold); background: var(--ink-0); }
@@ -1467,7 +1506,11 @@ button { cursor: pointer; }
 
 @media (max-width: 1099px) {
   .game-screen {
+    height: 100vh;
+    height: var(--app-vh, 100vh);
     height: 100dvh;
+    max-height: 100vh;
+    max-height: var(--app-vh, 100vh);
     max-height: 100dvh;
     width: 100%;
     overflow: hidden;
@@ -1798,7 +1841,7 @@ button { cursor: pointer; }
 .overlay > * { min-width: 0; }
 @media (max-width: 560px) {
   .overlay { padding: 0.5rem; }
-  .modal-wide { width: 100%; max-height: 94dvh; height: 94dvh; }
+  .modal-wide { width: 100%; max-height: 94vh; max-height: 94dvh; height: 94vh; height: 94dvh; }
   .tab { padding: 0.62rem 0.7rem; letter-spacing: 0.08em; }
 }
 
@@ -1921,7 +1964,7 @@ button { cursor: pointer; }
 .lr-row { display: grid; grid-template-columns: 2.6rem minmax(5rem, 1fr) 3.4rem minmax(0, 1.4fr); align-items: center; gap: 0.6rem; font-size: 0.82rem; }
 .lr-name { color: var(--lr-text); letter-spacing: 0.1em; }
 .lr-bar { position: relative; height: 0.5rem; background: var(--lr-track); box-shadow: inset 0 0 0 1px var(--lr-rule); }
-.lr-bar i { position: absolute; inset: 0 auto 0 0; background: var(--lr-accent); }
+.lr-bar i { position: absolute; top: 0; bottom: 0; left: 0; background: var(--lr-accent); }
 .lr-val { text-align: right; color: var(--lr-text); font-variant-numeric: tabular-nums; }
 .lr-val small { color: var(--lr-dim); font-size: 0.72rem; }
 .lr-fact { color: var(--lr-dim); font-size: 0.76rem; overflow-wrap: anywhere; }
@@ -2195,4 +2238,155 @@ button { cursor: pointer; }
   .shop-grid { grid-template-columns: 1fr; }
   .lr-karma-card { padding: 0.55rem 0.68rem; }
   .lr-karma-total { font-size: 1.3rem; }
+}
+
+/* ───────── v9.1 TapTap H5 激励视频商业化、隐私政策与宿主安全区适配 ───────── */
+.title-sub-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15rem;
+  flex-wrap: wrap;
+}
+.title-sub-links .ui-switch { margin-top: 0.85rem; }
+
+.pick-lock-btns {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.pick-chip.is-trial {
+  opacity: 0.96;
+  border-style: solid;
+  border-color: var(--jade);
+  color: var(--jade);
+  background: rgba(88, 185, 138, 0.14);
+}
+.pick-chip.is-trial::before {
+  content: "试 ";
+  color: var(--jade);
+  font-size: 0.72em;
+}
+.pick-chip.is-trial.is-active {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(230, 185, 92, 0.18);
+}
+
+.shop-ad-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+  padding: 0.68rem 0.85rem;
+  border: 2px solid var(--gold);
+  background: rgba(230, 185, 92, 0.1);
+  box-shadow: var(--px-shadow-sm);
+}
+.shop-ad-bar b {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--gold-bright);
+  font-weight: 500;
+  margin-bottom: 0.16rem;
+}
+.shop-ad-bar small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--paper-dim);
+}
+
+.privacy-body h4 {
+  margin: 0.85rem 0 0.3rem;
+  font-size: 0.86rem;
+  color: var(--gold);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.privacy-body h4:first-child { margin-top: 0.1rem; }
+.privacy-body p {
+  margin: 0 0 0.55rem;
+  font-size: 0.8rem;
+  line-height: 1.8;
+  color: var(--paper-dim);
+}
+
+.ad-sim-body {
+  padding: 0.95rem 1.05rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ad-sim-reward {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--gold-bright);
+  text-align: center;
+}
+.ad-sim-stage {
+  padding: 1rem 0.9rem;
+  border: 2px solid var(--line-strong);
+  background: var(--ink-0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+.ad-sim-stage .bar { width: 100%; height: 10px; }
+.ad-sim-badge {
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  letter-spacing: 0.16em;
+  color: var(--jade);
+  padding: 0.16rem 0.54rem;
+  border: 1px solid rgba(88, 185, 138, 0.45);
+  background: rgba(88, 185, 138, 0.1);
+}
+.ad-sim-timer {
+  font-size: 0.92rem;
+  font-family: var(--font-mono);
+  color: var(--paper);
+  letter-spacing: 0.06em;
+}
+.ad-sim-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.ad-sim-actions .btn { width: 100%; }
+
+/* TapTap H5 容器宿主安全区 + 右上角胶囊精准避让 */
+:root[data-taptap-h5="1"] .topbar {
+  padding-top: calc(0.44rem + var(--tap-safe-top, 0px));
+  padding-right: calc(0.75rem + var(--tap-capsule-right, 0px));
+}
+:root[data-taptap-h5="1"] .title-screen {
+  padding-top: calc(6vh + var(--tap-safe-top, 0px));
+  padding-bottom: calc(6vh + var(--safe-bottom));
+}
+:root[data-taptap-h5="1"] .create-screen {
+  padding-top: calc(1.2rem + var(--tap-safe-top, 0px) + 34px);
+  padding-bottom: calc(1.2rem + var(--safe-bottom));
+}
+:root[data-taptap-h5="1"] .overlay {
+  padding-top: calc(1rem + var(--tap-safe-top, 0px) + 38px);
+  padding-bottom: calc(1rem + var(--safe-bottom));
+}
+@media (max-width: 1099px) {
+  :root[data-taptap-h5="1"] .topbar {
+    padding-top: calc(0.36rem + var(--tap-safe-top, 0px));
+    padding-right: calc(0.58rem + var(--tap-capsule-right, 0px));
+  }
+  :root[data-taptap-h5="1"] .toast-stack {
+    top: calc(9.2rem + var(--tap-safe-top, 0px));
+  }
+}
+@media (max-width: 560px) {
+  .pick-lock-btns { justify-content: flex-start; }
+  .shop-ad-bar .btn { width: 100%; }
 }
