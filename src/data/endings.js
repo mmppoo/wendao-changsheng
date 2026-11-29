@@ -14,7 +14,7 @@
  * 四、红尘羁绊篇
  * 五、五域行迹与奇遇篇
  * 六、陨落与无常篇
- * 七、轮回与大历史篇（v8 新增：改写历史、纪元、兵解、凡人营生、前世手札；另收宿敌线终局 NEMESIS_ENDINGS）
+ * 七、轮回与大历史篇（v8 新增：改写历史、纪元、兵解、凡人营生、轮回手札；另收宿敌线终局 NEMESIS_ENDINGS）
  *
  * 写条件的规矩：结局会在「任何死因」下被候选，凡是文本写了死法的，条件里必须带上死因
  * （hp <= 0、age >= lifespan、demon >= 100、flag("渡劫失败")、flag("bingjie")）；
@@ -1440,8 +1440,8 @@ ${endLine(s)}`,
   {
     id: 'e_hist_flood', name: '临河不没', priority: 89, tier: '玄',
     condition: 'outcome("y018.nanze_baseline_flood") == "changed" && year() <= 100',
-    summary: '前世淹了临河的那场大水，这一世被你挡住了。',
-    text: (s) => `前世那场大水，你记得很清楚：河湾堤从南圩那一段溃口，临河粮仓水深五尺，青石镇挤满了逃难的人。
+    summary: '上一轮淹了临河的那场大水，这一世被你挡住了。',
+    text: (s) => `上一轮那场大水，你记得很清楚：河湾堤从南圩那一段溃口，临河粮仓水深五尺，青石镇挤满了逃难的人。
 
 这一世你提前去了。堤加了，粮挪了，低处的人先撤了。水还是来了，城没有没。
 
@@ -1452,8 +1452,8 @@ ${BACK}`,
   {
     id: 'e_hist_linzhao', name: '雁门援至', priority: 89, tier: '玄',
     condition: 'outcome("y012.beijing_lin_zhao_reinforcement") == "changed"',
-    summary: '前世死在增援路上的林照，这一世活着到了雁门。',
-    text: (s) => `前世，林照在增援北境的路上遇袭，死在了雁门关外，赵砚接了他的位子。
+    summary: '上一轮死在增援路上的林照，这一世活着到了雁门。',
+    text: (s) => `上一轮，林照在增援北境的路上遇袭，死在了雁门关外，赵砚接了他的位子。
 
 这一世你提前报了信。林照绕开了那条路，带着援军进了关城。
 
@@ -1463,7 +1463,7 @@ ${endLine(s)}`,
     id: 'e_hist_century_rewrite', name: '百年易辙', priority: 88, tier: '地',
     condition: 'count("history_rewrites") >= 5 && year() <= 100',
     summary: '第一个百年没走完，你已经改了五件大事。',
-    text: (s) => `你带着前世的记忆回来，第一个百年还没过完，已经有五件大事走了另一条路。
+    text: (s) => `你带着上一轮的记忆回来，第一个百年还没过完，已经有五件大事走了另一条路。
 
 你死的时候，五域的人不会知道，原本的第一百年是什么样子。
 
@@ -1475,7 +1475,7 @@ ${BACK}`,
     id: 'e_hist_thirty', name: '万年改史', priority: 92, tier: '天',
     condition: 'count("history_rewrites") >= 30',
     summary: '这一世，你改写了三十件以上的大事。',
-    text: (s) => `这一世你改写的大事，已经超过三十件。前世手札里记的历史，和你眼前的五域对不上了。
+    text: (s) => `这一世你改写的大事，已经超过三十件。轮回手札里记的历史，和你眼前的五域对不上了。
 
 你翻着手札，一条条划掉，又一条条写上新的。
 
@@ -1501,7 +1501,7 @@ ${endLine(s)}`,
     id: 'e_hist_first', name: '一事不同', priority: 85, tier: '黄',
     condition: 'count("history_rewrites") >= 1',
     summary: '这一世，有一件大事因你而不同。',
-    text: (s) => `这一世，有一件前世记得的大事，结局变了。只有一件，但它是因为你变的。
+    text: (s) => `这一世，有一件上一轮记得的大事，结局变了。只有一件，但它是因为你变的。
 
 ${endLine(s)}`,
   },
@@ -1509,7 +1509,7 @@ ${endLine(s)}`,
     id: 'e_hist_none', name: '一切照旧', priority: 56, tier: '黄', hidden: true,
     condition: 'count("history_rewrites") == 0 && meta.cycle >= 3 && year() >= 101',
     summary: '你明明知道会发生什么，却什么都没改。',
-    text: (s) => `前世手札上记的事，这一世一件件照旧发生了。大水照旧来，粮照旧断，人照旧死。
+    text: (s) => `轮回手札上记的事，这一世一件件照旧发生了。大水照旧来，粮照旧断，人照旧死。
 
 你知道，你只是没有去。
 
@@ -1533,7 +1533,7 @@ ${BACK}`,
     summary: '寿元还剩大半，修为正盛，你自己了结了这一世。',
     text: (s) => `你修为正盛，寿元还剩大半。所有人都以为你会一直活下去。
 
-你自己挑了一天，把这一世了结了。前世手札上还有太多事等着重来。
+你自己挑了一天，把这一世了结了。轮回手札上还有太多事等着重来。
 
 ${BACK}`,
   },
@@ -1579,7 +1579,7 @@ ${BACK}`,
     id: 'e_mortal_flood', name: '凡人守堤', priority: 90, tier: '地', hidden: true,
     condition: `${MORTAL} && outcome("y018.nanze_baseline_flood") == "changed"`,
     summary: '你没有修为，却挡住了那场大水。',
-    text: (s) => `你一辈子没引过一口灵气。前世那场大水，你记得哪一段堤会溃。
+    text: (s) => `你一辈子没引过一口灵气。上一轮那场大水，你记得哪一段堤会溃。
 
 这一世你挑着土，喊着人，跟着顾淮的兵在河湾堤上守了三天。堤没有溃。
 
@@ -1591,7 +1591,7 @@ ${endLine(s)}`,
     id: 'e_mortal_rewrite', name: '凡身改史', priority: 86, tier: '玄',
     condition: `${MORTAL} && count("history_rewrites") >= 1`,
     summary: '不修行的凡人，也能让一件大事走另一条路。',
-    text: (s) => `你没有修行。你手里只有前世的记忆，和一张会说话的嘴。
+    text: (s) => `你没有修行。你手里只有上一轮的记忆，和一张会说话的嘴。
 
 你提前报了一次信，提前囤了一次粮。一件大事因此走了另一条路。
 
@@ -1668,22 +1668,22 @@ ${BACK}`,
 ${endLine(s)}`,
   },
 
-  // —— 轮回与前世手札 ——
+  // —— 轮回与轮回手札 ——
   {
     id: 'e_loop_handbook', name: '手札满卷', priority: 85, tier: '地',
     condition: 'count("handbook_size") >= 60',
-    summary: '前世手札上记了六十件大事，你翻了一遍又一遍。',
-    text: (s) => `前世手札上已经记了六十多件大事：哪一年，哪里，出了什么事，结局怎样。
+    summary: '轮回手札上记了六十件大事，你翻了一遍又一遍。',
+    text: (s) => `轮回手札上已经记了六十多件大事：哪一年，哪里，出了什么事，结局怎样。
 
 你每一世醒来，先把它从头翻一遍，再起身去渡口。
 
 ${endLine(s)}`,
   },
   {
-    id: 'e_loop_foretold', name: '前世所记', priority: 84, tier: '玄',
+    id: 'e_loop_foretold', name: '上一轮所记', priority: 84, tier: '玄',
     condition: 'count("foretold") >= 10',
-    summary: '这一世，前世记下的事一件件应验了十次。',
-    text: (s) => `前世所记，今日应验。这句话你在心里说过十次。
+    summary: '这一世，上一轮记下的事一件件应验了十次。',
+    text: (s) => `上一轮记下的事，这一世应验了。这句话你在心里说过十次。
 
 每一次你都比别人早一步。
 
@@ -1718,10 +1718,10 @@ ${endLine(s)}`,
   {
     id: 'e_loop_legacy', name: '三世遗泽', priority: 78, tier: '玄',
     condition: 'legacyNotes.length >= 3 && realm >= 4',
-    summary: '你带着前世留下的三样东西，走得比前世更远。',
-    text: (s) => `这一世开局，你手里就有前世留下的东西：一部功法，一件宝物，或者一缕道韵。
+    summary: '你带着上一轮留下的三样东西，走得比上一轮更远。',
+    text: (s) => `这一世开局，你手里就有上一轮留下的东西：一部功法，一件宝物，或者一缕道韵。
 
-你靠它们少走了很多弯路，走得比前世更远。
+你靠它们少走了很多弯路，走得比上一轮更远。
 
 ${endLine(s)}`,
   },

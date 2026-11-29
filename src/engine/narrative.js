@@ -124,6 +124,28 @@ export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
 }
 
 /**
+ * 「闭关到修为满」按钮：主界和洞府共用同一个。
+ * 修为没满：一直修到满；修为已满但瓶颈未解：闭关等到条件够了再出关。
+ */
+export function seclusionChoice(state, extra = {}) {
+  const c = state.char;
+  const bn = bottleneckStatus(state);
+  const full = canBreakthrough(c);
+  if (full && !bn.ok) {
+    return {
+      id: 'seclusion', label: '闭关等待时机',
+      hint: `修为已满，但${bn.missing[0] || '冲关条件未到'}；闭关到条件够了自动出关`,
+      action: 'seclusion', effect: 'quiet', ...extra,
+    };
+  }
+  return {
+    id: 'seclusion', label: '闭关到修为满',
+    hint: '一直修到这一层修为满（最长一百年）；遇到大事、心魔过重或寿元不多会自动出关',
+    action: 'seclusion', effect: 'quiet', ...extra,
+  };
+}
+
+/**
  * 主界：两个直达（修炼或闭关或冲关 / 在本地走走）+ 六个入口（洞府、五域、门户、市集、故人、此生）。
  */
 export function buildHub(game) {
@@ -136,15 +158,12 @@ export function buildHub(game) {
   const bn = bottleneckStatus(state);
   const choices = [];
 
-  // 第一个直达按钮按时机变：修为满且无瓶颈→冲击境界；炼气以上→闭关到下一件大事；否则修炼半年。
-  // 主界始终八个按钮，小屏也放得下。
+  // 第一个直达按钮：修为满且无瓶颈→冲击境界；否则→闭关到修为满（和洞府里是同一个按钮）。
   let first;
   if (canBreakthrough(c) && bn.ok) {
     first = { id: 'breakthrough', label: '冲击境界', hint: '修为已满，可以冲关', action: 'breakthrough', effect: 'quick', urgent: true };
-  } else if (c.realm >= 1) {
-    first = { id: 'long_seclusion', label: '闭关至下一件大事', hint: canBreakthrough(c) ? '静候瓶颈松动，有事出关' : '潜心静修，逢大事自动出关', action: 'longSeclusion', effect: 'quick' };
   } else {
-    first = { id: 'quick_cultivate', label: canBreakthrough(c) ? '修炼半年（瓶颈未解）' : '修炼半年', hint: '吐纳炼气，攒修为', action: 'cultivate', params: { months: 6 }, effect: 'quick' };
+    first = seclusionChoice(state, { effect: 'quick' });
   }
   choices.push(
     first,
@@ -161,14 +180,14 @@ export function buildHub(game) {
     {
       id: 'open_cave',
       label: '洞府修行',
-      hint: '闭关、参悟、炼丹',
+      hint: '修炼、参悟、炼丹、功法',
       action: 'openCave',
       effect: 'quiet',
     },
     {
       id: 'open_region',
       label: '五域行走',
-      hint: `秘境、远行 · 已走 ${progress}%`,
+      hint: `秘境、远行 · 本地走过 ${progress}%`,
       action: 'openRegion',
     },
   );

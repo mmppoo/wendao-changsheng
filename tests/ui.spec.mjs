@@ -312,9 +312,9 @@ async function main() {
     });
 
     const before = await state();
-    await click('#choices .choice:not([disabled])'); // 主界直达「修炼半年」
+    await click('#choices .choice:not([disabled])'); // 主界直达「闭关到修为满」
     await finishTyping();
-    await check('主界直达修炼、气机姿态切换与自动存档', async () => {
+    await check('主界直达闭关、修为外露切换与自动存档', async () => {
       const s = await state();
       const saved = await client.eval('Boolean(localStorage.getItem("wendao.v3.slot.0"))');
       if (s.char.exp <= before.char.exp || !saved) throw new Error(`状态未更新 exp=${s.char.exp} saved=${saved}`);
@@ -378,6 +378,8 @@ async function main() {
     });
 
     await check('储物袋直接服丹互动', async () => {
+      // 前一步闭关会把修为修满，修满后服丹不再涨，先清零再测
+      await client.eval('window.__game.state.char.exp = 0; window.__render();');
       const beforeExp = (await state()).char.exp;
       await client.eval(`(() => {
         window.__game.state.char.inventory.push({ id: 'yinqi_dan', qty: 1 });

@@ -434,10 +434,10 @@ function acceptRoot() {
 function startRun(opts) {
   const seed = (Math.random() * 0xffffffff) >>> 0;
   game.newRun({ ...opts, seed, meta: store.meta() || game.meta, jieshu: ui.jieshu || 0 });
-  // 前世遗泽已带入，清掉存档里的待领记录
+  // 轮回遗泽已带入，清掉存档里的待领记录
   const m = store.meta();
   if (m?.pendingLegacy) { m.pendingLegacy = null; store.saveMeta(m); }
-  for (const n of game.state.legacyNotes || []) game.pushRumor(`【前世遗泽】${n}`);
+  for (const n of game.state.legacyNotes || []) game.pushRumor(`【轮回遗泽】${n}`);
   ui.lastSnapshot = snapshotChar();
   ui.seenAchIds = new Set(Object.keys(game.state.meta.achievements || {}));
   setMobileTab('story');
@@ -774,7 +774,7 @@ function renderCharPanel() {
     .join('');
 
   $('char-panel').innerHTML = `
-    <div class="rail-head"><h3>道躯</h3><span class="rail-sub">${c.gender} · ${c.originId ? originName(c.originId) : ''} · 第${game.state.meta.cycle || 1}世</span></div>
+    <div class="rail-head"><h3>人物</h3><span class="rail-sub">${c.gender} · ${c.originId ? originName(c.originId) : ''} · 第${game.state.meta.cycle || 1}世</span></div>
     <div class="char-header">
       <canvas id="char-portrait" class="char-portrait" width="44" height="44" aria-label="像素角色像"></canvas>
       <div>
@@ -810,7 +810,7 @@ function renderCharPanel() {
       <div class="stat-line"><span>攻 / 术 / 防</span><b style="color:var(--gold)">${formatNum(game.playerAtk())} / ${formatNum(game.playerSpellAtk())} / ${formatNum(game.playerDef())}</b></div>
             <div class="stat-line"><span>在用功法</span><b style="${conflict.conflict ? 'color:#ff7163' : ''}">${activeSet.size} / ${maxTechSlots(c.realm)} 部${conflict.conflict ? '（正邪相冲）' : ''}</b></div>
       <div class="stat-line"><span>洞府</span><b>${c.caveLevel || 1} 阶（修炼加快 ${Math.round(((c.caveLevel || 1) - 1) * 18)}%）</b></div>
-      <div class="stat-line" title="${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.desc || '')}"><span>气机姿态</span><b style="display:flex;align-items:center;gap:0.35rem">${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.name || '顺其自然')}${c.auraStance === 'hide' ? `（显${escapeHtml(perceivedRealmLabel(c))}）` : ''}<button type="button" class="bag-use-btn" data-cycle-stance="1" style="padding:0.08rem 0.35rem;font-size:0.72rem">切换</button></b></div>
+      <div class="stat-line" title="${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.desc || '')}"><span>修为外露</span><b style="display:flex;align-items:center;gap:0.35rem">${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.name || '如实显露')}${c.auraStance === 'hide' ? `（显${escapeHtml(perceivedRealmLabel(c))}）` : ''}<button type="button" class="bag-use-btn" data-cycle-stance="1" style="padding:0.08rem 0.35rem;font-size:0.72rem">切换</button></b></div>
       <div class="stat-note">${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.desc || '')}</div>
       ${daoBase ? `<div class="stat-line"><span>道基品质</span><b style="color:var(--jade)">${daoBase.name}</b></div>` : ''}
       ${goldCore ? `<div class="stat-line"><span>结丹品阶</span><b style="color:var(--gold)">${goldCore.name}</b></div>` : ''}
@@ -1069,7 +1069,7 @@ function startReincarnation(meta) {
   showScreen('create');
   sfx.play('breakthrough');
   renderCreateChoices();
-  toast('魂识重归第一年青石渡口，前世手札仍在。', 'gold');
+  toast('魂识重归第一年青石渡口，轮回手札仍在。', 'gold');
 }
 
 /* ---------------------------------- 移动端导航 / 储物使用 ---------------------------------- */
@@ -1318,15 +1318,15 @@ function wireOverlays() {
   $('menu-help').addEventListener('click', () => {
     $('menu-body').innerHTML = `
       <h4>修行指引</h4>
-      <p><b>世事变迁</b>：五域大事依年而至。身在当地可亲历干预；身处他乡则只闻风声。<br>
-      <b>前世手札</b>：身陨之后魂识重返第一年青石镇。前世亲历或闻听的大事皆录入手札，来世逢期可凭先知另辟蹊径，改写史册走向。<br>
+      <p><b>世事变迁</b>：五域大事按年份发生。你在当地、而且身份够得上，才会卷进去；否则只会听到传闻。<br>
+      <b>轮回手札</b>：这一世结束后，你会带着记忆回到第一年重新来过。这一世亲历或听说的大事都记在手札里，下一轮碰上同一件事，会多出「先知」选项，可以改变它的结局。<br>
       <b>灵气与境界</b>：天地灵气随年代盛衰，顶栏可见盈亏。灵气充沛则进境迅疾；灵气枯竭时，高阶关隘难以强破。此世无飞升，纵成真仙，亦仍在五域之中。<br>
       <b>门户与故人</b>：玄衡宗、青崖宗、观星台、北境边军、通远商会各有所长，投身可得差事与传承；亦可结交五域故人，论道切磋。<br>
-      <b>闭关与了结</b>：筑基起可「闭关至下一件大事」，遇当地大事或寿元告急自动出关；随时亦可了结此生（结丹以上为「兵解入轮回」），依生平结算。</p>
+      <b>闭关与了结</b>：「闭关到修为满」会一直修到满，遇到大事或寿元不多自动出关；随时亦可了结此生（结丹以上为「兵解入轮回」），依生平结算。</p>
       <h4>斗法要诀</h4>
-      <p>敌手每回合皆露意图：遇蓄力重击以「守势」化解，可蓄势反击；善用战符破招、法则领域压场。越阶克敌赏格丰厚，境界悬殊亦可一招制敌。</p>
+      <p>对手每回合会露出下一招要做什么：看到他蓄力重击，就用「守势」挡下，下一回合可以反击；战符能破甲、打断蓄力；法则领域三回合内攻守大增。打赢比自己高一个大境界的对手很难，前期几乎不可能，中后期根基扎实才有机会；高两个大境界打不过。</p>
       <h4>键位与触控</h4>
-      <p>桌面端：1–9 选定、空格继续、S/L 存读档、C 开图鉴。移动端：底栏五键切换问道、道躯、储物、行止与图鉴。</p>
+      <p>桌面端：1–9 选定、空格继续、S/L 存读档、C 开图鉴。手机上：底栏五个按钮切换行动、人物、储物、经历与图鉴。</p>
     `;
   });
   $('menu-about').addEventListener('click', () => {
@@ -1384,8 +1384,8 @@ function renderCodex() {
     const entries = handbookEntries(meta);
     const cur = game.state ? worldYear(game.state) : 0;
     sum.textContent = entries.length
-      ? `前世手札 · 已记 ${entries.length} 件大事（只记亲历或确知之事）${cur ? ` · 今为第 ${cur} 年` : ''}`
-      : '前世手札尚无一字。活过一世，亲历或听闻的大事都会记在这里，下一世可凭此先知。';
+      ? `轮回手札 · 已记 ${entries.length} 件大事（只记亲历或确知之事）${cur ? ` · 今为第 ${cur} 年` : ''}`
+      : '轮回手札尚无一字。活过一世，亲历或听闻的大事都会记在这里，下一世可凭此先知。';
     body.innerHTML = `<ol class="handbook-list">${entries.map((e) => {
       const yr = e.window ? (e.window[0] === e.window[1] ? `第${e.window[0]}年` : `第${e.window[0]}—${e.window[1]}年`) : '';
       const dom = e.domain ? DOMAIN_NAMES[e.domain] : '天下';

@@ -3,7 +3,7 @@
  * hidden: true 的成就在解锁前只显示 ???，用于「隐藏成就」。
  * karmaReward：解锁时直接给的轮回点；未写时按品阶补（仙 2、天或隐藏 1）。
  *
- * v8 新增「轮回与大历史」一组（前世应验、改写历史、手札、纪年、越阶、劫数、兵解、遗泽、末法）。
+ * v8 新增「轮回与大历史」一组（上一轮所记应验、改写历史、手札、纪年、越阶、劫数、兵解、遗泽、末法）。
  * 其中 count("foretold")、count("handbook_size")、count("mofa_breakthroughs") 三个计数需引擎写入，
  * 见文件末尾说明。
  */
@@ -317,22 +317,22 @@ export const ACHIEVEMENTS = [
   // =========================================================================
   // v8 新增：轮回与大历史（B24 爽点：先知、改写、看见）
   // =========================================================================
-  // —— 先知：前世所记，今日应验 ——
-  { id: 'a4_foretold_1', name: '前世所记', desc: '前世手札里记过的大事，在这一世应验。', check: 'count("foretold") >= 1' },
-  { id: 'a4_foretold_10', name: '今日应验', desc: '一世之中，前世所记应验十次。', check: 'count("foretold") >= 10', tier: '地' },
-  { id: 'a4_foretold_50', name: '先知', desc: '一世之中，前世所记应验五十次。', check: 'count("foretold") >= 50', tier: '天', karmaReward: 3 },
+  // —— 先知：上一轮记下的事在这一世应验 ——
+  { id: 'a4_foretold_1', name: '上一轮所记', desc: '轮回手札里记过的大事，在这一世应验。', check: 'count("foretold") >= 1' },
+  { id: 'a4_foretold_10', name: '今日应验', desc: '一世之中，上一轮所记应验十次。', check: 'count("foretold") >= 10', tier: '地' },
+  { id: 'a4_foretold_50', name: '先知', desc: '一世之中，上一轮所记应验五十次。', check: 'count("foretold") >= 50', tier: '天', karmaReward: 3 },
   // —— 改写 ——
   { id: 'a4_rewrite_1', name: '历史已改写', desc: '第一次让一件大事走上另一条路。', check: 'count("history_rewrites") >= 1' },
   { id: 'a4_rewrite_5', name: '五事改观', desc: '一世改写五件大事。', check: 'count("history_rewrites") >= 5', tier: '地' },
   { id: 'a4_rewrite_20', name: '天下易辙', desc: '一世改写二十件大事。', check: 'count("history_rewrites") >= 20', tier: '天', karmaReward: 3 },
   { id: 'a4_rewrite_century', name: '百年之内', desc: '第一个百年未过，已改写五件大事。', check: 'count("history_rewrites") >= 5 && year() <= 100', tier: '天', karmaReward: 2 },
-  { id: 'a4_flood', name: '临河不没', desc: '挡住了前世淹没临河的那场大水。', check: 'outcome("y018.nanze_baseline_flood") == "changed"', tier: '地', karmaReward: 2 },
-  { id: 'a4_linzhao', name: '雁门援至', desc: '让前世死在增援路上的林照活着进了雁门。', check: 'outcome("y012.beijing_lin_zhao_reinforcement") == "changed"', tier: '地', karmaReward: 2 },
+  { id: 'a4_flood', name: '临河不没', desc: '挡住了上一轮淹没临河的那场大水。', check: 'outcome("y018.nanze_baseline_flood") == "changed"', tier: '地', karmaReward: 2 },
+  { id: 'a4_linzhao', name: '雁门援至', desc: '让上一轮死在增援路上的林照活着进了雁门。', check: 'outcome("y012.beijing_lin_zhao_reinforcement") == "changed"', tier: '地', karmaReward: 2 },
   { id: 'a4_mortal_rewrite', name: '凡身改史', desc: '尚未引气入体，就改写了一件大事。', check: 'realm == 0 && layer == 0 && count("history_rewrites") >= 1', hidden: true, karmaReward: 2 },
   // —— 手札 ——
-  { id: 'a4_handbook_10', name: '手札十事', desc: '前世手札记下十件大事。', check: 'count("handbook_size") >= 10' },
-  { id: 'a4_handbook_50', name: '手札五十事', desc: '前世手札记下五十件大事。', check: 'count("handbook_size") >= 50', tier: '地' },
-  { id: 'a4_handbook_200', name: '手札满卷', desc: '前世手札记下二百件大事。', check: 'count("handbook_size") >= 200', tier: '天', karmaReward: 3 },
+  { id: 'a4_handbook_10', name: '手札十事', desc: '轮回手札记下十件大事。', check: 'count("handbook_size") >= 10' },
+  { id: 'a4_handbook_50', name: '手札五十事', desc: '轮回手札记下五十件大事。', check: 'count("handbook_size") >= 50', tier: '地' },
+  { id: 'a4_handbook_200', name: '手札满卷', desc: '轮回手札记下二百件大事。', check: 'count("handbook_size") >= 200', tier: '天', karmaReward: 3 },
   // —— 看见：活到哪一年 ——
   { id: 'a4_year_101', name: '百年之后', desc: '活到第一纪元第 101 年。', check: 'year() >= 101' },
   { id: 'a4_year_401', name: '宁祚之末', desc: '活到第 401 年，宁朝宗室绝嗣的那一百年。', check: 'year() >= 401' },
@@ -341,7 +341,7 @@ export const ACHIEVEMENTS = [
   { id: 'a4_year_4501', name: '机巧之世', desc: '活到第 4501 年，凡人自造机巧的年代。', check: 'year() >= 4501', tier: '天', karmaReward: 3 },
   { id: 'a4_year_8001', name: '灵潮复起', desc: '熬过末法，活到第 8001 年。', check: 'year() >= 8001', tier: '仙', karmaReward: 4 },
   { id: 'a4_year_10000', name: '万载玄极', desc: '活到第一纪元第 10000 年。', check: 'year() >= 10000', tier: '仙', karmaReward: 5 },
-  { id: 'a4_maxyear_1000', name: '前世最远', desc: '历世之中，有一世活过了第一千年。', check: 'meta.maxYear >= 1000' },
+  { id: 'a4_maxyear_1000', name: '上一轮最远', desc: '历世之中，有一世活过了第一千年。', check: 'meta.maxYear >= 1000' },
   { id: 'a4_xian_jiqiao', name: '真仙入世', desc: '以真仙之身走进机巧之世。', check: 'realm >= 9 && year() >= 4501', tier: '仙', hidden: true, karmaReward: 3 },
   { id: 'a4_mofa_break', name: '末法修成', desc: '在灵气枯竭的末法年代，仍修成一层。', check: 'count("mofa_breakthroughs") >= 1', tier: '天', hidden: true, karmaReward: 3 },
   // —— 越阶与一招 ——
@@ -366,9 +366,9 @@ export const ACHIEVEMENTS = [
   { id: 'a4_bingjie', name: '兵解入轮回', desc: '第一次自择时辰，了结一世。', check: 'flag("bingjie")' },
   { id: 'a4_bingjie_xian', name: '真仙兵解', desc: '以真仙之身兵解入轮回。', check: 'flag("bingjie") && realm >= 9', tier: '仙', hidden: true },
   { id: 'a4_bingjie_early', name: '百年未满', desc: '第一个百年未过便兵解重来。', check: 'flag("bingjie") && year() <= 100', hidden: true },
-  // —— 前世遗泽 ——
-  { id: 'a4_legacy_1', name: '前世遗泽', desc: '带着前世留下的东西开始一世。', check: 'legacyNotes.length >= 1' },
-  { id: 'a4_legacy_3', name: '三样遗泽', desc: '带着前世留下的三样东西开始一世。', check: 'legacyNotes.length >= 3', tier: '地' },
+  // —— 轮回遗泽 ——
+  { id: 'a4_legacy_1', name: '轮回遗泽', desc: '带着上一轮留下的东西开始一世。', check: 'legacyNotes.length >= 1' },
+  { id: 'a4_legacy_3', name: '三样遗泽', desc: '带着上一轮留下的三样东西开始一世。', check: 'legacyNotes.length >= 3', tier: '地' },
   // —— 其他 ——
   { id: 'a4_regions_all', name: '走遍五域', desc: '一世之中踏足全部八处地区。', check: 'char.visitedLocations.length >= 8', tier: '地' },
   { id: 'a4_demon_50', name: '斩妖五十', desc: '一世斩杀五十头妖邪。', check: 'counter("demons_slain") >= 50' },
@@ -378,7 +378,7 @@ export const ACHIEVEMENTS = [
   { id: 'a5_faceslap_1', name: '莫欺少年穷', desc: '第一次在坊间交锋中当众压服挑衅者。', check: 'counter("faceslap_wins") >= 1' },
   { id: 'a5_faceslap_10', name: '专治各种不服', desc: '一世之中累计当众压服挑衅者十次。', check: 'counter("faceslap_wins") >= 10', tier: '地' },
   { id: 'a5_faceslap_50', name: '五域无人敢欺', desc: '一世之中累计当众压服挑衅者五十次，无人再敢轻慢。', check: 'counter("faceslap_wins") >= 50', tier: '天', karmaReward: 2 },
-  { id: 'a5_lowkey_5', name: '扮猪吃虎', desc: '敛息藏锋诱敌加码后反手收网五次。', check: 'counter("lowkey_wins") >= 5', tier: '地' },
+  { id: 'a5_lowkey_5', name: '扮猪吃虎', desc: '藏起修为、引对方加码后反手收网五次。', check: 'counter("lowkey_wins") >= 5', tier: '地' },
   { id: 'a5_flex_5', name: '一威镇全场', desc: '以修为威压或身份底蕴直接震服全场五次。', check: 'counter("flex_wins") >= 5', tier: '地' },
   { id: 'a5_elder_1', name: '打了小的来老的', desc: '连对方护短出头的长老靠山一并收拾。', check: 'counter("elder_slaps") >= 1', tier: '地' },
   { id: 'a5_elder_10', name: '连根拔起', desc: '一世之中十次压服护短长老靠山。', check: 'counter("elder_slaps") >= 10', tier: '天', karmaReward: 2 },
@@ -405,7 +405,7 @@ export const ACHIEVEMENT_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.i
 
 /*
  * 需要引擎写入的计数（条件里已引用，现在恒为 0，不会报错）：
- * - counters.foretold：beginHistoryEvent 返回「前世所记，今日应验」时 +1。
+ * - counters.foretold：beginHistoryEvent 返回「上一轮记下的事在这一世应验」时 +1。
  * - counters.handbook_size：checkAchievements 里同步 Object.keys(meta.handbook).length。
  * - counters.mofa_breakthroughs：突破（小层或大境）成功时，若 lingqiAt(当年) <= 10 则 +1。
  */

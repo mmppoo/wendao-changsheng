@@ -17,6 +17,7 @@ import { applyEffects } from './effects.js';
 import {
   EVENTS, buildRegistry, buildHub, choiceAvailable, markChoiceTaken, pickEvent,
   formatText, contextOf, registerEvents,
+  seclusionChoice,
 } from './narrative.js';
 import { ALL_EVENTS, STORY_TRIGGERS } from '../data/events/index.js';
 import { compileCondition, parseExpression, evaluate } from './expr.js';
@@ -66,6 +67,18 @@ const DELVE_THEMES = {
 };
 
 if (EVENTS.length === 0) registerEvents(ALL_EVENTS);
+
+/** 修为外露三种：各自对游历遇事的实际影响（数值来自 act_regionExplore）。 */
+function stanceHint(c) {
+  const st = c.auraStance || 'normal';
+  if (st === 'hide') return `别人看你只有「${perceivedRealmLabel(c)}」，游历时更常有人来找茬`;
+  if (st === 'show') return '别人一眼看出你的境界，游历时很少有人找茬，野兽也少；敢来的都不比你弱';
+  return '别人看到的是你的真实境界，游历时偶尔有人找茬';
+}
+function nextStance(c) {
+  const order = ['hide', 'normal', 'show'];
+  return order[(order.indexOf(c.auraStance || 'normal') + 1) % order.length];
+}
 
 export class Game {
   constructor({ meta = {}, registry = null } = {}) {
@@ -137,6 +150,8 @@ export class Game {
     if (!state.factionTributeAt || typeof state.factionTributeAt !== 'object') state.factionTributeAt = {};
     if (!state.fairCooldowns || typeof state.fairCooldowns !== 'object') state.fairCooldowns = {};
     if (!c.auraStance) c.auraStance = c.goldenFingerId === 'gf_stealth' ? 'hide' : 'normal';
+    // 州府长官「顾衡」改名「裴衡」（和守将顾淮太像），旧存档的好感接过来
+    if (c.relations && c.relations['顾衡'] != null && c.relations['裴衡'] == null) { c.relations['裴衡'] = c.relations['顾衡']; delete c.relations['顾衡']; }
     if (!state.world) state.world = freshCentury1World();
     if (!state.history) state.history = {};
     if (state.buffs && (state.meta?.talents || []).includes('t_niming') && !state.buffs.permBreakBonus) {
@@ -227,6 +242,8 @@ export class Game {
         try { if (compileCondition(ch.hideIf)(ctx)) return; } catch { /* ignore */ }
       }
       const avail = choiceAvailable(s, node, ch, this);
+      // 靠轮回手札才有的「先知」选项：没记过就不显示，免得没轮回过的玩家看到一条灰掉的「手札未载」
+      if (!avail.ok && typeof ch.require === 'string' && ch.require.includes('known(')) return;
       out.push({
         index: i,
         id: ch.id || null,
@@ -513,10 +530,9 @@ export class Game {
         action: 'breakthrough',
         effect: 'primary',
       }] : []),
-      { id: 'cultivate', label: '吐纳炼气', hint: '半年 · 稳妥零心魔，顺带调息回血回灵 20%', action: 'cultivate', params: { months: 6, returnTo: 'cave' }, effect: 'quiet' },
-      { id: 'deep', label: '闭关苦修', hint: `两年 · 进境 +15%，偶有悟道奇遇，但有心魔风险${c.rootId === 'taiyin' ? ' · 太阴另 +30%' : ''}`, action: 'cultivate', params: { months: 24, demonRisk: true, returnTo: 'cave' } },
-      { id: 'smart_cult', label: '闭关到修为满', hint: '至多五年 · 连续稳妥吐纳（零心魔），修满/遇事/寿警自动出关', action: 'smartCultivate', effect: canBreakthrough(c) ? '' : 'quiet' },
-      { id: 'comprehend', label: `参悟${law?.name || '大道'}`, hint: `半年 · 长悟性道心 · ${LAW_STAGES[lawLvl]}`, action: 'comprehend', params: { returnTo: 'cave' } },
+      { id: 'cultivate', label: '修炼半年', hint: '花半年攒修为，顺带回两成气血和灵力', action: 'cultivate', params: { months: 6, returnTo: 'cave' }, effect: 'quiet' },
+      seclusionChoice(s),
+      { id: 'comprehend', label: `参悟${law?.name || '大道'}`, hint: `半年 · 悟性、道心各涨一两点，心魔 -2，${law?.name || '大道'}感悟加深（现在：${LAW_STAGES[lawLvl]}）`, action: 'comprehend', params: { returnTo: 'cave' } },
       {
         id: 'tech_equip',
         label: `功法（${active.length}/${slots}）`,
@@ -525,18 +541,14 @@ export class Game {
       },
       {
         id: 'aura_stance',
-        label: `气机姿态 · ${AURA_STANCES[c.auraStance || 'normal']?.name || '顺其自然'}`,
-        hint: c.auraStance === 'hide'
-          ? `对外压低显「${perceivedRealmLabel(c)}」，易引眼拙挑衅（扮猪吃虎）· 点此切换`
-          : c.auraStance === 'show'
-            ? '灵压外放，弱怪宵小望风避让，来犯多为同阶以上强敌 · 点此切换'
-            : '如实显露修为，按常态游历遇事 · 点此切换（藏锋 / 如常 / 外放）',
+        label: `修为外露：${AURA_STANCES[c.auraStance || 'normal']?.name || '如实显露'}`,
+        hint: `${stanceHint(c)} · 点一下换成「${AURA_STANCES[nextStance(c)].name}」`,
         action: 'cycleAuraStance',
       },
       { id: 'open_alchemy', label: '开炉炼丹', hint: '照丹方炼破境、疗伤丹', action: 'openAlchemy' },
     ];
     if (c.demon > 0 || c.injuries > 0) {
-      choices.push({ id: 'settle', label: '静心涤魔', hint: `三月 · 压心魔、养内伤`, action: 'settle', params: { returnTo: 'cave' } });
+      choices.push({ id: 'settle', label: '静养', hint: `三个月 · 心魔降 5 到 11 点，内伤好一处（现在心魔 ${Math.round(c.demon)}、内伤 ${c.injuries || 0} 处）`, action: 'settle', params: { returnTo: 'cave' } });
     }
     const lvl = c.artifactLevel || 0;
     const refineCost = this.refineStoneCost();
@@ -545,7 +557,7 @@ export class Game {
       label: `祭炼法宝（${lvl}阶）`,
       hint: lvl >= ARTIFACT_TIERS.length - 1
         ? '已到顶阶'
-        : `三月 · 战力 +8% · ${refineCost.toLocaleString()} 灵石`,
+        : `三个月 · 花 ${refineCost.toLocaleString()} 灵石（有炼器材料先抵）· 攻防各 +8%`,
       action: 'refine',
       params: { returnTo: 'cave' },
       disabled: lvl >= ARTIFACT_TIERS.length - 1,
@@ -578,16 +590,16 @@ export class Game {
 
     if (c.realm >= 1) {
       choices.push(
-        { id: 'preach', label: '开坛讲道', hint: `三月 · 传道授业（累计 ${s.counters.teach || 0} 次），增道心与声望`, action: 'preach' },
-        { id: 'recruit_disciple', label: '广收门徒', hint: `三月 · 择良才入门（门徒 ${s.counters.disciples || 0} 人）`, action: 'recruitDisciple' },
+        { id: 'preach', label: '开坛讲道', hint: `三个月 · 道心 +1，声望 +${10 + c.realm * 6}，法则感悟略增`, action: 'preach' },
+        { id: 'recruit_disciple', label: '收徒', hint: `三个月 · 收一到两名弟子，声望上涨（现有 ${s.counters.disciples || 0} 人，最多 ${(c.realm + 1) * 6} 人）`, action: 'recruitDisciple' },
       );
     }
     if (c.goldenFingerId === 'gf_bottle') {
-      choices.push({ id: 'bottle_ripen', label: `${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'} · 催灵`, hint: '两月 · 催熟灵草凝丹', action: 'bottleRipen', params: { returnTo: 'cave' } });
+      choices.push({ id: 'bottle_ripen', label: `用${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}催熟灵草`, hint: '两个月 · 得到灵草', action: 'bottleRipen', params: { returnTo: 'cave' } });
     }
     if (c.rootId === 'xue') {
       choices.push({
-        id: 'blood_cultivate', label: '燃血秘修', hint: '三月 · 以气血换修为，伤身',
+        id: 'blood_cultivate', label: '燃血秘修', hint: '三个月 · 耗掉一大截气血换修为，会受内伤',
         action: 'bloodCultivate', params: { returnTo: 'cave' },
         require: 'char.hp > char.maxHp * 0.35', requireHint: '气血不足，强行燃血恐伤本源',
       });
@@ -602,137 +614,88 @@ export class Game {
         reason: c.sectId && (c.sectRank || 0) < 5 ? '须先离开原门户，或升到最高职阶' : '需 10,000 灵石',
       });
     }
-    if (c.realm >= 1) {
-      choices.push({ id: 'long_seclusion', label: '闭关至下一件大事', hint: '潜心静修，逢大事自动出关', action: 'longSeclusion', effect: 'quiet' });
-    }
-    choices.push(c.realm >= 2
-      ? { id: 'bingjie', label: '兵解入轮回', hint: '了结此生，回到第一年', action: 'bingjie' }
-      : { id: 'bingjie', label: '了此一生，魂归第一年', hint: '带着记忆回到第一年', action: 'bingjie' });
+    choices.push({ id: 'bingjie', label: c.realm >= 2 ? '兵解重来' : '结束这一世，重来', hint: '主动结束这一世，带着轮回手札回到第一年重新开始', action: 'bingjie' });
     choices.push({ id: 'back_hub', label: '出洞府', hint: '回主界', action: 'backHub' });
 
     const needText = Number.isFinite(needExp(c)) ? needExp(c).toLocaleString() : '∞';
     const life = lifespanAlert(c);
-    const curStance = AURA_STANCES[c.auraStance || 'normal'] || AURA_STANCES.normal;
-    const stanceNote = c.auraStance === 'hide'
-      ? `敛息藏锋（对外显「${perceivedRealmLabel(c)}」）：易引眼拙之辈挑衅，适合扮猪吃虎。`
-      : c.auraStance === 'show'
-        ? '威压外放：低阶宵小与弱怪望风退避，敢来挑衅的多为同阶以上强敌。'
-        : '顺其自然：如实显露修为，按常态游历遇事。';
     return {
       id: 'cave',
       title: `洞府静室 · ${cLvl}阶灵脉`,
-      text: `静室灯火静燃。修为 ${Math.floor(c.exp).toLocaleString()} / ${needText}（月修 +${monthlyExp(s).toLocaleString()}）${life.level !== 'ok' ? `\n\n【${life.level === 'critical' ? '大限将至' : '寿元不多'}】${life.text}` : ''}${conflict.conflict ? '\n【功法相冲】正邪功法同修，闭关易生心魔、破境变难，请先调整在用功法。' : ''}\n\n【修炼区别】吐纳炼气（半年）：零心魔且回血回灵 20%；闭关苦修（两年）：进境 +15% 并易悟道，但约二成五几率生心魔；闭关到修为满：连续稳妥吐纳至满层，遇事或寿元告警自动出关。\n【当前气机 · ${curStance.name}】${stanceNote}`,
+      text: `修为 ${Math.floor(c.exp).toLocaleString()} / ${needText}（每月 +${monthlyExp(s).toLocaleString()}）${life.level !== 'ok' ? `\n\n【${life.level === 'critical' ? '大限将至' : '寿元不多'}】${life.text}` : ''}${conflict.conflict ? '\n【功法相冲】正邪功法同修，闭关易生心魔、破境变难，请先调整在用功法。' : ''}`,
       choices,
       subhub: true,
     };
   }
 
-  act_smartCultivate() {
+  /**
+   * 闭关到修为满：修为没满就一直修，满了就出关；修为已满但瓶颈未解（灵气、道心、法则不够）时，闭关等到条件够了再出关。
+   * 中途出关：有大事、心魔到 45、寿元不多、内省奇遇；最长一百年。
+   */
+  act_seclusion() {
     const s = this.state;
     const c = s.char;
-    if (canBreakthrough(c)) {
+    if (canBreakthrough(c) && bottleneckStatus(s).ok) {
       s.scene.result = {
-        text: '你刚入定便觉气海充盈欲溢，修为已至当前层数圆满，可直接出关叩关破境。',
-        lines: ['修为已满，无须继续枯坐'],
+        text: '修为已经满了，不用再闭关，可以直接冲击境界。',
+        lines: [],
         returnTo: 'hub',
       };
       this.emit();
       return;
     }
+    const waitingBottleneck = canBreakthrough(c);
+    const startYear = worldYear(s);
+    const taiyinMult = c.rootId === 'taiyin' ? 1.3 : 1;
     let totalMonths = 0;
     let totalExp = 0;
-    let stopReason = '五年期满，平稳出关';
+    let stopReason = '闭关已满一百年，出关看看世事';
     const notes = [];
-    for (let step = 0; step < 10; step++) {
+    const heard = [];
+    s.counters.deep_streak = (s.counters.deep_streak || 0) + 1;
+    for (let step = 0; step < 200; step++) {
       const m = 6;
-      const got = gainExp(s, monthlyExp(s) * m);
-      totalExp += got;
+      totalExp += gainExp(s, Math.round(monthlyExp(s) * m * taiyinMult));
       totalMonths += m;
       s.counters.night_cultivate = (s.counters.night_cultivate || 0) + 2;
-      if (c.goldenFingerId === 'gf_bottle' && this.rng.chance(0.32)) {
+      if (c.goldenFingerId === 'gf_bottle' && step % 2 === 0 && this.rng.chance(0.32)) {
         const herb = c.realm >= 2 ? 'qiannian_lingcao' : 'lingcao';
         addItem(s, herb, 1);
-        notes.push(`【${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}】催熟 ${ITEM_BY_ID[herb]?.name} ×1`);
+        if (notes.length < 3) notes.push(`【${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}】催熟 ${ITEM_BY_ID[herb]?.name} ×1`);
       }
       const tickNotes = advanceMonths(s, m, this.rng);
-      for (const n of tickNotes) {
-        if (n.includes('纪元') || n.includes('冲突')) notes.push(n);
-      }
-      if (isDead(s) || c.demon >= 100) {
-        this.afterAction();
-        this.emit();
-        return;
-      }
-      if (this.pendingStory()) {
-        this.afterAction();
-        this.emit();
-        return;
-      }
-      if (canBreakthrough(c)) {
-        stopReason = '修为圆满，破境契机已至。';
+      for (const n of tickNotes) if (n.includes('纪元') || n.includes('冲突')) notes.push(n);
+      if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
+      if (this.pendingStory()) { this.afterAction(); this.emit(); return; }
+      const hist = tickHistory(s, this.registry);
+      for (const n of hist.notes) { this.pushRumor(n); heard.push(n); }
+      if (hist.open) { stopReason = `外面出了大事：${hist.open.title}`; break; }
+      if (canBreakthrough(c) && bottleneckStatus(s).ok) {
+        stopReason = waitingBottleneck ? '冲关的条件够了，可以冲击境界' : '修为已满，可以冲击境界';
         break;
       }
-      if (c.demon >= 45) {
-        stopReason = `心魔升至 ${Math.round(c.demon)}，警觉停关调息`;
-        break;
-      }
-      if (lifespanAlert(c).level !== 'ok' && step >= 1) {
-        stopReason = '寿元告警，提前出关谋求破境或延寿';
-        break;
-      }
-      if (step >= 2 && this.rng.chance(0.14)) {
+      if (c.demon >= 45) { stopReason = `心魔涨到 ${Math.round(c.demon)}，先出关压一压`; break; }
+      if (lifespanAlert(c).level !== 'ok' && totalMonths >= 12) { stopReason = '寿元不多了，出关想办法破境或延寿'; break; }
+      // 闭关两年以上，每年约一成的机会遇上一次内省奇遇（悟道、心魔、旧事）
+      if (totalMonths >= 24 && step % 2 === 1 && this.rng.chance(0.1)) {
         const innerEv = pickEvent(s, this.rng, this, 'inner');
-        if (innerEv) {
-          this.openEvent(innerEv);
-          this.afterAction();
-          this.emit();
-          return;
-        }
+        if (innerEv) { this.openEvent(innerEv); this.afterAction(); this.emit(); return; }
       }
     }
     const yearsStr = totalMonths >= 12 ? `${(totalMonths / 12).toFixed(totalMonths % 12 ? 1 : 0)} 年` : `${totalMonths} 个月`;
     s.scene.result = {
-      text: `你闭关潜修 ${yearsStr}，气海周天绵绵不绝。\n\n【出关缘由】${stopReason}`,
-      lines: [`累计修为 +${totalExp.toLocaleString()}`, ...notes.slice(0, 4)],
-      fx: canBreakthrough(c) ? 'breakthrough' : null,
-      returnTo: canBreakthrough(c) ? 'hub' : 'cave',
-    };
-    this.afterAction();
-    this.emit();
-  }
-
-  /** v8：长闭关——按年推进，遇大事即出关（给高境界跨越漫长岁月用）。 */
-  act_longSeclusion() {
-    const s = this.state;
-    const c = s.char;
-    // 卡在瓶颈（修为已满但天地灵机或道心、法则未到）时照样能闭关等待；瓶颈一解即出关
-    if (canBreakthrough(c) && bottleneckStatus(s).ok) return this.act_smartCultivate();
-    const waitingBottleneck = canBreakthrough(c);
-    const startYear = worldYear(s);
-    let years = 0;
-    let totalExp = 0;
-    let stopReason = '百年期满，出关一观世事';
-    const heard = [];
-    for (let step = 0; step < 100; step++) {
-      totalExp += gainExp(s, monthlyExp(s) * 12);
-      years++;
-      const notes = advanceMonths(s, 12, this.rng);
-      if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
-      const hist = tickHistory(s, this.registry);
-      for (const n of hist.notes) { this.pushRumor(n); heard.push(n); }
-      if (hist.open) { stopReason = `身边将有大事：${hist.open.title}`; break; }
-      if (canBreakthrough(c) && bottleneckStatus(s).ok) { stopReason = waitingBottleneck ? '瓶颈已解（天地灵机已足），可以冲关了' : '修为圆满，破境契机已至'; break; }
-      if (c.demon >= 45) { stopReason = `心魔升至 ${Math.round(c.demon)}，停关调息`; break; }
-      if (lifespanAlert(c).level !== 'ok') { stopReason = '寿元告警，出关谋求破境或延寿'; break; }
-    }
-    s.scene.result = {
-      text: `你闭关 ${years} 年（第${startYear}年 → 第${worldYear(s)}年）。\n\n【出关缘由】${stopReason}`,
-      lines: [`累计修为 +${Math.round(totalExp).toLocaleString()}`, ...heard.slice(-6)],
+      text: `你闭关 ${yearsStr}（第${startYear}年 → 第${worldYear(s)}年）。\n\n出关原因：${stopReason}。`,
+      lines: [`修为 +${Math.round(totalExp).toLocaleString()}${taiyinMult > 1 ? '（太阴灵根 +30%）' : ''}`, ...notes.slice(0, 4), ...heard.slice(-6)],
+      fx: canBreakthrough(c) && bottleneckStatus(s).ok ? 'breakthrough' : null,
       returnTo: 'hub',
     };
     this.afterAction();
     this.emit();
   }
+
+  // 旧存档、旧按钮里的动作名，统一走闭关
+  act_smartCultivate() { return this.act_seclusion(); }
+  act_longSeclusion() { return this.act_seclusion(); }
 
   /** v8：兵解入轮回——主动结束此生。 */
   act_bingjie() {
@@ -2086,7 +2049,7 @@ export class Game {
     return resolveFaceSlapChoice(this, ch.params?.tactic || 'walk');
   }
 
-  /** v8.1：切换气机姿态（敛息藏锋 / 顺其自然 / 威压外放），零时间损耗。 */
+  /** 切换修为外露（藏起修为 / 如实显露 / 放出威压），不耗时间。 */
   act_cycleAuraStance(ch = {}) {
     const s = this.state;
     const c = s.char;
@@ -2102,13 +2065,13 @@ export class Game {
       return info;
     }
     const detail = next === 'hide'
-      ? `你运起敛息之法，将真实修为深藏丹田。此刻在外人眼中仅显「${perceivedRealmLabel(c)}」气机——游历坊市更易引来眼拙之辈挑衅，适合扮猪吃虎、借机立威获利。`
+      ? `你收起气息，别人现在看你只有「${perceivedRealmLabel(c)}」。`
       : next === 'show'
-        ? `你放开周身灵压，${realmLabel(c)}气象毫无遮掩。闲逛时低阶宵小与寻常野怪望风退避，敢迎上来的多是同阶强敌或高阶老怪。`
-        : `你收起刻意造作，气机顺其自然，如实显露「${realmLabel(c)}」之境，不刻意引战，也不主动以势压人。`;
+        ? `你放出威压，别人一眼就能看出你是${realmLabel(c)}。`
+        : `你不再刻意收放，别人看到的就是你的真实境界：${realmLabel(c)}。`;
     s.scene.result = {
-      text: `${detail}\n\n【三档姿态对照】\n· 敛息藏锋：对外压低 1–2 境，易遇挑衅，适合扮猪吃虎\n· 顺其自然：如实显露修为，按常态遇事\n· 威压外放：大幅减少弱怪杂鱼拦路，来犯多为同阶以上强敌`,
-      lines: [`气机姿态已切换为【${info.name}】`],
+      text: `${detail}\n\n${stanceHint(c)}。`,
+      lines: [`修为外露改为「${info.name}」`],
       returnTo: s.scene.id === 'cave' ? 'cave' : null,
     };
     this.emit();
@@ -2131,13 +2094,13 @@ export class Game {
       text: `长街灯火通明，商行、书肆、商会拍卖、坊间盛会与擂台都在这里。\n\n身上灵石：${c.stones.toLocaleString()}　·　各地货色不同。`,
       choices: [
         { id: 'city_market', label: `${region.name}商行`, hint: '一月 · 买卖当地特产、丹药与灵材', action: 'market' },
-        { id: 'city_stroll', label: '坊间走动 · 听风遇事', hint: '两月 · 酒楼/摊位/丹坊/拍卖风云，撞见不长眼之辈', action: 'cityEncounter', effect: 'primary' },
-        { id: 'city_fair', label: '坊间盛会 · 赌石 / 斗丹 / 茶会', hint: '一月 · 每年可登台一回', action: 'openFair' },
-        { id: 'city_grudge', label: pendingGrudges ? `恩怨簿（待报 ${pendingGrudges} 笔）` : '恩怨簿 · 五域威慑', hint: pendingGrudges ? '点此查看旧怨，随时登门清算' : '查看昔日恩怨与各地靠山对你的忌惮', action: 'openGrudgeBook' },
+        { id: 'city_stroll', label: '在城里逛逛', hint: '两个月 · 酒楼、摊位、丹坊里转转，可能撞上找茬的人', action: 'cityEncounter', effect: 'primary' },
+        { id: 'city_fair', label: '坊间盛会（赌石、斗丹、茶会）', hint: '一个月 · 每样每年只能参加一次', action: 'openFair' },
+        { id: 'city_grudge', label: pendingGrudges ? `恩怨簿（有 ${pendingGrudges} 个仇人未报）` : '恩怨簿', hint: pendingGrudges ? '看你记下的仇人，可以找上门算账' : '看你结下的仇，以及各地势力有多怕你', action: 'openGrudgeBook' },
         { id: 'city_techs', label: '书肆', hint: '用灵石买功法残卷', action: 'openTechShop' },
         { id: 'city_auction', label: '通远商会 · 拍卖', hint: aucHint, action: 'auction' },
         { id: 'city_arena', label: '问道擂台', hint: `一月 · 与同境界的人比试（已胜 ${s.counters.arena_win || 0} 场），赢声望与灵石`, action: 'openArena' },
-        { id: 'city_tianji', label: '坊间名录', hint: '看看坊间怎么排你', action: 'openTianji' },
+        { id: 'city_tianji', label: '坊间名录', hint: '看看坊间怎么排你，可接官府悬赏', action: 'openTianji' },
         { id: 'back_hub', label: '离开', hint: '返回主界面', action: 'backHub' },
       ],
       subhub: true,
@@ -2783,7 +2746,7 @@ export class Game {
     const got = gainExp(s, gain);
     s.counters.night_cultivate = (s.counters.night_cultivate || 0) + Math.max(1, Math.round(months / 3));
     const bonusTag = `${isDeep ? '（闭关苦修 +15%' : ''}${taiyinMult > 1 ? `${isDeep ? '、' : '（'}太阴月华 +30%` : ''}${isDeep || taiyinMult > 1 ? '）' : ''}`;
-    const lines = [`${isDeep ? '闭关苦修' : '吐纳炼气'}${months}月${bonusTag}，修为 +${got.toLocaleString()}。`];
+    const lines = [`${isDeep ? '闭关苦修' : '修炼'}${months}个月${bonusTag}，修为 +${got.toLocaleString()}。`];
     if (!isDeep && months >= 6) {
       const healHp = Math.round(s.char.maxHp * 0.2);
       const healMp = Math.round(s.char.maxMp * 0.2);
@@ -2791,7 +2754,7 @@ export class Game {
       const mpAdd = Math.min(s.char.maxMp - s.char.mp, healMp);
       s.char.hp = Math.min(s.char.maxHp, s.char.hp + healHp);
       s.char.mp = Math.min(s.char.maxMp, s.char.mp + healMp);
-      if (hpAdd > 0 || mpAdd > 0) lines.push(`稳妥调息：气血 +${Math.round(hpAdd)}，灵力 +${Math.round(mpAdd)}（零心魔）。`);
+      if (hpAdd > 0 || mpAdd > 0) lines.push(`气血 +${Math.round(hpAdd)}，灵力 +${Math.round(mpAdd)}。`);
     }
     if (s.char.goldenFingerId === 'gf_bottle' && this.rng.chance(months >= 24 ? 0.72 : 0.35)) {
       const herb = s.char.realm >= 2 ? 'qiannian_lingcao' : 'lingcao';
@@ -3415,10 +3378,10 @@ export class Game {
     const needItemName = needItemId ? (ITEM_BY_ID[needItemId]?.name || needItemId) : null;
     const hasSpecPill = needItemId && hasItem(s, needItemId);
     const hasGenPill = hasItem(s, 'pozhang_dan') || (c.realm === 0 && hasItem(s, 'zhuji_dan'));
-    const pillLabel = hasSpecPill ? `服${needItemName}破关` : '服丹辅助破关';
+    const pillLabel = hasSpecPill ? `服${needItemName}冲关` : '服丹冲关';
     const pillHint = hasSpecPill
       ? `消耗${needItemName}，成功率更高，根基也更好`
-      : (needItemName ? `推荐准备「${needItemName}」或破障丹` : '消耗破障丹或筑基丹，成功率更高');
+      : (needItemName ? `要有「${needItemName}」或破障丹` : '消耗破障丹或筑基丹，成功率更高');
 
     const rawPenalty = major && c.realm >= 2 ? 0.25 : 0;
     const rawP = clamp(p - rawPenalty, 0.05, 0.97);
@@ -3438,7 +3401,7 @@ export class Game {
       text: lines.join('\n\n'),
       choices: [
         {
-          label: '凝神冲关',
+          label: '直接冲关',
           hint: bn.ok ? `成功率 ${Math.round(rawP * 100)}%` : bn.missing[0],
           action: 'breakAttempt',
           params: { p: rawP },
@@ -3512,7 +3475,7 @@ export class Game {
           s.flags[`秘藏已领:${c.realm}`] = true;
           const legacy = Math.round(1500 * Math.pow(REALMS[c.realm].powerMult || 1, 0.5));
           c.stones += legacy;
-          extraMajor.push(`【前世秘藏】破境感应旧藏，灵石 +${legacy.toLocaleString()}`);
+          extraMajor.push(`【上一轮秘藏】破境感应旧藏，灵石 +${legacy.toLocaleString()}`);
         }
         if (c.realm === 1 && !c.daoBaseQuality) {
           const score = c.attrs.道心 + c.attrs.根骨 + c.attrs.悟性 * 0.5 + qualityBonus - c.demon * 0.4 + (c.rootId === 'tianling' || c.rootId === 'hundun' ? 24 : 0);
@@ -3604,10 +3567,10 @@ export class Game {
       title: `天劫 · 第${t.stage}重`,
       text: `天色骤暗，墨云压顶，紫霄神雷在云海翻滚。${realm.name}之劫，既是天道拷问，亦是脱凡洗礼。\n\n此劫共${['', '一', '二', '三', '四', '五'][t.total] || t.total}重，第${t.stage}重天雷正在凝聚。气血 ${Math.round(s.char.hp).toLocaleString()} / ${s.char.maxHp.toLocaleString()}。${t.logs?.length ? `\n\n${t.logs.slice(-2).join('\n')}` : ''}`,
       choices: [
-        { label: '以肉身硬抗', hint: `稳住心神 ${Math.round(p * 100)}% · 约伤气血 ${est('body')}`, action: 'tribulationStage', params: { p, mode: 'body' } },
-        { label: '祭出本命法宝抵御', hint: `耗三成灵力 · 稳住心神 ${Math.round(Math.min(0.95, p + 0.06) * 100)}% · 约伤气血 ${est('artifact')}`, action: 'tribulationStage', params: { p: Math.min(0.95, p + 0.06), mode: 'artifact' }, require: 'char.mp >= char.maxMp * 0.3', requireHint: '灵力不足以御使法宝' },
-        { label: '吞服天劫丹', hint: `消耗天劫丹 · 稳住心神 ${Math.round(Math.min(0.98, p + 0.3) * 100)}% · 约伤气血 ${est('pill')}`, action: 'tribulationStage', params: { p: Math.min(0.98, p + 0.3), mode: 'pill' }, require: 'has("tianjie_dan")', requireHint: '没有天劫丹' },
-        { label: '散功求生', hint: '放弃此劫，境界跌落，保住性命', action: 'tribulationFlee' },
+        { label: '用肉身硬扛', hint: `扛住的把握 ${Math.round(p * 100)}% · 扛住约掉气血 ${est('body')}，扛不住伤得更重`, action: 'tribulationStage', params: { p, mode: 'body' } },
+        { label: '用本命法宝挡', hint: `耗三成灵力 · 扛住的把握 ${Math.round(Math.min(0.95, p + 0.06) * 100)}% · 扛住约掉气血 ${est('artifact')}`, action: 'tribulationStage', params: { p: Math.min(0.95, p + 0.06), mode: 'artifact' }, require: 'char.mp >= char.maxMp * 0.3', requireHint: '灵力不足以御使法宝' },
+        { label: '服天劫丹', hint: `消耗天劫丹 · 扛住的把握 ${Math.round(Math.min(0.98, p + 0.3) * 100)}% · 扛住约掉气血 ${est('pill')}`, action: 'tribulationStage', params: { p: Math.min(0.98, p + 0.3), mode: 'pill' }, require: 'has("tianjie_dan")', requireHint: '没有天劫丹' },
+        { label: '放弃渡劫', hint: '保住性命，但境界会往下掉', action: 'tribulationFlee' },
       ],
     };
   }
@@ -3901,7 +3864,7 @@ export class Game {
         require: 'has("dahuan_dan") || has("bixue_dan") || has("liaoshang_dan") || has("huiling_dan") || has("jiexin_dan")',
         requireHint: '储物袋无战斗丹药',
       },
-      { label: '遁走', hint: '风灵根/空间法则/神行符大幅提升遁速', action: 'combatFlee' },
+      { label: '逃跑', hint: '不一定逃得掉；风灵根、空间法则、神行符能大大提高成功率', action: 'combatFlee' },
     );
 
     return {
@@ -4357,8 +4320,8 @@ export class Game {
       ...rewrites.slice(-5).map((r) => `　第${r.year}年：${r.text}`),
       rep.karma ? `轮回点 +${rep.karma.total}${rep.karma.first ? `（其中新结局 ${rep.karma.first}）` : ''}` : '',
       rep.unlocks?.length ? `新解锁：${rep.unlocks.join('、')}` : '',
-      `前世手札已记 ${Object.keys(s.meta.handbook || {}).length} 件大事 · 结局 ${s.meta.unlockedEndings.length}/${ENDINGS.length}`,
-      opts.length ? `\n【前世遗泽】可带入来世 ${slots} 样（已择 ${picked.length}）：` : '',
+      `轮回手札已记 ${Object.keys(s.meta.handbook || {}).length} 件大事 · 结局 ${s.meta.unlockedEndings.length}/${ENDINGS.length}`,
+      opts.length ? `\n【轮回遗泽】可带入来世 ${slots} 样（已择 ${picked.length}）：` : '',
     ].filter((x) => x !== '');
     const choices = opts.map((o) => {
       const on = picked.some((p) => p.kind === o.kind && p.id === o.id);

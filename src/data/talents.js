@@ -2,12 +2,12 @@
 export const TALENTS = [
   {
     id: 't_suhui', name: '宿慧', cost: 2,
-    desc: '前世所读典籍仍存识海，领悟诸法快人一步。悟性 +10。',
+    desc: '上一轮所读典籍仍存识海，领悟诸法快人一步。悟性 +10。',
     apply: { attrs: { 悟性: 10 } },
   },
   {
     id: 't_daozhong', name: '道种', cost: 1,
-    desc: '前世道念凝作灵种，遇机便发，心境自稳。道心 +12。',
+    desc: '上一轮道念凝作灵种，遇机便发，心境自稳。道心 +12。',
     apply: { attrs: { 道心: 12 } },
   },
   {
@@ -31,13 +31,13 @@ export const TALENTS = [
     apply: { attrs: { 魅力: 15 }, buffs: { npcAffinity: 0.25, shopDiscount: 0.08 } },
   },
   {
-    id: 't_qianshi', name: '前世余财', cost: 1,
-    desc: '前世暗埋的秘藏唯你知晓。开局灵石 +2000、引气丹 ×2，每破大境额外取回一笔余财。',
+    id: 't_qianshi', name: '上一轮余财', cost: 1,
+    desc: '上一轮暗埋的秘藏唯你知晓。开局灵石 +2000、引气丹 ×2，每破大境额外取回一笔余财。',
     apply: { stones: 2000, items: ['yinqi_dan', 'yinqi_dan'], flag: { 前世秘藏: true } },
   },
   {
     id: 't_jianxin', name: '剑心', cost: 3,
-    desc: '前世剑意铭刻神魂，执剑便通剑理。习得《无剑诀》并携青锋剑。',
+    desc: '上一轮剑意铭刻神魂，执剑便通剑理。习得《无剑诀》并携青锋剑。',
     apply: {
       techniques: [{ id: 'wujian_jue', name: '《无剑诀》', atk: 0.22, speed: 0.08, align: '正', artName: '无剑心斩' }],
       items: ['qingfeng_jian'],
@@ -45,7 +45,7 @@ export const TALENTS = [
   },
   {
     id: 't_danhuo', name: '丹火', cost: 2,
-    desc: '前世丹炉余火未熄，控火凝丹手到擒来。习得《长春功》，炼丹成丹率 +10%。',
+    desc: '上一轮丹炉余火未熄，控火凝丹手到擒来。习得《长春功》，炼丹成丹率 +10%。',
     apply: {
       techniques: [{ id: 'changchun_gong', name: '《长春功》', lifespan: 40, speed: 0.08, align: '正', artName: '长春生机火' }],
       buffs: { alchemyBonus: 0.1 },

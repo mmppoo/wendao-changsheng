@@ -46,10 +46,10 @@ export function buildFairHubNode(game) {
   const choices = [
     {
       id: 'fair_stone_steady',
-      label: `赌石鉴宝 · 细察石纹择良料（入场 ${stoneCost.toLocaleString()} 石）`,
+      label: `赌石 · 挑石纹好的（入场 ${stoneCost.toLocaleString()} 灵石）`,
       hint: cdStone > 0
         ? `今年已开过石，还需 ${cdStone} 月`
-        : `稳健神识鉴宝${isAppraiser ? ' · 出身/机缘大幅加成' : ''} · 胜则赢回赌注与奇珍`,
+        : `把握较大，看神识和气运${isAppraiser ? '，你的出身或机缘很占便宜' : ''}`,
       action: 'fairPlay',
       params: { kind: 'stone', mode: 'steady', cost: stoneCost },
       disabled: cdStone > 0 || c.stones < stoneCost,
@@ -57,10 +57,10 @@ export function buildFairHubNode(game) {
     },
     {
       id: 'fair_stone_gamble',
-      label: `赌石鉴宝 · 豪赌角落废料原石（入场 ${stoneCost.toLocaleString()} 石）`,
+      label: `赌石 · 赌角落里的废料石（入场 ${stoneCost.toLocaleString()} 灵石）`,
       hint: cdStone > 0
         ? `今年已开过石，还需 ${cdStone} 月`
-        : '众人只当你买了块废石',
+        : `把握小，赢了得两倍多灵石和一件稀有宝物${isAppraiser ? '；你的出身或机缘很占便宜' : ''}`,
       action: 'fairPlay',
       params: { kind: 'stone', mode: 'gamble', cost: stoneCost },
       disabled: cdStone > 0 || c.stones < stoneCost,
@@ -69,10 +69,10 @@ export function buildFairHubNode(game) {
     },
     {
       id: 'fair_craft',
-      label: `丹器斗法台 · 当众开炉试锋（押金 ${craftCost.toLocaleString()} 石）`,
+      label: `斗丹斗器 · 当众比炼丹炼器（押金 ${craftCost.toLocaleString()} 灵石）`,
       hint: cdCraft > 0
         ? `今年已登过台，还需 ${cdCraft} 月`
-        : `检验真本事：已炼丹 ${s.counters.alchemy || 0} 炉 · 法宝 ${c.artifactLevel || 0} 阶`,
+        : `看你炼过多少炉丹（${s.counters.alchemy || 0} 炉）和法宝阶数（${c.artifactLevel || 0} 阶）`,
       action: 'fairPlay',
       params: { kind: 'craft', cost: craftCost },
       disabled: cdCraft > 0 || c.stones < craftCost,
@@ -80,12 +80,12 @@ export function buildFairHubNode(game) {
     },
     {
       id: 'fair_salon_duel',
-      label: `天骄茶会 · ${isHide ? '末席藏锋，反手压场' : '演武论道，力压同辈'}（帖资 ${salonCost.toLocaleString()} 石）`,
+      label: `天骄茶会 · ${isHide ? '坐末席装弱，再一鸣惊人' : '和各地年轻高手比试'}（帖资 ${salonCost.toLocaleString()} 灵石）`,
       hint: cdSalon > 0
         ? `今年已赴过会，还需 ${cdSalon} 月`
         : isHide
-          ? `你正敛息显「${perceivedRealmLabel(c)}」，会被排到末席`
-          : `凭底蕴（${foundationScore(s)}）与法则（${LAW_STAGES[maxLawLevel(c)]}）压服诸域才俊`,
+          ? `你藏着修为（别人看你是${perceivedRealmLabel(c)}），会被排在末席`
+          : `看你的根基（${foundationScore(s)}）和法则感悟（${LAW_STAGES[maxLawLevel(c)]}）`,
       action: 'fairPlay',
       params: { kind: 'salon', mode: isHide ? 'underdog' : 'prestige', cost: salonCost },
       disabled: cdSalon > 0 || c.stones < salonCost,

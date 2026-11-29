@@ -72,7 +72,7 @@ test('修炼推进时间并累积修为', () => {
   const ageBefore = g.state.char.age;
   g.act_openCave();
   assert.equal(g.state.scene.id, 'cave');
-  g.choose(0); // 洞府吐纳炼气
+  g.choose(0); // 洞府「修炼半年」
   assert.ok(g.state.char.exp > before);
   assert.ok(g.state.char.age > ageBefore);
   assert.ok(g.state.scene.result);
@@ -93,7 +93,7 @@ test('修为满时可冲击境界，成功则升层', () => {
   let tries = 0;
   while (g.state.char.layer === 0 && tries < 30) {
     g.state.scene = { id: 'breakthrough', result: null };
-    const i = g.choices().findIndex((c) => c.label.includes('凝神冲关'));
+    const i = g.choices().findIndex((c) => c.label.includes('直接冲关'));
     g.choose(i);
     tries++;
   }
@@ -864,7 +864,7 @@ test('v7.0 可玩性跃迁：战术斗法2.0（意图/蓄势反击/战符/法则
   const gSmart = fresh();
   assert.ok(currentWorldEra(gSmart.state).name);
   assert.ok(activeDaoGoal(gSmart.state).label);
-  gSmart.act_smartCultivate();
+  gSmart.act_seclusion();
   assert.ok(gSmart.state.char.exp > 0 && gSmart.state.scene.result);
 });
 
@@ -1050,7 +1050,7 @@ test('v8.1 网文流派出身、气机姿态与万象因果打脸引擎（四档
   gHigh.state.char.auraStance = 'hide';
   startFaceSlapEncounter(gHigh, { context: 'city', forceRelTier: 'much_higher' });
   const nodeHigh = buildFaceSlapNode(gHigh);
-  assert.ok(nodeHigh.text.includes('敛息藏锋'), '敛息遇事应体现表象修为');
+  assert.ok(nodeHigh.text.includes('藏起了修为'), '藏起修为遇事应体现表象修为');
   assert.ok(nodeHigh.choices.length >= 6, `带金手指遇事至少应提供 6 类差异化应对，实际 ${nodeHigh.choices.length}`);
   resolveFaceSlapChoice(gHigh, 'lowkey');
   assert.ok((gHigh.state.counters.lowkey_wins || 0) >= 1, '远高于对手扮猪吃虎应记 lowkey_wins');
@@ -1294,17 +1294,13 @@ test('v8.3 人脉结识与故人随岁月老去接棒、21宗门与新卒职阶�
   const suSpouse = npcSnapshot(NPC_BY_ID.npc_su, 300, true);
   assert.equal(suSpouse.agedOut, false, '结为道侣者应同行不计凡寿');
 
-  // 4. 洞府修炼区别：闭关苦修(+15%) 单月修为高于吐纳炼气；吐纳炼气稳妥且回血回灵
+  // 4. 洞府修炼只有两种：修炼半年（回血回灵）、闭关到修为满（修到满或有事才出关）
   const g1 = fresh({ seed: 777 });
-  const g2 = fresh({ seed: 777 });
   g1.state.char.hp = 10;
   g1.act_cultivate({ params: { months: 6, returnTo: 'cave' } });
-  const rateNormal = g1.state.char.exp / 6;
-  assert.ok(g1.state.char.hp > 10, '吐纳炼气应顺带回复气血');
-  g2.act_cultivate({ params: { months: 24, demonRisk: true, returnTo: 'cave' } });
-  const rateDeep = g2.state.char.exp / 24;
-  assert.ok(rateDeep > rateNormal * 1.1, `闭关苦修月效(${rateDeep})应明显高于吐纳炼气(${rateNormal})`);
+  assert.ok(g1.state.char.hp > 10, '修炼半年应顺带回复气血');
   g1.act_openCave();
-  const caveText = g1.currentNode().text;
-  assert.ok(caveText.includes('修炼区别') && caveText.includes('当前气机'), '洞府正文应讲清修炼与姿态区别');
+  const caveIds = g1.choices().map((c) => c.id);
+  assert.ok(caveIds.includes('cultivate') && caveIds.includes('seclusion'), '洞府应有修炼半年和闭关到修为满');
+  assert.ok(!caveIds.includes('deep') && !caveIds.includes('smart_cult') && !caveIds.includes('long_seclusion'), '旧的修炼按钮应已去掉');
 });

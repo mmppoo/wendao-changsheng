@@ -112,7 +112,7 @@ export const ROOTS = [
     id: 'taiyin', name: '太阴灵根', grade: '仙', element: '月', weight: 0.35, speed: 2.3,
     breakBonus: 6, lifespan: 80,
     desc: '月华入命，神魂天生近道。夜里修行，事半功倍。',
-    quirk: '夜间修炼 +30%，神魂类奇遇专属。',
+    quirk: '闭关修炼 +30%，神魂类奇遇专属。',
     tags: ['变异', '月'],
   },
   {

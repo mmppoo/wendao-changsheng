@@ -108,16 +108,11 @@ export function currentWorldEra(state) {
 }
 
 export function activeDaoGoal(state) {
-  if (!state?.char) return { label: '踏入仙途', detail: '吐纳炼气，初探长生之道', priority: 'normal' };
+  if (!state?.char) return { label: '踏入仙途', detail: '先修炼攒修为', priority: 'normal' };
   const c = state.char;
   const life = lifespanAlert(c);
   if (life.level === 'critical') {
     return { label: '大限告急', detail: `余寿仅 ${life.remainYears} 年，需尽快破境或寻延寿丹药`, priority: 'critical' };
-  }
-  // v8：第一百年大水已过，本世没改写——提示可以带着记忆回到第一年
-  const judged = state.history?.['y019.century_judgement'];
-  if (judged && (state.meta?.cycle || 1) <= 3 && !(state.rewrites || []).length && yearOf(state) < 120) {
-    return { label: '前世之鉴', detail: '临河这场大水已记进前世手札。若想改写，可到洞府「了此一生」，带着记忆回到第一年', priority: 'warn' };
   }
   // v8：末法预警——按当前境界，灵气枯竭时寿元只剩四成，算出熬不熬得过去
   const yr = yearOf(state);
@@ -141,7 +136,7 @@ export function activeDaoGoal(state) {
     return { label: '卡在瓶颈', detail: bn.missing[0].startsWith('如今天地') ? bn.missing[0] : `${bn.missing[0]}（到洞府「参悟」）`, priority: 'warn' };
   }
   if (c.demon >= 50) {
-    return { label: '镇压心魔', detail: `当前心魔 ${Math.round(c.demon)}，赴洞府「静心涤魔」或服清心丹`, priority: 'warn' };
+    return { label: '镇压心魔', detail: `当前心魔 ${Math.round(c.demon)}，去洞府「静养」或服清心丹`, priority: 'warn' };
   }
   if (!c.sectId && c.realm <= 2 && !(c.sectLeaveUntil && c.age < c.sectLeaveUntil)) {
     return { label: '找个门路', detail: '投身一处门户，能学功法、领差事、换资源', priority: 'normal' };
@@ -519,13 +514,13 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     if (ap.flag) Object.assign(talentFlags, ap.flag);
   }
 
-  // v8：前世遗泽
+  // v8：轮回遗泽
   const legacyNotes = [];
   for (const lg of meta.pendingLegacy || []) {
-    if (lg.kind === 'tech' && lg.payload) { addStartingTech(lg.payload); legacyNotes.push(`前世功法 ${lg.payload.name}`); }
-    if (lg.kind === 'item' && ITEM_BY_ID[lg.id]) { addItemRaw(char, lg.id, 1); legacyNotes.push(`前世遗宝 ${ITEM_BY_ID[lg.id].name}`); }
-    if (lg.kind === 'stones') { char.stones += lg.payload?.stones || 0; legacyNotes.push(`前世遗财 ${(lg.payload?.stones || 0).toLocaleString()} 灵石`); }
-    if (lg.kind === 'law' && lg.payload?.lawId) { char.laws = { ...(char.laws || {}), [lg.payload.lawId]: Math.max(1, char.laws?.[lg.payload.lawId] || 0) }; legacyNotes.push('前世道韵'); }
+    if (lg.kind === 'tech' && lg.payload) { addStartingTech(lg.payload); legacyNotes.push(`上一轮功法 ${lg.payload.name}`); }
+    if (lg.kind === 'item' && ITEM_BY_ID[lg.id]) { addItemRaw(char, lg.id, 1); legacyNotes.push(`上一轮遗宝 ${ITEM_BY_ID[lg.id].name}`); }
+    if (lg.kind === 'stones') { char.stones += lg.payload?.stones || 0; legacyNotes.push(`上一轮遗财 ${(lg.payload?.stones || 0).toLocaleString()} 灵石`); }
+    if (lg.kind === 'law' && lg.payload?.lawId) { char.laws = { ...(char.laws || {}), [lg.payload.lawId]: Math.max(1, char.laws?.[lg.payload.lawId] || 0) }; legacyNotes.push('上一轮道韵'); }
   }
   char.jieshu = Math.max(0, Math.min(12, jieshu | 0));
 

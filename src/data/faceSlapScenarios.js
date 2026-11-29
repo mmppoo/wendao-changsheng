@@ -3,7 +3,7 @@
  *
  * 严格遵循宁朝五域地理、势力与十境体系（炼气、筑基、结丹、元婴、化神、炼虚、合体、大乘、渡劫、真仙）。
  * 包含：
- * - AURA_STANCES：三档气机姿态（敛息藏锋 / 顺其自然 / 威压外放）
+ * - AURA_STANCES：修为外露三种（藏起修为 / 如实显露 / 放出威压）
  * - PROVOKER_SURNAMES / PROVOKER_GIVENS / PROVOKER_TITLES_BY_CATEGORY：挑衅者名号池
  * - BACKING_FACTIONS：六大宁朝撑腰靠山（打了小的来老的 / 族老当众抽耳光）
  * - ORIGIN_COUNTERS：十一种出身专属反制路线
@@ -14,21 +14,21 @@
 export const AURA_STANCES = {
   hide: {
     id: 'hide',
-    name: '敛息藏锋',
-    short: '藏锋',
-    desc: '对外压低一至两个大境界，易引来轻慢之辈，适合藏锋示弱。',
+    name: '藏起修为',
+    short: '藏起',
+    desc: '别人看你低一两个大境界，游历时更常有人来找茬。',
   },
   normal: {
     id: 'normal',
-    name: '顺其自然',
-    short: '如常',
-    desc: '如实显露修为，不刻意藏拙，也不无故扬威。',
+    name: '如实显露',
+    short: '如实',
+    desc: '别人看到的是你的真实境界，游历时偶尔有人找茬。',
   },
   show: {
     id: 'show',
-    name: '威压外放',
-    short: '扬威',
-    desc: '毫不遮掩修为锋芒，宵小望而却步，闲行少遇挑衅与野怪；真敢上前的，多是同阶俊杰或高阶老修。',
+    name: '放出威压',
+    short: '外放',
+    desc: '别人一眼看出你的境界，游历时很少有人找茬，野兽也少；敢来的都不比你弱。',
   },
 };
 
@@ -236,7 +236,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   hunter: {
-    label: '亮一亮筋骨',
+    label: '露一手力气镇住他',
     hint: '不讲花架子，纯凭熬炼多年的铁骨血气震慑场子',
     attrKey: '根骨',
     successLines: {
@@ -251,7 +251,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   wanderer: {
-    label: '剑不出鞘，只放一缕剑意',
+    label: '剑不出鞘，只放出一丝剑气吓他',
     hint: '拇指顶开半寸剑格，寒锋透鞘而出，斩落衣襟发带',
     attrKey: '悟性',
     successLines: {
@@ -266,7 +266,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   demon_child: {
-    label: '放出一缕煞气',
+    label: '放出一身杀气吓他',
     hint: '透出前世尸山血海积攒的森冷杀意，以神识煞压慑服来敌',
     attrKey: '神识',
     successLines: {
@@ -296,7 +296,7 @@ export const ORIGIN_COUNTERS = {
   },
 
   outsider: {
-    label: '抢先说破他的后手',
+    label: '抢先说出他下一步要干什么',
     hint: '抢先念出对方准备好的狠话，点破其袖中藏着的暗器',
     attrKey: '气运',
     successLines: {
@@ -326,7 +326,7 @@ export const GF_COUNTERS = {
   },
 
   gf_sword_elder: {
-    label: '听老祖传音，点他罩门',
+    label: '听戒中老祖指点，专打他的弱处',
     hint: '旧戒微热，戒中老祖点破对方破绽并借出上古太虚剑意',
     successLines: {
       much_higher: '指间旧戒轻颤，戒中老祖的毒舌传音落入识海：「蠢货，这小子左肋三寸灵力虚浮得像漏风的破窑。」你依言拂袖，借出半缕上古太虚剑意压落。对方护体灵光寸寸崩解，单膝跪碎青砖，满脸骇色。',
@@ -339,7 +339,7 @@ export const GF_COUNTERS = {
   },
 
   gf_panel: {
-    label: '使一招练到圆满的基础功法',
+    label: '用一招练到圆满的基础功法破他的招',
     hint: '以面板苦修至圆满化境的基础凡品法诀，一招破去对方玄妙术法',
     successLines: {
       much_higher: '你眼皮未抬，只递出最寻常的一记炼气基础《引气掌》。可在面板数千次苦修锤炼下，这一掌早臻圆满化境、返璞归真。掌风平推，对方引以为傲的秘传法术一触即溃，连人带椅滑出三丈，满堂静得没了声息。',
@@ -352,7 +352,7 @@ export const GF_COUNTERS = {
   },
 
   gf_karma_mirror: {
-    label: '以古镜照他一照',
+    label: '用古镜照出他的底细',
     hint: '借袖中天机因果镜照出三息吉凶与器物真伪，当众揭穿阴谋',
     successLines: {
       much_higher: '袖中天机因果镜清辉一转，对方周身虚实与三息后的暗手尽数映入心底。你侧身避开对方尚未递出的阴招，反手将其身上以假乱真的镇场宝物与背后龌龊勾当拆穿个干净。满堂哗然，那人僵立原地半晌回不过神。',
@@ -365,7 +365,7 @@ export const GF_COUNTERS = {
   },
 
   gf_stealth: {
-    label: '再敛两分气机，套他的话',
+    label: '把修为再藏深些，套他的话',
     hint: '运转龟息藏锋诀再敛气机，套出狂言留影并顺势收网',
     successLines: {
       much_higher: '你运转龟息藏锋诀将气机又压低两分，做出怯懦退让之态，三两句话便哄得对方得意忘形，把强占民产、私吞宗门矿税的腌臜事全抖了出来。待你亮出留影玉简、散去匿息法门，那人感应到骤然展开的真实修为，两眼一翻直接软倒在地。',
@@ -378,7 +378,7 @@ export const GF_COUNTERS = {
   },
 
   gf_signin: {
-    label: '引出道碑虚影',
+    label: '召出道碑虚影镇住场面',
     hint: '引动识海无字道碑，以山河道纹虚影镇压场中灵气',
     successLines: {
       much_higher: '你迈步上前，识海深处的万界道碑低鸣一震。游历五域铭刻下的山河道纹凝作半道苍古石碑虚影，在你身后一现而隐。厚重如山岳的道韵压满全场，对方双膝砸地，半晌起不来身。',
@@ -391,7 +391,7 @@ export const GF_COUNTERS = {
   },
 
   gf_devour: {
-    label: '暗运吞天魔功',
+    label: '暗中用吞天魔功吸走他的护体灵气',
     hint: '袖底暗运吞天魔功，无声抽空对方护体灵光与法器灵气',
     successLines: {
       much_higher: '你原地未动，宽袖之下悄然旋开一道无形吞噬气涡。对方刚欲催动法宝立威，周身灵光便如决堤江水倒灌入你掌心，法器灵光全灭，人也软跌在地，连唇色都白了，指着你半天说不出话。',
@@ -404,7 +404,7 @@ export const GF_COUNTERS = {
   },
 
   gf_beast: {
-    label: '让青鸾叫一声',
+    label: '让青鸾叫一声吓住他',
     hint: '肩头伴生青鸾舒展风雷尾羽清鸣一声，以古禽血脉震慑坐骑护卫',
     successLines: {
       much_higher: '你轻拍肩头灵宠。伴生青鸾舒展带风雷光泽的尾羽，昂首发出一声清越穿云的长鸣。古禽血脉威压荡开百步，对方座下高头异兽与随行灵犬齐齐四肢发软、伏地哀鸣，把不可一世的主人直接掀翻在地。',
@@ -417,7 +417,7 @@ export const GF_COUNTERS = {
   },
 
   gf_none: {
-    label: '凭本心上前一步',
+    label: '不靠任何外力，正面顶回去',
     hint: '不借异宝，不托残魂，只凭一颗赤手问道的纯粹道心向前一步',
     successLines: {
       much_higher: '你未祭法宝，未借外势，只平平向前踏出一步。多年苦修、不假外物的纯粹道心沉沉铺开，堂堂正正，无半分虚饰。对方在这股清正威压下心虚气短，弯腰退避，连抬头直视你的胆气都没了。',

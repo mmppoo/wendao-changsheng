@@ -21,18 +21,18 @@ function policy(g) {
     if (c.hp < c.maxHp * 0.32) {
       const pill = by('服丹');
       if (pill) return pill;
-      const flee = by('遁走');
+      const flee = by('逃跑');
       if (flee) return flee;
     }
     const art = by('绝招');
     if (art && c.mp > c.maxMp * 0.45) return art;
     return by('出手') || list[0];
   }
-  if (s.scene.id === 'tribulation') return by('吞服天劫丹') || by('本命法宝') || by('肉身硬抗') || list[0];
+  if (s.scene.id === 'tribulation') return by('服天劫丹') || by('本命法宝') || by('肉身硬扛') || list[0];
   if (s.scene.id === 'breakthrough') {
     const bn = bottleneckStatus(s);
     if (!bn.ok) return by('暂缓破境') || list[list.length - 1];
-    return by('服') || by('凝神冲关') || list[0];
+    return by('服') || by('直接冲关') || list[0];
   }
   if (s.scene.id === 'recruit') {
     const sect = list.find((ch) => ch.id !== 'recruit_later' && !ch.label.includes('散修'));
@@ -40,13 +40,13 @@ function policy(g) {
   }
   if (s.scene.id === 'cave') {
     if (canBreakthrough(c) && bottleneckStatus(s).ok) return by('步出洞府') || list[list.length - 1];
-    if (c.demon >= 32 && by('静心涤魔')) return by('静心涤魔');
+    if (c.demon >= 32 && byId('settle')) return byId('settle');
     const bn = bottleneckStatus(s);
     if (isRealmMaxLayer(c) && !bn.ok && by('参悟')) return by('参悟');
     if (s.turn % 7 === 0 && by('参悟')) return by('参悟');
     if (s.turn % 9 === 0 && by('祭炼法宝') && c.stones >= 500) return by('祭炼法宝');
-    if (c.demon < 20 && by('闭关苦修')) return by('闭关苦修');
-    return by('吐纳炼气') || by('步出洞府') || list[0];
+    if (c.demon < 20 && byId('seclusion') && s.turn % 2 === 0) return byId('seclusion');
+    return byId('cultivate') || by('出洞府') || list[0];
   }
   if (s.scene.id === 'sectHall') {
     const prom = list.find((ch) => ch.label.includes('晋升考核'));

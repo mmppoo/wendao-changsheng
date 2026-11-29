@@ -598,17 +598,17 @@ function buildFaceSlapNodeRaw(game) {
   if (fs.stage === 'elder') {
     const eTier = compareRealmTier(c, fs.elderRealm);
     fs.elderRelTier = eTier;
-    const stanceName = AURA_STANCES[c.auraStance || 'normal']?.name || '顺其自然';
+    const stanceName = AURA_STANCES[c.auraStance || 'normal']?.name || '如实显露';
     const intro = interp(backing.escalateIntro, vars);
     const dreadHint = dread >= 3 ? `\n\n人群里已有门客认出你的眉眼，贴在${backing.elderTitle}耳边急声低语，那老者的眉头当即皱成一团。` : '';
     const bossHint = sameBoss ? `\n\n偏巧你本就是「${vars.sect}」的【${vars.rank}】，这位${backing.elderTitle}见了你也得行礼。` : '';
-    const body = `${intro}\n\n来者修为约在【${fs.elderRealmLabel}】（${REL_LABELS[eTier]}），你此刻气机为「${stanceName}」${isHide ? `（对外只显${fs.seenRealm}）` : ''}。${fs.evidenceHeld ? '\n\n方才那小辈自曝的把柄，早已被众人听了个一清二楚。' : ''}${dreadHint}${bossHint}`;
+    const body = `${intro}\n\n来者修为约在【${fs.elderRealmLabel}】（${REL_LABELS[eTier]}）。你现在${isHide ? `藏着修为，别人看你只有${fs.seenRealm}` : `是「${stanceName}」`}。${fs.evidenceHeld ? '\n\n方才那小辈自曝的把柄，早已被众人听了个一清二楚。' : ''}${dreadHint}${bossHint}`;
 
     const choices = [];
     if (sameBoss) {
       choices.push({
         id: 'fs_elder_boss',
-        label: `【清理门户】亮出「${vars.sect}·${vars.rank}」本门印信斥责`,
+        label: `亮出「${vars.sect}·${vars.rank}」的身份，当场训斥他`,
         hint: '本门上官当面 · 护短长老反手拿人谢罪',
         action: 'faceSlapResolve',
         params: { tactic: 'elder_boss' },
@@ -619,11 +619,11 @@ function buildFaceSlapNodeRaw(game) {
       id: 'fs_elder_show',
       label: isHide
         ? (eTier === 'much_higher' || eTier === 'higher'
-          ? `散去敛息，以${realmLabel(c)}威压直视来者`
-          : `散去敛息，放出${realmLabel(c)}气势对峙`)
+          ? `不再藏了，放出${realmLabel(c)}的修为压住他`
+          : `不再藏了，放出${realmLabel(c)}的修为和他对峙`)
         : (eTier === 'much_higher' || eTier === 'higher'
-          ? `一步踏出，以${realmLabel(c)}威压直视来者`
-          : `不退半步，放出${realmLabel(c)}气势对峙`),
+          ? `放出${realmLabel(c)}的修为压住他`
+          : `放出${realmLabel(c)}的修为，寸步不让`),
       hint: eTier === 'much_higher'
         ? '绝对压制 · 来者看清你的境界当场变色'
         : eTier === 'higher'
@@ -638,7 +638,7 @@ function buildFaceSlapNodeRaw(game) {
     if (fs.evidenceHeld || c.attrs.悟性 >= 14) {
       choices.push({
         id: 'fs_elder_expose',
-        label: fs.evidenceHeld ? '当众抖出方才套出的把柄，以理压人' : '当着满场众人点破其门中丑闻，借舆论逼退',
+        label: fs.evidenceHeld ? '当众说出刚才套到的把柄' : '当众揭他门里的丑事，逼他收手',
         hint: fs.evidenceHeld ? '证据确凿 · 靠山反而不敢护短' : '悟性/名望博弈 · 逼对方息事宁人',
         action: 'faceSlapResolve',
         params: { tactic: 'elder_expose' },
@@ -657,7 +657,7 @@ function buildFaceSlapNodeRaw(game) {
     if (hasIdentityClout(s) && !sameBoss) {
       choices.push({
         id: 'fs_elder_clout',
-        label: `亮出「${c.playerSectName ? `${c.playerSectName}祖师` : (c.sectId && c.sectId !== 'sanxiu' ? `${game.currentSectName()}·${sectRankName(c.sectId, c.sectRank || 0)}` : c.titles[c.titles.length - 1] || '五域威名')}」身份`,
+        label: `亮出「${c.playerSectName ? `${c.playerSectName}祖师` : (c.sectId && c.sectId !== 'sanxiu' ? `${game.currentSectName()}·${sectRankName(c.sectId, c.sectRank || 0)}` : c.titles[c.titles.length - 1] || '五域威名')}」的身份压他`,
         hint: '以势压势 · 让对方掂量分量',
         action: 'faceSlapResolve',
         params: { tactic: 'elder_clout' },
@@ -673,7 +673,7 @@ function buildFaceSlapNodeRaw(game) {
       },
       {
         id: 'fs_elder_leave',
-        label: '见好就收，拱手退场',
+        label: '见好就收，拱手离开',
         hint: '保全已得之利，不与老辈死磕',
         action: 'faceSlapResolve',
         params: { tactic: 'elder_leave' },
@@ -715,18 +715,18 @@ function buildFaceSlapNodeRaw(game) {
     if (rTier === 'lower') {
       stanceNote = c.goldenFingerId === 'gf_stealth'
         ? `对方修为约在【${fs.provokerRealmLabel}】（高于你），凭「龟息藏锋诀」却瞒过了他大半神识，只当你是【${fs.seenRealm}】的寻常散修。`
-        : `你虽开启了「敛息藏锋」，但对方【${fs.provokerRealmLabel}】高你一筹，一眼便看穿了你的底细。`;
+        : `你虽然藏起了修为，但对方【${fs.provokerRealmLabel}】高你一筹，一眼便看穿了你的底细。`;
     } else {
-      stanceNote = `你此刻「敛息藏锋」，外人眼中只见【${fs.seenRealm}】的微弱气机。对方真实修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}）。`;
+      stanceNote = `你藏起了修为，外人看你只有【${fs.seenRealm}】。对方真实修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}）。`;
     }
   } else if (fs.motive === 'blind') {
     stanceNote = fs.stance === 'show'
-      ? `你虽威压外放，可对方修为不过【${fs.provokerRealmLabel}】，相差太远，反倒感应不出深浅，只当你是个故作姿态的过路人。`
+      ? `你虽然放出了威压，可对方修为不过【${fs.provokerRealmLabel}】，相差太远，反倒感应不出深浅，只当你是个故作姿态的过路人。`
       : `对方修为不过【${fs.provokerRealmLabel}】，与你差得太远，压根看不出你的深浅，只当是寻常过路人。`;
   } else if (fs.motive === 'backed') {
     stanceNote = `对方修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}），${fs.stance === 'show' ? '被你的威压逼得面色发白' : '看得出你修为不浅'}，却仗着「${backing.name}」家大业大，腰间还悬着长辈所赐护身玉符，笃定没人敢动他。`;
   } else if (fs.stance === 'show') {
-    stanceNote = `你此刻「威压外放」，修为毫无遮掩。对方修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}），仍仗着「${backing.name}」的势头挑衅。`;
+    stanceNote = `你放出了威压，修为毫无遮掩。对方修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}），仍仗着「${backing.name}」的势头挑衅。`;
   } else {
     stanceNote = `对方修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}），背后牵着「${backing.name}」的招牌。`;
   }
@@ -745,7 +745,7 @@ function buildFaceSlapNodeRaw(game) {
   if (sameBoss) {
     choices.push({
       id: 'fs_boss',
-      label: `【清理门户】亮出「${vars.sect}·${vars.rank}」本门印信`,
+      label: `亮出「${vars.sect}·${vars.rank}」的身份，当场拿下他`,
       hint: '这蠢材竟拿你自家门户的招牌来压你 · 当场拿人问责',
       action: 'faceSlapResolve',
       params: { tactic: 'same_boss' },
@@ -758,7 +758,7 @@ function buildFaceSlapNodeRaw(game) {
   if (canDreadTribute) {
     choices.push({
       id: 'fs_dread',
-      label: isHide ? `报出「${c.name}」名号，揭破伪装` : `反问一句：「连${backing.name}长老见我都得让路，你算什么？」`,
+      label: isHide ? `报出自己的名字「${c.name}」` : `反问一句：「连${backing.name}长老见我都得让路，你算什么？」`,
       hint: `「${backing.name}」对你已闻风丧胆（威慑 ${dread}）· 不战而屈`,
       action: 'faceSlapResolve',
       params: { tactic: 'dread_name' },
@@ -770,8 +770,8 @@ function buildFaceSlapNodeRaw(game) {
     {
       id: 'fs_lowkey',
       label: rTier === 'much_higher' || rTier === 'higher'
-        ? (isHide ? '继续敛息装弱，诱他抬高赌注再反手收网' : '骤然收起气机示弱，诱他抬高赌注再反手收网')
-        : '收起锋芒示弱套话，暗记对方破绽与把柄',
+        ? (isHide ? '继续装弱，引他把赌注加大，再亮出真本事' : '故意示弱，引他把赌注加大，再亮出真本事')
+        : '先示弱，套他的话，找他的把柄',
       hint: rTier === 'much_higher' || rTier === 'higher'
         ? '扮猪吃虎 · 先忍一手'
         : '隐匿锋芒 · 智谋检定，避实击虚',
@@ -782,12 +782,12 @@ function buildFaceSlapNodeRaw(game) {
     {
       id: 'fs_show',
       label: rTier === 'much_higher'
-        ? `${isHide ? '散去敛息，' : '一步踏出，'}展露${realmLabel(c)}真境威压`
+        ? `${isHide ? '不再藏了，' : ''}放出${realmLabel(c)}的修为，吓退他`
         : rTier === 'higher'
-          ? `${isHide ? '散去敛息，' : '散开气机，'}以${realmLabel(c)}修为直接压场`
+          ? `${isHide ? '不再藏了，' : ''}放出${realmLabel(c)}的修为，压他认错`
           : rTier === 'equal'
-            ? `亮出${realmLabel(c)}气息与一身底蕴正面硬压`
-            : `硬顶着对方威压，亮出${realmLabel(c)}气势寸步不让`,
+            ? '和他比修为根基，正面压住他'
+            : `顶着他的威压，亮出${realmLabel(c)}的修为不退让`,
       hint: rTier === 'much_higher'
         ? '降维震慑 · 无需出手'
         : rTier === 'higher'
@@ -830,7 +830,7 @@ function buildFaceSlapNodeRaw(game) {
         : (c.titles[c.titles.length - 1] || '名震五域'));
     choices.push({
       id: 'fs_clout',
-      label: `亮出「${idLabel}」身份令牌`,
+      label: `亮出「${idLabel}」的身份压他`,
       hint: '以门户威望与爵位反压对方靠山',
       action: 'faceSlapResolve',
       params: { tactic: 'clout' },
@@ -840,14 +840,14 @@ function buildFaceSlapNodeRaw(game) {
   choices.push(
     {
       id: 'fs_fight',
-      label: rTier === 'much_higher' ? '不必多言，随手一招打发他' : rTier === 'lower' ? '不服便战，越阶一搏' : '不多废话，动手',
+      label: rTier === 'much_higher' ? '不多说，随手一招打发他' : rTier === 'lower' ? '不服就打' : '不多说，动手',
       hint: rTier === 'lower' ? '越阶斗法 · 有风险' : '斗法',
       action: 'faceSlapResolve',
       params: { tactic: 'fight' },
     },
     {
       id: 'fs_walk',
-      label: rTier === 'much_higher' || rTier === 'higher' ? '一笑置之，不与他计较' : '暂避锋芒，记入恩怨簿转身离去',
+      label: rTier === 'much_higher' || rTier === 'higher' ? '笑笑走开，不和他计较' : '先忍下，把他记进恩怨簿，日后再算账',
       hint: rTier === 'much_higher' || rTier === 'higher' ? '不动干戈 · 稳固道心' : '记下此人姓名与靠山，来日破境登门清算',
       action: 'faceSlapResolve',
       params: { tactic: 'walk' },

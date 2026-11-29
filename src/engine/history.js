@@ -3,7 +3,7 @@
  *
  * 历史事件 = 普通事件节点 + history 字段：
  *   history: {
- *     key: 'y001.nanze_requisition_ferry',  // 稳定编号，前世手札按它记
+ *     key: 'y001.nanze_requisition_ferry',  // 稳定编号，轮回手札按它记
  *     domain: 'nanze',                       // 五域：zhongzhou / beijing / dongling / xichui / nanze；null 为天下大事
  *     regions: ['qingniu', 'luoxia'],        // 主角身在这些地区时亲历；为空则同域即可亲历
  *     window: [1, 3],                        // 发生年份（第一纪元第几年，含首尾）
@@ -13,9 +13,10 @@
  *   }
  *
  * 选项可用的效果：world（改世界指标）、worldFlag（世界印记）、rewrite: '一句话'（标记本世已改写此事）。
- * 条件里可用：year()、known("key")（前世手札有记）、happened("key")、outcome("key")、world("字段")。
+ * 条件里可用：year()、known("key")（轮回手札有记）、happened("key")、outcome("key")、world("字段")。
  */
 import { START_AGE_MONTHS } from './state.js';
+import { HISTORY_STANDING } from '../data/history/standing.js';
 
 export const DOMAIN_NAMES = { zhongzhou: '中州', beijing: '北境', dongling: '东岭', xichui: '西陲', nanze: '南泽' };
 export const REGION_DOMAIN = {
@@ -68,9 +69,23 @@ export function historyIndex(registry) {
   return list;
 }
 
-function presentAt(state, ev) {
+/**
+ * 玩家在世人眼里的分量：0 无名之辈；1 当地小有名气（筑基，或声望过百）；2 能左右一方（结丹；或筑基且声望过两百；或声望四百；或门中高位）。
+ * 剧本大事各有身份档（standing.js）：身份不够的，撞不上，等它过了年份就化为风闻。
+ */
+export function playerStanding(state) {
+  const c = state.char || {};
+  const rep = c.reputation || 0;
+  // 凡人地界里筑基修士已是一方人物：筑基且声望过两百，州府、统帅就会请他议事
+  if ((c.realm || 0) >= 2 || rep >= 400 || (c.sectRank || 0) >= 3 || ((c.realm || 0) >= 1 && rep >= 200)) return 2;
+  if ((c.realm || 0) >= 1 || rep >= 100) return 1;
+  return 0;
+}
+
+function presentAt(state, ev, ignoreStanding = false) {
   const h = ev.history;
   if ((state.char.realm || 0) < (h.minRealm || 0)) return false;
+  if (!ignoreStanding && (HISTORY_STANDING[ev.id] || 0) > playerStanding(state)) return false;
   const region = state.char.regionId || 'qingniu';
   if (h.regions?.length) return h.regions.includes(region);
   if (!h.domain) return true;
@@ -120,19 +135,19 @@ export function tickHistory(state, registry) {
       }
       continue;
     }
-    if (!open && FORCED_HISTORY.has(ev.id) && presentAt(state, ev)) open = ev;
+    if (!open && FORCED_HISTORY.has(ev.id) && presentAt(state, ev, true)) open = ev;
   }
   return { open, notes };
 }
 
-/** 打开历史事件时调用：记为亲历，返回开场提示（前世应验）。 */
+/** 打开历史事件时调用：记为亲历，返回开场提示（上一轮所记应验）。 */
 export function beginHistoryEvent(state, ev) {
   state.history = state.history || {};
   state.history[ev.history.key] = { outcome: 'witnessed', year: worldYear(state), source: '亲历' };
   state.currentHistoryKey = ev.history.key;
   const knewBefore = remember(state, ev, '亲历');
   if (knewBefore) state.counters.foretold = (state.counters.foretold || 0) + 1;
-  return knewBefore ? `【前世所记，今日应验】第${ev.history.window[0]}年，${ev.title}。` : null;
+  return knewBefore ? `【轮回手札】这件事你在上一轮里记过：第${ev.history.window[0]}年，${ev.title}。这一世它果然来了。` : null;
 }
 
 /** 选项带 rewrite 效果时调用：本世改写了这件事。 */
