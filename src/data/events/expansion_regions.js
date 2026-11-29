@@ -1228,7 +1228,7 @@ export const REGION_EXPANSION = [
         hint: '以剑论道 · 战太古剑影',
         cost: { month: 1 },
         combat: {
-          enemy: 'sword_phantom', displayName: '太古剑影',
+          enemy: 'sword_phantom', displayName: '太古剑影', nonLethal: true, isDemon: false,
           win: {
             text: '云海剑气纵横三十里，你一剑斩碎太古剑影，白衣剑修抚掌大笑：「好锋芒！中州剑台当有道友一席！」',
             effects: { reputation: 115, attrs: { 根骨: 5 }, flag: { 中州武胜: true } },
@@ -1259,7 +1259,7 @@ export const REGION_EXPANSION = [
     pool: 'branch',
     tier: 5,
     weight: 0,
-    text: (s) => `论道将歇，圣域白发大长老袖袍一展，唤出一面照彻云海的古铜道鉴。${s.flags['中州文胜'] || s.flags['中州武胜'] ? '道鉴清光率先落在你身上，' : '道鉴缓缓扫过众修，'}老者声如洪钟：「尔等皆求长生，可长生之后，欲以何物镇住万年寂寞？」`,
+    text: (s) => `论道将歇，中州大修白发主坛袖袍一展，唤出一面照彻云海的古铜道鉴。${s.flags['中州文胜'] || s.flags['中州武胜'] ? '道鉴清光率先落在你身上，' : '道鉴缓缓扫过众修，'}老者声如洪钟：「尔等皆求长生，可长生之后，欲以何物镇住万年寂寞？」`,
     choices: [
       {
         label: '「用手中剑，管世间不平事」',

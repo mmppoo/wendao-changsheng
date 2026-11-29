@@ -1074,7 +1074,12 @@ function handleResult(res, prev = null) {
     sfx.play('click');
   }
 
-  store.save(0, game);
+  if (game.state.flags.finished) {
+    store.saveMeta(mergeMeta(store.meta(), game.state.meta));
+    store.remove(0);
+  } else {
+    store.save(0, game);
+  }
   renderAll(deltas);
   announceNewAchievements();
   scrollStory();
@@ -1104,6 +1109,7 @@ function announceNewAchievements() {
 function startReincarnation(meta) {
   const merged = mergeMeta(meta, store.meta());
   store.saveMeta(merged);
+  store.remove(0);
   game.meta = merged;
   game.state = null;
   ui.rolledRoot = null;
@@ -1510,7 +1516,8 @@ function renderCodex() {
       ...(meta.techniquesSeen || []),
       ...(game.state?.char?.techniques || []).map((t) => t.id),
     ]);
-    sum.textContent = `历世已学 ${owned.size} / ${ALL_TECHNIQUES.length} 部功法`;
+    const catalogOwned = ALL_TECHNIQUES.filter((t) => owned.has(t.id)).length;
+    sum.textContent = `历世已学 ${catalogOwned} / ${ALL_TECHNIQUES.length} 部功法`;
     body.innerHTML = `<div class="ach-grid">${ALL_TECHNIQUES.map((t) => {
       const got = owned.has(t.id);
       return `<div class="ach ${got ? 'done' : 'locked'}">

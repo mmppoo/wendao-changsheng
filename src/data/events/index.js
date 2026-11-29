@@ -207,7 +207,11 @@ for (const ev of ALL_EVENTS) {
 const LEGACY_EXTRA_IDS = ['wrl_qn_s05', 'wrl_lx_s12', 'wrl_lx_s15', 'wrl_gx_s10', 'wrl_gx_s14', 'wrh_bh_06', 'wrh_bh_17', 'wsa_jg_09', 'wsa_ym_05', 'wkn_mortal_9',
   'wrl_gx_s04', 'wrh_bh_02', 'wrh_bh_12', 'wrh_bh_15', 'wrh_bh_31', 'wrh_zz_04', 'wrh_zz_25', 'wrh_zz_31', 'wrh_kl_palace_4', 'wrh_kl_river_4', 'wrh_kl_15', 'wsa_ym_04',
   // 沙道势力是沙盗，这件「师姐渡情劫」是旧设定合欢宗的事
-  'ev_s_hehuan_guard'];
+  'ev_s_hehuan_guard',
+  // v8.7：宁朝五域为内陆五域（guixu=玄衡群峰、kunlun=沙州大漠），撤出旧世界深海/冰川/孤岛生态事件
+  'wrl_gx_s06', 'wrl_gx_s12', 'wrl_gx_s15', 'wrl_gx_s16', 'wrl_gx_s18', 'wrl_gx_s20', 'wrl_gx_s33',
+  'wrh_kl_10', 'wrh_kl_11', 'wrh_kl_17', 'wrh_kl_22',
+  'ev_sea_storm', 'ev_h_starfall_sea', 'ev_h_wreck', 'ev_h_isle', 'ev_h_immortal_ship', 'ev_h_sea_caravan'];
 export const LEGACY_EVENT_IDS = new Set([...ALL_EVENTS.filter((ev) => {
   const txt = JSON.stringify(ev, (k, v) => (typeof v === 'function' ? v.toString() : v));
   return LEGACY_TERMS.some((t) => txt.includes(t));

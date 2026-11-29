@@ -1769,3 +1769,137 @@ test('v8.6 五域四大可挑战榜单与全库P0/P1审阅回归：越位踢榜�
   g8.act_auctionBait({ params: { idx: 0 } });
   assert.equal(g8.state.char.reputation, -95, '拍卖坑拍失败应实扣声望，不可把负声望重置为 0');
 });
+
+test('v8.7 第二轮引擎与剧情深度逻辑审计回归：法则分池、同境缩降、死体禁战、轮回幂等、男女适配与结局成就全可达', async () => {
+  const { gainLawExp, createRun, recomputeDerived, START_AGE_MONTHS } = await import('../src/engine/state.js');
+  const { mergeMeta } = await import('../src/engine/save.js');
+  const { ENDINGS } = await import('../src/data/endings.js');
+  const { LEGACY_EVENT_IDS, ALL_EVENTS } = await import('../src/data/events/index.js');
+  const { formatText, contextOf } = await import('../src/engine/narrative.js');
+  const { evaluate, parseExpression } = await import('../src/engine/expr.js');
+  const { startFaceSlapEncounter, buildFaceSlapNode } = await import('../src/engine/faceSlap.js');
+
+  // 1. Engine P0-1：法则经验按法则分池存储（炼丹不吃掉高阶剑道进度）
+  const g1 = fresh({ seed: 8701 });
+  g1.state.char.realm = 4;
+  recomputeDerived(g1.state.char);
+  g1.state.char.laws = { sword: 4 };
+  g1.state.char.lawExps = { sword: 420 };
+  gainLawExp(g1.state, 120, 'pill');
+  assert.equal(g1.state.char.lawExps.sword, 420, '炼丹加丹道法则绝不应吞掉剑道法则经验');
+  assert.ok((g1.state.char.laws.pill || 0) >= 1, '丹道法则应按自身经验池独立升级');
+
+  // 2. Engine P0-2：matchRealm: 'player' 正确向下缩放（炼气进拍场截杀/新秀大比不再撞上筑基硬怪）
+  const g2 = fresh({ seed: 8702 });
+  assert.equal(g2.state.char.realm, 0);
+  g2.startCombat({ enemy: 'blade_rogue', matchRealm: 'player', scaleMult: 0.98 });
+  assert.equal(g2.state.combat.enemy.realm, 0, '炼气期触发 matchRealm=player 应向下缩放至炼气 0 境');
+  g2.state.combat = null;
+
+  // 3. Engine P0-3：寿元耗尽或入魔已死角色绝不再被拉进战斗
+  const g3 = fresh({ seed: 8703 });
+  g3.state.char.age = g3.state.char.lifespan * 12 + 12;
+  g3.startCombat({ enemy: 'bandit' });
+  assert.equal(g3.state.combat, null, '寿元已尽角色不得进入战斗');
+  assert.equal(g3.state.flags.finished, true, '寿元已尽尝试开战应直接结算终局');
+
+  // 4. Engine P0-4 & P1-5：act_reincarnate 幂等防双击刷世数 + mergeMeta 深度合并手札/劫数/最高分
+  const g4 = fresh({ seed: 8704 });
+  g4.state.flags.finished = true;
+  const cyclesBefore = g4.state.meta.cycle;
+  const r1 = g4.act_reincarnate();
+  const r2 = g4.act_reincarnate();
+  assert.equal(r1.meta.cycle, cyclesBefore + 1, '首次转世应正常推进世数');
+  assert.equal(r2.meta.cycle, cyclesBefore + 1, '重复触发转世只应计一世、绝不崩溃亦不重刷轮回点');
+
+  const metaA = {
+    karmaPoints: 20, jieshuCleared: 5, bestLifeScore: { score: 88, grade: '天' },
+    handbook: { B001: { seen: true, rewrites: 2, changed: true, rewriteNote: '改写A', lives: [1, 2] } },
+    pendingLegacy: { year: 500, itemId: 'qingfeng_jian' },
+  };
+  const metaB = {
+    karmaPoints: 18, jieshuCleared: 3, bestLifeScore: { score: 62, grade: '地' },
+    handbook: { B001: { seen: true, rewrites: 1, changed: false, lives: [3] }, B002: { seen: true, lives: [3] } },
+    pendingLegacy: null,
+  };
+  const merged = mergeMeta(metaA, metaB);
+  assert.equal(merged.jieshuCleared, 5, 'mergeMeta 应保留最高劫数通关记录');
+  assert.equal(merged.bestLifeScore.score, 88, 'mergeMeta 应保留历史最高评定');
+  assert.equal(merged.handbook.B001.changed, true, 'mergeMeta 应深度保留手札改写标记');
+  assert.deepEqual(merged.handbook.B001.lives.sort(), [1, 2, 3], 'mergeMeta 应合并各世手札亲历记录');
+  assert.ok(merged.handbook.B002?.seen, 'mergeMeta 应保留两边新增手札条目');
+
+  // 5. Engine P1-6：满级轮回天赋属性加成突破炼气 40 基础上限而不被 Turn 0 裁切
+  const runHighTalent = createRun({
+    seed: 8705,
+    originId: 'scholar',
+    meta: { cycle: 3, talentLevels: { t_suhui: 5 }, talents: ['t_suhui'] },
+  });
+  assert.ok(runHighTalent.char.attrs.悟性 > 40, '5 级轮回宿慧天赋应使开局悟性突破炼气 40 基础上限');
+
+  // 6. Engine P1-7 & P2-15：守榜逃跑丢榜首 + 二次夺魁不重复刷首冠横财 + 售罄兵器不残留于器榜文案
+  const g6 = fresh({ seed: 8706 });
+  g6.state.char.realm = 1;
+  recomputeDerived(g6.state.char);
+  g6.act_ladderChallenge({ params: { board: 'prodigy', rank: 1 } });
+  const firstCrownWin = g6.state.combat.onWin;
+  g6.state.combat = null;
+  g6.resolveOutcome(firstCrownWin, []);
+  assert.equal(g6.state.ladder[1].playerRank, 1);
+  assert.equal(g6.state.ladder[1].crowned, true);
+  g6.act_ladderDefend();
+  assert.ok(g6.state.combat.onFleeLoseDefend, '守榜应携带逃跑丢魁首钩子');
+  g6.rng.chance = () => true;
+  g6.combatRound('flee');
+  assert.equal(g6.state.ladder[1].playerRank, 2, '守榜逃跑应让出第 1 名，不可逃跑保榜');
+  g6.state.char.age = g6.state.ladderCdUntil + 1;
+  g6.act_ladderChallenge({ params: { board: 'prodigy', rank: 1 } });
+  assert.equal(g6.state.combat.onWin.ladderWin.firstCrown, false, '重夺第 1 名应标记 firstCrown=false，杜绝重复刷首冠大奖');
+  g6.state.combat = null;
+
+  // 7. Engine P1-8：第 10000 年纪元终局即便是跨年跳入（如 9999 -> 10001）仍可靠触发
+  const g7 = fresh({ seed: 8707 });
+  g7.state.char.realm = 9;
+  recomputeDerived(g7.state.char);
+  g7.state.char.lifespan = 150000; // 月
+  g7.state.char.age = START_AGE_MONTHS + 10001 * 12;
+  g7.afterAction();
+  assert.equal(g7.state.scene.id, 'e1d_b100_finale', '跨越第 10000 年后应可靠触发第一纪元终章');
+
+  // 8. Narrative P0-1 ~ P0-6：独行结局/魔尊寻母/宿敌暂避封顶/同船道侣不复活宋宜/非致死擂台/生态隔离
+  const eLonely = ENDINGS.find((e) => e.id === 'e_lonely');
+  assert.ok(eLonely, 'e_lonely 结局应存在');
+  const g8 = fresh({ seed: 8708 });
+  g8.state.char.realm = 2;
+  g8.state.char.sectId = 'sanxiu';
+  g8.state.counters.disciples = 0;
+  g8.state.char.age = g8.state.char.lifespan;
+  assert.equal(evaluate(parseExpression(eLonely.condition), contextOf(g8.state, g8)), true, '散修无徒寿终应能达成「独行」结局');
+  assert.equal(LEGACY_EVENT_IDS.has('story_mother_1'), false, 'story_mother_1 迁移至宁朝五域后必须保持活跃（a2_mother 可达）');
+  assert.equal(LEGACY_EVENT_IDS.has('ev_sea_storm'), true, '旧世界海难事件已撤出内陆五域池');
+  assert.equal(LEGACY_EVENT_IDS.has('wrl_gx_s18'), true, '旧世界海底丹窟已撤出东岭池');
+
+  const tourney = ALL_EVENTS.find((e) => e.id === 'wg_dark_horse_tourney');
+  const oneMove = ALL_EVENTS.find((e) => e.id === 'wg_one_move_bet');
+  assert.equal(tourney.choices[0].combat.nonLethal, true, '新秀大比应为非致死擂台');
+  assert.equal(oneMove.choices[0].combat.nonLethal, true, '三招之赌应为非致死赌斗');
+
+  // 9. Narrative P0-4：同船结道侣不误令已故宋宜复活
+  const g9 = fresh({ seed: 8709 });
+  g9.state.char.age = START_AGE_MONTHS + 120 * 12;
+  g9.state.flags['道侣'] = true;
+  g9.state.flags['道侣_同船'] = true;
+  g9.state.metNpcs = { npc_su: true };
+  g9.state.scene = { id: 'npcDetail', npcId: 'npc_su', result: null };
+  const suView = g9.currentNode();
+  assert.ok(!suView.text.includes('【道侣】'), '同船道侣不得冒名顶替宋宜或令已故宋宜复活');
+
+  // 10. Narrative P1-1：女主开局、皇嗣归来与退婚遇事均正确按性别自适应
+  const gFemale = fresh({ seed: 8710, originId: 'royal', gender: '女' });
+  const royalOpenText = formatText(ALL_EVENTS.find((e) => e.id === 'open_royal').text, gFemale.state);
+  assert.ok(royalOpenText.includes('第七女') && royalOpenText.includes('七公主'), '女皇嗣开场应称第七女/七公主');
+  gFemale.state.char.originId = 'farmer';
+  startFaceSlapEncounter(gFemale, { context: 'city', forceScenarioId: 'fs_01_broken_betrothal', forceRelTier: 'equal' });
+  const fsNode = buildFaceSlapNode(gFemale);
+  assert.ok(fsNode.text.includes('我家公子') && !fsNode.text.includes('我家小姐'), '女主触发退婚遇事应自适应称「我家公子」');
+});

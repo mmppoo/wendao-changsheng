@@ -1,8 +1,8 @@
 /** 宗门内部事件：同门、长老、任务、禁地、大比、宗门战争。 */
 export const SECT_EVENTS = [
   {
-    id: 'ev_sect_bully', title: '同门', pool: 'sect', tier: 1, weight: 10, minRealm: 0,
-    require: 'char.sectId != null',
+    id: 'ev_sect_bully', title: '同门', pool: 'sect', tier: 1, weight: 10, minRealm: 0, maxRealm: 2,
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) === 0',
     text: '你在演武场练剑，三个内门弟子围了过来。\n\n「新来的？」为首的那个用剑鞘敲了敲你的肩，「这地方，内门弟子先练。」',
     choices: [
       {
@@ -10,9 +10,9 @@ export const SECT_EVENTS = [
         outcome: { text: '你退到角落。他们练了一个时辰，走的时候故意撞了你一下。\n\n你扶着墙，把这一下记住了。', effects: { attrs: { 道心: 2 }, demon: 2 } },
       },
       {
-        label: '不让', hint: '战斗 · 筑基修士',
+        label: '不让', hint: '比试 · 内门弟子',
         combat: {
-          enemy: 'cultivator',
+          enemy: 'cultivator', matchRealm: 'player', isDemon: false, nonLethal: true, displayName: '内门弟子',
           win: { text: '你把他打趴下了。围观的人很多，没有人说话。\n\n从那天起，演武场没人再赶你。', effects: { exp: 150, reputation: 30, contribution: 60, attrs: { 根骨: 2 } } },
           lose: { text: '你被打断了三根肋骨，在床上躺了半个月。', effects: { hp: -50, injury: 2, reputation: -10 } },
         },
@@ -29,7 +29,7 @@ export const SECT_EVENTS = [
   },
   {
     id: 'ev_sect_mission', title: '除妖', pool: 'sect', tier: 2, weight: 9, minRealm: 0,
-    require: 'char.sectId != null',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && sect() != "youming"',
     text: '任务堂的牌子上新挂了一条：\n\n「西山黑风寨，妖修三人，劫掠商道。取首级者，贡献三百。」\n\n下面已经围了七八个人，没人揭。',
     choices: [
       {
@@ -52,8 +52,8 @@ export const SECT_EVENTS = [
     ],
   },
   {
-    id: 'ev_sect_library', title: '藏经阁', pool: 'sect', tier: 2, weight: 8, minRealm: 0,
-    require: 'char.sectId != null',
+    id: 'ev_sect_library', title: '藏经阁', pool: 'sect', tier: 2, weight: 8, minRealm: 0, maxRealm: 2,
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) === 0',
     text: '藏经阁三层以上要真传令牌。你只有外门令牌。\n\n守阁的老头在打瞌睡，钥匙就挂在他腰上。',
     choices: [
       {
@@ -83,7 +83,7 @@ export const SECT_EVENTS = [
   },
   {
     id: 'ev_sect_elder', title: '长老', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
-    require: 'char.sectId != null && char.sectRank >= 1',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) >= 1 && (char.sectRank || 0) <= 2',
     text: '长老院传你去问话。\n\n你跪在蒲团上，长老背对着你，正在给一盆兰花浇水。\n\n「你最近进境很快。」他说，「快到让我有点不安。」',
     choices: [
       {
@@ -148,14 +148,14 @@ export const SECT_EVENTS = [
   },
   {
     id: 'ev_sect_arena', title: '内门大比', pool: 'sect', tier: 3, weight: 7, minRealm: 1,
-    require: 'char.sectId != null && char.sectRank >= 1',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) >= 1 && (char.sectRank || 0) <= 2',
     once: false,
     text: '十年一度的内门大比。擂台下站满了人。\n\n签筒传到你面前，你抽到的对手是——上一届的第三名。',
     choices: [
       {
-        label: '上台', hint: '战斗 · 上届大比第三名',
+        label: '上台', hint: '比试 · 上届大比第三名',
         combat: {
-          enemy: 'jindan_elder', displayName: '上届大比第三名',
+          enemy: 'jindan_elder', matchRealm: 'player', isDemon: false, nonLethal: true, displayName: '上届大比第三名',
           win: {
             text: '你赢了。台下静了一瞬，然后炸开。\n\n长老在台上站起来，第一次正眼看你。',
             effects: { contribution: 800, reputation: 100, exp: 500, counter: { arena_win: 1 }, title: '大比魁首', flag: { 大比魁首: true } },
@@ -171,7 +171,7 @@ export const SECT_EVENTS = [
   },
   {
     id: 'ev_sect_forbidden', title: '禁地', pool: 'sect', tier: 4, weight: 4, minRealm: 2,
-    require: 'char.sectId != null',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect"',
     once: true,
     text: '后山禁地，宗门立了三块碑，每块都写着「入者死」。\n\n但今夜，禁地深处有光。',
     choices: [

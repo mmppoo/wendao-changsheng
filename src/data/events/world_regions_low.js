@@ -1948,7 +1948,7 @@ export const WORLD_REGIONS_LOW = [
         label: '拔剑跟他比试',
         hint: '以剑会友 · 战劫道同阶剑修（切磋无怨）',
         combat: {
-          enemy: 'bandit',
+          enemy: 'bandit', nonLethal: true, isDemon: false,
           win: {
             text: '十余合后你一剑挑开他手中青钢剑，青衫散修哈哈大笑，甘拜下风，慷慨赠你一瓶自备回灵丹与几句练剑心得。',
             effects: { items: ['huiling_dan'], exp: 80, lawExp: 8, lawId: 'sword', reputation: 8 },
@@ -3046,7 +3046,7 @@ export const WORLD_REGIONS_LOW = [
     weight: 3,
     minRealm: 0,
     maxRealm: 3,
-    text: '城北铁匠巷尽头，叮当打铁声昼夜不歇。一名赤膊独眼老铁匠正用铁钳夹着一块烧得通红的玄铁反复锻打，见你腰悬佩剑走过，忽然停锤问道：「小子，你的剑沾过血么？敢不敢借老夫的寒水淬一淬锋芒？」',
+    text: '城北铁匠巷尽头，叮当打铁声昼夜不歇。一名赤膊独眼老铁匠正用铁钳夹着一块烧得通红的玄铁反复锻打，见你腰悬佩剑走过，忽然停锤问道：「小辈，你的剑沾过血么？敢不敢借老夫的寒水淬一淬锋芒？」',
     choices: [
       {
         label: '花六十灵石请铁匠重淬佩剑',
@@ -3523,7 +3523,7 @@ export const WORLD_REGIONS_LOW = [
         hint: '耗 30 灵石 · 擂台交锋战筑基修士',
         cost: { stones: 30 },
         combat: {
-          enemy: 'cultivator',
+          enemy: 'cultivator', nonLethal: true, isDemon: false,
           win: {
             text: '你一招破开双刀封锁，将其震出擂台之外！满场喝彩如雷，擂台庄家当场奉上双倍彩金与一瓶凝气丹。',
             effects: { stones: 160, items: ['ningqi_dan', 'jianqi_fu'], reputation: 22, exp: 95 },
@@ -4839,7 +4839,7 @@ export const WORLD_REGIONS_LOW = [
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '紫黑色毒瘴笼罩着一片倒塌的丹房废墟，残垣断壁上隐约可见「药王别院」四字。半埋在腐土中的青铜药架上，尚留着几只封蜡未裂的赤玉丹瓶，只是四周地面爬满细密如针的五彩毒蚁。',
+    text: '紫黑色毒瘴笼罩着一片倒塌的丹房废墟，残垣断壁上隐约可见「青崖古药坊」五字。半埋在腐土中的青铜药架上，尚留着几只封蜡未裂的赤玉丹瓶，只是四周地面爬满细密如针的五彩毒蚁。',
     choices: [
       {
         label: '用火烧掉毒蚁，翻找丹瓶',

@@ -57,11 +57,11 @@ export const STORY_EVENTS = [
   },
   {
     id: 'story_mother_1', title: '血色玉牌', pool: 'story', tier: 3, weight: 0, minRealm: 1,
-    text: '你贴身的血玉牌忽然烫起来。\n\n你听见一个女人的声音，很轻，像隔着很多年：\n\n「别回北荒。」\n\n然后是一阵铁链拖地的声音。',
+    text: '你贴身的血玉牌忽然烫起来。\n\n你听见一个女人的声音，很轻，像隔着很多年：\n\n「别回西陲。」\n\n然后是一阵铁链拖地的声音。',
     choices: [
       {
-        label: '回北荒', hint: '危险',
-        outcome: { text: '你连夜北上。越往北，血玉牌越烫。\n\n在血魔宗的山门外，你看见一根石柱，柱上锁着一具骨架。骨架的手腕上，系着和你一样的红绳。', effects: { flag: { 见母骸: true } }, goto: 'story_mother_2' },
+        label: '回西陲', hint: '危险',
+        outcome: { text: '你连夜西上。越往西，血玉牌越烫。\n\n在赤霞遗脉的山门外，你看见一根石柱，柱上锁着一具骨架。骨架的手腕上，系着和你一样的红绳。', effects: { flag: { 见母骸: true } }, goto: 'story_mother_2' },
       },
       {
         label: '不去', hint: '',
@@ -136,7 +136,7 @@ export const STORY_EVENTS = [
   },
   {
     id: 'story_lover_1', title: '一个人', pool: 'story', tier: 3, weight: 0, minRealm: 1,
-    require: 'flag("道侣")',
+    require: 'flag("道侣") && !flag("道侣已故")',
     text: '你回到洞府，看见她坐在灯下，正在补一件旧衣服。\n\n那件衣服是你很多年前穿的，早就不能穿了。',
     choices: [
       {
@@ -169,6 +169,6 @@ export const STORY_TRIGGERS = [
   { id: 'story_jade_1', when: 'flag("同名玉牌") && !flag("story:story_jade_1")' },
   { id: 'story_mother_1', when: 'char.originId === "demon_child" && realm >= 1 && !flag("story:story_mother_1")' },
   { id: 'story_cave_1', when: 'realm >= 2 && age >= 60 && !flag("story:story_cave_1")' },
-  { id: 'story_lover_1', when: 'flag("道侣") && realm >= 2 && !flag("story:story_lover_1")' },
+  { id: 'story_lover_1', when: 'flag("道侣") && !flag("道侣已故") && realm >= 2 && !flag("story:story_lover_1")' },
   { id: 'story_ascend_1', when: 'realm >= 8 && layer >= 2 && !flag("story:story_ascend_1")' },
 ];

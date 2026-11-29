@@ -1736,7 +1736,7 @@ ${endLine(s)}`,
   // —— 兜底：任何死因都说得通 ——
   {
     id: 'e_lonely', name: '独行', priority: 61, tier: '黄',
-    condition: 'age >= lifespan && !flag("道侣") && sect() == "" && counters.disciples == 0 && realm >= 1',
+    condition: 'age >= lifespan && !flag("道侣") && (sect() == "" || sect() == "sanxiu") && count("disciples") == 0 && realm >= 1',
     summary: '一个人来，一个人走。',
     text: (s) => `你这一世没有道侣，没有门派，没有徒弟。一个人来，一个人走。
 

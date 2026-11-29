@@ -290,7 +290,7 @@ export const HIGH_EXPANSION = [
         label: '朝鼓声那边走过去',
         hint: '战斗 · 列阵未散',
         combat: {
-          enemy: 'ghost',
+          enemy: 'ghost', matchRealm: 'player',
           win: { text: '它穿着整副甲，甲里是空的。你砍穿甲，它就散了，散之前朝你行了个军礼。地上留下一枚染血的血玉，还带着一点鼓的余震。', effects: { items: ['xueyu'], attrs: { 根骨: 4 }, expPct: 0.4, flag: { 入阵: true } } },
           lose: { text: '鼓声从四个方向同时压过来。你被按在土里，脸贴着几百年前的骨头。天亮时鼓停了，你爬出来，耳朵里响了一整天。', effects: { hp: -60, demon: 10, attrs: { 道心: 2 } } },
         },
@@ -646,7 +646,7 @@ export const HIGH_EXPANSION = [
         hint: '一月 · 关外有东西',
         cost: { month: 1 },
         combat: {
-          enemy: 'wolf',
+          enemy: 'wolf', matchRealm: 'player',
           win: { text: '它们从沙里出来，来了四头。你守住了那段墙，天亮时墙下躺着两头。老兵递给你一壶酒，说这酒他存了四年。', effects: { exp: 240, attrs: { 根骨: 3 }, reputation: 15, flag: { 守关: true } } },
           lose: { text: '四头后面还跟着一头成了气候的狼王。你砍空了一刀，它一口咬穿你的护体灵光，把你拖下墙去。老兵用火把把狼群逼退，扶你上来时说：你还年轻。', effects: { hp: -35, injury: 1 } },
         },
@@ -708,7 +708,7 @@ export const HIGH_EXPANSION = [
         label: '掀了赌桌',
         hint: '战斗 · 会得罪人',
         combat: {
-          enemy: 'rogue', displayName: '赌坊庄家',
+          enemy: 'rogue', matchRealm: 'player', displayName: '赌坊庄家',
           win: { text: '桌子翻了，寿数散回各人身上，有人当场哭出来。庄家从后门走了。你在这间客栈的名字留了下来，好的坏的一半一半。', effects: { reputation: 20, karma: 10, attrs: { 道心: 3 }, flag: { 掀赌桌: true } } },
           lose: { text: '庄家一拍桌，满屋押上的寿数都成了他的护身之力，七八个人一起站起来，你只打断了两个的骨头。被扔出门时，招牌上的红字在你眼里晃了很久。', effects: { hp: -40, reputation: -15, demon: 5 } },
         },

@@ -979,7 +979,7 @@ export const WILD_EXPANSION = [
       {
         label: '趁木偶没动，冲向台子', hint: '战斗 · 木傀',
         combat: {
-          enemy: 'rogue', displayName: '木傀',
+          enemy: 'rogue', matchRealm: 'player', displayName: '木傀',
           win: { text: '你冲到台子上，木偶在你身后一排排倒下。台上是一枚玉简，里面刻着一套操纵之术，底下还压着一张神行符。', effects: { expPct: 0.3, items: ['shenxing_fu'], attrs: { 神识: 3 }, flag: { 得傀术: true } } },
           lose: { text: '一只木偶的手掐住了你的脖子，另一只按住你的腿。你被抬起来，放在台子上。\n\n三天后你自己醒的。', effects: { hp: -70, injury: 2, demon: 8 } },
         },
@@ -1077,7 +1077,8 @@ export const WILD_EXPANSION = [
         },
       },
       {
-        label: '翻他摊子底下的布袋', hint: '神识',
+        label: '翻他摊子底下的布袋', hint: '神识 · 需留 20 灵石',
+        require: 'stones >= 20', requireHint: '至少需留 20 灵石',
         roll: {
           p: 0.5, attrs: { 神识: 0.01 },
           success: { text: '你从他摊子底下的布袋里挑出一枚丹药，品相不错。他愣了一下，说：「客人眼毒。」按市价卖了你。', effects: { items: ['yinqi_dan'], stones: -20, attrs: { 神识: 1 } } },
@@ -1152,12 +1153,12 @@ export const WILD_EXPANSION = [
   },
   {
     id: 'ev_x_arena', title: '擂台', pool: 'world', tier: 2, weight: 7, minRealm: 0,
-    text: '城西的擂台上已经打了三天，赢的那个是个光头，筑基修士，站了三天没下来。\n\n台下押注的人喊得嗓子都哑了。\n\n主持人看见你身上的灵气，走过来问：「上不上？赢了他，彩头一百二十枚灵石。」',
+    text: '城西的擂台上已经打了三天，赢的那个是个光头，炼气圆满好手，站了三天没下来。\n\n台下押注的人喊得嗓子都哑了。\n\n主持人看见你身上的灵气，走过来问：「上不上？赢了他，彩头一百二十枚灵石。」',
     choices: [
       {
         label: '上擂台', hint: '战斗 · 擂主',
         combat: {
-          enemy: 'cultivator', matchRealm: 1, displayName: '擂台光头',
+          enemy: 'cultivator', matchRealm: 0, scaleMult: 1.08, isDemon: false, nonLethal: true, displayName: '擂台光头',
           win: { text: '他倒下去的时候还睁着眼。台下静了一瞬，然后有人开始喊你的名字。\n\n你下台时，一百二十枚灵石的彩头砸在你脚边。', effects: { exp: 120, stones: 120, reputation: 20, attrs: { 根骨: 2 }, counter: { arena_win: 1 } } },
           lose: { text: '他的一掌贴在你胸口，你飞下擂台，撞翻了三个押注的人。\n\n醒的时候有人往你手里塞了几枚灵石。', effects: { hp: -50, injury: 1, reputation: -5 } },
         },

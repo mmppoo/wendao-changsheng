@@ -37,12 +37,38 @@ export function mergeMeta(primary = {}, secondary = {}) {
   const earnedB = Math.max(b.karmaEarned || 0, (b.karmaPoints || 0) + spentTalentKarma(b.talentLevels, b.talents));
   const karmaEarned = Math.max(earnedA, earnedB);
   const karmaPoints = Math.max(0, karmaEarned - spentTalentKarma(talentLevels, talents));
-  const handbook = { ...(b.handbook || {}), ...(a.handbook || {}) };
+  // 深度合并轮回手札（保留亲历、已改写、最高改写次数与历世并集，绝不被旧档覆盖退回风闻）
+  const handbook = {};
+  const hbKeys = new Set([...Object.keys(b.handbook || {}), ...Object.keys(a.handbook || {})]);
+  for (const k of hbKeys) {
+    const e1 = b.handbook?.[k];
+    const e2 = a.handbook?.[k];
+    if (!e1 || !e2) { handbook[k] = e2 || e1; continue; }
+    handbook[k] = {
+      ...e1,
+      ...e2,
+      source: (e1.source === '亲历' || e2.source === '亲历') ? '亲历' : (e2.source || e1.source),
+      lastOutcome: (e1.lastOutcome === 'changed' || e2.lastOutcome === 'changed') ? 'changed' : (e2.lastOutcome || e1.lastOutcome),
+      rewriteNote: e2.rewriteNote || e1.rewriteNote || '',
+      rewrites: Math.max(Number(e1.rewrites) || 0, Number(e2.rewrites) || 0),
+      lives: Array.from(new Set([...(e1.lives || []), ...(e2.lives || [])])).sort((x, y) => x - y),
+    };
+  }
+  const jcA = a.jieshuCleared;
+  const jcB = b.jieshuCleared;
+  const jieshuCleared = (jcA == null && jcB == null) ? null : Math.max(jcA ?? -1, jcB ?? -1);
+  const bestLifeScore = (!a.bestLifeScore && !b.bestLifeScore)
+    ? null
+    : ((a.bestLifeScore?.total || 0) >= (b.bestLifeScore?.total || 0) ? a.bestLifeScore : b.bestLifeScore);
+  const pendingLegacy = (b.pendingLegacy?.length ? b.pendingLegacy : a.pendingLegacy) || [];
   return {
     ...b,
     ...a,
     talentLevels,
     handbook,
+    jieshuCleared,
+    bestLifeScore,
+    pendingLegacy,
     unlockedOrigins: Array.from(new Set([...(b.unlockedOrigins || []), ...(a.unlockedOrigins || [])])),
     unlockedGF: Array.from(new Set([...(b.unlockedGF || []), ...(a.unlockedGF || [])])),
     era1Endings: Array.from(new Set([...(b.era1Endings || []), ...(a.era1Endings || [])])),

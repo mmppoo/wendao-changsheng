@@ -176,7 +176,7 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_disciple_trouble', require: 'counter("disciples") >= 1', title: '徒弟出事', pool: 'world', tier: 4, weight: 5, minRealm: 5,
+    id: 'ev_e_disciple_trouble', require: 'counter("disciples") >= 1 && sect() != "" && sect() != "sanxiu" && sect() != "player_sect"', title: '徒弟出事', pool: 'world', tier: 4, weight: 5, minRealm: 5, once: true,
     text: '你徒弟的名字被人写在告示上，罪名是杀同门。告示贴了三处，每一处都盖着宗门的印。\n\n他跪在堂下，不辩，只抬头看你一眼，然后低下头去。堂上坐着七个人，其中三个当年是你带进门的。',
     choices: [
       {
@@ -201,8 +201,8 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_lover_illness', require: 'flag("道侣")', title: '道侣旧疾', pool: 'world', tier: 5, weight: 5, minRealm: 4,
-    text: '她咳了半年，咳到第七个月开始咳血。药王谷的人说这不是病，是道基上的一道旧裂，裂开的时候她自己都不知道。\n\n她把手缩进袖子，说：「别看。」袖子口有一点红，被她压住了。',
+    id: 'ev_e_lover_illness', require: 'flag("道侣") && !flag("道侣已故")', title: '道侣旧疾', pool: 'world', tier: 5, weight: 5, minRealm: 4, once: true,
+    text: '她咳了半年，咳到第七个月开始咳血。青崖宗的丹师说这不是病，是道基上的一道旧裂，裂开的时候她自己都不知道。\n\n她把手缩进袖子，说：「别看。」袖子口有一点红，被她压住了。',
     choices: [
       {
         label: '拿自己的寿命换她', hint: '二十年 · 不留话',
@@ -210,9 +210,9 @@ export const ENDGAME_EXPANSION = [
         outcome: { text: '你在丹房坐了七日，把二十年的寿数一寸寸挪出去。她醒来时脸色好了，问你为什么白了一半头发。你说路上风大。她看了你很久，没有拆穿。', effects: { lifespan: -20, relation: { 道侣: 50 }, flag: { 道侣: true }, attrs: { 道心: 5 }, demon: -8 } },
       },
       {
-        label: '用洗髓丹做药引，炼续命丹', hint: '三月 · 耗丹材',
-        cost: { month: 3, item: 'xisui_dan' },
-        outcome: { text: '你把洗髓丹当药引押在炉里，又搭进四百灵石的辅药，守了三个月。开炉时丹只有两枚，比指甲盖小。她服下一枚，咳声停了，另一枚你收着。剩下的药渣你收进袖里，一直留着。', effects: { items: ['jiuzhuan_dan'], relation: { 道侣: 40 }, flag: { 道侣: true }, stones: -400 } },
+        label: '用洗髓丹做药引，炼续命丹', hint: '三月 · 耗洗髓丹与 400 灵石',
+        cost: { month: 3, item: 'xisui_dan', stones: 400 },
+        outcome: { text: '你把洗髓丹当药引押在炉里，又搭进四百灵石的辅药，守了三个月。开炉时丹只有两枚，比指甲盖小。她服下一枚，咳声停了，另一枚你收着。剩下的药渣你收进袖里，一直留着。', effects: { items: ['jiuzhuan_dan'], relation: { 道侣: 40 }, flag: { 道侣: true } } },
       },
       {
         label: '什么也不做，陪着她', hint: '她的时间不多了',
@@ -244,7 +244,7 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_homecoming', require: 'origin === "farmer" || origin === "hunter"', title: '衣锦还乡', pool: 'world', tier: 4, weight: 6, minRealm: 3,
+    id: 'ev_e_homecoming', require: '(origin === "farmer" || origin === "hunter") && year() <= 90 && !flag("故里已墟")', title: '衣锦还乡', pool: 'world', tier: 4, weight: 6, minRealm: 3, once: true,
     text: '村口的老槐树还在，树干上你小时候刻的名字被树皮包住，只露出一个偏旁。\n\n你穿着外面的衣服走进村子，没有人认出你。有个孩子仰头问：「仙师找谁？」他的眉眼有点像你三叔。',
     choices: [
       {
@@ -254,18 +254,20 @@ export const ENDGAME_EXPANSION = [
       },
       {
         label: '带道侣住一夜再走', hint: '',
-        require: 'flag("道侣")', requireHint: '没有道侣同行',
+        require: 'flag("道侣") && !flag("道侣已故")', requireHint: '没有道侣同行',
         cost: { month: 1 },
         outcome: { text: '你们在村口的祠堂借宿。她替你缝补衣角，村里的妇人隔着窗看她，说仙师的道侣真好看。她听见了，低头笑，针脚歪了一针。', effects: { relation: { 道侣: 25 }, flag: { 道侣: true, 还乡: true }, attrs: { 道心: 3 }, demon: -6 } },
       },
       {
-        label: '留一袋灵石就走', hint: '不惊动人',
-        outcome: { text: '你把灵石放在祠堂的供桌上，压了一张字条：修桥。出村时天没黑，你回头看了一眼，槐树在风里动，像在点头。', effects: { stones: -300, karma: 30, reputation: 10, attrs: { 道心: 2 } } },
+        label: '留一袋灵石就走', hint: '耗 300 灵石 · 不惊动人',
+        cost: { stones: 300 },
+        outcome: { text: '你把灵石放在祠堂的供桌上，压了一张字条：修桥。出村时天没黑，你回头看了一眼，槐树在风里动，像在点头。', effects: { karma: 30, reputation: 10, attrs: { 道心: 2 } } },
       },
     ],
   },
   {
-    id: 'ev_e_hometown_ruins', require: 'origin === "farmer" || origin === "hunter"', title: '故里成墟', pool: 'world', tier: 5, weight: 5, minRealm: 4,
+    id: 'ev_e_hometown_ruins', require: 'origin === "farmer" || origin === "hunter"', title: '故里成墟', pool: 'world', tier: 5, weight: 5, minRealm: 4, once: true,
+    onEnter: { flag: { 故里已墟: true } },
     text: '村子没有了。地基还在，一圈一圈排着，像被谁用刀刻在地上。井还在，井水是黑的，照不出人。\n\n你在其中一圈地基上站了很久。那是你家的位置，门槛石还在，被磨得中间凹下去一块。',
     choices: [
       {
@@ -645,7 +647,7 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_last_herb', require: 'flag("道侣")', title: '最后一株药', pool: 'wild', tier: 4, weight: 5, minRealm: 5,
+    id: 'ev_e_last_herb', require: 'flag("道侣") && !flag("道侣已故")', title: '最后一株药', pool: 'wild', tier: 4, weight: 5, minRealm: 5, once: true,
     text: '整座山只剩这一株药。它长在崖缝里，叶子很小，边缘有点焦。山下的药师说，等它开花还要三十年。\n\n你的道侣只剩三年。风把崖缝里的土吹出来一点，落在你手背上。你碰了碰叶子，它把叶子卷起来，卷得很慢。',
     choices: [
       {
@@ -727,7 +729,7 @@ export const ENDGAME_EXPANSION = [
         label: '问他是谁', hint: '他未必答',
         roll: {
           p: 0.45, attrs: { 悟性: 0.008, 道心: 0.004 },
-          success: { text: '他又慢半息，然后说：「我是没走成的那条路。」你问他那条路上有什么，他说：「有个人还在等你。」说完他把手放下，跟上你的动作。', effects: { attrs: { 悟性: 5, 道心: 5 }, flag: { 镜中人: true, 道侣: true }, expPct: 0.5 } },
+          success: { text: '他又慢半息，然后说：「我是没走成的那条路。」你问他那条路上有什么，他说：「有个人还在等你。」说完他把手放下，跟上你的动作。', effects: { attrs: { 悟性: 5, 道心: 5 }, flag: { 镜中人: true }, expPct: 0.5 } },
           fail: { text: '他不答，只是重复那句话：「你还有十一年。」重复了七遍，一遍比一遍轻。第八遍时镜子里只剩你自己，脸色比你差。', effects: { demon: 15, attrs: { 道心: -3 }, flag: { 见过死期: true } } },
         },
       },
@@ -815,6 +817,7 @@ export const ENDGAME_EXPANSION = [
     choices: [
       {
         label: '松开剑', hint: '让它去',
+        require: 'has("qingfeng_jian")', requireHint: '身旁未携青锋剑',
         outcome: { text: '你松开手。剑没有落地，悬在半空转了一圈，往西去了，去得很快。你站在原地，掌心有一道被剑柄磨出的红。后来你听说西边塌了一座山。', effects: { removeItems: ['qingfeng_jian'], attrs: { 道心: 5 }, expPct: 0.2, demon: 8, flag: { 放剑: true } } },
       },
       {
@@ -834,7 +837,7 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_affection', require: 'flag("道侣")', title: '情之一字', pool: 'inner', tier: 4, weight: 6, minRealm: 2,
+    id: 'ev_e_affection', require: 'flag("道侣") && !flag("道侣已故")', title: '情之一字', pool: 'inner', tier: 4, weight: 6, minRealm: 2,
     text: '她替你把袖子上的线头剪了，剪完抬头，等你说话。你张了张嘴，说了一句关于天气的话。\n\n她低下头继续剪，剪得很慢，剪了很久。窗外有风，把她的头发吹起来一缕，她没有去理。',
     choices: [
       {
@@ -853,7 +856,7 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_master_karma', require: 'char.sectId != null && char.sectId !== "sanxiu"', title: '师徒因果', pool: 'inner', tier: 4, weight: 5, minRealm: 3,
+    id: 'ev_e_master_karma', require: 'char.sectId != null && char.sectId !== "sanxiu" && char.sectId !== "player_sect"', title: '师徒因果', pool: 'inner', tier: 4, weight: 5, minRealm: 3,
     text: '师父死前留了一句话给三个人，你是最后一个听到的。前两个人听完都哭了，你听完没有。\n\n那句话是：「别学我。」他说完就闭了眼，手还搭在你腕上，搭得很轻。屋子里还有他的药味，很淡，淡到你觉得是自己想的。',
     choices: [
       {

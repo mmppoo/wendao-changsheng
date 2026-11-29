@@ -69,7 +69,7 @@ export function trackLife(state) {
 function spouseName(state) {
   const c = state.char;
   if (c.spouseNpcId && NPC_BY_ID[c.spouseNpcId]) return NPC_BY_ID[c.spouseNpcId].name;
-  if (state.flags?.['道侣']) return NPC_BY_ID.npc_su?.name || '';
+  if (state.flags?.['道侣'] && !state.flags?.['道侣_同船']) return NPC_BY_ID.npc_su?.name || '';
   return '';
 }
 

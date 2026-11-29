@@ -121,8 +121,13 @@ export class Game {
     this.state.rumorAt = s.char.age;
     // v8：每一世分到一个宿敌（六种之一），名字按原型的姓名池生成
     const mix = Math.imul((s.seed >>> 0) ^ 0x9e3779b9, 2654435761) >>> 0;
-    // 没落世家少主开场已被河洛支脉退过一次婚，不再分到同一桩退婚宿敌
-    const archPool = NEMESIS_ARCHETYPES.filter((a) => !(s.char.originId === 'fallen_clan' && a.id === 'tuihun'));
+    // 出身与宿敌契合：没落世家少主已有退婚开场；孤儿/魔裔/穿越者无原生家族婚约或叔婶血仇；皇族亦不配乡下退婚
+    const oid = s.char.originId;
+    const archPool = NEMESIS_ARCHETYPES.filter((a) => {
+      if (a.id === 'tuihun' && ['fallen_clan', 'orphan', 'demon_child', 'outsider', 'royal'].includes(oid)) return false;
+      if (a.id === 'xuechou' && ['orphan', 'demon_child', 'outsider'].includes(oid)) return false;
+      return true;
+    });
     const arch = archPool[mix % archPool.length];
     if (arch) {
       this.state.flags['宿敌'] = arch.id;
@@ -453,10 +458,12 @@ export class Game {
           if (lw.isCrown) lad.crowned = true;
         }
         lines.push(lw.isCrown
-          ? `【登顶魁首】你已力压「${lw.targetName}」，夺下「${lw.boardName}」第一人并获称号「${lw.crownTitle}」！`
+          ? (lw.firstCrown !== false
+            ? `【登顶魁首】你已力压「${lw.targetName}」，夺下「${lw.boardName}」第一人并获称号「${lw.crownTitle}」！`
+            : `【重登榜首】你再次力压「${lw.targetName}」，夺回「${lw.boardName}」第一宝座！`)
           : `【踢榜成功】跻身「${lw.boardName}」第 ${lw.rank} 名${lw.isJump ? '（越位直挑，低位已甩在身后）' : ''}！`);
         this.pushRumor(lw.isCrown
-          ? `【五域轰动】「${s.char.name}」${lw.isJump ? '越位直挑一步登天，' : ''}当众击败「${lw.targetName}」，登顶「${lw.boardName}」第一人！`
+          ? `【五域轰动】「${s.char.name}」${lw.isJump ? '越位直挑一步登天，' : ''}当众击败「${lw.targetName}」，${lw.firstCrown !== false ? '登顶' : '夺回'}「${lw.boardName}」第一人！`
           : `【风云热议】黑马「${s.char.name}」公开踢榜击败「${lw.targetName}」，杀入「${lw.boardName}」第 ${lw.rank} 名！`);
       }
     }
@@ -476,6 +483,7 @@ export class Game {
           top.boast = '「昔日魁首亦不过如此，这榜首宝座我便笑纳了！」';
         }
       }
+      s.ladderCdUntil = Math.max(s.ladderCdUntil || 0, s.char.age + 6);
       lines.push(`【榜首易主】「${ld.challenger?.name || '踢馆者'}」夺走第一宝座，你暂居第二，待冷却结束可随时杀回去夺回！`);
       this.pushRumor(`【五域哗然】新锐「${ld.challenger?.name || '天骄'}」踢馆得手，暂代「${lad?.boardName || '风云榜'}」第一！`);
     }
@@ -1849,8 +1857,11 @@ export class Game {
       const remainM = totalM - prepM;
       const lines = advanceMonths(s, prepM, this.rng);
       lines.push(`接下「${m.title}」（筹备${prepM}月）：${m.desc}`);
+      const eDef = ENEMY_BY_ID[m.enemy];
+      const missionRealm = (eDef && (eDef.realm || 0) > (m.minRealm || 0)) ? Math.max(m.minRealm || 0, c.realm) : null;
       return this.startCombat({
         enemy: m.enemy,
+        ...(missionRealm != null ? { matchRealm: missionRealm } : {}),
         win: {
           text: `差事办完了。「${m.title}」已经交差，记下一笔功劳。`,
           missionId: m.id,
@@ -2013,6 +2024,7 @@ export class Game {
     c.contribution -= entry.cost;
     s.stats.contribSpent = (s.stats.contribSpent || 0) + entry.cost;
     const line = addItem(s, entry.itemId, 1);
+    recomputeDerived(c);
     s.scene.result = {
       text: '管事记下你用掉的贡献，从架上取下东西交到你手中。',
       lines: [`消耗贡献 ${entry.cost}`, line],
@@ -2436,6 +2448,7 @@ export class Game {
       ],
       fx: 'breakthrough',
       returnTo: 'techShop',
+      returnMeta: { page: ch.params?.page || 0, tier: ch.params?.tier || 'all' },
     };
     this.afterAction();
     this.emit();
@@ -2472,7 +2485,7 @@ export class Game {
     const yr = worldYear(s);
     s.metNpcs = s.metNpcs || {};
     const isMet = (npc) => Boolean(s.metNpcs[npc.id] || (c.relations?.[npc.relationKey] || 0) !== 0 || c.spouseNpcId === npc.id);
-    const isSpouseOf = (npc) => c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const isSpouseOf = (npc) => c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId && !s.flags['道侣_同船']);
 
     const metList = NPCS.filter((npc) => isMet(npc));
     const localUnmet = NPCS.filter((npc) => !isMet(npc) && npc.region === c.regionId && c.realm >= npc.minRealm);
@@ -2597,7 +2610,7 @@ export class Game {
     const c = s.char;
     const npc = NPC_BY_ID[s.scene.npcId] || NPCS[0];
     const yr = worldYear(s);
-    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId && !s.flags['道侣_同船']);
     const snap = npcSnapshot(npc, yr, isSpouse);
     const rel = c.relations?.[npc.relationKey] || 0;
     const likeNames = npc.likeItems.map((id) => ITEM_BY_ID[id]?.name || id).join(' / ');
@@ -2679,7 +2692,7 @@ export class Game {
     const c = s.char;
     const npc = NPC_BY_ID[ch.params?.npcId];
     if (!npc) return;
-    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId && !s.flags['道侣_同船']);
     const snap = npcSnapshot(npc, worldYear(s), isSpouse);
     const lines = advanceMonths(s, 2, this.rng);
     const charmMult = 1 + (s.buffs?.npcAffinity || 0) + (sectPerks(c).charm ? 0.25 : 0);
@@ -2806,7 +2819,7 @@ export class Game {
     const npc = NPC_BY_ID[ch.params?.npcId];
     const itemId = ch.params?.itemId;
     if (!npc || !itemId || !removeItem(s, itemId, 1)) return { error: '储物袋中无此物' };
-    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId && !s.flags['道侣_同船']);
     const snap = npcSnapshot(npc, worldYear(s), isSpouse);
     const def = ITEM_BY_ID[itemId];
     const gain = this.giftAffinityGain(def);
@@ -2834,7 +2847,7 @@ export class Game {
     const c = s.char;
     const npc = NPC_BY_ID[ch.params?.npcId];
     if (!npc) return;
-    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId && !s.flags['道侣_同船']);
     const snap = npcSnapshot(npc, worldYear(s), isSpouse);
     const lines = advanceMonths(s, 1, this.rng);
     const sparLaw = WORLD_TECH_BY_ID[npc.teachTechId]?.lawId || 'sword';
@@ -2882,7 +2895,7 @@ export class Game {
     const npc = NPC_BY_ID[ch.params?.npcId];
     const tech = WORLD_TECH_BY_ID[ch.params?.techId];
     if (!npc || !tech) return;
-    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId && !s.flags['道侣_同船']);
     const snap = npcSnapshot(npc, worldYear(s), isSpouse);
     if ((c.relations?.[npc.relationKey] || 0) < 35) return { error: `与${snap.name}好感尚不足 35` };
     if (c.techniques.some((t) => t.id === tech.id)) return { error: '已习得此绝学' };
@@ -3187,7 +3200,7 @@ export class Game {
     for (const id of REFINE_MATS_BY_PRICE) {
       while (remaining > 0 && hasItem(s, id)) {
         const worth = Math.max(1, (ITEM_BY_ID[id]?.price || 50) * 4);
-        if (worth > remaining * 1.5 && usedMats.length) break; // 别拿贵料去补零头
+        if (worth > remaining * 1.5 && usedMats.length && c.stones >= remaining) break; // 灵石够补零头时才省下贵料
         removeItem(s, id, 1);
         usedMats.push(ITEM_BY_ID[id]?.name || id);
         remaining -= worth;
@@ -3373,6 +3386,7 @@ export class Game {
       const gotId = this.rng.pick(rarePool);
       const gotName = ITEM_BY_ID[gotId]?.name || gotId;
       addItem(s, gotId, 1);
+      recomputeDerived(c);
       const gotExp = gainExp(s, Math.round(monthlyExp(s) * 1.4));
       const lawLines = gainLawExp(s, 18 + c.realm * 5);
       c.reputation += 40 + c.realm * 8;
@@ -3426,6 +3440,7 @@ export class Game {
     s.stats.goldSpent = (s.stats.goldSpent || 0) + price;
     lot.sold = true;
     addItem(s, lot.id, 1);
+    recomputeDerived(c);
     const name = ITEM_BY_ID[lot.id]?.name || lot.id;
     this.pushRumor(`【通远商会】「${c.name}」以 ${price.toLocaleString()} 灵石拍得「${name}」。`);
     if (ch.params.highValue && this.rng.chance(0.32)) {
@@ -4108,16 +4123,21 @@ export class Game {
 
   startCombat(spec, { lines = [] } = {}) {
     const s = this.state;
+    // 审计修复（P0-3）：推进时间后若已寿尽、气血归零或心魔爆表，直接走结局结算，绝不以亡魂之身进入斗法
+    if (isDead(s) || (s.char.demon || 0) >= 100) {
+      this.afterAction();
+      this.emit();
+      return;
+    }
     const defId = typeof spec === 'string' ? spec : spec.enemy;
     const def = ENEMY_BY_ID[defId];
     if (!def) { this.state.scene.result = { text: '敌手见势不妙，早已远遁。', lines }; return; }
     const preserve = typeof spec === 'object' && spec.preserveEnemyRealm;
     const customRealm = typeof spec === 'object' && spec.customRealm != null ? spec.customRealm : null;
     let enemy = (preserve || def.isRival) ? { ...def } : scaleEnemy(def, customRealm != null ? customRealm : s.char.realm);
-    // 匹配境界：按境界战力倍率把敌手整体换算到指定境界（切磋、擂台用，避免高境界一招秒杀照拿全额奖励）
-    // matchRealm: 'player' 表示「与你同境的对手」（仇家、天骄、守冢者等），按你当前境界换算
+    // 匹配境界：按境界战力倍率把敌手整体换算到指定境界（含向下缩放到低境玩家，彻底杜绝炼气撞上筑基满血怪）
     const matchTo = typeof spec === 'object' && spec.matchRealm === 'player' ? s.char.realm : (typeof spec === 'object' ? spec.matchRealm : null);
-    if (typeof spec === 'object' && matchTo != null && !(spec.matchRealm === 'player' && matchTo <= (def.realm || 0))) {
+    if (typeof spec === 'object' && matchTo != null) {
       const from = REALMS[def.realm || 0]?.powerMult || 1;
       const to = REALMS[matchTo]?.powerMult || 1;
       const k = to / from;
@@ -4159,6 +4179,7 @@ export class Game {
       nonLethal: typeof spec === 'object' ? Boolean(spec.nonLethal) : false,
       returnToOnFlee: typeof spec === 'object' ? (spec.returnToOnFlee || null) : null,
       returnMetaOnFlee: typeof spec === 'object' ? (spec.returnMetaOnFlee || null) : null,
+      onFleeLoseDefend: typeof spec === 'object' ? (spec.onFleeLoseDefend || null) : null,
       storySceneId: typeof spec === 'object' ? (spec.storySceneId || null) : null,
       onWin: typeof spec === 'object' ? spec.win || null : null,
       onLose: typeof spec === 'object' ? spec.lose || null : null,
@@ -4417,18 +4438,28 @@ export class Game {
         const fleeStoryId = cb.storySceneId;
         const fleeReturnTo = cb.returnToOnFlee;
         const fleeReturnMeta = cb.returnMetaOnFlee;
+        const fleeLoseDefend = cb.onFleeLoseDefend;
         if (fleeStoryId && s.flags[`story:${fleeStoryId}`]) {
           // 审计修复（P1-2）：宿敌决战逃离后重置触发标记，避免永久锁死六大宿敌结局
           delete s.flags[`story:${fleeStoryId}`];
         }
         s.combat = null;
         s.faceSlap = null; // 逃出遇事斗法，这场风波就算了结
-        if (s.delve) {
+        if (fleeLoseDefend) {
+          // 审计修复（P1-7）：公开守榜弃台而逃视为放弃榜首
+          this.resolveOutcome({
+            text: `你临阵抽身离台，观战众人一片哗然。「${fleeLoseDefend.challenger?.name || '踢馆者'}」顺势接下第一宝座，你暂退第二。`,
+            ladderLoseDefend: fleeLoseDefend,
+            returnTo: fleeReturnTo || 'tianji',
+            returnMeta: fleeReturnMeta || { board: 'prodigy' },
+          }, log.slice(-2));
+        } else if (s.delve) {
           const escapeLines = this.bankDelveHaul(0.5, false);
           s.scene = { id: 'regionHub', result: { text: '你催动遁术强行脱离秘境，保住性命并带出半数战利。', lines: [...log.slice(-1), ...escapeLines], returnTo: 'regionHub' } };
         } else {
           s.scene = {
             id: fleeReturnTo || 'hub',
+            ...(fleeReturnMeta || {}),
             result: {
               text: fleeStoryId
                 ? '你暂避锋芒抽身离去。此番因果尚未了结，待修为精进、来日再作了断。'
@@ -4790,10 +4821,15 @@ export class Game {
 
   act_reincarnate() {
     const s = this.state;
-    s.meta.cycle = (s.meta.cycle || 1) + 1;
+    if (!s) return { reincarnate: true, meta: this.meta };
+    if (!s.flags.reincarnated) {
+      s.flags.reincarnated = true;
+      s.meta.cycle = (s.meta.cycle || 1) + 1;
+    }
+    this.meta = s.meta;
     this.state = null;
     this.emit();
-    return { reincarnate: true, meta: s.meta };
+    return { reincarnate: true, meta: this.meta };
   }
 
   checkAchievements() {
@@ -4847,10 +4883,12 @@ export class Game {
     }
     if (karmaAdd > 0) {
       s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karmaAdd;
+      if (s.meta.karmaEarned != null) s.meta.karmaEarned += karmaAdd;
     }
     if (this.meta && this.meta !== s.meta) {
       this.meta.achievements[id] = s.meta.achievements[id];
       this.meta.karmaPoints = s.meta.karmaPoints;
+      if (s.meta.karmaEarned != null) this.meta.karmaEarned = s.meta.karmaEarned;
       this.meta.achKarmaGranted = s.meta.achKarmaGranted;
     }
     return a.name;
@@ -4956,6 +4994,7 @@ export class Game {
     s.char.stones -= price;
     s.stats.goldSpent = (s.stats.goldSpent || 0) + price;
     addItem(s, id, 1);
+    recomputeDerived(s.char);
     s.scene.result = {
       text: `你点清 ${price.toLocaleString()} 枚灵石推过柜台，掌柜将「${ITEM_BY_ID[id].name}」装入封灵玉盒递来。`,
       lines: [`购得 ${ITEM_BY_ID[id].name}`],
@@ -4983,6 +5022,7 @@ export class Game {
     const { id, price, page = 0 } = ch.params;
     if (!removeItem(s, id, 1)) return { error: '没有这件东西' };
     s.char.stones += price;
+    recomputeDerived(s.char);
     s.scene.result = {
       text: '掌柜验过成色，爽快奉上一袋灵石。',
       lines: [`出售 ${ITEM_BY_ID[id]?.name || id}，灵石 +${price.toLocaleString()}`],
@@ -5079,7 +5119,15 @@ export class Game {
     if (s.flags.e1d_end && !s.scene.result && worldYear(s) >= 10000) {
       return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end' }), { kind: 'era_end' });
     }
-    if (worldYear(s) > 10000 && !s.flags.e1d_end) {
+    const calm = !s.scene.result && !s.combat && !s.tribulation && !s.delve && !s.faceSlap;
+    if (worldYear(s) >= 10000 && !s.flags.e1d_end && calm && s.scene.id !== 'e1d_b100_finale') {
+      const finNode = this.registry.get('e1d_b100_finale');
+      if (finNode) {
+        const preface = beginHistoryEvent(s, finNode);
+        this.openScene('e1d_b100_finale');
+        if (preface) s.scene.preface = preface;
+        return;
+      }
       s.flags.e1d_end = 'era1_xiezuo';
       return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end' }), { kind: 'era_end' });
     }
@@ -5090,7 +5138,6 @@ export class Game {
       if (s.scene.result) s.scene.result.lines = [...(s.scene.result.lines || []), n];
     }
     // 仅在返回主界且无结果弹屏/战斗/天劫/秘境探幽/遇事交锋时才触发主线插播，绝不吞掉刚打开的奇遇或结果文本！
-    const calm = !s.scene.result && !s.combat && !s.tribulation && !s.delve && !s.faceSlap;
     s.pendingChapter = null;
     if (calm && hist.open && (s.scene.id === 'hub' || s.scene.id === 'regionHub' || s.scene.id === 'cave')) {
       const preface = beginHistoryEvent(s, hist.open);

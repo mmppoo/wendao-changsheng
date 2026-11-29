@@ -154,8 +154,8 @@ export const SECT_EXPANSION = [
 
   /* ───────────── 丹霞谷 ───────────── */
   {
-    id: 'ev_s_danxia_watch_fire', title: '守炉', pool: 'sect', tier: 1, weight: 8, minRealm: 0,
-    require: 'flag("入宗:danxia") && char.sectId === "danxia"',
+    id: 'ev_s_danxia_watch_fire', title: '守炉', pool: 'sect', tier: 1, weight: 8, minRealm: 0, maxRealm: 2,
+    require: 'flag("入宗:danxia") && char.sectId === "danxia" && (char.sectRank || 0) <= 1',
     text: '百草园的丹炉三百年没熄过。守炉一夜一换，炉温要一直压在「将沸未沸」那口气上。\n\n后半夜火苗矮了一寸。你的眼皮在打架，炉子里的药香一阵浓一阵淡，像有人在里面呼吸。',
     choices: [
       {
@@ -171,14 +171,16 @@ export const SECT_EXPANSION = [
         },
       },
       {
-        label: '叫醒隔壁的师兄替你看',
-        outcome: { text: '他骂了一句，还是来了。天亮时他眼睛通红，你补了他两枚引气丹的价钱。他说下次别叫。', effects: { stones: -60, relation: { 守炉师兄: 15 }, attrs: { 道心: 1 } } },
+        label: '叫醒隔壁的师兄替你看', hint: '需 60 灵石酬谢',
+        require: 'stones >= 60', requireHint: '灵石不足 60',
+        cost: { stones: 60 },
+        outcome: { text: '他骂了一句，还是来了。天亮时他眼睛通红，你补了他两枚引气丹的价钱。他说下次别叫。', effects: { relation: { 守炉师兄: 15 }, attrs: { 道心: 1 } } },
       },
     ],
   },
   {
-    id: 'ev_s_danxia_taste_drug', title: '试药', pool: 'sect', tier: 2, weight: 7, minRealm: 0,
-    require: 'flag("入宗:danxia") && char.sectId === "danxia"',
+    id: 'ev_s_danxia_taste_drug', title: '试药', pool: 'sect', tier: 2, weight: 7, minRealm: 0, maxRealm: 2,
+    require: 'flag("入宗:danxia") && char.sectId === "danxia" && (char.sectRank || 0) <= 1',
     text: '长老新炼了一炉丹，缺一个试药的人。丹房门口贴了条子：自愿者，贡献三百。\n\n条子下站着四个人。你是第五个。长老把丹递过来，只说了一句：「说真话。」',
     choices: [
       {
@@ -200,8 +202,8 @@ export const SECT_EXPANSION = [
     ],
   },
   {
-    id: 'ev_s_danxia_herb_garden', title: '百草园', pool: 'sect', tier: 1, weight: 7, minRealm: 0,
-    require: 'flag("入宗:danxia") && char.sectId === "danxia" && char.sectRank >= 1',
+    id: 'ev_s_danxia_herb_garden', title: '百草园', pool: 'sect', tier: 1, weight: 7, minRealm: 0, maxRealm: 3,
+    require: 'flag("入宗:danxia") && char.sectId === "danxia" && char.sectRank >= 1 && char.sectRank <= 2',
     text: '百草园按节气分区，终年一股苦香，闻久了分不清是药还是自己身上的味。\n\n你的差事是采七味相克的药。第七味长在园子最里边，那片归长老私用，篱笆上挂着牌子：擅入者，废一手。',
     choices: [
       {
@@ -450,8 +452,8 @@ export const SECT_EXPANSION = [
     ],
   },
   {
-    id: 'ev_s_wanshou_three_months', title: '同住三月', pool: 'sect', tier: 2, weight: 6, minRealm: 0,
-    require: 'flag("入宗:wanshou") && char.sectId === "wanshou"',
+    id: 'ev_s_wanshou_three_months', title: '同住三月', pool: 'sect', tier: 2, weight: 6, minRealm: 0, maxRealm: 2,
+    require: 'flag("入宗:wanshou") && char.sectId === "wanshou" && (char.sectRank || 0) === 0',
     text: '营门是兽骨拱门。新入门的人要与一头妖兽同住三月，不许用强，不许上锁。\n\n分给你的是铁甲妖猪，半人高，牙很黄。它第一天就把你的铺盖拱进了泥里。',
     choices: [
       {
@@ -529,8 +531,8 @@ export const SECT_EXPANSION = [
 
   /* ───────────── 血魔宗 ───────────── */
   {
-    id: 'ev_s_xuemo_blood_pool', title: '血池', pool: 'sect', tier: 2, weight: 8, minRealm: 0,
-    require: 'flag("入宗:xuemo") && char.sectId === "xuemo"',
+    id: 'ev_s_xuemo_blood_pool', title: '血池', pool: 'sect', tier: 2, weight: 8, minRealm: 0, maxRealm: 1,
+    require: 'flag("入宗:xuemo") && char.sectId === "xuemo" && (char.sectRank || 0) === 0',
     text: '血池在宗门外三十丈，池水暗红，冬天冒白气。新人要在里面泡够三日，或者杀死一个同样在泡的人。\n\n第二日夜里，池子里只剩你和另一个人。他一直在看你。',
     choices: [
       {
@@ -580,8 +582,8 @@ export const SECT_EXPANSION = [
     ],
   },
   {
-    id: 'ev_s_xuemo_roster', title: '名册', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
-    require: 'flag("入宗:xuemo") && char.sectId === "xuemo" && char.sectRank >= 1',
+    id: 'ev_s_xuemo_roster', title: '名册', pool: 'sect', tier: 3, weight: 6, minRealm: 1, maxRealm: 3,
+    require: 'flag("入宗:xuemo") && char.sectId === "xuemo" && char.sectRank >= 1 && char.sectRank <= 2',
     text: '宗门每季发一次名册，把最末位的人划掉。这一季，末位是你的同屋。\n\n他半夜摇醒你，眼睛是红的：「帮我把排名改一改。只是改排名。」册子就在执事房里，门没锁。',
     choices: [
       {
@@ -755,7 +757,7 @@ export const SECT_EXPANSION = [
   /* ───────────── 通用宗门事务 ───────────── */
   {
     id: 'ev_s_monthly_wage', title: '月例', pool: 'sect', tier: 1, weight: 10, minRealm: 0,
-    require: 'char.sectId',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) <= 2',
     text: '发月例的日子。执事坐在长桌后，把灵石一枚枚数进小布袋，数到一半手停了。\n\n「今年宗门修山门，月例扣三成。」他说，「有意见的，来找我。」没人动。',
     choices: [
       {
@@ -778,8 +780,8 @@ export const SECT_EXPANSION = [
     ],
   },
   {
-    id: 'ev_s_chore_board', title: '差事牌', pool: 'sect', tier: 1, weight: 9, minRealm: 0,
-    require: 'char.sectId',
+    id: 'ev_s_chore_board', title: '差事牌', pool: 'sect', tier: 1, weight: 9, minRealm: 0, maxRealm: 2,
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) <= 1',
     text: '差事牌一日一换。今日挂出来三块：扫山道、抄药方、给后山三位长老送饭。\n\n牌下围了十几个人，都不伸手。最后剩给你的，是送饭。',
     choices: [
       {
@@ -802,7 +804,7 @@ export const SECT_EXPANSION = [
   },
   {
     id: 'ev_s_borrow_stones', title: '借灵石', pool: 'sect', tier: 2, weight: 7, minRealm: 1,
-    require: 'char.sectId && char.sectRank >= 1',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) >= 1 && (char.sectRank || 0) <= 3',
     text: '师弟来借灵石，三百，说要去换一枚筑基丹。\n\n他把自己的剑押在你桌上，那是他爹留下的。「三个月。」他说，「我要是没回来，剑归你。」',
     choices: [
       {
@@ -816,14 +818,16 @@ export const SECT_EXPANSION = [
         outcome: { text: '他抱着剑在门口站了很久，然后走了。后来听说他没换到丹，去了西山打猎，死在一头妖猪嘴里。', effects: { attrs: { 道心: -3 }, demon: 8, karma: -10, items: ['canjian'] } },
       },
       {
-        label: '借一半，剩下的让他自己想办法',
-        outcome: { text: '他拿走一百五，剩下的到处凑。三个月后他回来了，境界没成，但活着。他见了你还是叫师兄。', effects: { stones: -150, relation: { 师弟: 25 }, attrs: { 道心: 1 } } },
+        label: '借一半，剩下的让他自己想办法', hint: '一百五十灵石',
+        require: 'stones >= 150', requireHint: '灵石不足',
+        cost: { stones: 150 },
+        outcome: { text: '他拿走一百五，剩下的到处凑。三个月后他回来了，境界没成，但活着。他见了你还是恭敬行礼。', effects: { relation: { 师弟: 25 }, attrs: { 道心: 1 } } },
       },
     ],
   },
   {
     id: 'ev_s_elder_silence', title: '长老的沉默', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
-    require: 'char.sectId && char.sectRank >= 2',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) >= 2 && (char.sectRank || 0) <= 3',
     text: '长老叫你去，不说话。他坐在蒲团上，面前的茶从热到凉，屋里的香烧完了两炷。\n\n你就站着，从天亮站到天黑。他终于开口，只说了两个字：「去吧。」',
     choices: [
       {
@@ -846,7 +850,7 @@ export const SECT_EXPANSION = [
   },
   {
     id: 'ev_s_law_hall', title: '执法堂', pool: 'sect', tier: 2, weight: 6, minRealm: 0,
-    require: 'char.sectId',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) <= 2',
     text: '执法堂问你：三月初九，你在后山做什么。\n\n那天你在后山埋了一只死掉的灵鹤。但他们问的不是鹤。有人说你给外宗递过东西。堂上三个人，桌上摆着一根竹签，签上没字。',
     choices: [
       {
@@ -873,7 +877,7 @@ export const SECT_EXPANSION = [
   },
   {
     id: 'ev_s_gate_cull', title: '末位', pool: 'sect', tier: 1, weight: 8, minRealm: 0, maxRealm: 2,
-    require: 'char.sectId && char.sectRank === 0',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) === 0',
     text: '外门每年筛一次，末位二十人遣散下山。榜贴在伙房外，你的名字在第十九。\n\n第二十那个，是和你一起入门、一起扫了两年山道的人。他站在榜前，一句话没说。',
     choices: [
       {
@@ -897,7 +901,7 @@ export const SECT_EXPANSION = [
   },
   {
     id: 'ev_s_border_post', title: '边境哨所', pool: 'sect', tier: 4, weight: 4, minRealm: 2,
-    require: 'char.sectId && char.sectRank >= 1',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) >= 1 && (char.sectRank || 0) <= 3',
     text: '宗门与邻宗争一条灵石矿脉，谈崩了。你被派去守边境哨所：一间石屋，七个人，两架弩。\n\n第三夜，山下林子里有火光，很多。信符在墙上，烧了就能叫援兵，烧了也等于宣战。',
     choices: [
       {
@@ -920,7 +924,7 @@ export const SECT_EXPANSION = [
   },
   {
     id: 'ev_s_mourning_stele', title: '英烈碑', pool: 'sect', tier: 2, weight: 6, minRealm: 1,
-    require: 'char.sectId',
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect"',
     text: '山门内的英烈碑一年刻一次名字，刻满就再立一块。今年新立的这块刻到一半停了——石匠说石头不够。\n\n碑上第一个名字你认得。上个月他还跟你借过火。',
     choices: [
       {
@@ -947,9 +951,9 @@ export const SECT_EXPANSION = [
     text: '烟是青的，援兵半个时辰内到。\n\n林子里的人也看见了。他们开始往山上走，走得不快，像不急。为首那个穿着和你一样的宗门袍，只是颜色淡一些，洗旧了。',
     choices: [
       {
-        label: '守到援兵来', hint: '战斗 · 筑基修士',
+        label: '守到援兵来', hint: '战斗 · 敌宗领头人',
         combat: {
-          enemy: 'cultivator', displayName: '敌宗领头人',
+          enemy: 'cultivator', matchRealm: 'player', displayName: '敌宗领头人',
           win: { text: '你们把他堵在石阶上，弩箭钉住他的袖口。他抬头看了看烟，笑了：「早了一炷香。」援兵到时他还活着。', effects: { contribution: 500, exp: 300, attrs: { 根骨: 3 }, injury: 1 }, goto: 'ev_s_border_post_3' },
           lose: { text: '你们守到只剩三个人。石屋的门被撞开时，援兵的号角从山那边响起来。', effects: { hp: -60, injury: 3, contribution: 200 }, goto: 'ev_s_border_post_3' },
         },

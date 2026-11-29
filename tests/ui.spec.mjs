@@ -505,6 +505,9 @@ async function main() {
     await setViewport(390, 844, true);
     await goto(url);
     await sleep(250);
+    // v8.7 P0-4：终局转世后自动存档（0号槽）已清零，标题页「继续今生」应隐藏，杜绝刷新反复刷世数
+    const contHidden = await client.eval('document.getElementById("btn-continue").hidden');
+    if (!contHidden) throw new Error('终局转世后「继续今生」未隐藏，存在反复刷转世漏洞');
     await client.screenshot(path.join(ART, '07-title-mobile.jpg'));
     await click('#btn-new');
     await sleep(200);
@@ -513,10 +516,11 @@ async function main() {
     await client.screenshot(path.join(ART, '07b-create-mobile.jpg'));
     const createMobOverflow = await client.eval('document.documentElement.scrollWidth > window.innerWidth');
     if (createMobOverflow) throw new Error('移动端建角页横向溢出');
-    await click('#btn-back-title');
-    await sleep(150);
-    await click('#btn-continue');
-    await sleep(220);
+    await click('#btn-roll');
+    await waitFor(() => client.eval('!document.getElementById("roll-overlay").hidden && !!document.querySelector("#roll-actions button[data-act=accept]")'), 8000);
+    await click('#roll-actions button[data-act="accept"]');
+    await waitFor(() => client.eval('!document.getElementById("game-screen").hidden && !!window.__game?.state'));
+    await sleep(200);
     // 回到洞府主界面截一张无滚动双列固定屏截图
     await client.eval('window.__game.state.combat = null; window.__game.state.scene = { id: "hub", result: null }; window.__render();');
     await sleep(220);

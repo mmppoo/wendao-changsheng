@@ -96,16 +96,22 @@ export function heatOf(state) {
  * 否则就是凭空编造。once：这类旧怨一世只翻一次，不会隔几年就冒出一个新的「当年恶少」。
  */
 const HOME_REGIONS = ['qingniu', 'luoxia'];
-// 孤儿、魔道遗孤没有可争的祖产，皇子的家业不是乡下祠堂与祖田
-const hasFamily = (c) => !['orphan', 'demon_child', 'royal'].includes(c.originId);
-const sectJunior = (c, maxRank) => Boolean(c.sectId && c.sectId !== 'sanxiu' && c.sectId !== 'player_sect' && (c.sectRank || 0) <= maxRank);
+// 孤儿、魔道遗孤、穿越者没有可争的乡里祖产，皇嗣的家业不是乡下祠堂与祖田
+const hasFamily = (c) => !['orphan', 'demon_child', 'royal', 'outsider'].includes(c.originId);
+// 庶务堂/外门大比/藏经阁等修仙宗门场景仅限正式修仙宗门（排除官衙、边军、商会、部族、工坊、山寨与自创宗门）
+const FORMAL_SECT_IDS = new Set([
+  'taixuan', 'danxia', 'zixiao_jian', 'fanyu_chan', 'leiyin_dian',
+  'lingyun_dan', 'xinghe_ge', 'yushou_gu', 'jiuyou_gui', 'wuxiang_mo', 'xuemo',
+]);
+const sectJunior = (c, maxRank) => Boolean(c.sectId && FORMAL_SECT_IDS.has(c.sectId) && (c.sectRank || 0) <= maxRank);
 const SCENARIO_GATES = {
   fs_01_broken_betrothal: {
     once: true,
-    ok: (c, s) => c.gender !== '女' && !s.flags?.['道侣'] && !c.spouseNpcId && !['orphan', 'fallen_clan'].includes(c.originId) && (c.realm || 0) <= 2,
+    ok: (c, s) => !s.flags?.['道侣'] && !c.spouseNpcId && !['orphan', 'fallen_clan', 'outsider', 'demon_child', 'royal'].includes(c.originId) && (c.realm || 0) <= 2 && yearOf(s) <= 80,
   },
-  fs_02_clan_seize_field: { once: true, ok: (c) => hasFamily(c) && HOME_REGIONS.includes(c.regionId) },
-  fs_04_heirloom_extortion: { once: true, ok: (c) => c.originId !== 'orphan' },
+  fs_02_clan_seize_field: { once: true, ok: (c, s) => hasFamily(c) && HOME_REGIONS.includes(c.regionId) && yearOf(s) <= 80 },
+  fs_03_birthday_humiliation: { once: true, ok: (c, s) => hasFamily(c) && yearOf(s) <= 80 },
+  fs_04_heirloom_extortion: { once: true, ok: (c, s) => !['orphan', 'outsider', 'royal', 'artifact_spirit'].includes(c.originId) && yearOf(s) <= 80 },
   fs_09_spirit_stone_mock: { ok: (c) => (c.realm || 0) <= 1 },
   fs_10_steward_dock_stipend: { ok: (c) => sectJunior(c, 1) },
   fs_11_arena_challenge_trap: { ok: (c) => sectJunior(c, 1) },
@@ -412,7 +418,7 @@ export function buildGrudgeBookNode(game) {
     .map(({ b, d }) => `${b.name}：${d >= 4 ? `闻风丧胆(${d})` : d >= 2 ? `颇为忌惮(${d})` : `略有耳闻(${d})`}`);
 
   const choices = pending.map((g) => {
-    const tier = compareRealmTier(c, g.provokerRealm);
+    const tier = compareRealmTier(c, g.provokerRealm, g.provokerRealmLabel);
     const backing = BACKING_FACTIONS.find((b) => b.id === g.backingId);
     return {
       id: `revenge_${g.id}`,
@@ -555,6 +561,7 @@ function templateVars(game, fs) {
     elderRealm: fs.elderRealmLabel,
     crowd: sc.crowd,
     stakes: sc.stakes,
+    fiance: c.gender === '女' ? '公子' : '小姐',
     sect: game.currentSectName(),
     rank: c.sectId ? (c.sectId === 'player_sect' ? '开山祖师' : sectRankName(c.sectId, c.sectRank || 0)) : '散修',
   };

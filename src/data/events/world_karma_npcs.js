@@ -3249,7 +3249,7 @@ export const WORLD_KARMA_NPCS = [
   {
     id: 'wkn_law_time_3', title: '光阴 · 南柯百年梦', pool: 'inner', tier: 4, weight: 5, minRealm: 4,
     once: true,
-    text: '入定不过半炷香，你却在识海里骤然跌入一场长达百年的梦境：从垂髫学步到白发垂暮，娶妻生子、送别故交，最后卧于病榻合眼。睁眼醒来，炉中沉香才燃了不到一寸！',
+    text: '入定不过半炷香，你却在识海里骤然跌入一场长达百年的梦境：从垂髫学步到白发垂暮，成家立业、送别故交，最后卧于病榻合眼。睁眼醒来，炉中沉香才燃了不到一寸！',
     choices: [
       {
         label: '趁梦没散，琢磨百年怎么缩成一瞬', hint: '悟性与神识检定 · 光阴法则骤进',
@@ -4034,7 +4034,7 @@ export const WORLD_KARMA_NPCS = [
   },
   {
     id: 'wkn_mortal_5', title: '红尘 · 旧友白首', pool: 'world', tier: 3, weight: 6, minRealm: 2,
-    require: 'age >= 70',
+    require: 'age >= 70 && age <= 105',
     once: true,
     text: '你回到青石镇，老街已塌了半截。茶铺门槛上坐着个满脸皱纹、耳朵背得厉害的干瘦老翁，手里摩挲着一只缺口陶碗。你认出他是当年镇口茶铺跑堂的伙计，你十几岁时常在他铺子里歇脚。你叫了他一声，老翁浑浊的双眼呆了许久，忽然抖着手指着你：「你……你怎么一点都没老啊？」',
     choices: [
@@ -4087,7 +4087,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_mortal_7', title: '红尘 · 官仓硕鼠', pool: 'world', tier: 2, weight: 6, minRealm: 1,
+    id: 'wkn_mortal_7', title: '红尘 · 官仓硕鼠', pool: 'world', tier: 2, weight: 6, minRealm: 1, maxRealm: 2,
     text: '北方大雪压塌民房，朝廷拨下的十万石赈灾粮却迟迟未发。你夜过州府官仓，神识一扫便见粮仓里堆满发霉陈米，而知府后院正灯火通明地用新米私酿美酒，甚至请了两名炼气邪修充作私兵看门。',
     choices: [
       {
@@ -4249,12 +4249,12 @@ export const WORLD_KARMA_NPCS = [
   },
   {
     id: 'wkn_mortal_14', title: '红尘 · 末代帝王陵', pool: 'world', tier: 4, weight: 5, minRealm: 3,
-    text: '曾经统一中原八百年的大周皇朝早已淹没在史书里。荒草漫过皇陵神道，几名盗墓邪修正在用腐尸毒雾逼退守陵的最后一位老卒，妄图掘开地宫盗取传国龙气玉玺！',
+    text: '曾经一统中州数百年的前朝旧陵早已淹没在史书里。荒草漫过皇陵神道，几名盗墓邪修正在用腐尸毒雾逼退守陵的最后一位老卒，妄图掘开地宫盗取传国龙气玉玺！',
     choices: [
       {
         label: '出手对付盗墓邪修', hint: '战斗 · 怨魂 · 护陵得龙气反馈',
         combat: {
-          enemy: 'ghost',
+          enemy: 'ghost', matchRealm: 'player',
           win: {
             text: '邪修与所驱怨魂尽数灰飞烟灭！老卒老泪纵横叩谢离去，地宫深处竟溢出一缕残存的王朝龙气拂过你周身，气运大涨！',
             effects: { karma: 45, attrs: { 气运: 5, 道心: 3 }, expPct: 0.2 },
@@ -4360,6 +4360,7 @@ export const WORLD_KARMA_NPCS = [
   },
   {
     id: 'wkn_mortal_19', title: '红尘 · 新朝开国宴', pool: 'world', tier: 4, weight: 5, minRealm: 3,
+    require: 'year() >= 450 && year() <= 4000',
     text: '乱世平定，新朝开国大典设宴太和殿。布衣出身的新帝头戴十二旒冕冠高坐龙椅。他早听说五域有你这样一位修士，特意派人请你赴宴。宴席过半，他避开文武百官，独自登上城楼向你举杯长揖：「天下初定，百废待兴，还请仙师指点一二。」',
     choices: [
       {
@@ -4380,7 +4381,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_mortal_20', title: '红尘 · 荒原送葬队', pool: 'world', tier: 2, weight: 6, minRealm: 1,
+    id: 'wkn_mortal_20', title: '红尘 · 荒原送葬队', pool: 'world', tier: 2, weight: 6, minRealm: 1, maxRealm: 2,
     text: '北风卷着纸钱漫天飞舞。官道上一支送葬队伍被一伙凶狠山贼拦住，连死者的薄皮棺材都要被掀翻搜刮陪葬铜钱，孝子拼死扑在棺材上挨了数记闷棍。',
     choices: [
       {
@@ -4473,7 +4474,7 @@ export const WORLD_KARMA_NPCS = [
   },
   {
     id: 'wkn_mortal_24', title: '红尘 · 渡口老船夫', pool: 'world', tier: 2, weight: 6, minRealm: 0,
-    text: '大雾锁江，渡口只剩一位披蓑衣的老船夫守着孤舟。你上船后他并不问你去哪，只慢悠悠摇橹笑道：「客官步子轻得不沾泥，定是山上修仙的老爷。小的摇了一辈子船，渡过状元，渡过逃犯，今儿总算渡了一回神仙！」',
+    text: '大雾锁江，渡口只剩一位披蓑衣的老船夫守着孤舟。你上船后他并不问你去哪，只慢悠悠摇橹笑道：「客官步子轻得不沾泥，定是山上修仙的仙师。小的摇了一辈子船，渡过状元，渡过逃犯，今儿总算渡了一回神仙！」',
     choices: [
       {
         label: '请他喝茶，一路聊江上的事', hint: '平易近人 · 悟性道心小进',
@@ -4499,7 +4500,7 @@ export const WORLD_KARMA_NPCS = [
       {
         label: '在林子里截杀妖蝠', hint: '战斗 · 嗜血蝠妖 · 守护三千生灵',
         combat: {
-          enemy: 'blood_bat', displayName: '吸血妖蝠',
+          enemy: 'blood_bat', matchRealm: 'player', displayName: '吸血妖蝠',
           win: {
             text: '剑光无声斩落蝠妖，整场恶战未曾惊醒镇中一名睡梦里的婴孩。清晨鸡鸣响起，炊烟袅袅升空，你收剑拂衣而去。',
             effects: { karma: 65, reputation: 45, expPct: 0.22, attrs: { 道心: 4, 气运: 3 } },
@@ -4522,7 +4523,7 @@ export const WORLD_KARMA_NPCS = [
   },
   {
     id: 'wkn_mortal_26', title: '红尘 · 盲童听剑', pool: 'world', tier: 3, weight: 6, minRealm: 2,
-    text: '破落道观廊下，一名天生双目失明的十岁孩童正仰着头，专注倾听风吹檐角铁马的叮当声。你走过时他忽然准确指着你腰间佩剑轻声问：「大哥哥，你的剑为什么在轻轻唱歌呀？它是不是想去很远的地方？」\n\n你停下脚步，暗自吃惊：这孩子虽无肉眼，天生神识却澄澈得堪比筑基修士！',
+    text: '破落道观廊下，一名天生双目失明的十岁孩童正仰着头，专注倾听风吹檐角铁马的叮当声。你走过时他忽然准确指着你腰间佩剑轻声问：「仙师，你的剑为什么在轻轻唱歌呀？它是不是想去很远的地方？」\n\n你停下脚步，暗自吃惊：这孩子虽无肉眼，天生神识却澄澈得堪比筑基修士！',
     choices: [
       {
         label: '收他为徒，教他用神识看东西', hint: '慧眼识珠 · 弟子数 +1，神识剑道双涨',

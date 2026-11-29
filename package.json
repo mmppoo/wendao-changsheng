@@ -1,7 +1,7 @@
 {
   "name": "wendao-changsheng",
-  "version": "8.6.0",
-  "description": "《问道长生》v8.6 五域四大可挑战榜单（天骄踢榜守榜、逆伐越阶、神兵试剑、生死通缉黑榜）与全库P0/P1深度逻辑审计加固版。",
+  "version": "8.7.0",
+  "description": "《问道长生》v8.7 第二轮全库引擎与剧情深度逻辑审计加固版（法则分池、同境缩放、结局成就全可达、男女主全适配与五域生态统一）。",
   "type": "module",
   "private": false,
   "scripts": {

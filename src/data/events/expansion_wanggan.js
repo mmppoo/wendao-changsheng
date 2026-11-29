@@ -25,6 +25,7 @@ export const WANGGAN_EVENTS = [
         hint: '根骨/道心或筑基修为检定 · 成功则当众震裂测灵碑',
         roll: {
           p: 0.45,
+          expr: 'min(0.95, 0.42 + char.attrs.根骨 * 0.012 + char.attrs.道心 * 0.01 + min(1, realm) * 0.35)',
           attrs: { 根骨: 0.012, 道心: 0.01 },
           success: {
             text: '你手掌才贴上玉碑，原本半死不活的青石忽地发出一声嗡鸣，灵光顺着碑身一路蹿上三丈顶，把最顶格的刻度硬生生顶裂出一道细纹！\n\n方才笑得最大声的那名锦衣管事僵在原地，手里的茶盏「当啷」落地。人群沉默了两息，旋即哗然炸开，几位原本闭目养神的宗门长老齐齐起身朝你走来。',
@@ -288,7 +289,7 @@ export const WANGGAN_EVENTS = [
     once: true,
     minRealm: 0,
     maxRealm: 3,
-    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) <= 1',
+    require: '(sect() == "taixuan" || sect() == "danxia" || sect() == "zixiao_jian" || sect() == "fanyu_chan" || sect() == "leiyin_dian" || sect() == "lingyun_dan" || sect() == "xinghe_ge" || sect() == "yushou_gu" || sect() == "jiuyou_gui" || sect() == "wuxiang_mo" || sect() == "xuemo") && (char.sectRank || 0) <= 1',
     text: '三年一度的新秀大比开锣。管事看你平日不显山不露水，故意把你排在首轮对阵夺冠热门——内门执事的亲侄，摆明了拿你当垫脚石给对方热身。\n\n擂台上那骄子抱臂挑眉：「自己滚下台去，省得待会儿躺着让人抬下去难看。」',
     choices: [
       {
@@ -298,6 +299,8 @@ export const WANGGAN_EVENTS = [
           enemy: 'cultivator',
           matchRealm: 'player',
           scaleMult: 1.05,
+          nonLethal: true,
+          isDemon: false,
           displayName: '执事亲侄·夺冠热门',
           win: {
             text: '三招拆解对方成名杀招，最后一掌干脆利落将人轰下青石擂台！\n\n高台上的管事脸色铁青，主座长老却抚须朗笑，当众把头名玉匣与丰厚贡献颁给你！台下弟子齐声喝彩，从此再没人敢把你当垫脚石。',
@@ -331,7 +334,7 @@ export const WANGGAN_EVENTS = [
     once: true,
     minRealm: 1,
     maxRealm: 4,
-    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) <= 2',
+    require: '(sect() == "taixuan" || sect() == "danxia" || sect() == "zixiao_jian" || sect() == "fanyu_chan" || sect() == "leiyin_dian" || sect() == "lingyun_dan" || sect() == "xinghe_ge" || sect() == "yushou_gu" || sect() == "jiuyou_gui" || sect() == "wuxiang_mo" || sect() == "xuemo") && (char.sectRank || 0) <= 2',
     text: '大殿校艺结束，你方才展露的灵力纯度与悟性让高台三位长老齐齐变色！\n\n剑峰长老一拍扶手：「这苗子筋骨清奇，合该入我门下！」丹堂长老立刻吹胡子瞪眼：「胡说！此人神识沉稳，分明是百年难遇的炼丹胚子！」阵堂执事也不甘示弱，直接甩出一枚珍稀玉简抢人。\n\n满殿同门看得眼珠子都要掉下来——平时求见一面都难的大人物，今日竟为抢你吵成一团！',
     choices: [
       {
@@ -463,6 +466,8 @@ export const WANGGAN_EVENTS = [
           enemy: 'sword_rogue',
           matchRealm: 'player',
           scaleMult: 1.08,
+          nonLethal: true,
+          isDemon: false,
           displayName: '狂傲世家天骄',
           win: {
             text: '话音未落，你已欺身抢攻！凌厉剑气势如破竹，硬生生把这位天骄的成名绝学连人带剑轰出凉亭三丈外！\n\n全场死寂一瞬，旋即沸腾。那天骄半跪在青石地上，盯着震裂虎口的长剑久久说不出话，最后哑着嗓子把赌注双手奉上：「我输得心服口服。」',

@@ -133,7 +133,8 @@ export const WORLD_EVENTS = [
     ],
   },
   {
-    id: 'ev_emperor_summon', title: '皇命', pool: 'world', tier: 3, weight: 5, minRealm: 1,
+    id: 'ev_emperor_summon', title: '皇命', pool: 'world', tier: 3, weight: 5, minRealm: 1, maxRealm: 4,
+    require: 'year() <= 400 && origin != "royal"',
     text: '一队金甲禁军拦住了你，为首的太监捧着一卷明黄圣旨。\n\n「陛下有旨，请仙师入宫，为陛下炼一炉长生丹。」',
     choices: [
       {
@@ -300,7 +301,7 @@ export const WORLD_EVENTS = [
     ],
   },
   {
-    id: 'ev_love_meet', title: '同船', pool: 'world', tier: 2, weight: 6, minRealm: 1,
+    id: 'ev_love_meet', title: '同船', pool: 'world', tier: 2, weight: 6, minRealm: 1, once: true,
     text: '渡船在江心停了半日，船家说水下有东西，不肯走。\n\n同船的女修一直在船尾打坐。你注意到她的呼吸很轻，轻到像是随时会断。她睁开眼，正好看见你在看她。\n\n「你也是去南边？」她问。\n\n江面起了雾，你看不清她的脸，只看见她袖口绣着半枝枯梅。',
     choices: [
       {
@@ -309,8 +310,9 @@ export const WORLD_EVENTS = [
       },
       {
         label: '跟她结为道侣，一起走',
+        require: '!flag("道侣")', requireHint: '你已有道侣相伴',
         cost: { month: 6 },
-        outcome: { text: '她把枯梅袖口给你看，说这是她师门死绝那年绣的。\n\n你说，那以后我陪着你。\n\n她笑了笑，没说话，把手放进你手里。江风很冷，她的手更冷。', effects: { attrs: { 道心: 5 }, relation: { 道侣: 40 }, flag: { 道侣: true }, karma: 5 } },
+        outcome: { text: '她把枯梅袖口给你看，说这是她师门死绝那年绣的。\n\n你说，那以后我陪着你。\n\n她笑了笑，没说话，把手放进你手里。江风很冷，她的手更冷。', effects: { attrs: { 道心: 5 }, relation: { 道侣: 40 }, flag: { 道侣: true, 道侣_同船: true }, karma: 5 } },
       },
       {
         label: '闭眼歇着，各走各的',

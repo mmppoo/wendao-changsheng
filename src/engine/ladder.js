@@ -116,6 +116,7 @@ function playerWeaponLabel(char) {
     return `本命「${char.artifactName}」（${char.artifactLevel}阶）`;
   }
   const eq = (char.inventory || [])
+    .filter((it) => (it.qty ?? 1) > 0)
     .map((it) => ITEM_BY_ID[it.id])
     .filter((d) => d?.equip?.atk > 0)
     .sort((a, b) => (b.equip.atk || 0) - (a.equip.atk || 0))[0];
@@ -411,7 +412,7 @@ export function buildLadderNode(game) {
     const matId = WEAPON_MATS[Math.min(WEAPON_MATS.length - 1, r)];
     const matName = ITEM_BY_ID[matId]?.name || '灵材';
     const rosterLines = wb.rivals.map((rv) => {
-      if (wb.playerRank === rv.rank) return `器榜第 ${rv.rank}：【你 · ${c.name}】（持${playerWeaponLabel(c)}）`;
+      if (wb.playerRank === rv.rank) return `器榜第 ${rv.rank}：【你 · ${c.name}】${ready ? `（持${playerWeaponLabel(c)}）` : '（暂未佩兵）'}`;
       if (rv.defeated) return `器榜第 ${rv.rank}：${rv.name}（持「${rv.weapon}」）— 已折锋认负`;
       if (rv.bypassed) return `器榜第 ${rv.rank}：${rv.name}（持「${rv.weapon}」）— 已被你越位压下`;
       return `器榜第 ${rv.rank}：${rv.name}（${rv.sectName} · 持「${rv.weapon}」）`;
@@ -499,6 +500,7 @@ export function startLadderChallenge(game, params = {}) {
     const prizeRep = 45 + (6 - target.rank) * 20 + r * 12 + (isJump ? 40 : 0);
     const prizeExp = r >= REALMS.length - 1 ? 0 : Math.round(monthlyExp(s) * (1.4 + (6 - target.rank) * 0.2));
     const isCrown = target.rank === 1;
+    const firstCrown = isCrown && !lad.crowned;
     const crownTitle = CROWN_TITLES[Math.min(CROWN_TITLES.length - 1, r)];
 
     return game.startCombat({
@@ -513,15 +515,17 @@ export function startLadderChallenge(game, params = {}) {
       returnMetaOnFlee: { board: 'prodigy' },
       win: {
         text: isCrown
-          ? `最后一击尘埃落定！「${target.name}」踉跄倒退三步，手中兵刃脱手落地。${isJump ? '你竟直接越位挑落榜首，一步登天！' : ''}满场观战修士沉默两息，旋即爆出冲天喝彩——从今日起，【${lad.boardName}】第一人的位置，刻上了「${c.name}」的名字！`
+          ? (firstCrown
+            ? `最后一击尘埃落定！「${target.name}」踉跄倒退三步，手中兵刃脱手落地。${isJump ? '你竟直接越位挑落榜首，一步登天！' : ''}满场观战修士沉默两息，旋即爆出冲天喝彩——从今日起，【${lad.boardName}】第一人的位置，刻上了「${c.name}」的名字！`
+            : `你一鼓作气击退「${target.name}」，当众夺回【${lad.boardName}】第一宝座！满场喝彩雷动，失而复得的榜首更显威严！`)
           : `你硬生生破开「${target.name}」的${target.style}，当众将其逼出青石擂台！${isJump ? '连跨数席越位夺名，满座哗然！' : ''}坊间录事提笔划去旧名，将「${c.name}」写上【${lad.boardName} · 第 ${target.rank} 名】！`,
-        ladderWin: { board: 'prodigy', realm: r, rank: target.rank, targetName: target.name, boardName: lad.boardName, isCrown, crownTitle, isJump },
+        ladderWin: { board: 'prodigy', realm: r, rank: target.rank, targetName: target.name, boardName: lad.boardName, isCrown, firstCrown, crownTitle, isJump },
         effects: {
-          stones: prizeStones + (isCrown ? Math.round(prizeStones * 0.8) : 0),
-          reputation: prizeRep + (isCrown ? 100 : 0),
+          stones: prizeStones + (firstCrown ? Math.round(prizeStones * 0.8) : 0),
+          reputation: prizeRep + (firstCrown ? 100 : 0),
           ...(prizeExp > 0 ? { exp: prizeExp } : {}),
-          attrs: isCrown && !lad.crowned ? { 道心: 2 } : {},
-          ...(isCrown ? { title: crownTitle } : {}),
+          attrs: firstCrown ? { 道心: 2 } : {},
+          ...(firstCrown ? { title: crownTitle } : {}),
           counter: { faceslap_wins: 1 },
         },
         returnTo: 'tianji',
@@ -738,6 +742,7 @@ export function startLadderDefend(game) {
     desc: `${challenger.sectName}新崛起的同境天骄，专程携战帖上门挑战你的「${lad.boardName}」第一宝座，擅使${challenger.style}。`,
     returnToOnFlee: 'tianji',
     returnMetaOnFlee: { board: 'prodigy' },
+    onFleeLoseDefend: { realm: r, challenger },
     win: {
       text: `你稳立擂台中央，硬接「${challenger.name}」的杀招后反手一击将其震出圈外！满城观战者齐声喝彩——你第 ${(lad.defendWins || 0) + 1} 次卫冕成功，「${lad.boardName}」第一人之威愈发无可撼动！`,
       ladderWin: { board: 'defend', realm: r, targetName: challenger.name, boardName: lad.boardName },

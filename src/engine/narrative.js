@@ -157,7 +157,8 @@ export function seclusionChoice(state, extra = {}) {
   const bn = bottleneckStatus(state);
   const full = canBreakthrough(c);
   if (full && !bn.ok) {
-    const waitLingqi = (bn.missing || []).some((m) => String(m).includes('灵气'));
+    const missing = bn.missing || [];
+    const waitLingqi = missing.length > 0 && missing.every((m) => String(m).includes('灵气'));
     if (waitLingqi) {
       return {
         id: 'seclusion', label: '闭关等待时机',

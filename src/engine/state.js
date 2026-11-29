@@ -504,6 +504,7 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
   }
 
   migrateMeta(meta);
+  char.talentAttrBonus = {};
   for (const tid of meta.talents || []) {
     const t = TALENT_BY_ID[tid];
     if (!t?.apply) continue;
@@ -511,7 +512,13 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     // v8：天赋分五重，数值随重数放大（一重 ×1 … 五重 ×3）；功法、物品、印记只给一次
     const f = talentScale(talentLevel(meta, tid));
     if (f <= 0) continue;
-    if (ap.attrs) for (const [k, v] of Object.entries(ap.attrs)) attrs[k] = (attrs[k] || 0) + Math.round(v * f);
+    if (ap.attrs) {
+      for (const [k, v] of Object.entries(ap.attrs)) {
+        const add = Math.round(v * f);
+        attrs[k] = (attrs[k] || 0) + add;
+        char.talentAttrBonus[k] = (char.talentAttrBonus[k] || 0) + add;
+      }
+    }
     if (ap.stones) char.stones += Math.round(ap.stones * f);
     if (ap.lifespan) char.bonusLifespan += Math.round(ap.lifespan * f) * 12;
     for (const id of ap.items || []) addItemRaw(char, id, 1);
@@ -675,7 +682,12 @@ export function gainLawExp(state, amount, preferredLawId = null) {
   const c = state.char;
   c.laws = c.laws || {};
   state.counters = state.counters || {};
-  const lid = preferredLawId && LAW_BY_ID[preferredLawId] ? preferredLawId : defaultLawFor(c);
+  const defLaw = defaultLawFor(c);
+  if (!c.lawExps || typeof c.lawExps !== 'object') {
+    c.lawExps = {};
+    if (c.lawExp > 0) c.lawExps[c.mainLawId || defLaw] = c.lawExp;
+  }
+  const lid = preferredLawId && LAW_BY_ID[preferredLawId] ? preferredLawId : defLaw;
   if (!c.mainLawId) c.mainLawId = lid;
   const curLvl = c.laws[lid] || 0;
   if (curLvl >= LAW_STAGES.length - 1) {
@@ -686,21 +698,22 @@ export function gainLawExp(state, amount, preferredLawId = null) {
   const perks = sectPerks(c);
   const arrayBoost = (lid === 'array' && perks.array) ? (1 + perks.array) : 1;
   const finalAmount = Math.max(1, Math.round(amount * (era.lawMult || 1) * arrayBoost));
-  c.lawExp = (c.lawExp || 0) + finalAmount;
+  c.lawExps[lid] = (c.lawExps[lid] || 0) + finalAmount;
   const out = [`${LAW_BY_ID[lid].name}法则感悟 +${finalAmount}`];
   let need = 60 * (curLvl + 1) * (curLvl + 1);
-  while (c.lawExp >= need && (c.laws[lid] || 0) < LAW_STAGES.length - 1) {
-    c.lawExp -= need;
+  while (c.lawExps[lid] >= need && (c.laws[lid] || 0) < LAW_STAGES.length - 1) {
+    c.lawExps[lid] -= need;
     c.laws[lid] = (c.laws[lid] || 0) + 1;
     out.push(`【法则突破】${LAW_BY_ID[lid].name}法则迈入「${LAW_STAGES[c.laws[lid]]}」。`);
     recomputeDerived(c);
     need = 60 * (c.laws[lid] + 1) * (c.laws[lid] + 1);
   }
+  c.lawExp = c.lawExps[c.mainLawId || defLaw] || 0;
   state.counters.laws = Object.values(c.laws || {}).reduce((a, b) => a + Number(b || 0), 0);
   return out;
 }
 
-/** v8：六维属性上限随境界提高（炼气 40，每高一大境 +20，真仙 220）。反复出现的事件、参悟再多也不会刷到上千。 */
+/** v8：六维属性上限随境界提高（炼气 40，每高一大境 +20，真仙 220）；轮回天赋加点不在此处被裁掉。 */
 export function attrCap(realm = 0) {
   return 40 + Math.max(0, realm | 0) * 20;
 }
@@ -708,7 +721,11 @@ export function attrCap(realm = 0) {
 export function recomputeDerived(char) {
   if (char.attrs) {
     const cap = attrCap(char.realm);
-    for (const k of ATTR_KEYS) if ((char.attrs[k] || 0) > cap) char.attrs[k] = cap;
+    const tBonus = char.talentAttrBonus || {};
+    for (const k of ATTR_KEYS) {
+      const kCap = cap + (tBonus[k] || 0);
+      if ((char.attrs[k] || 0) > kCap) char.attrs[k] = kCap;
+    }
   }
   // 兼容旧存档与直接构造角色对象的默认字段补齐
   if (!Array.isArray(char.techniques)) char.techniques = [];

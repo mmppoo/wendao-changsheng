@@ -17,8 +17,8 @@ export const ORIGINS = [
     stones: 0, items: [], flags: { 寒门: true, 凡人流: true, 重生停滞: true },
   },
   {
-    id: 'royal', name: '失宠皇子', weight: 7,
-    desc: '宁朝天家第七子。深宫上下皆视若庸常，一纸诏书将至，正要打发去南泽看守别院。',
+    id: 'royal', name: '失宠皇嗣', weight: 7,
+    desc: '宁朝天家第七嗣。深宫上下皆视若庸常，一纸诏书将至，正要打发去南泽看守别院。',
     attrs: { 悟性: 3, 气运: 5, 魅力: 10 },
     stones: 1200, items: ['yinqi_dan', 'yinqi_dan'], flags: { 皇室: true, 废太子流: true, 重生停滞: true },
   },
