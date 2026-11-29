@@ -426,7 +426,7 @@ export class Game {
             if (rv.rank === lw.rank) rv.defeated = true;
             else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
           }
-          wb.playerRank = Math.min(wb.playerRank || 6, lw.rank);
+          wb.playerRank = Math.min(wb.playerRank || ((wb.boardCapacity || 100) + 1), lw.rank);
           if (lw.isCrown) wb.crowned = true;
         }
         lines.push(lw.isCrown
@@ -449,8 +449,9 @@ export class Game {
             if (rv.rank === lw.rank) rv.defeated = true;
             else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
           }
-          cur.playerRank = Math.min(cur.playerRank || 8, lw.rank);
-          if (lw.rank < (cur.bestRank || 8)) {
+          const cap = cur.boardCapacity || 100;
+          cur.playerRank = Math.min(cur.playerRank || (cap + 1), lw.rank);
+          if (lw.rank < (cur.bestRank || (cap + 1))) {
             cur.bestRank = lw.rank;
             cur.bestAge = lw.playerAge || Math.floor((s.char.age || 192) / 12);
           }
@@ -482,7 +483,7 @@ export class Game {
             if (rv.rank === lw.rank) rv.defeated = true;
             else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
           }
-          lad.playerRank = Math.min(lad.playerRank || 6, lw.rank);
+          lad.playerRank = Math.min(lad.playerRank || ((lad.boardCapacity || 100) + 1), lw.rank);
           if (lw.isCrown) lad.crowned = true;
         }
         lines.push(lw.isCrown
@@ -506,6 +507,7 @@ export class Game {
           top.sectName = ld.challenger.sectName;
           top.style = ld.challenger.style;
           if (ld.challenger.subRealmLabel) top.subRealmLabel = ld.challenger.subRealmLabel;
+          if (ld.challenger.pedigree) top.pedigree = ld.challenger.pedigree;
           top.isNemesis = false;
           top.defeated = false;
           top.bypassed = false;
@@ -2317,7 +2319,7 @@ export class Game {
         { id: 'city_techs', label: '书肆', hint: '用灵石买功法残卷', action: 'openTechShop' },
         { id: 'city_auction', label: '通远商会 · 拍卖', hint: aucHint, action: 'auction' },
         { id: 'city_arena', label: '问道擂台', hint: `一月 · 与同境界的人比试（已胜 ${s.counters.arena_win || 0} 场），赢声望与灵石`, action: 'openArena' },
-        { id: 'city_tianji', label: s.youthBoard?.overtakenAlert ? `${boardNameForRealm(c.realm)} · 五域五榜【骨龄榜告急】` : `${boardNameForRealm(c.realm)} · 五域五榜`, hint: '同境天骄（榜首大圆满）/ 骨龄天骄（同代高压争锋）/ 逆伐越阶 / 神兵试剑 / 通缉黑榜', action: 'openTianji', effect: 'primary' },
+        { id: 'city_tianji', label: s.youthBoard?.overtakenAlert ? `${boardNameForRealm(c.realm)} · 五域五榜【骨龄榜告急】` : `${boardNameForRealm(c.realm)} · 五域五榜`, hint: '同境百强（前十全大圆满）/ 骨龄百强（数万同龄争锋）/ 逆伐越阶 / 神兵试剑 / 通缉黑榜', action: 'openTianji', effect: 'primary' },
         { id: 'back_hub', label: '离开', hint: '返回主界面', action: 'backHub' },
       ],
       subhub: true,

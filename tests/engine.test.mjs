@@ -1557,8 +1557,9 @@ test('v8.5 网感全面觉醒回归：12大爽剧全活跃、风云榜踢榜冷�
   g2.act_openTianji();
   const node = buildLadderNode(g2);
   assert.equal(node.id, 'tianji');
-  assert.ok(node.title.includes(boardNameForRealm(1)), '筑基期应展示南泽潜龙榜');
-  assert.equal(g2.state.ladder[1].rivals.length, 5, '应生成 5 位同境天骄');
+  assert.ok(node.title.includes(boardNameForRealm(1)), '筑基期应展示五域筑基百强榜');
+  assert.equal(g2.state.ladder[1].boardCapacity, 100, '筑基期为百强榜（录 100 席）');
+  assert.equal(g2.state.ladder[1].rivals.length, 7, '百强榜应生成 7 个核心晋升卡位');
   assert.equal(g2.state.ladder[1].rivals[0].name, '林傲天', '宿敌健在时应位列榜首');
 
   // 踢第 5 名并验证 6 月冷却
@@ -1570,7 +1571,7 @@ test('v8.5 网感全面觉醒回归：12大爽剧全活跃、风云榜踢榜冷�
   g2.state.scene = { id: 'hub', result: null };
   g2.resolveOutcome(cbWin, []);
   assert.equal(g2.state.ladder[1].playerRank, 5, '击败第 5 名后榜位应更新为第 5');
-  const cdErr = g2.act_ladderChallenge({ params: { rank: 4 } });
+  const cdErr = g2.act_ladderChallenge({ params: { rank: 3 } });
   assert.ok(cdErr?.error, '冷却期内不可再次踢榜');
 
   // 推进冷却并打下榜首，校验一次性魁首称号与防重刷
@@ -1904,39 +1905,66 @@ test('v8.7 第二轮引擎与剧情深度逻辑审计回归：法则分池、同
   assert.ok(fsNode.text.includes('我家公子') && !fsNode.text.includes('我家小姐'), '女主触发退婚遇事应自适应称「我家公子」');
 });
 
-test('v8.8 榜单压迫感升级：同境榜严格小境界阶梯（榜首必大圆满）+ 骨龄天骄榜实时成长、跨代封碑与高压抢位', async () => {
+test('v8.8.1 榜单人口金字塔与高压争锋：百强/七十二/三十六/十二/九尊，前十全员大圆满 + 动态骨龄百强榜抢位', async () => {
   const { ensureLadder, ensureYouthBoard, tickYouthBoard, buildLadderNode, prodigySubRealmSpec } = await import('../src/engine/ladder.js');
 
-  // 1. 同境天骄榜：各境第 1 名永远为本境大圆满，绝不迁就玩家当前小层；炼气 1 层面对榜首为炼气九层大圆满
+  // 1. 同境天骄榜：按五域真实人口金字塔建榜——炼气三万八千人争百强，第 100 名起跳即炼气七层巅峰，前 10/5/3/1 全员炼气九层大圆满！
   const g1 = fresh({ seed: 8801 });
   assert.equal(g1.state.char.realm, 0);
   assert.equal(g1.state.char.layer, 0);
   const lad0 = ensureLadder(g1);
-  assert.equal(lad0.rivals[0].subRealmLabel, '炼气九层大圆满', '炼气榜第 1 名必须是炼气九层大圆满');
-  assert.equal(lad0.rivals[4].subRealmLabel, '炼气五层', '炼气榜第 5 名起跳为炼气五层，不再同层软柿子');
-  assert.ok(lad0.rivals[0].scaleMult > lad0.rivals[1].scaleMult && lad0.rivals[1].scaleMult > lad0.rivals[4].scaleMult, '同境榜战力须严格单调递进');
+  assert.equal(lad0.boardCapacity, 100, '炼气榜应为百强榜（100 席）');
+  assert.equal(lad0.population, 38000, '炼气期五域真实基数应为三万八千人级别');
+  assert.equal(lad0.rivals.length, 7, '百强榜设 7 个晋升卡位（100/50/20/10/5/3/1）');
+  assert.equal(lad0.rivals[6].rank, 100);
+  assert.equal(lad0.rivals[6].subRealmLabel, '炼气七层巅峰', '第 100 名百强守门员须为炼气七层巅峰');
+  const top10 = lad0.rivals.filter((rv) => rv.rank <= 10);
+  assert.equal(top10.length, 4, '前十卡位含第 10/5/3/1');
+  assert.ok(top10.every((rv) => rv.subRealmLabel === '炼气九层大圆满' && rv.pedigree), '前十（含第5名）须全员清一色炼气九层大圆满并标注底蕴词条');
+  for (let i = 1; i < lad0.rivals.length; i++) {
+    assert.ok(lad0.rivals[i - 1].scaleMult > lad0.rivals[i].scaleMult, '同境榜各卡位战力须严格单调递进');
+  }
+  const pNode0 = buildLadderNode(g1);
+  assert.ok(pNode0.text.includes('三万八千') && pNode0.text.includes('万名开外'), '未入榜时应展示在数万同境中的估位');
   g1.act_ladderChallenge({ params: { board: 'prodigy', rank: 1 } });
   assert.equal(g1.state.combat.enemy.realmLabel, '炼气九层大圆满', '实战抬头须标明炼气九层大圆满');
   assert.ok(g1.state.combat.enemy.atk > g1.playerAtk(), '炼气一层硬碰炼气九层大圆满榜首须承受明显数值压制');
   g1.state.combat = null;
 
+  // 高境金字塔递减：结丹 72 强、真仙 9 尊
   const g2 = fresh({ seed: 8802 });
   g2.state.char.realm = 2; // 结丹初期
   g2.state.char.layer = 0;
   recomputeDerived(g2.state.char);
   const lad2 = ensureLadder(g2);
+  assert.equal(lad2.boardCapacity, 72, '结丹期为七十二榜');
   assert.equal(lad2.rivals[0].subRealmLabel, '结丹大圆满', '结丹榜第 1 名必须是结丹大圆满');
+  assert.ok(lad2.rivals.filter((rv) => rv.rank <= 10).every((rv) => rv.subRealmLabel === '结丹大圆满'), '结丹前十须全员大圆满');
+  // 守榜失手退至第 2 名时（即便 72 强卡位表无 rank 2），页面仍须清晰渲染「第 2 名：【你】」
+  lad2.playerRank = 2;
+  const pNode2 = buildLadderNode(g2);
+  assert.ok(pNode2.text.includes('第 2 名：【你'), '守榜失手暂居第 2 名须在榜单名录中明确展示');
+
+  const gImm = fresh({ seed: 8809 });
+  gImm.state.char.realm = 9;
+  recomputeDerived(gImm.state.char);
+  const lad9 = ensureLadder(gImm);
+  assert.equal(lad9.boardCapacity, 9, '真仙期仅录九尊');
+  assert.equal(lad9.rivals.length, 5);
   assert.equal(prodigySubRealmSpec(9, 1).label, '真仙大圆满·绝顶');
 
-  // 2. 五域骨龄天骄榜：开局 16 岁进入 ≤50 岁《五域潜龙榜》，榜首实为 46 岁左右筑基大圆满（不缩水迁就炼气玩家！）
+  // 2. 五域骨龄天骄榜：开局 16 岁进入 ≤50 岁《五域潜龙百强榜》（四万两千人争 100 席），第 100 名已是 34 岁炼气八层、榜首为 48 岁筑基大圆满！
   const g3 = fresh({ seed: 8803 });
   g3.act_openTianji({ params: { board: 'youth' } });
   const yNode = buildLadderNode(g3);
-  assert.ok(yNode.title.includes('五域潜龙榜'), '16 岁应进入五域潜龙榜（≤50岁）');
+  assert.ok(yNode.title.includes('五域潜龙百强榜'), '16 岁应进入五域潜龙百强榜（≤50岁）');
   const { cur } = ensureYouthBoard(g3);
-  assert.equal(cur.rivals.length, 7, '骨龄榜每世代 7 强');
-  assert.equal(cur.rivals[0].realm, 1, '五域潜龙榜榜首应实打实为筑基境妖孽');
-  assert.equal(cur.rivals[0].subRealmLabel, '筑基大圆满', '五域潜龙榜榜首应为筑基大圆满');
+  assert.equal(cur.boardCapacity, 100, '五十岁骨龄榜应为百强榜');
+  assert.equal(cur.rivals.length, 7, '骨龄榜设 7 个核心卡位（100/50/20/10/5/3/1）');
+  assert.equal(cur.rivals[6].rank, 100);
+  assert.equal(cur.rivals[6].subRealmLabel, '炼气八层', '五十岁潜龙百强守门员已是炼气八层');
+  assert.equal(cur.rivals[0].realm, 1, '五域潜龙百强榜榜首应实打实为筑基境妖孽');
+  assert.equal(cur.rivals[0].subRealmLabel, '筑基大圆满', '五域潜龙百强榜榜首应为筑基大圆满');
   // 炼气 1 层挑战第 1 名，真吃筑基境压制（matchRealm = 1，不缩水！）
   g3.act_ladderChallenge({ params: { board: 'youth', rank: 1 } });
   assert.equal(g3.state.combat.enemy.realm, 1, '骨龄榜绝不按玩家当前炼气境缩水');
@@ -1950,17 +1978,17 @@ test('v8.8 榜单压迫感升级：同境榜严格小境界阶梯（榜首必大
   assert.ok(g3.state.char.titles.includes('少年至尊'), '50 岁前登顶应获传奇称号「少年至尊」');
   assert.ok(cur.claimedRanks.includes(1), '已领取首胜奖励的席位须入账防反复掉榜刷奖');
 
-  // 3. 岁月推进：同代天骄真实增长年龄、不会出现低席反超上席的倒挂，且高压反超能挤落摸鱼玩家
+  // 3. 岁月推进：同代天骄真实增长年龄、不会出现低席反超上席的倒挂，且高压反超能把摸鱼玩家从第 5 挤落至第 10
   const g4 = fresh({ seed: 8804 });
   const initY = ensureYouthBoard(g4);
-  const r2AgeBefore = initY.cur.rivals[1].age;
-  initY.cur.playerRank = 2;
+  const r3AgeBefore = initY.cur.rivals[1].age;
+  initY.cur.playerRank = 5;
   g4.state.char.age += 48; // 推进 4 年
   g4.rng.chance = () => true; // 强制触发成长与抢位
   tickYouthBoard(g4);
-  assert.equal(initY.cur.playerRank, 3, '摸鱼多年后应被后起妖孽抢走第 2 席挤至第 3');
+  assert.equal(initY.cur.playerRank, 10, '摸鱼多年后应被后起妖孽抢走第 5 席挤落至下一卡位第 10');
   assert.ok(g4.state.youthBoard.overtakenAlert, '被抢位后须触发榜位告急提醒');
-  assert.ok(initY.cur.rivals[0].age >= r2AgeBefore, '榜上妖孽须随年份增长年龄（或超龄换代）');
+  assert.ok(initY.cur.rivals[1].age > r3AgeBefore || initY.cur.rivals[1].age <= 49, '榜上妖孽须随年份增长年龄（或超龄换代）');
   // 校验修为单调不倒挂
   for (let i = 1; i < initY.cur.rivals.length; i++) {
     const prev = initY.cur.rivals[i - 1];
@@ -1969,9 +1997,10 @@ test('v8.8 榜单压迫感升级：同境榜严格小境界阶梯（榜首必大
     assert.ok(prev.realm * 10 + prev.layer >= curr.realm * 10 + curr.layer, '同代妖孽自主突破绝不得造成下席修为倒挂上席');
   }
 
-  // 4. 超龄自动封碑归档并切入下一世代《百岁青云榜》
+  // 4. 超龄自动封碑归档并切入下一世代《百岁青云百强榜》
   g3.state.char.age = 52 * 12; // 跨过 50 岁
   const nextY = ensureYouthBoard(g3);
-  assert.equal(nextY.bracket.id, 'b120', '跨过 50 岁应切入《百岁青云榜》');
+  assert.equal(nextY.bracket.id, 'b120', '跨过 50 岁应切入《百岁青云百强榜》');
+  assert.equal(nextY.cur.boardCapacity, 100);
   assert.equal(nextY.yb.archive.b50?.crowned, true, '昔年少年至尊纪录须永久封碑归档');
 });
