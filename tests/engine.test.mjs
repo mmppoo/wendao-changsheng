@@ -1978,7 +1978,7 @@ test('v8.8.1 榜单人口金字塔与高压争锋：百强/七十二/三十六/�
   assert.ok(g3.state.char.titles.includes('少年至尊'), '50 岁前登顶应获传奇称号「少年至尊」');
   assert.ok(cur.claimedRanks.includes(1), '已领取首胜奖励的席位须入账防反复掉榜刷奖');
 
-  // 3. 岁月推进：同代天骄真实增长年龄、不会出现低席反超上席的倒挂，且高压反超能把摸鱼玩家从第 5 挤落至第 10
+  // 3. 岁月推进：同代天骄真实增长年龄、不会出现低席反超上席的倒挂，且高压反超能把摸鱼玩家从第 5 顺延挤落至第 6
   const g4 = fresh({ seed: 8804 });
   const initY = ensureYouthBoard(g4);
   const r3AgeBefore = initY.cur.rivals[1].age;
@@ -1986,7 +1986,7 @@ test('v8.8.1 榜单人口金字塔与高压争锋：百强/七十二/三十六/�
   g4.state.char.age += 48; // 推进 4 年
   g4.rng.chance = () => true; // 强制触发成长与抢位
   tickYouthBoard(g4);
-  assert.equal(initY.cur.playerRank, 10, '摸鱼多年后应被后起妖孽抢走第 5 席挤落至下一卡位第 10');
+  assert.equal(initY.cur.playerRank, 6, '摸鱼多年后应被后起妖孽抢走第 5 席，你与身后诸强顺延退居第 6');
   assert.ok(g4.state.youthBoard.overtakenAlert, '被抢位后须触发榜位告急提醒');
   assert.ok(initY.cur.rivals[1].age > r3AgeBefore || initY.cur.rivals[1].age <= 49, '榜上妖孽须随年份增长年龄（或超龄换代）');
   // 校验修为单调不倒挂
@@ -2122,4 +2122,63 @@ test('v8.9 全盘合理性深度体检回归：人口平账、灵气对齐、渡
     startFaceSlapEncounter(gImmFs, { context: 'city' });
     assert.ok(gImmFs.state.faceSlap.provokerRealm < 9, '真仙期街市遇事绝不随手刷出同阶真仙小混混');
   }
+
+  // 8. v8.9.1 榜单真实顺延排位：打掉第 1 名后，原第 1 名顺延为第 2 名，身后所有在榜者顺延 +1，绝不人间蒸发、绝不撞名次！
+  const gShift = fresh({ seed: 8911 });
+  const ladS = ensureLadder(gShift);
+  const oldTopName = ladS.rivals[0].name; // 原第 1 名
+  const oldRank3Name = ladS.rivals[1].name; // 原第 3 名
+  const oldRank100Name = ladS.rivals[6].name; // 原第 100 名
+  gShift.act_ladderChallenge({ params: { board: 'prodigy', rank: 1 } });
+  const win1 = gShift.state.combat.onWin;
+  gShift.state.combat = null;
+  gShift.resolveOutcome(win1, []);
+  assert.equal(ladS.playerRank, 1, '击败原第 1 名后你登顶第 1');
+  assert.equal(ladS.rivals[0].name, oldTopName, '原第 1 名绝不可凭空消失');
+  assert.equal(ladS.rivals[0].rank, 2, '原第 1 名应顺延变为第 2 名');
+  assert.equal(ladS.rivals[1].name, oldRank3Name);
+  assert.equal(ladS.rivals[1].rank, 4, '原第 3 名应顺延变为第 4 名');
+  assert.equal(ladS.rivals.some((rv) => rv.name === oldRank100Name), false, '原第 100 名顺延至 101 应自然跌出百强榜');
+  const shiftView = buildLadderNode(gShift);
+  assert.ok(shiftView.text.includes('第 1 名：【你') && shiftView.text.includes(`第 2 名：${oldTopName}`), '榜单正文须同时显示你（第1）与顺延退居第2的原榜首');
+
+  // 守榜失手：踢馆新秀占第 1，你退居第 2，原第 2（oldTopName）再顺延到第 3，名次绝不重复！
+  gShift.act_ladderDefend();
+  const loseDef = gShift.state.combat.onLose;
+  const champName = loseDef.ladderLoseDefend.challenger.name;
+  gShift.state.combat = null;
+  gShift.resolveOutcome(loseDef, []);
+  assert.equal(ladS.playerRank, 2);
+  assert.equal(ladS.rivals[0].name, champName);
+  assert.equal(ladS.rivals[0].rank, 1);
+  assert.equal(ladS.rivals[1].name, oldTopName);
+  assert.equal(ladS.rivals[1].rank, 3, '守榜失手后原第 2 名应再顺延至第 3 名');
+  const allRanksAfterDef = [ladS.playerRank, ...ladS.rivals.map((x) => x.rank)];
+  assert.equal(new Set(allRanksAfterDef).size, allRanksAfterDef.length, '榜单上所有名次必须严格唯一绝不重复');
+
+  // 夺回第 1 名：仅第 1 名（champName）顺延到第 2，第 3 名（oldTopName）保持第 3！
+  gShift.state.char.age = gShift.state.ladderCdUntil + 1;
+  gShift.act_ladderChallenge({ params: { board: 'prodigy', rank: 1 } });
+  const winBack = gShift.state.combat.onWin;
+  gShift.state.combat = null;
+  gShift.resolveOutcome(winBack, []);
+  assert.equal(ladS.playerRank, 1);
+  assert.equal(ladS.rivals[0].name, champName);
+  assert.equal(ladS.rivals[0].rank, 2);
+  assert.equal(ladS.rivals[1].name, oldTopName);
+  assert.equal(ladS.rivals[1].rank, 3, '从第 2 夺回第 1 时，身后第 3 名不应被多余顺延');
+
+  // 真仙三尊榜（1/2/3 密集席位）：打掉第 1 后：第1=你，第2=原第1，第3=原第2，原第3跌出三尊！
+  const gImm3 = fresh({ seed: 8912 });
+  gImm3.state.char.realm = 9;
+  recomputeDerived(gImm3.state.char);
+  const ladImm3 = ensureLadder(gImm3);
+  const [n1, n2, n3] = ladImm3.rivals.map((x) => x.name);
+  gImm3.act_ladderChallenge({ params: { board: 'prodigy', rank: 1 } });
+  const immWin = gImm3.state.combat.onWin;
+  gImm3.state.combat = null;
+  gImm3.resolveOutcome(immWin, []);
+  assert.equal(ladImm3.playerRank, 1);
+  assert.deepEqual(ladImm3.rivals.map((x) => [x.rank, x.name]), [[2, n1], [3, n2]], '真仙三尊榜顺延后第2为原第1、第3为原第2，原第3跌出');
+  assert.equal(ladImm3.rivals.some((x) => x.name === n3), false);
 });

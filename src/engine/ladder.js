@@ -473,6 +473,89 @@ function prodigyPrizeStones(tierWeight, pm) {
   return Math.round((85 + tierWeight * 48) * Math.pow(pm, 0.62));
 }
 
+/**
+ * 榜单真实顺延引擎（v8.9.1）：
+ * 玩家从 oldRank 升至 newRank（击败原第 newRank 名）时：
+ * - 所有原名次在 [newRank, oldRank - 1] 之间的在榜对手全部顺延 +1（原第 1 名变第 2 名，原第 3 变第 4……）；
+ * - 原第 newRank 名标记 defeated=true 并记住原巅峰名次（绝不凭空消失！），越位甩开者标记 bypassed=true；
+ * - 顺延后超出总席位 cap 的末席自然跌出榜单，返回 dropped 供战报播报。
+ */
+export function applyBoardRankShift(boardObj, newRank, cap) {
+  const maxCap = cap || boardObj.boardCapacity || 100;
+  const oldRank = boardObj.playerRank || (maxCap + 1);
+  if (newRank >= oldRank) return { dropped: [] };
+
+  const dropped = [];
+  const kept = [];
+  for (const rv of boardObj.rivals || []) {
+    const origRank = rv.rank;
+    if (origRank === newRank) {
+      rv.defeated = true;
+      if (!rv.prevPeakRank) rv.prevPeakRank = origRank;
+    } else if (origRank > newRank && origRank < oldRank && !rv.defeated) {
+      rv.bypassed = true;
+    }
+    if (origRank >= newRank && origRank < oldRank) {
+      rv.rank = origRank + 1;
+    }
+    if (rv.rank > maxCap) {
+      dropped.push(rv);
+    } else {
+      kept.push(rv);
+    }
+  }
+  kept.sort((a, b) => a.rank - b.rank);
+  boardObj.rivals = kept;
+  boardObj.playerRank = newRank;
+  return { dropped };
+}
+
+/**
+ * 踢馆易主 / 骨龄妖孽抢位时的真实顺延引擎：
+ * 新强者坐上 targetRank，玩家与原名次 >= targetRank 的所有在榜对手整体顺延 +1（挤出 cap 者自然出榜）。
+ */
+export function applyBoardUsurp(boardObj, usurper, targetRank, cap) {
+  const maxCap = cap || boardObj.boardCapacity || 100;
+  const playerAtTarget = (boardObj.playerRank || (maxCap + 1)) === targetRank;
+  // 若外部直接修改 playerRank 导致某对手与玩家暂撞同一名次，先令撞位及以下对手让出 1 席
+  if (playerAtTarget && (boardObj.rivals || []).some((rv) => rv.rank === targetRank)) {
+    for (const rv of boardObj.rivals) {
+      if (rv.rank >= targetRank) rv.rank += 1;
+    }
+  }
+  const dropped = [];
+  const shifted = [];
+  for (const rv of boardObj.rivals || []) {
+    if (rv.rank >= targetRank) rv.rank += 1;
+    if (rv.rank > maxCap) dropped.push(rv);
+    else shifted.push(rv);
+  }
+  usurper.rank = targetRank;
+  shifted.push(usurper);
+  shifted.sort((a, b) => a.rank - b.rank);
+  // 控制名录长度上限（8 名对手），避免反复易主把界面撑爆，仅优先裁剪最末端的已败/已越位旧人
+  while (shifted.length > 8) {
+    const revIdx = [...shifted].reverse().findIndex((x) => x.defeated || x.bypassed);
+    if (revIdx >= 0) shifted.splice(shifted.length - 1 - revIdx, 1);
+    else shifted.pop();
+  }
+  boardObj.rivals = shifted;
+  if ((boardObj.playerRank || (maxCap + 1)) >= targetRank) {
+    boardObj.playerRank = Math.min(maxCap + 1, (boardObj.playerRank || (maxCap + 1)) + 1);
+  }
+  return { dropped };
+}
+
+/** 将玩家当前席位与在榜对手按真实名次升序合并输出，确保原第 1 名顺延为第 2 名时清晰同框展示、绝不消失。 */
+function mergeBoardRoster(rivals, playerRank, cap, renderPlayer, renderRival) {
+  const entries = (rivals || []).map((rv) => ({ rank: rv.rank, isPlayer: false, rv }));
+  if (playerRank <= cap) {
+    entries.push({ rank: playerRank, isPlayer: true });
+  }
+  entries.sort((a, b) => (a.rank - b.rank) || (a.isPlayer ? -1 : 1));
+  return entries.map((e) => (e.isPlayer ? renderPlayer(e.rank) : renderRival(e.rv)));
+}
+
 /** 确保当前境界的同境天骄榜已生成（按真实人口规模设卡位，前排大圆满），并动态同步宿敌生死状态。 */
 export function ensureLadder(game) {
   const s = game.state;
@@ -488,13 +571,13 @@ export function ensureLadder(game) {
   const existing = s.ladder[r];
   if (
     existing
+    && existing.v === 3
     && existing.boardCapacity === scaleMeta.capacity
     && existing.population === scaleMeta.population
     && Array.isArray(existing.rivals)
-    && existing.rivals.length === scaleMeta.seats.length
   ) {
-    const top = existing.rivals.find((x) => x.rank === 1);
-    if (top && top.isNemesis && !rivalAlive && !top.defeated) {
+    const top = existing.rivals.find((x) => x.isNemesis && !x.defeated);
+    if (top && !rivalAlive) {
       const used = new Set([c.name, ...existing.rivals.map((x) => x.name)]);
       const sect = rng.pick(sectPool);
       top.name = pickUniqueName(rng, used, '补位魁首');
@@ -554,8 +637,8 @@ export function ensureLadder(game) {
         : dynamicProdigyBoast(scaleMeta, rank, spec),
       enemyId: spec.enemyId,
       scaleMult: spec.scaleMult,
-      defeated: prevRank === rank,
-      bypassed: prevRank < rank,
+      defeated: false,
+      bypassed: false,
     });
   }
   rivals.sort((a, b) => a.rank - b.rank);
@@ -565,12 +648,16 @@ export function ensureLadder(game) {
     boardCapacity: scaleMeta.capacity,
     population: scaleMeta.population,
     popLabel: scaleMeta.popLabel,
-    playerRank: prevRank,
+    playerRank: scaleMeta.capacity + 1,
     crowned: prevCrowned,
     defendWins: prevDefends,
     claimedRanks: prevClaimed,
+    v: 3,
     rivals,
   };
+  if (prevRank <= scaleMeta.capacity) {
+    applyBoardRankShift(s.ladder[r], prevRank, scaleMeta.capacity);
+  }
   return s.ladder[r];
 }
 
@@ -722,7 +809,9 @@ export function tickYouthBoard(game) {
       || (bracket.maxAge >= 999999 && rv.realm < 9 && rv.age > maxLifespanForRival);
 
     if (agedOut) {
-      const slot = bracket.slots.find((sl) => sl.rank === rv.rank) || bracket.slots[0];
+      const slot = bracket.slots.reduce((best, sl) => (
+        Math.abs(sl.rank - rv.rank) < Math.abs(best.rank - rv.rank) ? sl : best
+      ), bracket.slots[0]);
       const oldName = rv.name;
       const sect = rng.pick(boardSectPool(slot.realm));
       const freshAge = Math.max(bracket.minAge, Math.min(bracket.maxAge - 2, slot.age - rng.int(0, 2)));
@@ -776,27 +865,25 @@ export function tickYouthBoard(game) {
     }
   }
 
-  // 2. 高压反超机制：玩家若已入榜却摸鱼滞步，每隔 ≥3 年可能被势头更猛的同代妖孽反超挤落一档卡位
+  // 2. 高压反超机制：玩家若已入榜却摸鱼滞步，每隔 ≥3 年可能被势头更猛的同代妖孽反超抢位（原席位与身后在榜者全部顺延 +1！）
   if (cur.playerRank <= cap && (c.age - (yb.lastPressureAt || 0)) >= 36) {
     const pScore = cumulativeSubLayer(c.realm, c.layer);
-    const seatIdx = cur.rivals.findIndex((x) => x.rank === cur.playerRank);
-    const seatSlot = bracket.slots.find((sl) => sl.rank === cur.playerRank) || bracket.slots[0];
+    const oldRank = cur.playerRank;
+    const seatSlot = bracket.slots.reduce((best, sl) => (
+      Math.abs(sl.rank - oldRank) < Math.abs(best.rank - oldRank) ? sl : best
+    ), bracket.slots[0]);
     const seatScore = cumulativeSubLayer(seatSlot.realm, seatSlot.layer);
-    const aboveSeat = seatIdx > 0 ? cur.rivals[seatIdx - 1] : null;
+    const aboveSeat = [...cur.rivals].filter((x) => x.rank < oldRank).sort((a, b) => b.rank - a.rank)[0] || null;
+    const nextLower = cur.rivals.find((x) => x.rank > oldRank) || null;
     const capRealm = aboveSeat ? aboveSeat.realm : effCeilingRealm;
     const capLayer = aboveSeat ? aboveSeat.layer : (effCeilingRealm === bracket.ceilingRealm ? bracket.ceilingLayer : Math.max(0, (REALMS[effCeilingRealm]?.layers || 1) - 1));
     const capScore = cumulativeSubLayer(capRealm, capLayer);
 
     // 若玩家修为已经彻底凌驾于该席位/世代上限之上（如 35 岁元婴坐镇潜龙榜第 1），绝不被弱者强行挤落！
-    if (seatIdx >= 0 && pScore <= capScore) {
+    if (pScore <= capScore) {
       const pressureChance = pScore < seatScore ? 0.55 : (pScore <= seatScore + 2 ? 0.32 : 0.12);
       if (rng.chance(pressureChance)) {
         yb.lastPressureAt = c.age;
-        const oldRank = cur.playerRank;
-        const seat = cur.rivals[seatIdx];
-        const nextLower = cur.rivals[seatIdx + 1] || null;
-        const newRank = nextLower ? nextLower.rank : (cap + 1);
-
         const usurperAge = Math.max(bracket.minAge, Math.min(ageYears - rng.int(0, 2), bracket.maxAge - 1));
         const floorRealm = nextLower ? Math.max(seatSlot.realm, nextLower.realm) : seatSlot.realm;
         const floorLayer = nextLower && nextLower.realm === floorRealm
@@ -808,21 +895,26 @@ export function tickYouthBoard(game) {
         if (uRealm === capRealm && uLayer > capLayer) uLayer = capLayer;
 
         const sect = rng.pick(boardSectPool(uRealm));
-        seat.name = pickUniqueName(rng, usedNames, '后起妖孽');
-        seat.age = usurperAge;
-        seat.sectId = sect.id;
-        seat.sectName = sect.name;
-        seat.realm = uRealm;
-        seat.layer = uLayer;
-        seat.tierLabel = seatSlot.tierLabel || null;
-        seat.subRealmLabel = formatSubRealm(uRealm, uLayer, seat.tierLabel || (uRealm === 9 && oldRank === 1));
-        seat.style = styleForSect(sect.id, rng);
-        seat.boast = `「${bracket.popLabel}日夜苦修，你原地踏步这些年，这第 ${oldRank} 的位子该换人来坐了！」`;
-        seat.scaleMult = youthScaleMult(uRealm, uLayer, oldRank);
-        seat.defeated = false;
-        seat.bypassed = false;
-        cur.playerRank = newRank;
-        const msg = `【榜位被夺！】${seat.age} 岁的${seat.sectName}妖孽「${seat.name}」（${seat.subRealmLabel}）强势破境，竟将你从《${bracket.name}》第 ${oldRank} 挤落至${cur.playerRank <= cap ? `第 ${cur.playerRank}` : '榜外'}！`;
+        const usurper = {
+          rank: oldRank,
+          name: pickUniqueName(rng, usedNames, '后起妖孽'),
+          age: usurperAge,
+          sectId: sect.id,
+          sectName: sect.name,
+          realm: uRealm,
+          layer: uLayer,
+          tierLabel: seatSlot.tierLabel || null,
+          subRealmLabel: formatSubRealm(uRealm, uLayer, seatSlot.tierLabel || (uRealm === 9 && oldRank === 1)),
+          tag: '新锐黑马',
+          style: styleForSect(sect.id, rng),
+          boast: `「${bracket.popLabel}日夜苦修，你原地踏步这些年，这第 ${oldRank} 的位子该换人来坐了！」`,
+          enemyId: seatSlot.enemyId || 'crimson_sword',
+          scaleMult: youthScaleMult(uRealm, uLayer, oldRank),
+          defeated: false,
+          bypassed: false,
+        };
+        applyBoardUsurp(cur, usurper, oldRank, cap);
+        const msg = `【榜位被夺！】${usurper.age} 岁的${usurper.sectName}妖孽「${usurper.name}」（${usurper.subRealmLabel}）强势破境夺下第 ${oldRank} 名，你与身后诸强顺延退居${cur.playerRank <= cap ? `第 ${cur.playerRank} 名` : '榜外'}！`;
         yb.overtakenAlert = msg;
         notes.push(msg);
       }
@@ -888,9 +980,8 @@ export function ensureWeaponBoard(game) {
   if (
     existing
     && existing.boardCapacity === scaleMeta.capacity
-    && existing.v === 2
+    && existing.v === 3
     && Array.isArray(existing.rivals)
-    && existing.rivals.length === scaleMeta.seats.length
   ) {
     return existing;
   }
@@ -928,8 +1019,8 @@ export function ensureWeaponBoard(game) {
       boast: `「我以${spec.label}修为温养这口「${wpn}」${nurtureSpan}，且看你的法宝经不经得住一磕！」`,
       enemyId: spec.enemyId,
       scaleMult: Number((spec.scaleMult * 1.02).toFixed(2)),
-      defeated: prevRank === rank,
-      bypassed: prevRank < rank,
+      defeated: false,
+      bypassed: false,
     });
   }
   rivals.sort((a, b) => a.rank - b.rank);
@@ -937,12 +1028,15 @@ export function ensureWeaponBoard(game) {
     realm: r,
     boardCapacity: scaleMeta.capacity,
     popLabel: scaleMeta.popLabel,
-    playerRank: prevRank,
+    playerRank: scaleMeta.capacity + 1,
     crowned: prevCrowned,
     claimedRanks: prevClaimed,
-    v: 2,
+    v: 3,
     rivals,
   };
+  if (prevRank <= scaleMeta.capacity) {
+    applyBoardRankShift(s.ladderWeapon[r], prevRank, scaleMeta.capacity);
+  }
   return s.ladderWeapon[r];
 }
 
@@ -1047,21 +1141,20 @@ export function buildLadderNode(game) {
     const cap = lad.boardCapacity || scaleMeta.capacity;
     const myLayer = c.layer || 0;
 
-    const rosterLines = [];
-    for (const rv of lad.rivals) {
-      const rankPad = `第 ${rv.rank} 名`;
-      if (lad.playerRank === rv.rank) {
-        rosterLines.push(`${rankPad}：【你 · ${c.name}】（${realmLabel(c)} · 当前坐镇）`);
-      } else {
+    const rosterLines = mergeBoardRoster(
+      lad.rivals,
+      lad.playerRank,
+      cap,
+      (rk) => `第 ${rk} 名：【你 · ${c.name}】（${realmLabel(c)} · 当前坐镇）`,
+      (rv) => {
+        const rankPad = `第 ${rv.rank} 名`;
         const pedTag = rv.pedigree ? ` · ${rv.pedigree}` : '';
-        if (rv.defeated) rosterLines.push(`${rankPad}：${rv.name}（${rv.sectName} · ${rv.subRealmLabel}）— 已被你击败`);
-        else if (rv.bypassed) rosterLines.push(`${rankPad}：${rv.name}（${rv.sectName} · ${rv.subRealmLabel}）— 已被你越位甩在身后`);
-        else rosterLines.push(`${rankPad}：${rv.name}（${rv.sectName} · ${rv.subRealmLabel}${pedTag} · 擅${rv.style}）`);
-      }
-      if (rv.rank === 1 && lad.playerRank === 2 && !lad.rivals.some((x) => x.rank === 2)) {
-        rosterLines.push(`第 2 名：【你 · ${c.name}】（${realmLabel(c)} · 守榜失手暂居第二，随时可夺回魁首！）`);
-      }
-    }
+        const peakTag = rv.prevPeakRank ? `原第 ${rv.prevPeakRank} 名，` : '';
+        if (rv.defeated) return `${rankPad}：${rv.name}（${rv.sectName} · ${rv.subRealmLabel}）— ${peakTag}已被你击败`;
+        if (rv.bypassed) return `${rankPad}：${rv.name}（${rv.sectName} · ${rv.subRealmLabel}）— 已被你越位甩在身后`;
+        return `${rankPad}：${rv.name}（${rv.sectName} · ${rv.subRealmLabel}${pedTag} · 擅${rv.style}）`;
+      },
+    );
 
     const unbeatenAsc = lad.rivals
       .filter((rv) => !rv.defeated && !rv.bypassed && rv.rank < lad.playerRank)
@@ -1132,7 +1225,7 @@ export function buildLadderNode(game) {
 
     const myScore = cumulativeSubLayer(c.realm, c.layer);
     const yearsLeft = bracket.maxAge < 999999 ? Math.max(0, bracket.maxAge - ageYears) : null;
-    const topRv = cur.rivals.find((x) => x.rank === 1);
+    const topRv = cur.rivals[0] || null;
     const topScore = topRv ? cumulativeSubLayer(topRv.realm, topRv.layer) : 0;
 
     let pressureDiag;
@@ -1148,16 +1241,20 @@ export function buildLadderNode(game) {
       pressureDiag = `【叩关入榜】你如今 ${ageYears} 岁（${realmLabel(c)}，${estimateYouthUnrankedStanding(c, bracket)}）。${yearsLeft != null ? `距超龄封碑余 ${yearsLeft} 年，` : ''}挑落守门天骄即可跻身《${bracket.name}》！`;
     }
 
-    const rosterLines = cur.rivals.map((rv) => {
-      if (cur.playerRank === rv.rank) {
-        return `第 ${rv.rank} 名：【你 · ${c.name}】（${ageYears}岁 · ${realmLabel(c)} · 当前坐镇）`;
-      }
-      const gap = (rv.realm || 0) - r;
-      const dangerTag = gap > 0 ? ` · 高你${gap}大境` : ((rv.layer || 0) > (c.layer || 0) ? ` · 高${rv.layer - (c.layer || 0)}小阶` : '');
-      const tagStr = rv.tag ? ` · ${rv.tag}` : '';
-      const stateTag = rv.defeated ? ' — 曾败于你手' : (rv.bypassed ? ' — 已被你越位甩开' : '');
-      return `第 ${rv.rank} 名：${rv.name}（${rv.age}岁 · ${rv.subRealmLabel}${tagStr} · ${rv.sectName}${dangerTag}）${stateTag}`;
-    });
+    const rosterLines = mergeBoardRoster(
+      cur.rivals,
+      cur.playerRank,
+      cap,
+      (rk) => `第 ${rk} 名：【你 · ${c.name}】（${ageYears}岁 · ${realmLabel(c)} · 当前坐镇）`,
+      (rv) => {
+        const gap = (rv.realm || 0) - r;
+        const dangerTag = gap > 0 ? ` · 高你${gap}大境` : ((rv.layer || 0) > (c.layer || 0) ? ` · 高${rv.layer - (c.layer || 0)}小阶` : '');
+        const tagStr = rv.tag ? ` · ${rv.tag}` : '';
+        const peakTag = rv.prevPeakRank ? `原第 ${rv.prevPeakRank} 名，` : '';
+        const stateTag = rv.defeated ? ` — ${peakTag}曾败于你手` : (rv.bypassed ? ' — 已被你越位甩开' : '');
+        return `第 ${rv.rank} 名：${rv.name}（${rv.age}岁 · ${rv.subRealmLabel}${tagStr} · ${rv.sectName}${dangerTag}）${stateTag}`;
+      },
+    );
 
     const unbeatenAsc = cur.rivals
       .filter((rv) => rv.rank < cur.playerRank && !rv.defeated && !rv.bypassed)
@@ -1234,12 +1331,18 @@ export function buildLadderNode(game) {
     const ready = hasWeaponReady(c);
     const matId = WEAPON_MATS[Math.min(WEAPON_MATS.length - 1, r)];
     const matName = ITEM_BY_ID[matId]?.name || '灵材';
-    const rosterLines = wb.rivals.map((rv) => {
-      if (wb.playerRank === rv.rank) return `器榜第 ${rv.rank}：【你 · ${c.name}】${ready ? `（${realmLabel(c)} · 持${playerWeaponLabel(c)}）` : '（暂未佩兵）'}`;
-      if (rv.defeated) return `器榜第 ${rv.rank}：${rv.name}（${rv.subRealmLabel} · 持「${rv.weapon}」）— 已折锋认负`;
-      if (rv.bypassed) return `器榜第 ${rv.rank}：${rv.name}（${rv.subRealmLabel} · 持「${rv.weapon}」）— 已被你越位压下`;
-      return `器榜第 ${rv.rank}：${rv.name}（${rv.sectName} · ${rv.subRealmLabel}${rv.pedigree ? `·${rv.pedigree}` : ''} · 持「${rv.weapon}」）`;
-    });
+    const rosterLines = mergeBoardRoster(
+      wb.rivals,
+      wb.playerRank,
+      cap,
+      (rk) => `器榜第 ${rk}：【你 · ${c.name}】${ready ? `（${realmLabel(c)} · 持${playerWeaponLabel(c)}）` : '（暂未佩兵）'}`,
+      (rv) => {
+        const peakTag = rv.prevPeakRank ? `原第 ${rv.prevPeakRank} 名，` : '';
+        if (rv.defeated) return `器榜第 ${rv.rank}：${rv.name}（${rv.subRealmLabel} · 持「${rv.weapon}」）— ${peakTag}已折锋认负`;
+        if (rv.bypassed) return `器榜第 ${rv.rank}：${rv.name}（${rv.subRealmLabel} · 持「${rv.weapon}」）— 已被你越位压下`;
+        return `器榜第 ${rv.rank}：${rv.name}（${rv.sectName} · ${rv.subRealmLabel}${rv.pedigree ? `·${rv.pedigree}` : ''} · 持「${rv.weapon}」）`;
+      },
+    );
     const unbeatenAsc = wb.rivals
       .filter((rv) => !rv.defeated && !rv.bypassed && rv.rank < wb.playerRank)
       .sort((a, b) => b.rank - a.rank);
@@ -1674,6 +1777,13 @@ export function startLadderDefend(game) {
     style: styleForSect(sect.id, rng),
     subRealmLabel: peakSpec.label,
     pedigree: peakSpec.pedigree,
+    layer: peakSpec.layer,
+    enemyId: peakSpec.enemyId || 'jindan_elder',
+    scaleMult: Number((peakSpec.scaleMult + (lad.defendWins || 0) * 0.06).toFixed(2)),
+    isNemesis: false,
+    defeated: false,
+    bypassed: false,
+    boast: '「昔日魁首亦不过如此，这榜首宝座我便笑纳了！」',
   };
 
   const lines = advanceMonths(s, 3, rng);

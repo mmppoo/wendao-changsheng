@@ -14,7 +14,10 @@ import {
 } from './faceSlap.js';
 import { buildFairHubNode, resolveFairPlay } from './fair.js';
 import { goldenFingerVoice, breakthroughSpectacle, formatCombatAttackLine } from './flavor.js';
-import { buildLadderNode, startLadderChallenge, startLadderDefend, boardNameForRealm, tickYouthBoard } from './ladder.js';
+import {
+  buildLadderNode, startLadderChallenge, startLadderDefend, boardNameForRealm, tickYouthBoard,
+  applyBoardRankShift, applyBoardUsurp,
+} from './ladder.js';
 import { applyEffects } from './effects.js';
 import {
   EVENTS, buildRegistry, buildHub, choiceAvailable, markChoiceTaken, pickEvent, innerEventRate,
@@ -421,18 +424,18 @@ export class Game {
           : `【五域惊闻】「${s.char.name}」竟跨大境正面击败${lw.nextRealmName}守关名宿「${lw.targetName}」！`);
       } else if (lw.board === 'weapon') {
         const wb = s.ladderWeapon?.[lw.realm];
+        let dropNote = '';
         if (wb) {
-          for (const rv of wb.rivals) {
-            if (rv.rank === lw.rank) rv.defeated = true;
-            else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
-          }
-          wb.playerRank = Math.min(wb.playerRank || ((wb.boardCapacity || 100) + 1), lw.rank);
+          const cap = wb.boardCapacity || 100;
+          const { dropped } = applyBoardRankShift(wb, lw.rank, cap);
           wb.claimedRanks = Array.from(new Set([...(wb.claimedRanks || []), lw.rank]));
           if (lw.isCrown) wb.crowned = true;
+          if (dropped.length) dropNote = `（原第 ${cap} 名「${dropped[0].name}」被挤出前 ${cap} 席）`;
         }
+        const shiftedPos = lw.rank < (wb?.boardCapacity || 100) ? `，原第 ${lw.rank} 名「${lw.targetName}」顺延退居第 ${lw.rank + 1} 名` : '';
         lines.push(lw.isCrown
-          ? `【器榜魁首】你以锋芒压服「${lw.weapon}」，登顶本境兵器谱第一，获称号「${lw.crownTitle}」！`
-          : `【问剑成功】跻身兵器谱第 ${lw.rank} 名${lw.isJump ? '（越位压下低席）' : ''}！`);
+          ? `【器榜魁首】你以锋芒压服「${lw.weapon}」，登顶本境兵器谱第一${shiftedPos}，获称号「${lw.crownTitle}」！${dropNote}`
+          : `【问剑成功】跻身兵器谱第 ${lw.rank} 名${shiftedPos}${lw.isJump ? '（身后诸强整体顺延）' : ''}！${dropNote}`);
         this.pushRumor(lw.isCrown
           ? `【兵器谱异动】「${s.char.name}」连压器榜诸强，登顶本境神兵试剑榜第一！`
           : `【器修热议】「${s.char.name}」试剑击败器榜第 ${lw.rank}「${lw.targetName}」，锋芒震动坊间！`);
@@ -445,30 +448,29 @@ export class Game {
         this.pushRumor(`【州府捷报】通缉黑榜恶修「${lw.targetName}」已被「${s.char.name}」当场格杀！`);
       } else if (lw.board === 'youth') {
         const cur = s.youthBoard?.brackets?.[lw.bracketId];
+        let dropNote = '';
         if (cur) {
-          for (const rv of cur.rivals) {
-            if (rv.rank === lw.rank) rv.defeated = true;
-            else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
-          }
           const cap = cur.boardCapacity || 100;
-          cur.playerRank = Math.min(cur.playerRank || (cap + 1), lw.rank);
+          const { dropped } = applyBoardRankShift(cur, lw.rank, cap);
           if (lw.rank < (cur.bestRank || (cap + 1))) {
             cur.bestRank = lw.rank;
             cur.bestAge = lw.playerAge || Math.floor((s.char.age || 192) / 12);
           }
           cur.claimedRanks = Array.from(new Set([...(cur.claimedRanks || []), lw.rank]));
           if (lw.isCrown) cur.crowned = true;
+          if (dropped.length) dropNote = `（原第 ${cap} 名「${dropped[0].name}」被挤出前 ${cap} 席）`;
         }
         if (s.youthBoard) {
           s.youthBoard.lastPressureAt = s.char.age;
           s.youthBoard.overtakenAlert = null;
         }
         s.counters.youth_ladder_wins = (s.counters.youth_ladder_wins || 0) + 1;
+        const shiftedPos = lw.rank < (cur?.boardCapacity || 100) ? `，原第 ${lw.rank} 名「${lw.targetName}」顺延退居第 ${lw.rank + 1} 名` : '';
         lines.push(lw.isCrown
           ? (lw.firstCrown !== false
-            ? `【骨龄榜登顶】${lw.playerAge} 岁力压 ${lw.targetAge} 岁「${lw.targetName}」（${lw.targetSubRealm}），登顶《${lw.boardName}》第一，赐绝世称号「${lw.crownTitle}」！`
-            : `【夺回至尊】再克抢位妖孽「${lw.targetName}」，重坐《${lw.boardName}》第一宝座！`)
-          : `【骨龄争锋大胜】跻身《${lw.boardName}》第 ${lw.rank} 名${lw.isRealmUpset ? '（跨大境斩落妖孽！）' : (lw.isYounger ? '（以幼伐长！）' : '')}！`);
+            ? `【骨龄榜登顶】${lw.playerAge} 岁力压 ${lw.targetAge} 岁「${lw.targetName}」（${lw.targetSubRealm}），登顶《${lw.boardName}》第一${shiftedPos}，赐绝世称号「${lw.crownTitle}」！${dropNote}`
+            : `【夺回至尊】再克抢位妖孽「${lw.targetName}」，重坐《${lw.boardName}》第一宝座${shiftedPos}！${dropNote}`)
+          : `【骨龄争锋大胜】跻身《${lw.boardName}》第 ${lw.rank} 名${shiftedPos}${lw.isRealmUpset ? '（跨大境斩落妖孽！）' : (lw.isYounger ? '（以幼伐长！）' : '')}！${dropNote}`);
         this.pushRumor(lw.isCrown
           ? `【五域大震】年仅 ${lw.playerAge} 岁的「${s.char.name}」${lw.isRealmUpset ? '跨大境' : ''}挑落 ${lw.targetAge} 岁【${lw.targetSubRealm}】妖孽「${lw.targetName}」，登顶《${lw.boardName}》封号「${lw.crownTitle}」！`
           : `【骨龄榜震动】${lw.playerAge} 岁的「${s.char.name}」${lw.isRealmUpset ? '逆阶' : (lw.isYounger ? '以幼伐长' : '')}击败「${lw.targetName}」（${lw.targetSubRealm}），强势杀入《${lw.boardName}》第 ${lw.rank} 名！`);
@@ -479,20 +481,20 @@ export class Game {
         this.pushRumor(`【风云热议】「${s.char.name}」当众打退踢馆天骄「${lw.targetName}」，稳守「${lw.boardName}」第一人！`);
       } else {
         const lad = s.ladder?.[lw.realm];
+        let dropNote = '';
         if (lad) {
-          for (const rv of lad.rivals) {
-            if (rv.rank === lw.rank) rv.defeated = true;
-            else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
-          }
-          lad.playerRank = Math.min(lad.playerRank || ((lad.boardCapacity || 100) + 1), lw.rank);
+          const cap = lad.boardCapacity || 100;
+          const { dropped } = applyBoardRankShift(lad, lw.rank, cap);
           lad.claimedRanks = Array.from(new Set([...(lad.claimedRanks || []), lw.rank]));
           if (lw.isCrown) lad.crowned = true;
+          if (dropped.length) dropNote = `（原第 ${cap} 名「${dropped[0].name}」被挤出前 ${cap} 席）`;
         }
+        const shiftedPos = lw.rank < (lad?.boardCapacity || 100) ? `，原第 ${lw.rank} 名「${lw.targetName}」顺延退居第 ${lw.rank + 1} 名` : '';
         lines.push(lw.isCrown
           ? (lw.firstCrown !== false
-            ? `【登顶魁首】你已力压${lw.subRealmLabel || ''}「${lw.targetName}」，夺下「${lw.boardName}」第一人并获称号「${lw.crownTitle}」！`
-            : `【重登榜首】你再次力压${lw.subRealmLabel || ''}「${lw.targetName}」，夺回「${lw.boardName}」第一宝座！`)
-          : `【踢榜成功】跻身「${lw.boardName}」第 ${lw.rank} 名${lw.isSubUpset ? `（越层逆伐${lw.subRealmLabel || ''}！）` : (lw.isJump ? '（越位直挑，低位已甩在身后）' : '')}！`);
+            ? `【登顶魁首】你已力压${lw.subRealmLabel || ''}「${lw.targetName}」，夺下「${lw.boardName}」第一人${shiftedPos}并获称号「${lw.crownTitle}」！${dropNote}`
+            : `【重登榜首】你再次力压${lw.subRealmLabel || ''}「${lw.targetName}」，夺回「${lw.boardName}」第一宝座${shiftedPos}！${dropNote}`)
+          : `【踢榜成功】跻身「${lw.boardName}」第 ${lw.rank} 名${shiftedPos}${lw.isSubUpset ? `（越层逆伐${lw.subRealmLabel || ''}！）` : (lw.isJump ? '（身后诸强整体顺延）' : '')}！${dropNote}`);
         this.pushRumor(lw.isCrown
           ? `【五域轰动】「${s.char.name}」${lw.isSubUpset ? `以${realmLabel(s.char)}越层掀翻${lw.subRealmLabel || '大圆满'}榜首，` : (lw.isJump ? '越位直挑一步登天，' : '')}当众击败「${lw.targetName}」，${lw.firstCrown !== false ? '登顶' : '夺回'}「${lw.boardName}」第一人！`
           : `【风云热议】黑马「${s.char.name}」${lw.isSubUpset ? `越层击败${lw.subRealmLabel || ''}` : '公开踢榜击败'}「${lw.targetName}」，杀入「${lw.boardName}」第 ${lw.rank} 名！`);
@@ -501,23 +503,29 @@ export class Game {
     if (outcome.ladderLoseDefend) {
       const ld = outcome.ladderLoseDefend;
       const lad = s.ladder?.[ld.realm];
-      if (lad) {
+      if (lad && ld.challenger) {
+        const newChamp = {
+          rank: 1,
+          name: ld.challenger.name,
+          sectId: ld.challenger.sectId || null,
+          sectName: ld.challenger.sectName,
+          style: ld.challenger.style,
+          subRealmLabel: ld.challenger.subRealmLabel || '',
+          pedigree: ld.challenger.pedigree || '',
+          layer: ld.challenger.layer ?? 3,
+          enemyId: ld.challenger.enemyId || 'jindan_elder',
+          scaleMult: ld.challenger.scaleMult || 1.9,
+          isNemesis: false,
+          defeated: false,
+          bypassed: false,
+          boast: ld.challenger.boast || '「昔日魁首亦不过如此，这榜首宝座我便笑纳了！」',
+        };
+        applyBoardUsurp(lad, newChamp, 1, lad.boardCapacity || 100);
+      } else if (lad) {
         lad.playerRank = 2;
-        const top = lad.rivals.find((x) => x.rank === 1);
-        if (top && ld.challenger) {
-          top.name = ld.challenger.name;
-          top.sectName = ld.challenger.sectName;
-          top.style = ld.challenger.style;
-          if (ld.challenger.subRealmLabel) top.subRealmLabel = ld.challenger.subRealmLabel;
-          if (ld.challenger.pedigree) top.pedigree = ld.challenger.pedigree;
-          top.isNemesis = false;
-          top.defeated = false;
-          top.bypassed = false;
-          top.boast = '「昔日魁首亦不过如此，这榜首宝座我便笑纳了！」';
-        }
       }
       s.ladderCdUntil = Math.max(s.ladderCdUntil || 0, s.char.age + 6);
-      lines.push(`【榜首易主】「${ld.challenger?.name || '踢馆者'}」夺走第一宝座，你暂居第二，待冷却结束可随时杀回去夺回！`);
+      lines.push(`【榜首易主】「${ld.challenger?.name || '踢馆者'}」夺走第一宝座，你与身后诸强顺延退后一名（你暂居第 2 名），待冷却结束可随时杀回去夺回！`);
       this.pushRumor(`【五域哗然】新锐「${ld.challenger?.name || '天骄'}」踢馆得手，暂代「${lad?.boardName || '风云榜'}」第一！`);
     }
     if (outcome.delveAdvance && s.delve) {
