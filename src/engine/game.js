@@ -532,7 +532,7 @@ export class Game {
       }] : []),
       { id: 'cultivate', label: '修炼半年', hint: '花半年攒修为，顺带回两成气血和灵力', action: 'cultivate', params: { months: 6, returnTo: 'cave' }, effect: 'quiet' },
       seclusionChoice(s),
-      { id: 'comprehend', label: `参悟${law?.name || '大道'}`, hint: `半年 · 悟性、道心各涨一两点，心魔 -2，${law?.name || '大道'}感悟加深（现在：${LAW_STAGES[lawLvl]}）`, action: 'comprehend', params: { returnTo: 'cave' } },
+      { id: 'comprehend', label: `参悟${law?.name || '大道'}`, hint: `半年 · ${(c.attrs.悟性 >= 30 + c.realm * 15 && c.attrs.道心 >= 30 + c.realm * 15) ? '悟性、道心已到这一境的上限，只涨' : '悟性、道心各涨一两点，'}${law?.name || '大道'}感悟加深（现在：${LAW_STAGES[lawLvl]}），心魔 -2`, action: 'comprehend', params: { returnTo: 'cave' } },
       {
         id: 'tech_equip',
         label: `功法（${active.length}/${slots}）`,
@@ -557,7 +557,7 @@ export class Game {
       label: `祭炼法宝（${lvl}阶）`,
       hint: lvl >= ARTIFACT_TIERS.length - 1
         ? '已到顶阶'
-        : `三个月 · 花 ${refineCost.toLocaleString()} 灵石（有炼器材料先抵）· 攻防各 +8%`,
+        : `三个月 · 花 ${refineCost.toLocaleString()} 灵石（有炼器材料先抵）· 攻、术、防各升约 ${Math.max(1, Math.round((Math.pow((1 + (lvl + 1) * 0.08) / (1 + lvl * 0.08), 0.45) - 1) * 100))}%`,
       action: 'refine',
       params: { returnTo: 'cave' },
       disabled: lvl >= ARTIFACT_TIERS.length - 1,
@@ -595,11 +595,11 @@ export class Game {
       );
     }
     if (c.goldenFingerId === 'gf_bottle') {
-      choices.push({ id: 'bottle_ripen', label: `用${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}催熟灵草`, hint: '两个月 · 得到灵草', action: 'bottleRipen', params: { returnTo: 'cave' } });
+      choices.push({ id: 'bottle_ripen', label: `用${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}催熟灵草`, hint: '两个月 · 有百年灵草就把它催成丹药并涨修为；没有就先凝出一株百年灵草', action: 'bottleRipen', params: { returnTo: 'cave' } });
     }
     if (c.rootId === 'xue') {
       choices.push({
-        id: 'blood_cultivate', label: '燃血秘修', hint: '三个月 · 耗掉一大截气血换修为，会受内伤',
+        id: 'blood_cultivate', label: '燃血秘修', hint: '三个月 · 掉两成多气血、心魔 +3，换五个多月的修为',
         action: 'bloodCultivate', params: { returnTo: 'cave' },
         require: 'char.hp > char.maxHp * 0.35', requireHint: '气血不足，强行燃血恐伤本源',
       });
@@ -3475,7 +3475,7 @@ export class Game {
           s.flags[`秘藏已领:${c.realm}`] = true;
           const legacy = Math.round(1500 * Math.pow(REALMS[c.realm].powerMult || 1, 0.5));
           c.stones += legacy;
-          extraMajor.push(`【上一轮秘藏】破境感应旧藏，灵石 +${legacy.toLocaleString()}`);
+          extraMajor.push(`【轮回余财】破境后想起埋财之处，灵石 +${legacy.toLocaleString()}`);
         }
         if (c.realm === 1 && !c.daoBaseQuality) {
           const score = c.attrs.道心 + c.attrs.根骨 + c.attrs.悟性 * 0.5 + qualityBonus - c.demon * 0.4 + (c.rootId === 'tianling' || c.rootId === 'hundun' ? 24 : 0);
@@ -3561,15 +3561,15 @@ export class Game {
     // v8：天劫要有真风险（原先成算 88%、连败三次才会死，等于必过）
     const jPen = jieshuMods(s.char.jieshu || 0).breakPenalty / 100;
     const p = clamp(0.8 - s.char.realm * 0.03 + Math.min(s.char.attrs.道心, 100) * 0.0015 + lawResist - s.char.demon * 0.003 - jPen, 0.25, 0.95);
-    const est = (mode) => this.tribulationHit(t.stage, t.total, mode).toLocaleString();
+    const est = (mode) => `稳住约掉气血 ${this.tribulationHit(t.stage, t.total, mode).toLocaleString()}，没稳住约掉 ${this.tribulationHit(t.stage, t.total, mode, true).toLocaleString()}`;
     return {
       id: 'tribulation',
       title: `天劫 · 第${t.stage}重`,
-      text: `天色骤暗，墨云压顶，紫霄神雷在云海翻滚。${realm.name}之劫，既是天道拷问，亦是脱凡洗礼。\n\n此劫共${['', '一', '二', '三', '四', '五'][t.total] || t.total}重，第${t.stage}重天雷正在凝聚。气血 ${Math.round(s.char.hp).toLocaleString()} / ${s.char.maxHp.toLocaleString()}。${t.logs?.length ? `\n\n${t.logs.slice(-2).join('\n')}` : ''}`,
+      text: `天色骤暗，墨云压顶，紫霄神雷在云海翻滚。${realm.name}之劫，既是天道拷问，亦是脱凡洗礼。\n\n此劫共${['', '一', '二', '三', '四', '五'][t.total] || t.total}重，第${t.stage}重天雷正在凝聚。气血 ${Math.round(s.char.hp).toLocaleString()} / ${s.char.maxHp.toLocaleString()}。\n\n每一重雷都要硬接：稳住心神只受正常的伤；没稳住伤得更重，还会添内伤、涨心魔。气血打光就身死道消。${t.logs?.length ? `\n\n${t.logs.slice(-2).join('\n')}` : ''}`,
       choices: [
-        { label: '用肉身硬扛', hint: `扛住的把握 ${Math.round(p * 100)}% · 扛住约掉气血 ${est('body')}，扛不住伤得更重`, action: 'tribulationStage', params: { p, mode: 'body' } },
-        { label: '用本命法宝挡', hint: `耗三成灵力 · 扛住的把握 ${Math.round(Math.min(0.95, p + 0.06) * 100)}% · 扛住约掉气血 ${est('artifact')}`, action: 'tribulationStage', params: { p: Math.min(0.95, p + 0.06), mode: 'artifact' }, require: 'char.mp >= char.maxMp * 0.3', requireHint: '灵力不足以御使法宝' },
-        { label: '服天劫丹', hint: `消耗天劫丹 · 扛住的把握 ${Math.round(Math.min(0.98, p + 0.3) * 100)}% · 扛住约掉气血 ${est('pill')}`, action: 'tribulationStage', params: { p: Math.min(0.98, p + 0.3), mode: 'pill' }, require: 'has("tianjie_dan")', requireHint: '没有天劫丹' },
+        { label: '用肉身硬扛', hint: `稳住心神的把握 ${Math.round(p * 100)}% · ${est('body')}`, action: 'tribulationStage', params: { p, mode: 'body' } },
+        { label: '用本命法宝挡', hint: `耗三成灵力 · 稳住心神的把握 ${Math.round(Math.min(0.95, p + 0.06) * 100)}% · ${est('artifact')}`, action: 'tribulationStage', params: { p: Math.min(0.95, p + 0.06), mode: 'artifact' }, require: 'char.mp >= char.maxMp * 0.3', requireHint: '灵力不足以御使法宝' },
+        { label: '服天劫丹', hint: `消耗天劫丹 · 稳住心神的把握 ${Math.round(Math.min(0.98, p + 0.3) * 100)}% · ${est('pill')}`, action: 'tribulationStage', params: { p: Math.min(0.98, p + 0.3), mode: 'pill' }, require: 'has("tianjie_dan")', requireHint: '没有天劫丹' },
         { label: '放弃渡劫', hint: '保住性命，但境界会往下掉', action: 'tribulationFlee' },
       ],
     };
@@ -3864,7 +3864,7 @@ export class Game {
         require: 'has("dahuan_dan") || has("bixue_dan") || has("liaoshang_dan") || has("huiling_dan") || has("jiexin_dan")',
         requireHint: '储物袋无战斗丹药',
       },
-      { label: '逃跑', hint: '不一定逃得掉；风灵根、空间法则、神行符能大大提高成功率', action: 'combatFlee' },
+      { label: '逃跑', hint: '成功率看气运；风灵根或身上有神行符必定逃掉（神行符会用掉一张）', action: 'combatFlee' },
     );
 
     return {
@@ -4500,7 +4500,7 @@ export class Game {
     return {
       id: 'market',
       title: `${region.name} · 灵材商行`,
-      text: `商行架上陈列着「${region.name}」当令丹药与奇珍（眼下比原价便宜 ${Math.round(discount * 100)}%）。\n\n持有灵石：${s.char.stones.toLocaleString()}`,
+      text: `商行架上陈列着「${region.name}」当令丹药与奇珍${discount < 0.995 ? `（你买东西比原价便宜 ${Math.round((1 - discount) * 100)}%）` : ''}。\n\n持有灵石：${s.char.stones.toLocaleString()}`,
       choices,
     };
   }

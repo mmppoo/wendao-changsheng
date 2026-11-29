@@ -14,7 +14,7 @@ export const ITEMS = [
   },
   {
     id: 'liaoshang_dan', name: '疗伤丹', type: '丹药', tier: '黄', price: 70,
-    desc: '止血生肌，行走江湖必备，可恢复固定与两成半气血。', use: { hp: 80, hpPct: 0.25 }, stack: true,
+    desc: '止血生肌，行走江湖必备，服下回复 80 点再加两成半上限的气血。', use: { hp: 80, hpPct: 0.25 }, stack: true,
   },
   {
     id: 'zhuji_dan', name: '筑基丹', type: '丹药', tier: '玄', price: 600,
@@ -96,7 +96,7 @@ export const ITEMS = [
   },
   {
     id: 'huashen_dan', name: '化神丹', type: '丹药', tier: '地', price: 36000,
-    desc: '古籍残方，说是采高山罡气入炉，服之神魂与天地法则相合，大增化神契机。世上有没有人炼成过，没人说得清。',
+    desc: '古籍残方，说是采高山罡气入炉，冲击化神时服下，成功率大增。世上有没有人炼成过，没人说得清。',
     use: { breakBonus: 28, lawExp: 35 }, stack: true,
   },
   {
@@ -603,7 +603,7 @@ export const ALCHEMY_RECIPES = [
     minRealm: 3,
     baseRate: 0.50,
     ingredients: [{ id: 'qiannian_lingcao', qty: 2 }, { id: 'longxue_jing', qty: 1 }],
-    desc: '古籍残方：以古蛟血晶为君、千年灵草为臣，引神魂与天地法则共鸣，大增化神契机。',
+    desc: '古籍残方：以古蛟血晶为君、千年灵草为臣，冲击化神时服下，成功率大增。',
   },
 ];
 

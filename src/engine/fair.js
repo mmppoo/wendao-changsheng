@@ -261,7 +261,7 @@ export function resolveFairPlay(game, params = {}) {
     bumpFaceSlapAttr(game, '道心', 2);
     const lawLines = gainLawExp(s, 20 + c.realm * 6);
     const body = mode === 'underdog'
-      ? `因你敛息只显「${perceivedRealmLabel(c)}」，茶会执事随手将你排在门口末席。主座上的门阀子弟${rival}举杯嗤笑：「今年茶会门槛放得真低，什么小辈都放进来混茶喝。」\n\n论道过半，你搁下茶盏接了一句，直指他苦思三年的功法死结，顺势放出一缕${realmLabel(c)}道韵。满堂瓷盏齐声轻鸣，方才发笑的几人僵在座上，连执事都快步上前，躬身请你移步上座。`
+      ? `因你藏着修为，只显「${perceivedRealmLabel(c)}」，茶会执事随手将你排在门口末席。主座上的门阀子弟${rival}举杯嗤笑：「今年茶会门槛放得真低，什么小辈都放进来混茶喝。」\n\n论道过半，你搁下茶盏接了一句，直指他苦思三年的功法死结，顺势放出一缕${realmLabel(c)}道韵。满堂瓷盏齐声轻鸣，方才发笑的几人僵在座上，连执事都快步上前，躬身请你移步上座。`
       : `茶会高朋满座，门阀子弟${rival}仗着根基扎实，连辩数人未尝一败，正扬眉环顾四周。你起身接过话头，论道句句切中要害，周身法则气机更压得对方气脉滞涩。满席修士相继起身拱手敬茶，这回茶会头筹的灵石与名望，尽数落入你手。`;
     lines.push(`【满座敬服】夺得天骄茶会头筹：灵石 +${prizeStones.toLocaleString()}，修为 +${expGain.toLocaleString()}，声望 +${40 + c.realm * 10}，道心 +2。`, ...lawLines);
     game.pushRumor(`【茶会风闻】「${c.name}」在${region.name}天骄茶会上${mode === 'underdog' ? '自末席一言镇住全场' : '力辩群修夺得头筹'}，一时传遍坊间。`);

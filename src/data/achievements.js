@@ -341,7 +341,7 @@ export const ACHIEVEMENTS = [
   { id: 'a4_year_4501', name: '机巧之世', desc: '活到第 4501 年，凡人自造机巧的年代。', check: 'year() >= 4501', tier: '天', karmaReward: 3 },
   { id: 'a4_year_8001', name: '灵潮复起', desc: '熬过末法，活到第 8001 年。', check: 'year() >= 8001', tier: '仙', karmaReward: 4 },
   { id: 'a4_year_10000', name: '万载玄极', desc: '活到第一纪元第 10000 年。', check: 'year() >= 10000', tier: '仙', karmaReward: 5 },
-  { id: 'a4_maxyear_1000', name: '上一轮最远', desc: '历世之中，有一世活过了第一千年。', check: 'meta.maxYear >= 1000' },
+  { id: 'a4_maxyear_1000', name: '最远的一世', desc: '历世之中，有一世活过了第一千年。', check: 'meta.maxYear >= 1000' },
   { id: 'a4_xian_jiqiao', name: '真仙入世', desc: '以真仙之身走进机巧之世。', check: 'realm >= 9 && year() >= 4501', tier: '仙', hidden: true, karmaReward: 3 },
   { id: 'a4_mofa_break', name: '末法修成', desc: '在灵气枯竭的末法年代，仍修成一层。', check: 'count("mofa_breakthroughs") >= 1', tier: '天', hidden: true, karmaReward: 3 },
   // —— 越阶与一招 ——

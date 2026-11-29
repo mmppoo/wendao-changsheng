@@ -447,7 +447,7 @@ async function main() {
       return '三重雷劫阵图正常';
     });
 
-    await check('结局、轮回与图鉴（含前世手札）', async () => {
+    await check('结局、轮回与图鉴（含轮回手札）', async () => {
       await client.eval('window.__game.finishEnding("e_ascend"); window.__render();');
       await finishTyping();
       await sleep(250);
@@ -470,7 +470,7 @@ async function main() {
         throw new Error(`图鉴内容异常 tabs=${tabs} techSum=${techSum}`);
       }
       await click('[data-close="codex-overlay"]');
-      return `${tabs}栏图鉴(含前世手札/${techTotal}功法/21宗门/五域) + 隐藏遮蔽正常`;
+      return `${tabs}栏图鉴(含轮回手札/${techTotal}功法/21宗门/五域) + 隐藏遮蔽正常`;
     });
 
     // ---------------- 移动端 390×844 适配验证 ----------------

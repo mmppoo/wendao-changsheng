@@ -602,7 +602,7 @@ function buildFaceSlapNodeRaw(game) {
     const intro = interp(backing.escalateIntro, vars);
     const dreadHint = dread >= 3 ? `\n\n人群里已有门客认出你的眉眼，贴在${backing.elderTitle}耳边急声低语，那老者的眉头当即皱成一团。` : '';
     const bossHint = sameBoss ? `\n\n偏巧你本就是「${vars.sect}」的【${vars.rank}】，这位${backing.elderTitle}见了你也得行礼。` : '';
-    const body = `${intro}\n\n来者修为约在【${fs.elderRealmLabel}】（${REL_LABELS[eTier]}）。你现在${isHide ? `藏着修为，别人看你只有${fs.seenRealm}` : `是「${stanceName}」`}。${fs.evidenceHeld ? '\n\n方才那小辈自曝的把柄，早已被众人听了个一清二楚。' : ''}${dreadHint}${bossHint}`;
+    const body = `${intro}\n\n来者修为约在【${fs.elderRealmLabel}】（${REL_LABELS[eTier]}）。${isHide ? `你藏着修为，别人看你只有${fs.seenRealm}。` : `你没有藏修为，他看得出你是${realmLabel(c)}。`}${fs.evidenceHeld ? '\n\n方才那小辈自曝的把柄，早已被众人听了个一清二楚。' : ''}${dreadHint}${bossHint}`;
 
     const choices = [];
     if (sameBoss) {

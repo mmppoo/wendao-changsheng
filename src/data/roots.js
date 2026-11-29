@@ -77,7 +77,7 @@ export const ROOTS = [
     id: 'bing', name: '冰灵根', grade: '天', element: '冰', weight: 1.3, speed: 1.95,
     breakBonus: 6, lifespan: 30,
     desc: '玄冰封心，情动则伤。修无情道者，进境快得可怕。',
-    quirk: '道心 +8，但情缘事件会额外损耗道心。',
+    quirk: '道心 +8，有几处冰寒险地只有你进得去。',
     tags: ['变异', '冰'],
   },
   {
@@ -140,14 +140,14 @@ export const ROOTS = [
     id: 'hundun', name: '混沌灵根', grade: '仙', element: '混沌', weight: 0.06, speed: 3.0,
     breakBonus: 15, lifespan: 200,
     desc: '开天辟地之初的一缕混沌之气。此根不入五行，不容于天道。',
-    quirk: '全属性 +15，突破 +15%；但天道视你为异数，天劫威力翻倍。',
+    quirk: '全属性 +15，突破 +15%；但天道视你为异数，天劫伤害 +30%。',
     tags: ['混沌'],
   },
   {
     id: 'wulinggen', name: '伪灵根（无灵根）', grade: '凡', element: '无', weight: 5, speed: 0.45,
     breakBonus: -5, lifespan: -10,
     desc: '灵根闭塞，几乎无法引气。世人断言你此生与仙途无缘。',
-    quirk: '修炼极慢，但体修路线全开：气血成长翻倍，可走「以力证道」。',
+    quirk: '修炼极慢，但肉身比常人结实，气血厚一大截。',
     tags: ['无', '体修'],
   },
 ];
