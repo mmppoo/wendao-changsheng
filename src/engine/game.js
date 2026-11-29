@@ -162,6 +162,8 @@ export class Game {
     if (!c.sectBlacklist) c.sectBlacklist = {};
     if (!Array.isArray(c.secretsCleared)) c.secretsCleared = [];
     if (state.stats && state.stats.contribSpent == null) state.stats.contribSpent = 0;
+    if (!state.runId) state.runId = `legacy_${state.seed || 0}_${state.createdAt || 0}`;
+    if (state.runAchKarma == null) state.runAchKarma = 0;
     if (state.meta && state.meta.totalDeaths == null) state.meta.totalDeaths = state.meta.runs || 0;
     if (state.meta && !Array.isArray(state.meta.techniquesSeen)) {
       state.meta.techniquesSeen = (c.techniques || []).map((t) => t.id);
@@ -597,7 +599,7 @@ export class Game {
     const s = this.state;
     const result = s.scene.result;
     if (!result) return;
-    if (result.ending) {
+    if (result.ending || s.flags.finished) {
       s.scene = { id: 'ending', result: null };
       this.emit();
       return;
@@ -808,7 +810,15 @@ export class Game {
         reason: c.sectId && (c.sectRank || 0) < 5 ? '须先离开原门户，或升到最高职阶' : '需 10,000 灵石',
       });
     }
-    choices.push({ id: 'bingjie', label: c.realm >= 2 ? '兵解重来' : '结束这一世，重来', hint: '主动结束这一世，带着轮回手札回到第一年重新开始', action: 'bingjie' });
+    const earlyReset = worldYear(s) < 5 && (c.realm || 0) === 0 && (s.stats?.kills || 0) === 0 && (s.rewrites || []).length === 0;
+    choices.push({
+      id: 'bingjie',
+      label: c.realm >= 2 ? '兵解重来' : '结束这一世，重来',
+      hint: earlyReset
+        ? '主动结束此世重开（入世不足 5 载且未筑基，不计基础轮回积分）'
+        : '主动结束这一世，结算轮回积分并带着轮回手札回到第一年重新开始',
+      action: 'bingjie',
+    });
     choices.push({ id: 'back_hub', label: '出洞府', hint: '回主界', action: 'backHub' });
 
     const needText = Number.isFinite(needExp(c)) ? needExp(c).toLocaleString() : '∞';
@@ -1418,6 +1428,7 @@ export class Game {
     const c = s.char;
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
     const lines = advanceMonths(s, 3, this.rng);
+    if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
     c.regionProgress = c.regionProgress || {};
     const prev = c.regionProgress[region.id] || 0;
     const gainProg = this.rng.int(9, 16);
@@ -1464,7 +1475,7 @@ export class Game {
 
     if (this.rng.chance(c.auraStance === 'show' ? 0.22 : 0.45) && region.enemies?.length) {
       const enc = this.rollWildEncounter(region, { mode: 'explore' });
-      lines.push(`你在${region.name}深处撞见了盘踞此地的妖邪：${enc.intro}`);
+      lines.push(`你在${region.name}深处撞见了盘踞此地的${enc.def.isDemon ? '妖邪' : '凶徒'}：${enc.intro}`);
       return this.startCombat({
         enemy: enc.enemyId,
         matchRealm: enc.realm,
@@ -1647,6 +1658,7 @@ export class Game {
 
     if (kind === 'chest') {
       const timeNotes = advanceMonths(s, 1, this.rng);
+      if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
       const p = clamp(0.46 + c.attrs.神识 * 0.008 + c.attrs.气运 * 0.008 + (c.goldenFingerId === 'gf_karma_mirror' ? 0.12 : 0), 0.25, 0.92);
       if (this.rng.chance(p)) {
         const item = this.rng.pick(rewardPool);
@@ -1683,6 +1695,7 @@ export class Game {
     // kind === 'stele'
     // 审计修复：参悟原本不耗时，零风险刷修为。每层参悟耗时两个月（与闭关同口径对比，收益约 1.35 倍而非 2.8 倍）
     const timeNotes = advanceMonths(s, 2, this.rng);
+    if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
     const lawGain = Math.max(2, Math.round((14 + dv.floor * 5 + region.danger * 3) * overlevelMult));
     dv.haulLaw += lawGain;
     dv.haulExp += Math.round(baseExp * 0.9);
@@ -1758,6 +1771,7 @@ export class Game {
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
     if ((c.regionProgress?.[region.id] || 0) < 100 || !region.veinYield) return { error: '须探索度满 100% 方可采撷' };
     const lines = advanceMonths(s, 6, this.rng);
+    if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
     const vy = region.veinYield;
     const eraVein = currentWorldEra(s).veinMult || 1;
     const item = this.rng.pick(vy.items || region.exploreRewards || ['lingcao']);
@@ -1783,8 +1797,9 @@ export class Game {
     const c = s.char;
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
     const lines = advanceMonths(s, 2, this.rng);
+    if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
     const enc = this.rollWildEncounter(region, { mode: 'hunt' });
-    lines.push(`你在${region.name}循着妖气追出十里——${enc.intro}`);
+    lines.push(`你在${region.name}循着${enc.def.isDemon ? '妖气' : '煞气'}追出十里——${enc.intro}`);
     return this.startCombat({
       enemy: enc.enemyId,
       matchRealm: enc.realm,
@@ -3910,6 +3925,7 @@ export class Game {
         `坊间盛会：赌石 ${s.counters.fair_stone_wins || 0} 胜 · 丹器 ${s.counters.fair_craft_wins || 0} 胜 · 茶会 ${s.counters.fair_salon_wins || 0} 胜 · 待报旧怨 ${(s.grudges || []).filter((g) => g.status === 'owe').length} 笔`,
         `已解锁结局：${s.meta.unlockedEndings.length} / ${ENDINGS.length} · 成就：${Object.keys(s.meta.achievements).length} / ${ACHIEVEMENTS.length}`,
       ],
+      returnTo: (s.flags.finished || s.scene.id === 'ending') ? 'ending' : undefined,
     };
     this.emit();
   }
@@ -5062,7 +5078,15 @@ export class Game {
     s.meta.runs = (s.meta.runs || 0) + 1;
     s.meta.totalDeaths = (s.meta.totalDeaths || 0) + 1;
     // v9：轮回积分 = 保底 + 境界 + 一世评等 + 修道年岁 + 改写史册 + 首见结局 + 凡骨挑战，再乘劫数与轮回印记倍率
+    // 防刷守门：入世未深（不足 5 载且未筑基零斩敌）主动兵解不给保底；同一世读档反复终局不重复发基础分（仅保留新结局首见奖励）
     const settledRealm = (s.tribulation || s.flags['渡劫失败']) ? Math.max(0, (s.char.realm || 0) - 1) : (s.char.realm || 0);
+    const settledRuns = Array.isArray(s.meta.settledRuns) ? s.meta.settledRuns : [];
+    const repeatRun = Boolean(s.runId && settledRuns.includes(s.runId));
+    const earlyBingjie = cause?.kind === 'bingjie'
+      && worldYear(s) < 5
+      && settledRealm === 0
+      && (s.stats?.kills || 0) === 0
+      && (s.rewrites || []).length === 0;
     const karma = endingKarma({
       ending,
       firstTime,
@@ -5073,10 +5097,17 @@ export class Game {
       years: worldYear(s),
       rewrites: (s.rewrites || []).length,
       meta: s.meta,
+      earlyBingjie,
+      repeatRun,
     });
     if (s.meta.karmaEarned == null) s.meta.karmaEarned = (s.meta.karmaPoints || 0) + spentTotalKarma(s.meta);
-    s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karma.total;
-    s.meta.karmaEarned += karma.total;
+    if (karma.total > 0) {
+      s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karma.total;
+      s.meta.karmaEarned += karma.total;
+    }
+    if (s.runId && !repeatRun) {
+      s.meta.settledRuns = [...settledRuns, s.runId].slice(-64);
+    }
     recordLifeStats(s.meta, s);
     const unlocks = refreshUnlocks(s.meta);
     s.endingReport = { firstTime, karma, unlocks, review };
@@ -5125,6 +5156,7 @@ export class Game {
       choices,
       review: rep.review || null,
       karmaReport: rep.karma || null,
+      runAchKarma: s.runAchKarma || 0,
       unlocks: rep.unlocks || [],
       firstTime: Boolean(rep.firstTime),
       endingTier: ending.tier,
@@ -5213,6 +5245,7 @@ export class Game {
       if (s.meta.karmaEarned == null) s.meta.karmaEarned = (s.meta.karmaPoints || 0) + spentTotalKarma(s.meta);
       s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karmaAdd;
       s.meta.karmaEarned += karmaAdd;
+      s.runAchKarma = (s.runAchKarma || 0) + karmaAdd;
     }
     if (this.meta && this.meta !== s.meta) {
       this.meta.achievements[id] = s.meta.achievements[id];

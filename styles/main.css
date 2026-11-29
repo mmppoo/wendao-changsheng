@@ -2098,6 +2098,11 @@ button { cursor: pointer; }
 }
 .lr-kchip b { color: var(--lr-accent); font-variant-numeric: tabular-nums; }
 .lr-kchip.is-mult { border-color: var(--lr-accent); }
+.lr-karma-note {
+  margin-top: 0.45rem;
+  font-size: 0.74rem;
+  color: var(--lr-dim);
+}
 .lr-karma-unlocks {
   margin-top: 0.55rem;
   padding-top: 0.45rem;

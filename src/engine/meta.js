@@ -433,37 +433,45 @@ function gradeBonusKarma(score = 0) {
 export function endingKarma({
   ending, firstTime, realm = 0, jieshu = 0, pureMortal = false,
   lifeScore = 0, years = 0, rewrites = 0, meta = null,
+  earlyBingjie = false, repeatRun = false,
 }) {
   const items = [];
-  const baseKeep = 3;
-  items.push({ label: '历世保底', pts: baseKeep });
-
-  const r = Math.max(0, realm | 0);
-  const realmPts = r * 3;
-  if (realmPts > 0) items.push({ label: `止步${REALMS[r]?.name || '高境'}`, pts: realmPts });
-
-  const gb = gradeBonusKarma(lifeScore);
-  if (gb.pts > 0) items.push({ label: gb.label, pts: gb.pts });
-
-  const yearPts = Math.min(12, Math.floor(Math.max(0, Number(years) || 0) / 50));
-  if (yearPts > 0) items.push({ label: `修道 ${Math.floor(years)} 载`, pts: yearPts });
-
-  const rewritePts = Math.min(10, Math.max(0, rewrites | 0) * 2);
-  if (rewritePts > 0) items.push({ label: `改写史册 ×${rewrites}`, pts: rewritePts });
-
   const first = firstTime ? (ENDING_TIER_KARMA[ending?.tier] || 3) : 0;
-  if (first > 0) items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
 
-  const mortalPts = pureMortal ? 4 : 0;
-  if (mortalPts > 0) items.push({ label: '赤手凡骨挑战', pts: mortalPts });
+  if (repeatRun) {
+    if (first > 0) items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
+  } else if (earlyBingjie) {
+    // 入世不足 5 载且未筑基零斩敌即主动兵解：不发放轮回点，彻底杜绝 3 秒开局兵解刷分
+  } else {
+    const baseKeep = 3;
+    items.push({ label: '历世保底', pts: baseKeep });
 
-  const base = items.reduce((a, x) => a + x.pts, 0) - first;
-  const subtotal = base + first;
+    const r = Math.max(0, realm | 0);
+    const realmPts = r * 3;
+    if (realmPts > 0) items.push({ label: `止步${REALMS[r]?.name || '高境'}`, pts: realmPts });
+
+    const gb = gradeBonusKarma(lifeScore);
+    if (gb.pts > 0) items.push({ label: gb.label, pts: gb.pts });
+
+    const yearPts = Math.min(12, Math.floor(Math.max(0, Number(years) || 0) / 50));
+    if (yearPts > 0) items.push({ label: `修道 ${Math.floor(years)} 载`, pts: yearPts });
+
+    const rewritePts = Math.min(10, Math.max(0, rewrites | 0) * 2);
+    if (rewritePts > 0) items.push({ label: `改写史册 ×${rewrites}`, pts: rewritePts });
+
+    if (first > 0) items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
+
+    const mortalPts = pureMortal ? 4 : 0;
+    if (mortalPts > 0) items.push({ label: '赤手凡骨挑战', pts: mortalPts });
+  }
+
+  const subtotal = items.reduce((a, x) => a + x.pts, 0);
+  const base = Math.max(0, subtotal - first);
   const jieshuMult = jieshuMods(jieshu).karmaMult;
   const rateMult = karmaBonusMultOf(meta);
   const mult = +(jieshuMult * rateMult).toFixed(4);
-  const total = Math.max(1, Math.round(subtotal * mult));
-  return { base, first, subtotal, jieshuMult, rateMult, mult, total, items };
+  const total = subtotal <= 0 ? 0 : Math.max(1, Math.round(subtotal * mult));
+  return { base, first, subtotal, jieshuMult, rateMult, mult, total, items, earlyBingjie, repeatRun };
 }
 
 /** 一世终了时更新跨世统计（解锁条件读这些）。 */

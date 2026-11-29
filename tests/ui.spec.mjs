@@ -248,12 +248,21 @@ async function main() {
       return `${n}出身 · ${gfs}机缘 · 骰子起名(${rolled1}→${rolled2}) · 留空占位=${ph}`;
     });
 
-    // 先验证留空道号开局落为「无名」
+    // 先验证留空道号开局落为「无名」+ 测灵阵关窗重开不可白嫖重测
     await click('#btn-roll');
     await waitFor(() => client.eval(`(() => {
       const el = document.getElementById('roll-result');
       return el && el.textContent && el.textContent !== '……' && !el.classList.contains('spinning');
     })()`));
+    const rolledBeforeClose = await client.eval('document.getElementById("roll-result").textContent.trim()');
+    await client.eval('document.getElementById("roll-overlay").click()');
+    await sleep(80);
+    await click('#btn-roll');
+    await sleep(100);
+    const rolledAfterReopen = await client.eval('document.getElementById("roll-result").textContent.trim()');
+    if (rolledAfterReopen !== rolledBeforeClose) {
+      throw new Error(`测灵阵关窗重开白嫖重测漏洞: ${rolledBeforeClose} -> ${rolledAfterReopen}`);
+    }
     await click('button[data-act="accept"]');
     await waitFor(() => client.eval('!document.getElementById("game-screen").hidden'));
     await check('道号留空默认「无名」', async () => {

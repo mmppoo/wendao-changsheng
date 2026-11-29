@@ -2347,4 +2347,64 @@ test('v9.0 商业化轮回积分结算、双路径解锁（出身/金手指）�
   assert.equal(originUnlocked(merged, 'merchant'), true);
   assert.equal(goldenFingerUnlocked(merged, 'gf_panel'), true);
   assert.equal(freeAttrPointsOf(merged), 3);
+
+  // 8. v9.0.1 深度审计漏洞回归：
+  // 8a. 结局页「回看此生」点「继续」必须留在 ending，绝不把死人送回 hub
+  const gFate = new Game({ meta: { runs: 0, metaVersion: 9 } });
+  gFate.newRun({ seed: 9010, name: '回看测试', gender: '女', originId: 'farmer', rootId: 'shuangling', goldenFingerId: 'gf_bottle', meta: { runs: 0, metaVersion: 9 } });
+  gFate.state.char.age = 192 + 60 * 12;
+  gFate.finishEnding('e_mortal_dust', { kind: 'old_age' });
+  gFate.act_fate();
+  assert.ok(gFate.state.scene.result, '回看此生应展示结果页');
+  gFate.proceed();
+  assert.equal(gFate.state.scene.id, 'ending', '终局回看此生点继续必须回到结局页，绝不能返回主界 hub');
+
+  // 8b. 取消全部轮回遗泽后 mergeMeta 不得从旧存储复活幽灵遗物
+  const oldWithLegacy = { metaVersion: 9, runs: 1, karmaPoints: 10, karmaEarned: 10, pendingLegacy: [{ kind: 'stones', id: 'stones', payload: { stones: 500 } }] };
+  const liveClearedLegacy = { metaVersion: 9, runs: 1, karmaPoints: 10, karmaEarned: 10, pendingLegacy: [] };
+  const mergedLegacy = mergeMeta(liveClearedLegacy, oldWithLegacy);
+  assert.deepEqual(mergedLegacy.pendingLegacy, [], '取消全部遗泽后合并存档应保持空数组，不可复活旧遗泽');
+
+  // 8c. 开局 1 年立刻主动兵解不可无限刷保底与凡骨积分
+  const gQuick = new Game({ meta: { runs: 1, metaVersion: 9, unlockedEndings: ['e_bingjie'], karmaPoints: 0, karmaEarned: 0 } });
+  gQuick.newRun({ seed: 9011, name: '速刷测试', gender: '男', originId: 'farmer', rootId: 'wuling', goldenFingerId: 'gf_none', meta: { runs: 1, metaVersion: 9, unlockedEndings: ['e_bingjie'], karmaPoints: 0, karmaEarned: 0 } });
+  gQuick.act_bingjie();
+  assert.equal(gQuick.state.endingReport.karma.earlyBingjie, true);
+  assert.equal(gQuick.state.endingReport.karma.total, 0, '入世不足 5 载且未筑基零斩敌主动兵解且非首见结局，应给 0 分防刷');
+
+  // 8d. 同一世（相同 runId）读档反复终局：不重复给基础分，但新收录不同结局仍给首见结局分
+  const gScum = new Game({ meta: { runs: 0, metaVersion: 9, karmaPoints: 0, karmaEarned: 0 } });
+  gScum.newRun({ seed: 9012, name: '读档防刷', gender: '男', originId: 'fallen_clan', rootId: 'shuangling', goldenFingerId: 'gf_bottle', meta: { runs: 0, metaVersion: 9, karmaPoints: 0, karmaEarned: 0 } });
+  gScum.state.char.realm = 1;
+  gScum.state.char.age = 192 + 55 * 12;
+  const savedBeforeDeath = JSON.parse(JSON.stringify(gScum.serialize()));
+  gScum.finishEnding('e_mortal_dust', { kind: 'old_age' });
+  const firstPts = gScum.state.meta.karmaPoints;
+  assert.ok(firstPts >= 6);
+  // 模拟玩家载入死前 1 号档（保留相同 runId），再走同一结局 -> 应 0 分
+  const gReload1 = new Game({ meta: gScum.state.meta });
+  savedBeforeDeath.meta = mergeMeta(savedBeforeDeath.meta, gScum.state.meta);
+  gReload1.setState(savedBeforeDeath);
+  gReload1.finishEnding('e_mortal_dust', { kind: 'old_age' });
+  assert.equal(gReload1.state.endingReport.karma.repeatRun, true);
+  assert.equal(gReload1.state.endingReport.karma.total, 0, '同 runId 读档重走同一已收录结局不可重复刷分');
+  // 模拟玩家载入死前档改走另一未收录新结局 -> 仅给新结局首见分，不重复发基础分
+  const savedBeforeDeath2 = JSON.parse(JSON.stringify(gScum.serialize()));
+  savedBeforeDeath2.flags.finished = false;
+  delete savedBeforeDeath2.flags.endingId;
+  savedBeforeDeath2.meta = mergeMeta(savedBeforeDeath2.meta, gReload1.state.meta);
+  const gReload2 = new Game({ meta: savedBeforeDeath2.meta });
+  gReload2.setState(savedBeforeDeath2);
+  gReload2.finishEnding('e_bingjie_early', { kind: 'old_age' });
+  assert.equal(gReload2.state.endingReport.karma.repeatRun, true);
+  assert.equal(gReload2.state.endingReport.karma.base, 0, '同 runId 改走新结局不重发基础分');
+  assert.ok(gReload2.state.endingReport.karma.first > 0, '同 runId 解锁未收录新结局仍应给予首见结局奖励');
+
+  // 8e. 游历 / 秘境参碑推进时间后若刚好寿尽，应立即走终局结算而非继续触发事件或加探索度
+  const gOldExp = new Game({ meta: { runs: 0, metaVersion: 9 } });
+  gOldExp.newRun({ seed: 9013, name: '寿尽游历', gender: '男', originId: 'farmer', rootId: 'wuling', goldenFingerId: 'gf_bottle' });
+  gOldExp.state.char.age = gOldExp.state.char.lifespan - 1;
+  gOldExp.act_regionExplore();
+  assert.equal(gOldExp.state.flags.finished, true, '游历推进 3 月寿尽应立即终局');
+  assert.equal(gOldExp.state.scene.id, 'ending');
 });

@@ -56,7 +56,10 @@ export function mergeMeta(primary = {}, secondary = {}) {
   const bestLifeScore = (!a.bestLifeScore && !b.bestLifeScore)
     ? null
     : ((a.bestLifeScore?.total || 0) >= (b.bestLifeScore?.total || 0) ? a.bestLifeScore : b.bestLifeScore);
-  const pendingLegacy = (b.pendingLegacy?.length ? b.pendingLegacy : a.pendingLegacy) || [];
+  const pendingLegacy = Array.isArray(a.pendingLegacy)
+    ? a.pendingLegacy
+    : (Array.isArray(b.pendingLegacy) ? b.pendingLegacy : []);
+  const settledRuns = Array.from(new Set([...(b.settledRuns || []), ...(a.settledRuns || [])])).slice(-64);
   return {
     ...b,
     ...a,
@@ -65,6 +68,7 @@ export function mergeMeta(primary = {}, secondary = {}) {
     metaUpgrades,
     purchasedOrigins,
     purchasedGF,
+    settledRuns,
     handbook,
     jieshuCleared,
     bestLifeScore,

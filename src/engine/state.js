@@ -21,6 +21,7 @@ import { toStandard } from '../data/powerCurve.js';
 
 export const SAVE_VERSION = 8; // v8：世界换成宁朝五域，v7 及以前的「进行中的一世」不再载入（跨世进度保留）
 export const START_AGE_MONTHS = 16 * 12;
+let runSeq = 0;
 
 /* ---------------- v8 大历史：年份、篇章、灵气 ---------------- */
 
@@ -569,8 +570,10 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
   const sectsJoined = meta.sectsJoined || [];
   const techniquesSeen = Array.from(new Set([...(meta.techniquesSeen || []), ...char.techniques.map((t) => t.id)]));
 
+  const now = Date.now();
   const state = {
     version: SAVE_VERSION,
+    runId: `${seed}_${now}_${++runSeq}`,
     seed,
     rngState: rng.getState(),
     turn: 0,
@@ -616,6 +619,7 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
       metaUpgrades: meta.metaUpgrades || {},
       purchasedOrigins: meta.purchasedOrigins || [],
       purchasedGF: meta.purchasedGF || [],
+      settledRuns: meta.settledRuns || [],
       unlockedEndings: meta.unlockedEndings || [],
       achievements: meta.achievements || {},
       rootsSeen,
@@ -625,8 +629,9 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
       totalDeaths: meta.totalDeaths || 0,
       achKarmaGranted: meta.achKarmaGranted || 0,
     },
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
+    runAchKarma: 0,
+    createdAt: now,
+    updatedAt: now,
   };
 
   state.rng = rng;

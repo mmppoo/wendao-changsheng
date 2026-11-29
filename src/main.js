@@ -54,7 +54,7 @@ const ui = {
   goldenFingerId: 'gf_bottle',
   gender: '女',
   rolledRoot: null,
-  rerollsLeft: 1,
+  rerollsSpent: 0,
   allocAttrs: {},
   shopTab: 'unlocks',
   codexTab: 'handbook',
@@ -66,6 +66,17 @@ const ui = {
   lastSnapshot: null,
   jieshu: 0,
 };
+
+function displayCharForHud(state) {
+  const c = state?.char;
+  if (!c) return c;
+  if ((state.flags?.['渡劫失败'] || state.tribulation) && (c.realm || 0) > 0) {
+    const prev = c.realm - 1;
+    const prevLayers = REALMS[prev]?.layers || 1;
+    return { ...c, realm: prev, layer: prevLayers - 1 };
+  }
+  return c;
+}
 
 function readCurrentMeta() {
   const saved = store.meta();
@@ -537,10 +548,13 @@ function selectOrigin(id) {
 
 function openRoll() {
   if (!ui.originId) return;
-  const meta = readCurrentMeta();
-  ui.rolledRoot = null;
-  ui.rerollsLeft = rerollChargesOf(meta);
   $('roll-overlay').hidden = false;
+  // 防关窗白嫖重测：本次建角若已测过灵根，重新打开直接展示当前已测结果与剩余重测次数
+  if (ui.rolledRoot) {
+    showRolledRoot(ui.rolledRoot, false);
+    sfx.play('click');
+    return;
+  }
   $('roll-result').textContent = '……';
   $('roll-result').classList.add('spinning');
   $('roll-result').classList.remove('revealed');
@@ -569,11 +583,10 @@ function spinRoll() {
   }, 65);
 }
 
-function settleRoll() {
+function showRolledRoot(root, withFx = true) {
   const meta = readCurrentMeta();
   const luckMult = rootLuckMultOf(meta);
-  const root = weightedRoot(luckMult);
-  ui.rolledRoot = root;
+  const rerollsLeft = Math.max(0, rerollChargesOf(meta) - (ui.rerollsSpent || 0));
   const el = $('roll-result');
   const col = gradeColor(root.grade);
   $('bagua-stage').classList.remove('is-spinning');
@@ -594,24 +607,36 @@ function settleRoll() {
   `;
   $('roll-desc').innerHTML = `${root.desc}<br><span style="color:var(--gold)">${root.quirk}</span>`;
 
-  fxCanvas.burst('root_reveal', col);
-  if (GRADE_ORDER[root.grade] >= 3) {
-    triggerScreenFx('root_reveal');
-    sfx.play('root_reveal');
-  } else {
-    sfx.play('chime');
+  if (withFx) {
+    fxCanvas.burst('root_reveal', col);
+    if (GRADE_ORDER[root.grade] >= 3) {
+      triggerScreenFx('root_reveal');
+      sfx.play('root_reveal');
+    } else {
+      sfx.play('chime');
+    }
   }
 
-  const canReroll = ui.rerollsLeft > 0;
+  const canReroll = rerollsLeft > 0;
   $('roll-actions').innerHTML = `
     <button class="btn btn-primary" data-act="accept">就此入世</button>
-    <button class="btn btn-ghost" data-act="reroll" ${canReroll ? '' : 'disabled'}>${canReroll ? `重测一次（余 ${ui.rerollsLeft} 次）` : '重测已用尽'}</button>
+    <button class="btn btn-ghost" data-act="reroll" ${canReroll ? '' : 'disabled'}>${canReroll ? `重测一次（余 ${rerollsLeft} 次）` : '重测已用尽'}</button>
   `;
 }
 
+function settleRoll() {
+  const meta = readCurrentMeta();
+  const luckMult = rootLuckMultOf(meta);
+  const root = weightedRoot(luckMult);
+  ui.rolledRoot = root;
+  showRolledRoot(root, true);
+}
+
 function rerollRoot() {
-  if (ui.rerollsLeft <= 0) return;
-  ui.rerollsLeft -= 1;
+  const rerollsLeft = Math.max(0, rerollChargesOf(readCurrentMeta()) - (ui.rerollsSpent || 0));
+  if (rerollsLeft <= 0) return;
+  ui.rerollsSpent = (ui.rerollsSpent || 0) + 1;
+  ui.rolledRoot = null;
   $('roll-actions').innerHTML = '';
   $('roll-result').classList.add('spinning');
   $('roll-result').classList.remove('revealed');
@@ -654,10 +679,12 @@ function acceptRoot() {
 
 function startRun(opts) {
   const seed = (Math.random() * 0xffffffff) >>> 0;
+  ui.rolledRoot = null;
+  ui.rerollsSpent = 0;
   game.newRun({ ...opts, seed, meta: readCurrentMeta(), jieshu: ui.jieshu || 0, allocAttrs: opts.allocAttrs || null });
-  // 轮回遗泽已带入，清掉存档里的待领记录
+  // 轮回遗泽已带入，清掉存档里的待领记录（置为空数组确保 mergeMeta 明确清零）
   const m = store.meta();
-  if (m?.pendingLegacy) { m.pendingLegacy = null; store.saveMeta(m); }
+  if (m?.pendingLegacy?.length) { m.pendingLegacy = []; store.saveMeta(m); }
   for (const n of game.state.legacyNotes || []) game.pushRumor(`【轮回遗泽】${n}`);
   ui.lastSnapshot = snapshotChar();
   ui.seenAchIds = new Set(Object.keys(game.state.meta.achievements || {}));
@@ -743,7 +770,8 @@ function renderAll(deltas = []) {
   const season = ['春', '春', '春', '夏', '夏', '夏', '秋', '秋', '秋', '冬', '冬', '冬'][(c.age % 12 + 12) % 12];
   $('top-chapter').textContent = `${season} · 天地灵气${lingqiWord(era.lingqi)}`;
   $('top-chapter').title = '灵气越足，修行越快；灵气不够时，高境界冲不上去。';
-  $('brand-mark').textContent = REALMS[c.realm]?.name?.[0] || '道';
+  const dc = displayCharForHud(game.state);
+  $('brand-mark').textContent = REALMS[dc.realm]?.name?.[0] || '道';
   $('turn-line').textContent = `第 ${game.state.turn} 回合 · ${Math.floor(c.age / 12)}岁`;
 }
 
@@ -808,8 +836,9 @@ function renderRumorBar() {
 
 function renderMobileHud() {
   const c = game.state.char;
-  const realm = REALMS[c.realm];
-  const expNeed = Number.isFinite(realm.exp) ? Math.round(realm.exp * Math.pow(realm.growth, c.layer)) : Infinity;
+  const dc = displayCharForHud(game.state);
+  const realm = REALMS[dc.realm];
+  const expNeed = Number.isFinite(realm.exp) ? Math.round(realm.exp * Math.pow(realm.growth, dc.layer)) : Infinity;
   const expPct = expNeed === Infinity ? 100 : Math.min(100, Math.floor((c.exp / expNeed) * 100));
   const hpPct = Math.max(0, Math.min(100, Math.round((c.hp / c.maxHp) * 100)));
   const mpPct = Math.max(0, Math.min(100, Math.round((c.mp / c.maxMp) * 100)));
@@ -835,7 +864,7 @@ function renderMobileHud() {
       <span class="c-gold">石 <b>${formatNum(c.stones)}</b></span>
       <span class="c-jade">攻 <b>${formatNum(game.playerAtk())}</b></span>
       <span class="${lifeCls}">寿 <b>${remain}年</b></span>
-      <span class="c-realm">${escapeHtml(realmLabel(c))}</span>
+      <span class="c-realm">${escapeHtml(realmLabel(dc))}</span>
       ${c.demon > 0 ? `<span class="c-demon">心魔 <b>${Math.round(c.demon)}</b></span>` : ''}
     </div>
   `;
@@ -955,15 +984,16 @@ function renderBagMarkup() {
 
 function renderCharPanel() {
   const c = game.state.char;
+  const dc = displayCharForHud(game.state);
   const root = ROOT_BY_ID[c.rootId];
-  const realm = REALMS[c.realm];
+  const realm = REALMS[dc.realm];
   const sect = c.sectId ? SECT_BY_ID[c.sectId] : null;
   const rankName = sect ? (sectRankName(c.sectId, c.sectRank || 0)) : '散修';
   const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
   const regionProg = Math.min(100, Math.round(c.regionProgress?.[region.id] || 0));
   const gf = c.goldenFingerId ? GOLDEN_FINGER_BY_ID[c.goldenFingerId] : null;
   const pet = c.petId ? PET_BY_ID[c.petId] : null;
-  const expNeed = Number.isFinite(realm.exp) ? Math.round(realm.exp * Math.pow(realm.growth, c.layer)) : Infinity;
+  const expNeed = Number.isFinite(realm.exp) ? Math.round(realm.exp * Math.pow(realm.growth, dc.layer)) : Infinity;
   const expPct = expNeed === Infinity ? 100 : Math.min(100, Math.floor((c.exp / expNeed) * 100));
   const lifePct = Math.min(100, Math.floor((c.age / c.lifespan) * 100));
 
@@ -1007,7 +1037,7 @@ function renderCharPanel() {
       <canvas id="char-portrait" class="char-portrait" width="44" height="44" aria-label="像素角色像"></canvas>
       <div>
         <h2 class="char-name">${escapeHtml(c.name)}</h2>
-        <div class="char-sub">${realmLabel(c)}<span class="dot">·</span><span style="color:${gradeColor(root?.grade)}">${root?.name || '凡体'}</span><span class="dot">·</span>${c.sectId ? `${escapeHtml(game.currentSectName())}·${c.sectId === 'player_sect' ? '开山祖师' : rankName}` : '散修'}</div>
+        <div class="char-sub">${realmLabel(dc)}<span class="dot">·</span><span style="color:${gradeColor(root?.grade)}">${root?.name || '凡体'}</span><span class="dot">·</span>${c.sectId ? `${escapeHtml(game.currentSectName())}·${c.sectId === 'player_sect' ? '开山祖师' : rankName}` : '散修'}</div>
       </div>
     </div>
 
@@ -1186,13 +1216,20 @@ function renderLifeReview(node) {
     ? `<div class="lr-last"><div class="lr-sub">临终${rv.lastScene.title ? ` · ${escapeHtml(rv.lastScene.title)}` : ''}</div>${String(rv.lastScene.text).split(/\n{2,}/).filter((p) => p.trim()).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div>`
     : '';
   const kr = node.karmaReport || null;
+  const runAchKarma = node.runAchKarma || 0;
   const curPts = game.state?.meta?.karmaPoints ?? (store.meta()?.karmaPoints || 0);
   const unlocks = node.unlocks || [];
   let karmaHtml = '';
   if (kr) {
     const chips = (kr.items || []).map((it) => `<span class="lr-kchip">${escapeHtml(it.label)} <b>+${it.pts}</b></span>`);
-    if ((kr.jieshuMult || 1) > 1) chips.push(`<span class="lr-kchip is-mult">劫数倍率 <b>×${kr.jieshuMult.toFixed(2)}</b></span>`);
-    if ((kr.rateMult || 1) > 1) chips.push(`<span class="lr-kchip is-mult">轮回印记 <b>×${kr.rateMult.toFixed(2)}</b></span>`);
+    if (runAchKarma > 0) chips.push(`<span class="lr-kchip is-mult">此生成就另获 <b>+${runAchKarma}</b></span>`);
+    if (kr.total > 0 && (kr.jieshuMult || 1) > 1) chips.push(`<span class="lr-kchip is-mult">劫数倍率 <b>×${kr.jieshuMult.toFixed(2)}</b></span>`);
+    if (kr.total > 0 && (kr.rateMult || 1) > 1) chips.push(`<span class="lr-kchip is-mult">轮回印记 <b>×${kr.rateMult.toFixed(2)}</b></span>`);
+    const note = kr.repeatRun
+      ? '此世已结算过基础积分（读档重走仅计新收录结局奖励）'
+      : kr.earlyBingjie
+        ? '入世不足 5 载且未筑基即主动重来，此世不计轮回点'
+        : '';
     karmaHtml = `
       <div class="lr-karma-card">
         <div class="lr-karma-head">
@@ -1205,7 +1242,8 @@ function renderLifeReview(node) {
             <button type="button" class="btn btn-primary-outline btn-sm" data-open-shop="unlocks">前往轮回宝阁</button>
           </div>
         </div>
-        <div class="lr-karma-items">${chips.join('')}</div>
+        ${chips.length ? `<div class="lr-karma-items">${chips.join('')}</div>` : ''}
+        ${note ? `<div class="lr-karma-note">${escapeHtml(note)}</div>` : ''}
         ${unlocks.length ? `<div class="lr-karma-unlocks">里程碑免费解锁：${escapeHtml(unlocks.join('、'))}</div>` : ''}
       </div>`;
   }
@@ -1321,7 +1359,10 @@ function handleResult(res, prev = null) {
   }
 
   if (game.state.flags.finished) {
-    store.saveMeta(mergeMeta(store.meta(), game.state.meta));
+    const merged = mergeMeta(game.state.meta, store.meta());
+    game.state.meta = merged;
+    game.meta = merged;
+    store.saveMeta(merged);
     store.remove(0);
   } else {
     store.save(0, game);
@@ -1360,7 +1401,7 @@ function startReincarnation(meta) {
   game.state = null;
   ui.rolledRoot = null;
   ui.originId = null;
-  ui.rerollsLeft = rerollChargesOf(merged);
+  ui.rerollsSpent = 0;
   ui.allocAttrs = {};
   ui.lastSnapshot = null;
   $('btn-roll').disabled = true;
@@ -1469,7 +1510,7 @@ function wireMobileNav() {
 
   $('right-bag-wrap').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-use-item]');
-    if (!btn || !game.state) return;
+    if (!btn || !game.state || game.state.flags.finished) return;
     const prev = snapshotChar();
     const res = game.useInventoryItem(btn.dataset.useItem);
     if (res?.error) { toast(res.error); return; }
@@ -1637,7 +1678,7 @@ function wireOverlays() {
       ui.lastSnapshot = null;
       ui.originId = null;
       ui.rolledRoot = null;
-      ui.rerollsLeft = rerollChargesOf(readCurrentMeta());
+      ui.rerollsSpent = 0;
       ui.allocAttrs = {};
       $('btn-roll').disabled = true;
       document.querySelectorAll('.origin-card').forEach((c) => {
@@ -1679,6 +1720,10 @@ function wireOverlays() {
 
 function openSave(mode) {
   if (!game.state && mode === 'save') return;
+  if (mode === 'save' && game.state?.flags?.finished) {
+    toast('此世已终，轮回积分与手札已自动保存，无需另存玉简');
+    return;
+  }
   ui.saveMode = mode;
   $('save-title').textContent = mode === 'save' ? '玉简存档' : '光阴读档';
   $('save-overlay').hidden = false;
@@ -1947,7 +1992,10 @@ function wireKeyboard() {
   document.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
     if (e.key === 'Escape') {
-      document.querySelectorAll('.overlay').forEach((ov) => { ov.hidden = true; });
+      document.querySelectorAll('.overlay').forEach((ov) => {
+        if (ov.id === 'roll-overlay' && ui.rollTimer) return;
+        ov.hidden = true;
+      });
       return;
     }
     if ($('game-screen').hidden) return;
