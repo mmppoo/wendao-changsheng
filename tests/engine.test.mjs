@@ -2081,14 +2081,17 @@ test('v8.9 全盘合理性深度体检回归：人口平账、灵气对齐、渡
   assert.ok(gPill.state.combat.enemy.stones < 25000, '高境匹配敌手掉落灵石须按 pm^0.55 缩放，绝不可爆出数十万上百万');
   gPill.state.combat = null;
 
-  // 6. 玉门/白驼探索遇怪按境界封顶防一回合暴毙 + 林照可在生前（结丹境）结识 + 凡人农夫切磋绝不化身真仙 + 叛门彻底收回原宗秘传
+  // 6. 玉门/白驼探索遇怪最多偶遇高一大境初期游妖（绝不撞大乘 +2 境秒杀）+ 林照可在生前结识 + 凡人农夫切磋绝不化身真仙 + 叛门收回秘传
   const gKl = fresh({ seed: 8906 });
   gKl.state.char.realm = 5;
   gKl.state.char.regionId = 'kunlun';
   recomputeDerived(gKl.state.char);
-  gKl.act_regionHunt();
-  assert.ok(gKl.state.combat.enemy.realm <= 5, '炼虚期在玉门沙州狩猎绝不可撞上大乘必死野怪');
-  gKl.state.combat = null;
+  for (let i = 0; i < 12; i++) {
+    gKl.act_regionHunt();
+    assert.ok(gKl.state.combat.enemy.realm <= 6, '炼虚期在玉门沙州狩猎至多偶遇合体初期游妖，绝不可撞上大乘(+2境)必死野怪');
+    assert.ok(gKl.state.combat.enemy.realmLabel, '野外狩猎敌手须标明具体小境界而非笼统大境界');
+    gKl.state.combat = null;
+  }
 
   assert.ok(NPC_BY_ID.npc_qinglian.minRealm <= 3, '北境林照须在寿终（835 年）之前即可达成的境界开放结识');
   const gSpar = fresh({ seed: 8907 });
@@ -2181,4 +2184,33 @@ test('v8.9 全盘合理性深度体检回归：人口平账、灵气对齐、渡
   assert.equal(ladImm3.playerRank, 1);
   assert.deepEqual(ladImm3.rivals.map((x) => [x.rank, x.name]), [[2, n1], [3, n2]], '真仙三尊榜顺延后第2为原第1、第3为原第2，原第3跌出');
   assert.equal(ladImm3.rivals.some((x) => x.name === n3), false);
+
+  // 9. v8.9.2 秘境与野外找妖物练手：具备随机小境界差异、秘境深层递增与偶遇高一境强妖，不再全是死板「炼气」
+  const gWild = fresh({ seed: 8913 });
+  const huntLabels = new Set();
+  const huntRealms = new Set();
+  for (let i = 0; i < 40; i++) {
+    gWild.state.char.age = 200; // 保持寿元充裕
+    gWild.act_regionHunt();
+    huntLabels.add(gWild.state.combat.enemy.realmLabel);
+    huntRealms.add(gWild.state.combat.enemy.realm);
+    gWild.state.combat = null;
+  }
+  assert.ok(huntLabels.size >= 5, `青石镇 40 次找妖物练手应出现至少 5 种不同小境界，实际仅 ${[...huntLabels].join('、')}`);
+  assert.ok(huntRealms.has(0) && huntRealms.has(1), '青石镇野外找妖应既有炼气各阶，也能偶遇筑基初期游妖');
+
+  const delveBossLabels = new Set();
+  const delveBossRealms = new Set();
+  for (let i = 0; i < 20; i++) {
+    gWild.state.char.age = 200;
+    gWild.act_startDelve();
+    gWild.state.delve.floor = 5;
+    gWild.act_delveStep({ params: { kind: 'boss' } });
+    delveBossLabels.add(gWild.state.combat.enemy.realmLabel);
+    delveBossRealms.add(gWild.state.combat.enemy.realm);
+    gWild.state.combat = null;
+    gWild.state.delve = null;
+  }
+  assert.ok(delveBossRealms.has(0) && delveBossRealms.has(1), '青石老窑第 5 层镇殿大妖应随机出现炼气九层大圆满与筑基初期妖王');
+  assert.ok(delveBossLabels.has('炼气九层大圆满'), '第 5 层炼气大妖应为炼气九层大圆满');
 });

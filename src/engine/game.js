@@ -16,7 +16,7 @@ import { buildFairHubNode, resolveFairPlay } from './fair.js';
 import { goldenFingerVoice, breakthroughSpectacle, formatCombatAttackLine } from './flavor.js';
 import {
   buildLadderNode, startLadderChallenge, startLadderDefend, boardNameForRealm, tickYouthBoard,
-  applyBoardRankShift, applyBoardUsurp,
+  applyBoardRankShift, applyBoardUsurp, formatSubRealm,
 } from './ladder.js';
 import { applyEffects } from './effects.js';
 import {
@@ -35,7 +35,7 @@ import { SECTS, SECT_BY_ID, SECT_RANKS, PLAYER_SECT_TEMPLATE, sectRankName } fro
 import { ITEM_BY_ID, ALCHEMY_RECIPES, ALCHEMY_RECIPE_BY_ID, itemEffectText } from '../data/items.js';
 import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID } from '../data/achievements.js';
 import { ENDINGS, ENDING_BY_ID, pickEnding } from '../data/endings.js';
-import { ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
+import { ENEMIES, ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
 import { toStandard, enemyGrowth, realmSuppression, standardOf } from '../data/powerCurve.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './history.js';
 import { trackLife, buildLifeReview } from './lifeReview.js';
@@ -1187,6 +1187,9 @@ export class Game {
     const c = s.char;
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
     const prog = Math.min(100, Math.round(c.regionProgress?.[region.id] || 0));
+    const baseR = region.minRealm || 0;
+    const baseName = REALMS[baseR]?.name || '炼气';
+    const nextName = baseR < REALMS.length - 1 ? REALMS[baseR + 1]?.name : null;
     const choices = [
       {
         id: 'region_explore',
@@ -1197,13 +1200,13 @@ export class Game {
       {
         id: 'region_delve',
         label: `下秘境 · ${DELVE_THEMES[region.id]?.name || '五层险地'}`,
-        hint: '五层险地，越深越值钱',
+        hint: `五层险地（${baseName}各阶${nextName ? `～深处偶现${nextName}妖王` : '诸强'} · 越深越凶越值钱）`,
         action: 'startDelve',
       },
       {
         id: 'region_hunt',
         label: '找妖物斗一场',
-        hint: '两月 · 练手、得材料',
+        hint: `两月 · 境界随机（常见${baseName}各阶${nextName ? `，偶遇${nextName}游妖` : ''}，强弱不定）`,
         action: 'regionHunt',
       },
       {
@@ -1231,6 +1234,179 @@ export class Game {
       text: `${region.desc}\n\n出产：${region.specialty}　·　已走过 ${prog}%${prog >= 100 ? '（可采灵脉）' : ''}　·　凶险 ${'★'.repeat(region.danger)}`,
       choices,
       subhub: true,
+    };
+  }
+
+  /**
+   * 野外找妖物 / 搜山遇妖 / 五层秘境守卫的随机小境界与稀有越境生成（v8.9.2）：
+   * 彻底告别所有怪千篇一律只标「炼气」或死板单一档位：
+   * - 按当地生态基础境 baseR = region.minRealm 起步，随机掷出不同小境界（弱妖 / 同阶 / 凶悍精英 / 稀有高一境初期游妖）；
+   * - 秘境 1→5 层随深度层层递进且每次随机波动，深层与守殿 Boss 可随机刷出高一大境初期镇殿妖王；
+   * - 绝不跨 +2/+3 大境一刀秒杀，且优先从真实对应境界生态池选怪。
+   */
+  rollWildEncounter(region, { mode = 'hunt', floor = 1 } = {}) {
+    const baseR = Math.max(0, Math.min(REALMS.length - 1, region?.minRealm || 0));
+    const rng = this.rng;
+    const maxLayerOf = (r) => Math.max(0, (REALMS[r]?.layers || 1) - 1);
+
+    let targetRealm = baseR;
+    let targetLayer = 0;
+    let tier = 'normal'; // 'weak' | 'normal' | 'elite' | 'cross' | 'boss'
+    let prefix = '';
+    let lootMult = 1;
+    let extraMult = 0;
+
+    if (mode === 'delve') {
+      const f = clamp(floor || 1, 1, 5);
+      if (f === 5) {
+        // 第 5 层镇殿 Boss：45% 概率高一大境初期～中期妖王，55% 本境大圆满镇殿妖王
+        if (baseR < REALMS.length - 1 && rng.chance(0.45)) {
+          targetRealm = baseR + 1;
+          targetLayer = baseR + 1 === 0 ? rng.int(1, 3) : (rng.chance(0.3) ? Math.min(1, maxLayerOf(targetRealm)) : 0);
+          tier = 'cross';
+          prefix = '【镇殿妖王】';
+          lootMult = 1.55;
+        } else {
+          targetRealm = baseR;
+          targetLayer = maxLayerOf(baseR);
+          tier = 'boss';
+          prefix = '【镇殿大妖】';
+          lootMult = 1.3;
+          extraMult = 0.18;
+        }
+      } else if (f === 4) {
+        if (baseR < REALMS.length - 1 && rng.chance(0.32)) {
+          targetRealm = baseR + 1;
+          targetLayer = 0;
+          tier = 'cross';
+          prefix = '【内阵强妖】';
+          lootMult = 1.45;
+        } else {
+          targetRealm = baseR;
+          targetLayer = baseR === 0 ? rng.int(6, 8) : rng.int(Math.max(0, maxLayerOf(baseR) - 1), maxLayerOf(baseR));
+          tier = rng.chance(0.35) ? 'elite' : 'normal';
+          if (tier === 'elite') { prefix = '【凶悍】'; lootMult = 1.28; extraMult = 0.12; }
+        }
+      } else if (f === 3) {
+        if (baseR < REALMS.length - 1 && rng.chance(0.22)) {
+          targetRealm = baseR + 1;
+          targetLayer = 0;
+          tier = 'cross';
+          prefix = '【潜伏强妖】';
+          lootMult = 1.45;
+        } else {
+          targetRealm = baseR;
+          targetLayer = baseR === 0 ? rng.int(4, 7) : rng.int(1, Math.min(2, maxLayerOf(baseR)));
+          tier = rng.chance(0.25) ? 'elite' : 'normal';
+          if (tier === 'elite') { prefix = '【异变】'; lootMult = 1.25; extraMult = 0.10; }
+        }
+      } else if (f === 2) {
+        targetRealm = baseR;
+        targetLayer = baseR === 0 ? rng.int(2, 5) : rng.int(0, Math.min(1, maxLayerOf(baseR)));
+        tier = rng.chance(0.18) ? 'elite' : 'normal';
+        if (tier === 'elite') { prefix = '【凶悍】'; lootMult = 1.22; extraMult = 0.10; }
+      } else {
+        targetRealm = baseR;
+        targetLayer = baseR === 0 ? rng.int(0, 3) : 0;
+        tier = targetLayer === 0 ? 'weak' : 'normal';
+      }
+    } else {
+      // hunt / explore：真实野外随机生态分布（弱妖 / 同阶随机 / 凶悍头目 / 12% 越境游妖）
+      const roll = rng.next();
+      if (roll < 0.28) {
+        targetRealm = baseR;
+        targetLayer = baseR === 0 ? rng.int(0, 2) : 0;
+        tier = 'weak';
+      } else if (roll < 0.68) {
+        targetRealm = baseR;
+        targetLayer = baseR === 0 ? rng.int(3, 6) : rng.int(Math.min(1, maxLayerOf(baseR)), Math.min(2, maxLayerOf(baseR)));
+        tier = 'normal';
+      } else if (roll < 0.88 || baseR >= REALMS.length - 1) {
+        targetRealm = baseR;
+        targetLayer = baseR === 0 ? rng.int(7, 8) : maxLayerOf(baseR);
+        tier = 'elite';
+        prefix = '【凶悍】';
+        lootMult = 1.3;
+        extraMult = 0.12;
+      } else {
+        targetRealm = baseR + 1;
+        targetLayer = 0;
+        tier = 'cross';
+        prefix = '【越境游妖】';
+        lootMult = 1.5;
+      }
+    }
+
+    // 生态选怪：优先本地匹配该目标境界的怪物；找妖物/越境时优先真妖兽/邪祟，避免把「筑基修士/私矿打手」称作游妖
+    const regMatches = (region?.enemies || []).filter((id) => (ENEMY_BY_ID[id]?.realm || 0) === targetRealm);
+    const demonRegMatches = mode === 'hunt' ? regMatches.filter((id) => ENEMY_BY_ID[id]?.isDemon) : [];
+    let eid;
+    if (demonRegMatches.length) {
+      eid = rng.pick(demonRegMatches);
+    } else if (regMatches.length) {
+      eid = rng.pick(regMatches);
+    } else {
+      const globalPool = ENEMIES.filter(
+        (e) => e.realm === targetRealm && !e.mortal && !e.isRival && !e.id.startsWith('nem_') && e.id !== 'heart_demon',
+      );
+      const demonGlobal = globalPool.filter((e) => e.isDemon);
+      const pickPool = demonGlobal.length ? demonGlobal : globalPool;
+      eid = pickPool.length ? rng.pick(pickPool).id : rng.pick(region?.enemies || ['wolf']);
+    }
+    const def = ENEMY_BY_ID[eid] || ENEMY_BY_ID.wolf;
+    const isBeast = Boolean(def.isDemon);
+    // 按敌手身份（妖魔 vs 人修/傀儡）精校前缀，杜绝「【越境游妖】筑基修士」之类违和称呼
+    if (prefix) {
+      if (!isBeast) {
+        prefix = prefix
+          .replace('越境游妖', '越境强敌')
+          .replace('镇殿妖王', '镇殿强敌')
+          .replace('镇殿大妖', '镇殿强敌')
+          .replace('内阵强妖', '内阵强敌')
+          .replace('潜伏强妖', '潜伏强敌');
+      }
+    }
+
+    let tierOverride = null;
+    if (targetRealm === 9) {
+      const immIdx = tier === 'boss' || tier === 'cross' ? 3 : tier === 'elite' ? 2 : tier === 'normal' ? 1 : 0;
+      tierOverride = ['真仙初成', '真仙中阶', '真仙高阶', '真仙巅峰'][immIdx];
+    }
+    const realmLabelText = formatSubRealm(targetRealm, targetLayer, tierOverride);
+
+    let scaleMult;
+    if (tier === 'cross') {
+      scaleMult = Number((0.74 + (targetLayer > 0 ? 0.1 : 0) + (mode === 'delve' && floor === 5 ? 0.08 : 0)).toFixed(2));
+    } else if (targetRealm === 0) {
+      scaleMult = Number((0.78 + targetLayer * 0.095 + extraMult).toFixed(2));
+    } else if (targetRealm === 9) {
+      const immBase = tier === 'boss' ? 1.34 : tier === 'elite' ? 1.18 : tier === 'normal' ? 1.02 : 0.90;
+      scaleMult = Number(immBase.toFixed(2));
+    } else {
+      scaleMult = Number((0.84 + targetLayer * 0.13 + extraMult).toFixed(2));
+    }
+
+    const displayName = prefix ? `${prefix}${def.name}` : def.name;
+    const quant = isBeast ? '一头' : '一名';
+    const intro = tier === 'cross'
+      ? `异动！撞见${displayName}（${realmLabelText}），气息凶横远胜寻常——若力有不逮可随时抽身退走，斩之则有重赏！`
+      : tier === 'boss'
+        ? `镇殿强敌「${def.name}」（${realmLabelText}）缓缓现身，煞气弥漫全殿！`
+        : tier === 'elite'
+          ? `${quant}气息格外暴戾的${displayName}（${realmLabelText}）猛扑而来！`
+          : `前方窜出${quant}${def.name}（${realmLabelText}）。`;
+
+    return {
+      enemyId: eid,
+      def,
+      realm: targetRealm,
+      layer: targetLayer,
+      realmLabel: realmLabelText,
+      scaleMult,
+      tier,
+      displayName,
+      lootMult,
+      intro,
     };
   }
 
@@ -1284,12 +1460,16 @@ export class Game {
     }
 
     if (this.rng.chance(c.auraStance === 'show' ? 0.22 : 0.45) && region.enemies?.length) {
-      const safeCap = Math.max(region.minRealm || 0, c.realm);
-      const safePool = region.enemies.filter((id) => (ENEMY_BY_ID[id]?.realm || 0) <= safeCap);
-      const eid = this.rng.pick(safePool.length ? safePool : region.enemies);
-      const needClamp = (ENEMY_BY_ID[eid]?.realm || 0) > safeCap;
-      lines.push(`你在${region.name}深处撞见了盘踞此地的妖邪。`);
-      return this.startCombat(needClamp ? { enemy: eid, matchRealm: safeCap } : eid, { lines });
+      const enc = this.rollWildEncounter(region, { mode: 'explore' });
+      lines.push(`你在${region.name}深处撞见了盘踞此地的妖邪：${enc.intro}`);
+      return this.startCombat({
+        enemy: enc.enemyId,
+        matchRealm: enc.realm,
+        scaleMult: enc.scaleMult,
+        realmLabel: enc.realmLabel,
+        displayName: enc.displayName,
+        desc: enc.def.desc,
+      }, { lines });
     }
     const lootId = this.rng.pick(region.exploreRewards || ['lingcao']);
     const eraLoot = 1 + (currentWorldEra(s).combatLoot || 0);
@@ -1391,10 +1571,23 @@ export class Game {
       effect: dv.haulItems.length >= 2 ? 'primary' : '',
     });
 
+    const baseR = region.minRealm || 0;
+    const baseName = REALMS[baseR]?.name || '炼气';
+    const nextName = baseR < REALMS.length - 1 ? REALMS[baseR + 1]?.name : null;
+    const floorDangerText = dv.floor === 1
+      ? `外围多为${baseName}低～中阶游妖`
+      : dv.floor === 2
+        ? `浅殿常见${baseName}中阶守卫，偶有凶悍精英`
+        : dv.floor === 3
+          ? `中枢已有${baseName}中～高阶妖物${nextName ? `，小概率潜伏${nextName}初期异兽` : ''}`
+          : dv.floor === 4
+            ? `内阵多为${baseName}高阶～大圆满${nextName ? `，常有${nextName}初期强妖镇守` : ''}`
+            : `深殿镇守大妖随机现身（${baseName}大圆满${nextName ? ` 或 ${nextName}初期妖王` : ''}）`;
+
     return {
       id: 'delve',
       title: `${dv.name} · 第 ${dv.floor}/${dv.maxFloor} 层【${fName}】`,
-      text: `地宫幽深，灵光与煞气交织。越往深处，收获越多。\n\n【身上带着（尚未带出）】灵石 ${dv.haulStones.toLocaleString()} · 修为 ${dv.haulExp.toLocaleString()} · 法则 +${dv.haulLaw} · 奇珍：${haulNames}\n\n${dv.log.slice(-4).join('\n')}`,
+      text: `地宫幽深，灵光与煞气交织。越往深处，妖物境界越高、收获越厚。\n当前层妖气：${floorDangerText}。\n\n【身上带着（尚未带出）】灵石 ${dv.haulStones.toLocaleString()} · 修为 ${dv.haulExp.toLocaleString()} · 法则 +${dv.haulLaw} · 奇珍：${haulNames}\n\n${dv.log.slice(-4).join('\n')}`,
       choices,
       subhub: true,
     };
@@ -1420,25 +1613,22 @@ export class Game {
     if (kind === 'fight' || kind === 'boss') {
       const timeNotes = advanceMonths(s, 2, this.rng);
       if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
-      const enemies = region.enemies || ['wolf'];
-      const safeCap = Math.max(region.minRealm || 0, c.realm);
-      const safeList = enemies.filter((id) => (ENEMY_BY_ID[id]?.realm || 0) <= safeCap);
-      const pool = safeList.length ? safeList : enemies;
-      const eid = kind === 'boss'
-        ? pool[pool.length - 1]
-        : this.rng.pick(pool.slice(Math.min(pool.length - 1, Math.floor(dv.floor / 2))));
-      const needClamp = (ENEMY_BY_ID[eid]?.realm || 0) > safeCap;
+      const enc = this.rollWildEncounter(region, { mode: 'delve', floor: kind === 'boss' ? 5 : dv.floor });
       const item = this.rng.pick(kind === 'boss' ? (region.veinYield?.items || rewardPool) : rewardPool);
-      const stoneWin = kind === 'boss' ? Math.round(baseStones * 1.9) : baseStones;
-      const expWin = kind === 'boss' ? Math.round(baseExp * 1.8) : baseExp;
-      const lawWin = Math.max(2, Math.round((kind === 'boss' ? 32 + region.danger * 8 : 10 + dv.floor * 4) * overlevelMult));
+      const stoneWin = Math.round((kind === 'boss' ? baseStones * 1.9 : baseStones) * enc.lootMult);
+      const expWin = Math.round((kind === 'boss' ? baseExp * 1.8 : baseExp) * enc.lootMult);
+      const lawWin = Math.max(2, Math.round((kind === 'boss' ? 32 + region.danger * 8 : 10 + dv.floor * 4) * overlevelMult * (enc.tier === 'cross' ? 1.35 : 1)));
       return this.startCombat({
-        enemy: eid,
-        ...(needClamp ? { matchRealm: safeCap } : {}),
+        enemy: enc.enemyId,
+        matchRealm: enc.realm,
+        scaleMult: enc.scaleMult,
+        realmLabel: enc.realmLabel,
+        displayName: enc.displayName,
+        desc: enc.def.desc,
         win: {
           text: kind === 'boss'
-            ? `镇殿强敌轰然倒地。秘境最深处的封印洞开，满殿奇珍灵石尽入你囊中。`
-            : `斩灭守关妖邪。你搜刮秘室灵藏，沿石阶继续向第 ${dv.floor + 1} 层迈进。`,
+            ? `镇殿强敌「${enc.displayName}」（${enc.realmLabel}）轰然倒地。秘境最深处的封印洞开，满殿奇珍灵石尽入你囊中。`
+            : `斩灭守关「${enc.displayName}」（${enc.realmLabel}）。你搜刮秘室灵藏，沿石阶继续向第 ${dv.floor + 1} 层迈进。`,
           delveAdvance: { kind, stones: stoneWin, exp: expWin, law: lawWin, item },
           returnTo: kind === 'boss' ? 'regionHub' : 'delve',
           fx: kind === 'boss' ? 'breakthrough' : 'alchemy',
@@ -1449,7 +1639,7 @@ export class Game {
           effects: { injury: 1 },
           returnTo: 'regionHub',
         },
-      }, { lines: [...timeNotes, `【${dv.name}·第${dv.floor}层】强敌现身拦路。`] });
+      }, { lines: [...timeNotes, `【${dv.name}·第${dv.floor}层】${enc.intro}`] });
     }
 
     if (kind === 'chest') {
@@ -1590,12 +1780,16 @@ export class Game {
     const c = s.char;
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
     const lines = advanceMonths(s, 2, this.rng);
-    const safeCap = Math.max(region.minRealm || 0, c.realm);
-    const safePool = (region.enemies || ['wolf']).filter((id) => (ENEMY_BY_ID[id]?.realm || 0) <= safeCap);
-    const eid = this.rng.pick(safePool.length ? safePool : (region.enemies || ['wolf']));
-    const needClamp = (ENEMY_BY_ID[eid]?.realm || 0) > safeCap;
-    lines.push(`你在${region.name}循着妖气追出十里，迎面撞上强敌。`);
-    return this.startCombat(needClamp ? { enemy: eid, matchRealm: safeCap } : eid, { lines });
+    const enc = this.rollWildEncounter(region, { mode: 'hunt' });
+    lines.push(`你在${region.name}循着妖气追出十里——${enc.intro}`);
+    return this.startCombat({
+      enemy: enc.enemyId,
+      matchRealm: enc.realm,
+      scaleMult: enc.scaleMult,
+      realmLabel: enc.realmLabel,
+      displayName: enc.displayName,
+      desc: enc.def.desc,
+    }, { lines });
   }
 
   act_openRegionMap() {
