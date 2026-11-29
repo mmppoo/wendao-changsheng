@@ -113,10 +113,10 @@ export const REALMS = [
     layerNames: ['一劫', '二劫', '三劫'],
     desc: '九重天劫，一重一重地数。数完了，便是仙。',
     bottleneck: {
-      needItem: 'tianjie_dan',
+      needItem: 'dujie_shengdan',
       minDaoxin: 120,
       minLawLevel: 5,
-      trialDesc: '三劫圆满，法则圆满。渡过最后一重天劫，便是真仙，人仍在这片天地之间。',
+      trialDesc: '三劫圆满，法则圆满。服渡劫玄黄丹护体，渡过最后一重天劫便是真仙，人仍在这片天地之间。',
       qualityNames: ['散仙', '地仙', '太乙真仙'],
     },
   },

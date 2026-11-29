@@ -107,7 +107,7 @@ const sectJunior = (c, maxRank) => Boolean(c.sectId && FORMAL_SECT_IDS.has(c.sec
 const SCENARIO_GATES = {
   fs_01_broken_betrothal: {
     once: true,
-    ok: (c, s) => !s.flags?.['道侣'] && !c.spouseNpcId && !['orphan', 'fallen_clan', 'outsider', 'demon_child', 'royal'].includes(c.originId) && (c.realm || 0) <= 2 && yearOf(s) <= 80,
+    ok: (c, s) => !s.flags?.['道侣'] && !c.spouseNpcId && s.flags?.['宿敌'] !== 'tuihun' && !['orphan', 'fallen_clan', 'outsider', 'demon_child', 'royal'].includes(c.originId) && (c.realm || 0) <= 2 && yearOf(s) <= 80,
   },
   fs_02_clan_seize_field: { once: true, ok: (c, s) => hasFamily(c) && HOME_REGIONS.includes(c.regionId) && yearOf(s) <= 80 },
   fs_03_birthday_humiliation: { once: true, ok: (c, s) => hasFamily(c) && yearOf(s) <= 80 },
@@ -251,10 +251,16 @@ function rollProvokerTier(char, rng, forceRelTier = null) {
 
   let weights;
   if (r >= 9) {
+    // 真仙古今屈指可数，街市酒楼绝不随手刷出同阶真仙小混混
     weights = [
-      { id: 'much_higher', w: 56 },
+      { id: 'much_higher', w: 74 },
+      { id: 'higher', w: 26 },
+    ];
+  } else if (r === 8) {
+    weights = [
+      { id: 'much_higher', w: 62 },
       { id: 'higher', w: 30 },
-      { id: 'equal', w: 14 },
+      { id: 'equal', w: 8 },
     ];
   } else if (r === 0) {
     weights = [
@@ -503,8 +509,9 @@ export function startFaceSlapEncounter(game, {
   const seenRealm = perceivedRealmLabel(c);
   const stance = c.auraStance || 'normal';
 
-  const elderRealm = Math.min(9, provokerRealm + 1);
-  const elderRealmLabel = `${REALMS[elderRealm].name}${elderRealm === 9 ? '' : '中期'}`;
+  const elderCap = ['heifeng_bandit', 'market_guild'].includes(backing.id) ? Math.min(4, provokerRealm + 1) : Math.min(8, provokerRealm + 1);
+  const elderRealm = Math.max(provokerRealm, elderCap);
+  const elderRealmLabel = `${REALMS[elderRealm].name}${elderRealm === 9 ? '' : elderRealm === 8 ? '二劫' : '中期'}`;
   // 没敛息却被修为更低的人挑衅，必须有个说得通的缘由：要么境界差太远看不出深浅，要么家底厚有恃无恐
   let motive = null;
   if (stance !== 'hide' && (relTier === 'much_higher' || relTier === 'higher')) {
@@ -622,7 +629,7 @@ function buildFaceSlapNodeRaw(game) {
   const gfCounter = c.goldenFingerId ? GF_COUNTERS[c.goldenFingerId] : null;
   const sameBoss = isSameSectBoss(s, backing);
   const dread = getFactionDread(s, backing.id);
-  const isHide = (c.auraStance || 'normal') === 'hide' && !fs.revealedInStage1;
+  const isHide = (c.auraStance || 'normal') === 'hide' && !fs.revealedInStage1 && fs.seenRealm !== realmLabel(c);
 
   // —— 阶段二：打了小的，老的护短出场 ——
   if (fs.stage === 'elder') {
@@ -719,7 +726,7 @@ function buildFaceSlapNodeRaw(game) {
 
   // —— 阶段一：初遇挑衅 / 恩怨清算重逢 ——
   const rTier = fs.relTier;
-  const isHiddenTrick = fs.stance === 'hide' && (rTier === 'much_higher' || rTier === 'higher');
+  const isHiddenTrick = fs.stance === 'hide' && fs.seenRealm !== realmLabel(c) && (rTier === 'much_higher' || rTier === 'higher');
   const provokeKey = isHiddenTrick
     ? 'hidden'
     : (rTier === 'much_higher' || rTier === 'higher')
@@ -954,9 +961,9 @@ function launchFaceSlapCombat(game, fs, sc, backing, isElder = false, introLines
   const lqLayer = targetRealm === 0 ? lianqiLayerOf(shownLabel) : null;
   let scaleMult = 1.0;
   if (lqLayer != null) {
-    // 炼气对手按层数算：同层与你相当，每高一层强约两成，每低一层弱约两成
+    // 炼气对手按层数算：同层与你相当，每高一层强约两成，封顶 1.85（街头挑衅者绝不强过全五域百强榜首）
     const gap = clamp(lqLayer - (c.realm === 0 ? (c.layer || 0) : 8), -4, 4);
-    scaleMult = (1 + 0.1 * (c.realm === 0 ? (c.layer || 0) : 8)) * 1.18 ** gap;
+    scaleMult = Math.min(1.85, (1 + 0.1 * (c.realm === 0 ? (c.layer || 0) : 8)) * 1.18 ** gap);
   }
   else if (relTier === 'much_higher') scaleMult = c.realm === 0 ? 0.55 : 0.72;
   else if (relTier === 'higher') scaleMult = 0.88;
@@ -1274,9 +1281,9 @@ export function resolveFaceSlapChoice(game, tactic) {
         victory: true,
       });
     }
-    bumpFaceSlapAttr(game, '道心', 2);
+    bumpFaceSlapAttr(game, '道心', 1);
     recordGrudge(s, fs, '套话未成');
-    lines.push('对方老奸巨猾识破了你的试探，你顺势抽身退走，道心 +2。');
+    lines.push('对方老奸巨猾识破了你的试探，你顺势抽身退走，道心 +1。');
     return finalizeFaceSlap(game, {
       text: `${fs.provokerName}虽狂却不傻，察觉你在套话，沉着脸拂袖作罢。你虽未讨到彩头，却把他的功法路数与名字暗暗记下。`,
       lines,

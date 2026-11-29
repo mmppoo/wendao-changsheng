@@ -427,6 +427,7 @@ export class Game {
             else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
           }
           wb.playerRank = Math.min(wb.playerRank || ((wb.boardCapacity || 100) + 1), lw.rank);
+          wb.claimedRanks = Array.from(new Set([...(wb.claimedRanks || []), lw.rank]));
           if (lw.isCrown) wb.crowned = true;
         }
         lines.push(lw.isCrown
@@ -484,6 +485,7 @@ export class Game {
             else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
           }
           lad.playerRank = Math.min(lad.playerRank || ((lad.boardCapacity || 100) + 1), lw.rank);
+          lad.claimedRanks = Array.from(new Set([...(lad.claimedRanks || []), lw.rank]));
           if (lw.isCrown) lad.crowned = true;
         }
         lines.push(lw.isCrown
@@ -1274,9 +1276,12 @@ export class Game {
     }
 
     if (this.rng.chance(c.auraStance === 'show' ? 0.22 : 0.45) && region.enemies?.length) {
-      const eid = this.rng.pick(region.enemies);
+      const safeCap = Math.max(region.minRealm || 0, c.realm);
+      const safePool = region.enemies.filter((id) => (ENEMY_BY_ID[id]?.realm || 0) <= safeCap);
+      const eid = this.rng.pick(safePool.length ? safePool : region.enemies);
+      const needClamp = (ENEMY_BY_ID[eid]?.realm || 0) > safeCap;
       lines.push(`你在${region.name}深处撞见了盘踞此地的妖邪。`);
-      return this.startCombat(eid, { lines });
+      return this.startCombat(needClamp ? { enemy: eid, matchRealm: safeCap } : eid, { lines });
     }
     const lootId = this.rng.pick(region.exploreRewards || ['lingcao']);
     const eraLoot = 1 + (currentWorldEra(s).combatLoot || 0);
@@ -1397,23 +1402,31 @@ export class Game {
     const mult = this.delveMultiplier(dv.floor);
     const eraDelve = 1 + (currentWorldEra(s).delveLoot || 0);
     const pm = REALMS[c.realm]?.powerMult || 1;
-    const baseStones = Math.round((55 + region.danger * 70) * Math.pow(pm, 0.5) * mult * eraDelve);
-    const baseExp = Math.round(monthlyExp(s) * (1.2 + dv.floor * 0.45) * eraDelve);
+    // 高境刷低级新手秘境时，修为与法则按境界落差衰减，杜绝真仙蹲青石老窑刷满级修为
+    const overlevelGap = Math.max(0, (c.realm || 0) - ((region.danger || 1) + 1));
+    const overlevelMult = overlevelGap > 0 ? Math.pow(0.45, overlevelGap) : 1;
+    const baseStones = Math.round((55 + region.danger * 70) * Math.pow(pm, 0.5) * mult * eraDelve * (overlevelGap > 0 ? 0.65 : 1));
+    const baseExp = Math.round(monthlyExp(s) * (1.2 + dv.floor * 0.45) * eraDelve * overlevelMult);
     const rewardPool = region.exploreRewards?.length ? region.exploreRewards : ['lingcao'];
 
     if (kind === 'fight' || kind === 'boss') {
       const timeNotes = advanceMonths(s, 2, this.rng);
       if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
       const enemies = region.enemies || ['wolf'];
+      const safeCap = Math.max(region.minRealm || 0, c.realm);
+      const safeList = enemies.filter((id) => (ENEMY_BY_ID[id]?.realm || 0) <= safeCap);
+      const pool = safeList.length ? safeList : enemies;
       const eid = kind === 'boss'
-        ? enemies[enemies.length - 1]
-        : this.rng.pick(enemies.slice(Math.min(enemies.length - 1, Math.floor(dv.floor / 2))));
+        ? pool[pool.length - 1]
+        : this.rng.pick(pool.slice(Math.min(pool.length - 1, Math.floor(dv.floor / 2))));
+      const needClamp = (ENEMY_BY_ID[eid]?.realm || 0) > safeCap;
       const item = this.rng.pick(kind === 'boss' ? (region.veinYield?.items || rewardPool) : rewardPool);
       const stoneWin = kind === 'boss' ? Math.round(baseStones * 1.9) : baseStones;
       const expWin = kind === 'boss' ? Math.round(baseExp * 1.8) : baseExp;
-      const lawWin = kind === 'boss' ? 32 + region.danger * 8 : 10 + dv.floor * 4;
+      const lawWin = Math.max(2, Math.round((kind === 'boss' ? 32 + region.danger * 8 : 10 + dv.floor * 4) * overlevelMult));
       return this.startCombat({
         enemy: eid,
+        ...(needClamp ? { matchRealm: safeCap } : {}),
         win: {
           text: kind === 'boss'
             ? `镇殿强敌轰然倒地。秘境最深处的封印洞开，满殿奇珍灵石尽入你囊中。`
@@ -1469,7 +1482,7 @@ export class Game {
     // kind === 'stele'
     // 审计修复：参悟原本不耗时，零风险刷修为。每层参悟耗时两个月（与闭关同口径对比，收益约 1.35 倍而非 2.8 倍）
     const timeNotes = advanceMonths(s, 2, this.rng);
-    const lawGain = 14 + dv.floor * 5 + region.danger * 3;
+    const lawGain = Math.max(2, Math.round((14 + dv.floor * 5 + region.danger * 3) * overlevelMult));
     dv.haulLaw += lawGain;
     dv.haulExp += Math.round(baseExp * 0.9);
     dv.haulStones += Math.round(baseStones * 0.45);
@@ -1569,9 +1582,12 @@ export class Game {
     const c = s.char;
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
     const lines = advanceMonths(s, 2, this.rng);
-    const eid = this.rng.pick(region.enemies || ['wolf']);
+    const safeCap = Math.max(region.minRealm || 0, c.realm);
+    const safePool = (region.enemies || ['wolf']).filter((id) => (ENEMY_BY_ID[id]?.realm || 0) <= safeCap);
+    const eid = this.rng.pick(safePool.length ? safePool : (region.enemies || ['wolf']));
+    const needClamp = (ENEMY_BY_ID[eid]?.realm || 0) > safeCap;
     lines.push(`你在${region.name}循着妖气追出十里，迎面撞上强敌。`);
-    return this.startCombat(eid, { lines });
+    return this.startCombat(needClamp ? { enemy: eid, matchRealm: safeCap } : eid, { lines });
   }
 
   act_openRegionMap() {
@@ -1637,7 +1653,9 @@ export class Game {
     const isFirst = !c.visitedLocations.includes(region.name);
     if (isFirst) {
       c.visitedLocations.push(region.name);
-      const firstGift = region.exploreRewards?.[0] || 'lingcao';
+      const NON_GIFT_PINNACLE = new Set(['tiandao_lotus', 'dujie_shengdan', 'dao_fruit']);
+      const giftPool = (region.exploreRewards || ['lingcao']).filter((id) => !NON_GIFT_PINNACLE.has(id));
+      const firstGift = giftPool[0] || 'faze_canpian';
       addItem(s, firstGift, 1);
       c.attrs.悟性 += 1;
       c.reputation += 10 + region.danger * 6;
@@ -2192,13 +2210,11 @@ export class Game {
     c.sectLeaveReason = 'betray';
     const repLoss = 100 * c.betrayCount;
     const karmaLoss = 40 * c.betrayCount;
-    // 卸下原宗未达真传的秘传功法，防止 activeTechniques 自动重新装回原宗功法
-    c.equippedTechs = (c.equippedTechs || []).filter((tid) => {
-      const t = c.techniques.find((x) => x.id === tid);
-      return !(t && t.sectId === oldId);
-    });
+    // 叛门时收回原宗专属传承功法（彻底杜绝「入门抄书→叛门→再手动装备」白嫖各派秘传）
+    c.techniques = (c.techniques || []).filter((t) => t.sectId !== oldId);
+    c.equippedTechs = (c.equippedTechs || []).filter((tid) => c.techniques.some((x) => x.id === tid));
     if (c.equippedTechs.length === 0) {
-      const nonSect = c.techniques.filter((t) => t.sectId !== oldId).slice(0, maxTechSlots(c.realm));
+      const nonSect = c.techniques.slice(0, maxTechSlots(c.realm));
       c.equippedTechs = nonSect.map((t) => t.id);
       if (c.equippedTechs.length === 0) c._manualUnequip = true;
     }
@@ -2223,6 +2239,9 @@ export class Game {
   /* ---------------- 支柱四：市集坊间、十年拍卖、书肆残卷、问道擂台与天机阁 ---------------- */
 
   act_openCity() {
+    if (this.state.scene?.id === 'tianji' && this.state.scene?.board === 'youth' && this.state.youthBoard) {
+      this.state.youthBoard.overtakenAlert = null;
+    }
     this.state.scene = { id: 'cityHub', result: null };
     this.emit();
   }
@@ -2334,16 +2353,30 @@ export class Game {
   buildArenaNode() {
     const s = this.state;
     const c = s.char;
-    const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
-    const enemyId = region.enemies?.[region.enemies.length - 1] || 'cultivator';
-    const def = ENEMY_BY_ID[enemyId];
-    const rewardStones = Math.round(120 * Math.pow(REALMS[c.realm]?.powerMult || 1, 0.55));
+    const cdLeft = Math.max(0, (s.arenaCdUntil || 0) - c.age);
+    const champions = [
+      { id: 'cultivator', title: '散修擂主' },
+      { id: 'blade_rogue', title: '霸刀守擂客' },
+      { id: 'sword_rogue', title: '青锋剑主' },
+      { id: 'crimson_sword', title: '赤霄剑客' },
+    ];
+    const champ = champions[Math.min(champions.length - 1, Math.floor((c.realm || 0) / 2))];
+    const rewardStones = Math.round(95 * Math.pow(REALMS[c.realm]?.powerMult || 1, 0.55));
     return {
       id: 'arena',
       title: '坊间 · 问道擂台',
-      text: `青石擂台四面观者如潮。守擂强敌「${def?.name || '散修高手'}」抱剑而立，战意凛然。\n\n当前擂台战绩：${s.counters.arena_win || 0} 胜 | 胜场奖励：声望 +${20 + c.realm * 10}、灵石 +${rewardStones.toLocaleString()}`,
+      text: `青石擂台四面观者如潮。同境守擂者「${champ.title}」（${REALMS[c.realm].name}境）抱剑而立，战意凛然。\n\n当前擂台战绩：${s.counters.arena_win || 0} 胜 | 胜场奖励：声望 +${20 + c.realm * 10}、灵石 +${rewardStones.toLocaleString()}（每季一战）`,
       choices: [
-        { id: 'arena_fight', label: `登台挑战 · ${def?.name || '擂主'}`, hint: '一月 · 点到为止，胜场计入擂台战绩', action: 'arenaFight', params: { enemyId, rewardStones }, effect: 'primary' },
+        {
+          id: 'arena_fight',
+          label: `登台挑战 · ${champ.title}`,
+          hint: cdLeft > 0 ? `刚打过一场，还需 ${cdLeft} 月再登台` : '一月 · 同境点到为止，胜场计入擂台战绩',
+          action: 'arenaFight',
+          params: { enemyId: champ.id, champTitle: champ.title, rewardStones },
+          disabled: cdLeft > 0,
+          reason: `还需 ${cdLeft} 月`,
+          effect: cdLeft === 0 ? 'primary' : '',
+        },
         { id: 'back_city', label: '暂不下场', hint: '', action: 'openCity' },
       ],
     };
@@ -2352,26 +2385,30 @@ export class Game {
   act_arenaFight(ch) {
     const s = this.state;
     const c = s.char;
+    if ((s.arenaCdUntil || 0) > c.age) return { error: `刚打过一场，还需 ${s.arenaCdUntil - c.age} 月` };
     const lines = advanceMonths(s, 1, this.rng);
-    const { enemyId, rewardStones } = ch.params || {};
-    // 审计修复：守擂者随你的境界换人（同境对手），不再是高境界白拿彩头
+    s.arenaCdUntil = c.age + 3;
+    const { enemyId, champTitle, rewardStones } = ch.params || {};
+    // 审计修复：人类同境武修守擂 + 3月冷却 + 经验低于洞府闭关，杜绝擂台替代闭关与怪物站擂
     return this.startCombat({
       enemy: enemyId || 'cultivator',
       matchRealm: c.realm,
+      displayName: champTitle || '同境擂主',
+      desc: `坊间问道擂台的${REALMS[c.realm].name}境守擂好手，剑势沉稳。`,
       isDemon: false,
       nonLethal: true,
       returnToOnFlee: 'arena',
       win: {
         text: '胜负已分。擂台执事高声报出你的名号，奉上彩头。',
         arenaWin: true,
-        effects: { stones: rewardStones || 150, reputation: 20 + c.realm * 10, exp: Math.round(monthlyExp(s) * 1.5) },
+        effects: { stones: rewardStones || 95, reputation: 20 + c.realm * 10, exp: Math.round(monthlyExp(s) * 0.65) },
         returnTo: 'arena',
         fx: 'breakthrough',
         log: '问道擂台获胜',
       },
       lose: {
-        text: '你力竭退下擂台，虽失一城，实战所得亦颇丰。',
-        effects: { hp: Math.max(10, Math.round(c.maxHp * 0.4)), exp: Math.round(monthlyExp(s) * 0.8) },
+        text: '你力竭退下擂台，虽失一城，实战所得亦颇有启发。',
+        effects: { hp: Math.max(10, Math.round(c.maxHp * 0.4)), exp: Math.round(monthlyExp(s) * 0.35) },
         returnTo: 'cityHub',
       },
     }, { lines: [...lines, '锣声一响，比试开始。'] });
@@ -2486,7 +2523,13 @@ export class Game {
   }
 
   act_openTianji(ch = {}) {
+    const prevBoard = this.state.scene?.id === 'tianji' ? this.state.scene?.board : null;
     const board = ch?.params?.board || this.state.scene?.board || 'prodigy';
+    // 仅在玩家看完骨龄榜并切往他榜时清除「榜位被夺」警讯，绝不在渲染 getter 里提前清零
+    if (prevBoard === 'youth' && board !== 'youth' && this.state.youthBoard) {
+      this.state.youthBoard.overtakenAlert = null;
+    }
+    tickYouthBoard(this);
     this.state.scene = { id: 'tianji', board, result: null };
     this.emit();
   }
@@ -2749,7 +2792,7 @@ export class Game {
     }
     if (c.realm < minRealm && alreadyAcquainted) {
       s.flags[cdKey] = c.age + 12;
-      s.counters[cntKey] = (s.counters[cntKey] || 0) + 1;
+      // 未达对方论道境界时的浅显指点，不消耗珍贵的 12 次正式论道额度
       const smallExp = gainExp(s, Math.round(monthlyExp(s) * 0.8));
       lines.push(`${snap.name}念着旧识之情，顺手指点了几句浅显行气法门${smallExp > 0 ? `（修为 +${smallExp.toLocaleString()}）` : ''}。`);
       s.scene.result = { text: `${snap.name}笑看你一眼，随口点拨了两句当下最用得上的基本功。\n\n${line}`, lines, returnTo: 'npcDetail', returnMeta: { npcId: npc.id } };
@@ -2803,9 +2846,9 @@ export class Game {
         break;
       case 'npc_xuanji': {
         c.attrs.悟性 += 1;
-        const tipStones = 180 + c.realm * 140;
+        const tipStones = Math.round(180 * Math.pow(REALMS[c.realm]?.powerMult || 1, 0.52));
         c.stones += tipStones;
-        lines.push(`【${talker}】悟性 +1，鉴宝分红灵石 +${tipStones}。`, ...gainLawExp(s, 24, 'array'));
+        lines.push(`【${talker}】悟性 +1，鉴宝分红灵石 +${tipStones.toLocaleString()}。`, ...gainLawExp(s, 24, 'array'));
         break;
       }
       case 'npc_moheng':
@@ -2857,10 +2900,11 @@ export class Game {
     const lines = advanceMonths(s, 1, this.rng);
     c.relations[npc.relationKey] = clamp((c.relations[npc.relationKey] || 0) + gain, -100, 100);
     lines.push(`赠出 ${def?.name || itemId}（估价 ${def?.price || 0} 石），${snap.name}交情 +${gain}（当前 ${c.relations[npc.relationKey]}/100）。`);
-    if (npc.id === 'npc_yao') {
+    if (npc.id === 'npc_yao' && (s.counters.yao_gift_wuxing || 0) < 4) {
+      s.counters.yao_gift_wuxing = (s.counters.yao_gift_wuxing || 0) + 1;
       c.attrs.悟性 += 1;
       recomputeDerived(c);
-      lines.push(`${snap.name}收下礼，顺手指点了几句药理（悟性 +1）。`);
+      lines.push(`${snap.name}收下礼，顺手指点了几句药理（悟性 +1，余 ${4 - s.counters.yao_gift_wuxing} 次）。`);
     }
     s.scene.result = {
       text: `${snap.name}接过「${def?.name}」，拱手道：「你倒是有心了。这份情谊，我记下。」`,
@@ -2884,8 +2928,9 @@ export class Game {
     const sparLaw = WORLD_TECH_BY_ID[npc.teachTechId]?.lawId || 'sword';
     const expGain = Math.round(monthlyExp(s) * (1.8 + npc.minRealm * 0.25));
     const sparEnemyId = npc.sparEnemy || 'cultivator';
-    // 审计修复：对手随你的境界变强（以对方修为压你半境），同一人一年只算一次「切磋所得」
-    const targetRealm = Math.max(c.realm, npc.minRealm || 0);
+    // 审计修复：凡人/低境道友切磋境界合理封顶，绝不让农夫阿衡化身 2500 万血真仙，亦不让炼气新手撞结丹怪
+    const npcCapRealm = Math.max(1, (npc.minRealm || 0) + 1);
+    const targetRealm = Math.min(c.realm, npcCapRealm);
     const cdKey = `切磋冷却:${npc.id}`;
     const fresh = (s.flags[cdKey] || 0) <= c.age;
     s.flags[cdKey] = c.age + 12;
@@ -3168,6 +3213,10 @@ export class Game {
       removeItem(s, id, 1);
       if (def.type === '丹药') s.stats.pills = (s.stats.pills || 0) + 1;
       const eff = { ...def.use };
+      if (eff.expPct) {
+        const p = def.price || 0;
+        eff._effRealm = p < 1000 ? 1 : p < 5000 ? 2 : p < 25000 ? 4 : p < 150000 ? 6 : 9;
+      }
       if (def.type === '丹药' && s.char.goldenFingerId === 'gf_bottle') {
         if (eff.exp) eff.exp = Math.round(eff.exp * 1.3);
         if (eff.expPct) eff.expPct = Number((eff.expPct * 1.25).toFixed(2));
@@ -3189,7 +3238,14 @@ export class Game {
   act_bottleRipen(ch = {}) {
     const s = this.state;
     if (s.char.goldenFingerId !== 'gf_bottle') return;
+    const cdLeft = Math.max(0, (s.bottleCdUntil || 0) - s.char.age);
+    if (cdLeft > 0) {
+      s.scene.result = { text: `掌天小绿瓶尚在吸纳月华凝聚绿液，还需 ${cdLeft} 个月方可再次催熟。`, lines: [], returnTo: ch.params?.returnTo || null };
+      this.emit();
+      return;
+    }
     const lines = advanceMonths(s, 2, this.rng);
+    s.bottleCdUntil = s.char.age + 6;
     if (!removeItem(s, 'lingcao', 1)) {
       addItem(s, 'lingcao', 1);
       lines.push('夜里吐纳的灵气沉进器中，凝出一株百年灵草。');
@@ -3200,12 +3256,12 @@ export class Game {
         returnTo: ch.params?.returnTo || null,
       };
     } else {
-      const reward = s.char.realm >= 4 ? 'yuanying_dan' : s.char.realm >= 2 ? 'jiejin_dan' : s.char.realm >= 1 ? 'zhuji_dan' : 'yinqi_dan';
+      const reward = s.char.realm >= 4 ? 'pozhang_dan' : s.char.realm >= 2 ? 'juling_dan' : s.char.realm >= 1 ? 'peiyuan_dan' : 'yinqi_dan';
       addItem(s, reward, 1);
-      const got = gainExp(s, Math.round(monthlyExp(s) * 2.5));
-      lines.push(`绿液催熟千年灵药。凝成 ${ITEM_BY_ID[reward].name} ×1，修为 +${got.toLocaleString()}。`);
+      const got = gainExp(s, Math.round(monthlyExp(s) * 1.4));
+      lines.push(`绿液催熟千年灵药。凝成 ${ITEM_BY_ID[reward].name} ×1，修为 +${got.toLocaleString()}（蓄液冷却 6 月）。`);
       s.scene.result = {
-        text: '一滴绿液滴落灵草根部，药香瞬间冲破石室禁制。百年灵草眨眼蜕变为千年药王，直接凝炼成丹。',
+        text: '一滴绿液滴落灵草根部，药香瞬间冲破石室禁制。百年灵草眨眼蜕变为灵药，直接凝炼成丹。',
         lines,
         fx: 'alchemy',
         returnTo: ch.params?.returnTo || null,
@@ -3225,13 +3281,14 @@ export class Game {
       return;
     }
     const stoneCost = this.refineStoneCost();
-    // 审计修复：原先只要有一块灵材就免掉整阶灵石。改为灵材按市价四倍折抵，便宜的先用，不足部分付灵石
+    // 审计修复：灵材按市价 1.65 倍折抵（一块玄铁恰够起锻一阶剑胎，同时大幅收紧旧 4 倍折抵的高阶套利空间，且绝不误烧高价天材补小额零头）
     let remaining = stoneCost;
     const usedMats = [];
     for (const id of REFINE_MATS_BY_PRICE) {
       while (remaining > 0 && hasItem(s, id)) {
-        const worth = Math.max(1, (ITEM_BY_ID[id]?.price || 50) * 4);
+        const worth = Math.max(1, Math.round((ITEM_BY_ID[id]?.price || 50) * 1.65));
         if (worth > remaining * 1.5 && usedMats.length && c.stones >= remaining) break; // 灵石够补零头时才省下贵料
+        if (worth > remaining * 4 && usedMats.length) break; // 绝不烧掉比缺口贵 4 倍以上的天材地宝
         removeItem(s, id, 1);
         usedMats.push(ITEM_BY_ID[id]?.name || id);
         remaining -= worth;
@@ -3245,7 +3302,7 @@ export class Game {
         const id = REFINE_MATS_BY_PRICE.find((x) => (ITEM_BY_ID[x]?.name || x) === name);
         if (id) addItem(s, id, 1);
       }
-      s.scene.result = { text: `此阶祭炼需折合 ${stoneCost.toLocaleString()} 灵石（灵材按市价四倍折抵），还差 ${(remaining - c.stones).toLocaleString()} 灵石。`, lines: [], returnTo: ch.params?.returnTo || null };
+      s.scene.result = { text: `此阶祭炼需折合 ${stoneCost.toLocaleString()} 灵石（自备灵材按市价 1.65 倍折抵），还差 ${(remaining - c.stones).toLocaleString()} 灵石。`, lines: [], returnTo: ch.params?.returnTo || null };
       this.emit();
       return;
     }
@@ -3275,11 +3332,13 @@ export class Game {
     const s = this.state;
     const c = s.char;
     if (s.auctionRound && c.age < s.auctionRound.nextAt) return s.auctionRound;
-    const pool = [
-      'zhuji_dan', 'jiejin_dan', 'huaying_dan', 'huashen_dan', 'faze_canpian',
-      'jiuzhuan_gong', 'xisui_dan', 'dao_fruit', 'xukong_jing', 'tiandao_lotus', 'tianjie_dan',
-    ];
-    const picked = [...pool].sort(() => this.rng.next() - 0.5).slice(0, 4);
+    const r = c.realm || 0;
+    const tieredPool = r <= 1
+      ? ['zhuji_dan', 'jiejin_dan', 'xisui_dan', 'dahuan_dan', 'pozhang_dan', 'jiuzhuan_gong', 'faze_canpian']
+      : r <= 3
+        ? ['jiejin_dan', 'huaying_dan', 'huashen_dan', 'faze_canpian', 'jiuzhuan_gong', 'xisui_dan', 'xukong_jing']
+        : ['huaying_dan', 'huashen_dan', 'faze_canpian', 'dao_fruit', 'xukong_jing', 'tiandao_lotus', 'tianjie_dan', 'dujie_shengdan'];
+    const picked = [...tieredPool].sort(() => this.rng.next() - 0.5).slice(0, 4);
     const lots = picked.map((id) => {
       const def = ITEM_BY_ID[id];
       const base = def?.price || 1000;
@@ -3288,7 +3347,7 @@ export class Game {
       return { id, startPrice, curPrice: startPrice, sold: false, bids: 0, baited: false };
     });
     const salvageNames = ['蒙尘锈剑柄', '裂纹旧药鼎', '焦黑残玉匣', '无字玄铁牌'];
-    const salvagePrice = Math.round(180 * Math.pow(REALMS[c.realm]?.powerMult || 1, 0.45));
+    const salvagePrice = Math.round(220 * Math.pow(REALMS[r]?.powerMult || 1, 0.55));
     s.auctionRound = {
       nextAt: c.age + 120,
       lots,
@@ -3311,11 +3370,11 @@ export class Game {
     const c = s.char;
     const round = this.ensureAuctionRound();
     const remainYears = Math.max(1, Math.ceil((round.nextAt - c.age) / 12));
-    const discount = this.shopDiscountMult();
     const choices = [];
     round.lots.forEach((lot, idx) => {
       const def = ITEM_BY_ID[lot.id];
-      const price = Math.round(lot.curPrice * discount);
+      // 拍卖会真金白银竞价，不适用商行折扣（杜绝出 7,800 压过对手 12,000 的出价穿帮）
+      const price = lot.curPrice;
       choices.push({
         id: `bid_${lot.id}`,
         label: lot.sold ? `【已成交】${def?.name || lot.id}` : `出价 · ${def?.name || lot.id}（${price.toLocaleString()} 灵石）`,
@@ -3387,9 +3446,14 @@ export class Game {
       };
     } else {
       c.reputation -= 15;
+      const forfeit = Math.min(c.stones, Math.round(lot.curPrice * 0.1));
+      if (forfeit > 0) {
+        c.stones -= forfeit;
+        s.stats.goldSpent = (s.stats.goldSpent || 0) + forfeit;
+      }
       s.scene.result = {
-        text: `你故意挑眉加价试探，二楼包厢里那位老江湖却眼光毒辣，哈哈一笑直接收回号牌：「既然道友如此钟爱，那便让给道友了。」\n\n你只得当众摆手悔拍，场中响起几声低笑，颜面微损。`,
-        lines: ['二楼看穿了你的试探，设局未成，声望 -15。'],
+        text: `你故意挑眉加价试探，二楼包厢里那位老江湖却眼光毒辣，哈哈一笑直接收回号牌：「既然道友如此钟爱，那便让给道友了。」\n\n你只得当众摆手悔拍，被商会按规矩没收保证金，场中响起几声低笑，颜面微损。`,
+        lines: [`二楼看穿了你的试探，设局未成，声望 -15${forfeit > 0 ? `，没收悔拍保证金 ${forfeit.toLocaleString()} 灵石` : ''}。`],
         returnTo: 'auction',
       };
     }
@@ -3413,7 +3477,10 @@ export class Game {
       + (c.goldenFingerId === 'gf_sword_elder' ? 0.12 : 0);
     const p = clamp(0.36 + (c.attrs.神识 || 10) * 0.008 + (c.attrs.气运 || 5) * 0.007 + bonus, 0.28, 0.9);
     if (this.rng.chance(p)) {
-      const rarePool = region.veinYield?.items?.length ? region.veinYield.items : ['pozhang_dan', 'dahuan_dan'];
+      const SALVAGE_EXCLUDE = new Set(['tiandao_lotus', 'dujie_shengdan']);
+      const rawPool = region.veinYield?.items?.length ? region.veinYield.items : ['pozhang_dan', 'dahuan_dan'];
+      const filtered = rawPool.filter((id) => !SALVAGE_EXCLUDE.has(id));
+      const rarePool = filtered.length ? filtered : ['faze_canpian', 'pozhang_dan'];
       const gotId = this.rng.pick(rarePool);
       const gotName = ITEM_BY_ID[gotId]?.name || gotId;
       addItem(s, gotId, 1);
@@ -3518,7 +3585,8 @@ export class Game {
     const lines = advanceMonths(s, 3, this.rng);
     const base = 35 + rankIdx * 45 + s.char.realm * 30;
     const contribution = base + this.rng.int(0, Math.round(base * 0.6));
-    const stones = Math.round(contribution * 0.6);
+    const pm = REALMS[s.char.realm]?.powerMult || 1;
+    const stones = Math.round((45 + rankIdx * 28) * Math.pow(pm, 0.55));
     const exp = Math.round(monthlyExp(s) * 0.9);
     s.char.contribution += contribution;
     s.char.stones += stones;
@@ -3681,7 +3749,7 @@ export class Game {
   }
 
   entryRankForRealm(realm) {
-    if (realm >= 6) return 5;
+    // 至多礼聘至长老（rank 4），最高职阶太上长老（rank 5）须凭本门功劳与考核实打实晋升
     if (realm >= 4) return 4;
     if (realm === 3) return 3;
     if (realm === 2) return 2;
@@ -4172,7 +4240,7 @@ export class Game {
       const from = REALMS[def.realm || 0]?.powerMult || 1;
       const to = REALMS[matchTo]?.powerMult || 1;
       const k = to / from;
-      enemy = { ...enemy, realm: matchTo, hp: Math.round(def.hp * k), atk: Math.round(def.atk * k), def: Math.round(def.def * k), exp: Math.round(def.exp * k), stones: Math.round(def.stones * k) };
+      enemy = { ...enemy, realm: matchTo, hp: Math.round(def.hp * k), atk: Math.round(def.atk * k), def: Math.round(def.def * k), exp: Math.round(def.exp * k), stones: Math.max(10, Math.round(def.stones * Math.pow(k, 0.55))) };
     }
     if (typeof spec === 'object' && spec.scaleMult != null && spec.scaleMult !== 1) {
       const sm = spec.scaleMult;
@@ -4576,15 +4644,21 @@ export class Game {
       }
     } else if (mode === 'domain') {
       cb.domainUsed = true;
-      cb.domainTurns = 3;
       const mainLaw = LAW_BY_ID[defaultLawFor(c)];
       const lawLvl = Math.max(1, maxLawLevel(c));
-      const dmg = Math.max(1, Math.round(Math.max(2, Math.round((this.playerAtk() * 1.1 + this.playerSpellAtk() * 0.9) * (1 + lawLvl * 0.15) - e.def * 0.1)) * sup.dealt));
+      // 审计修复：领域改为「3回合决战爆发窗口 + 适度开场震荡」（先算震荡伤害再赋 +30% 增益，且耗 18% 灵力，杜绝 0 耗一回合秒榜首）
+      const mpCost = Math.max(15, Math.round(c.maxMp * 0.18));
+      const fullPulse = c.mp >= mpCost;
+      if (fullPulse) c.mp -= mpCost;
+      const pulseFactor = fullPulse ? 1.0 : 0.5;
+      const rawPulse = (this.playerSpellAtk() * 0.9 + this.playerAtk() * 0.45) * (1 + Math.min(8, lawLvl) * 0.08) * pulseFactor - e.def * 0.35;
+      const dmg = Math.max(1, Math.round(Math.max(2, Math.round(rawPulse)) * sup.dealt));
+      cb.domainTurns = 3;
       cb.hp -= dmg;
       dealt = dmg;
       interrupted = true;
       s.scene.fx = 'breakthrough';
-      log.push(`【${mainLaw?.name || '大道'}法则领域】轰然展开（持续 3 合，攻防 +30%）。法则威压震伤 ${dmg.toLocaleString()} 并打断敌招。`);
+      log.push(`【${mainLaw?.name || '大道'}法则领域】轰然展开（持续 3 合，攻防 +30%${fullPulse ? `，耗灵 ${mpCost}` : '，灵力不足震荡减半'}）。法则威压震伤 ${dmg.toLocaleString()} 并打断敌招。`);
     } else if (mode === 'guard') {
       c.mp = Math.min(c.maxMp, c.mp + Math.round(c.maxMp * 0.16));
       if (intent.kind === 'heavy') {

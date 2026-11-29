@@ -905,7 +905,7 @@ export const SECT_MISSIONS = {
       desc: '一名弟子窃走护脉阵图往铜谷方向逃了，将他擒回，或就地正法。',
     },
     {
-      id: 'tx_m3', tier: '真传密令', title: '镇压阵眼躁动古灵', minRank: 2, minRealm: 3,
+      id: 'tx_m3', tier: '真传密令', title: '镇压阵眼躁动古灵', minRank: 2, minRealm: 4,
       months: 9, contribution: 1250, stones: 2400, reputation: 80, enemy: 'sword_phantom',
       desc: '护脉大阵阵眼年久失修，阵中残存的古修剑意暴走，需真传以上入阵压制。',
     },
@@ -1013,12 +1013,12 @@ export const SECT_MISSIONS = {
       desc: '河洛清丈时挖出前朝遗阵，摧毁失控的守阵傀儡，把阵图带回户部。',
     },
     {
-      id: 'wx_m3', tier: '上供奉密令', title: '封堵地脉裂隙', minRank: 2, minRealm: 5,
+      id: 'wx_m3', tier: '上供奉密令', title: '封堵地脉裂隙', minRank: 3, minRealm: 5,
       months: 12, contribution: 1850, stones: 5500, reputation: 120, enemy: 'void_fiend',
       desc: '河洛地脉异变，地面开裂，率供奉封堵裂隙，斩杀从中爬出的邪物。',
     },
     {
-      id: 'wx_m4', tier: '客卿统令', title: '重启苍和古内库', minRank: 3, minRealm: 4,
+      id: 'wx_m4', tier: '客卿统令', title: '重启苍和古内库', minRank: 2, minRealm: 4,
       months: 12, contribution: 2250, stones: 7600, reputation: 145, enemy: 'star_golem',
       desc: '河洛庄园地下露出苍和古内库，破解库门旧阵，制服失控的古守卫。',
     },
@@ -1094,12 +1094,12 @@ export const SECT_MISSIONS = {
       desc: '云中山里通灵的猿群偷马驹，进山与它们较量，赢下敬畏。',
     },
     {
-      id: 'ws_m3', tier: '百骑长令', title: '雪原猎取古兽', minRank: 2, minRealm: 6,
+      id: 'ws_m3', tier: '百骑长令', title: '雪原猎取古兽', minRank: 3, minRealm: 6,
       months: 12, contribution: 2400, stones: 9500, reputation: 150, enemy: 'chaos_beast',
       desc: '部族要古兽之血育马种，往极北雪原狩猎，只有最强的骑手能接。',
     },
     {
-      id: 'ws_m4', tier: '千骑长令', title: '冰河降服骨蛟', minRank: 3, minRealm: 3,
+      id: 'ws_m4', tier: '千骑长令', title: '冰河降服骨蛟', minRank: 2, minRealm: 3,
       months: 10, contribution: 2100, stones: 6400, reputation: 125, enemy: 'bone_dragon',
       desc: '朔川冰河下的骨蛟煞气冲天，惊散迁徙的马群，率骑手将它降服。',
     },
@@ -1121,12 +1121,12 @@ export const SECT_MISSIONS = {
       desc: '试炼场一具古修傀儡灵核失控，去拆解它，把核心回收。',
     },
     {
-      id: 'jg_m3', tier: '匠头急单', title: '沙下截回古修尸傀', minRank: 2, minRealm: 7,
+      id: 'jg_m3', tier: '匠头急单', title: '沙下截回古修尸傀', minRank: 3, minRealm: 7,
       months: 12, contribution: 2800, stones: 12000, reputation: 160, enemy: 'ancient_corpse',
       desc: '急单：去白驼沙下截回一具古修尸傀，研究它不朽的炼体法阵。',
     },
     {
-      id: 'jg_m4', tier: '炉头大单', title: '实测巨型铁傀', minRank: 3, minRealm: 3,
+      id: 'jg_m4', tier: '炉头大单', title: '实测巨型铁傀', minRank: 2, minRealm: 3,
       months: 10, contribution: 2150, stones: 6800, reputation: 130, enemy: 'iron_titan',
       desc: '新铸的巨型铁傀试机时暴走，正面压住它，记下灵枢承压的极限。',
     },
@@ -1148,12 +1148,12 @@ export const SECT_MISSIONS = {
       desc: '玄衡宗一名结丹长老单身巡查西陲，设伏截杀，夺下他的法器。',
     },
     {
-      id: 'xm_m3', tier: '传人密令', title: '截杀朝廷供奉', minRank: 2, minRealm: 5,
+      id: 'xm_m3', tier: '传人密令', title: '截杀朝廷供奉', minRank: 3, minRealm: 5,
       months: 12, contribution: 1950, stones: 6200, reputation: -60, enemy: 'heaven_envoy',
       desc: '一名朝廷供奉奉命追查遗脉踪迹，斩下他的首级立威。',
     },
     {
-      id: 'xm_m4', tier: '执法统令', title: '吞并叛脉', minRank: 3, minRealm: 4,
+      id: 'xm_m4', tier: '执法统令', title: '吞并叛脉', minRank: 2, minRealm: 4,
       months: 12, contribution: 2400, stones: 8400, reputation: -40, enemy: 'blood_fiend_king',
       desc: '一支叛出的遗脉拥地自立，不肯上缴掠来的灵材，率人踏平他们的巢穴。',
     },
@@ -1445,12 +1445,12 @@ export const SECT_MISSIONS = {
       desc: '和几个散修合买一张残图，斩杀守洞的毒蟒，平分洞府遗物。',
     },
     {
-      id: 'sx_m3', tier: '黑榜悬赏', title: '斩杀为祸老怪', minRank: 2, minRealm: 6,
+      id: 'sx_m3', tier: '黑榜悬赏', title: '斩杀为祸老怪', minRank: 3, minRealm: 6,
       months: 12, contribution: 2500, stones: 10000, reputation: 180, enemy: 'old_monster',
       desc: '散修中间传着一张天字悬赏：一个活了几百年的老怪为祸一方，斩了他，从此五域知名。',
     },
     {
-      id: 'sx_m4', tier: '血榜悬赏', title: '追斩屠集剑修', minRank: 3, minRealm: 3,
+      id: 'sx_m4', tier: '血榜悬赏', title: '追斩屠集剑修', minRank: 2, minRealm: 3,
       months: 10, contribution: 2150, stones: 7200, reputation: 135, enemy: 'crimson_sword',
       desc: '一名剑修连屠三处散修集市，散修们凑了重金，请你去讨这笔债。',
     },

@@ -98,6 +98,8 @@ export function scoreLife(state, cause = null) {
   const rewrites = (s.rewrites || []).length;
   const kills = s.stats?.kills || 0;
   const arena = s.counters?.arena_win || 0;
+  const ladderWins = (s.counters?.ladder_wins || 0) + (s.counters?.youth_ladder_wins || 0);
+  const bountyKills = s.counters?.bounty_kills || 0;
   const fsWins = s.counters?.faceslap_wins || 0;
   const yuejie = s.counters?.yuejie_kills || 0;
   const karma = c.karma || 0;
@@ -116,8 +118,8 @@ export function scoreLife(state, cause = null) {
   lines.push({ key: 'fame', name: '名望', max: 10, score: 10 * logScale(rep, 15000), fact: `声望 ${Math.round(rep).toLocaleString()}` });
   const karmaPart = Math.sign(karma) * logScale(Math.abs(karma), 3000);
   lines.push({ key: 'heart', name: '心性', max: 10, score: clamp(5 + 5 * karmaPart - (demon / 100) * 4, 0, 10), fact: `业力 ${karma >= 0 ? '+' : ''}${Math.round(karma).toLocaleString()}，心魔 ${demon}` });
-  const fightPts = kills + arena * 3 + fsWins + yuejie * 10;
-  lines.push({ key: 'fight', name: '斗法', max: 10, score: 10 * logScale(fightPts, 800), fact: `斩敌 ${kills}，擂台胜 ${arena}，越阶胜 ${yuejie}` });
+  const fightPts = kills + arena * 3 + ladderWins * 6 + bountyKills * 4 + fsWins + yuejie * 10;
+  lines.push({ key: 'fight', name: '斗法', max: 10, score: 10 * logScale(fightPts, 800), fact: `斩敌 ${kills}，擂台胜 ${arena}${ladderWins ? `，打榜胜 ${ladderWins}` : ''}，越阶胜 ${yuejie}` });
   lines.push({ key: 'world', name: '世事', max: 15, score: 15 * clamp((witnessed + rewrites * 3) / 10, 0, 1), fact: `亲历大事 ${witnessed} 件，改写 ${rewrites} 件` });
   const sectPts = kaizong ? 3 : hasSect ? 3 * clamp((c.sectRank || 0) / rankMax, 0, 1) : 0;
   const bondPts = Math.min(5, close * 0.7) + (dao ? 2 : 0) + Math.min(3, disciples / 10) + sectPts + Math.min(2, (c.titles || []).length / 10);

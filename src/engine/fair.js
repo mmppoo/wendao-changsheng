@@ -120,8 +120,12 @@ export function resolveFairPlay(game, params = {}) {
   s.fairCooldowns = s.fairCooldowns || {};
   s.fairCooldowns[kind] = c.age + 12;
   const rival = rng.pick(PROVOKER_SURNAMES) + rng.pick(PROVOKER_GIVENS);
-  const rarePool = region.veinYield?.items?.length ? region.veinYield.items : (region.exploreRewards || ['lingcao']);
-  const commonPool = region.exploreRewards?.length ? region.exploreRewards : ['lingcao', 'yinqi_dan'];
+  const FAIR_EXCLUDE_PINNACLE = new Set(['tiandao_lotus', 'dujie_shengdan', 'dao_fruit']);
+  const rawRare = region.veinYield?.items?.length ? region.veinYield.items : (region.exploreRewards || ['lingcao']);
+  const filteredRare = rawRare.filter((id) => !FAIR_EXCLUDE_PINNACLE.has(id));
+  const rarePool = filteredRare.length ? filteredRare : ['faze_canpian', 'pozhang_dan'];
+  const commonPool = region.exploreRewards?.length ? region.exploreRewards.filter((id) => !FAIR_EXCLUDE_PINNACLE.has(id)) : ['lingcao', 'yinqi_dan'];
+  if (!commonPool.length) commonPool.push('faze_canpian');
 
   // ==================== 一、赌石鉴宝 ====================
   if (kind === 'stone') {

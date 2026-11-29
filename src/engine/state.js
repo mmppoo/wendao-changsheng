@@ -117,13 +117,16 @@ export function activeDaoGoal(state) {
   if (c.demon >= 75) {
     return { label: '心魔将要失控', detail: `心魔 ${Math.round(c.demon)}，到 100 会走火入魔而死。立刻静养或服清心丹`, priority: 'critical' };
   }
-  // v8：末法预警——按当前境界，灵气枯竭时寿元只剩四成，算出熬不熬得过去
+  // v8：末法预警——按当前境界，灵气枯竭时修仙延寿折损至四成，算出熬不熬得过去（含合体期预警）
   const yr = yearOf(state);
-  if (c.realm >= 1 && yr < 4700) {
-    const fullMonths = c.lifespan / Math.max(0.4, c.mofaMult || 1);
-    const deathYear = Math.floor((fullMonths * 0.4 - START_AGE_MONTHS) / 12) + 1;
-    if (deathYear > 4700 && deathYear < 8000 && yr >= 1200) {
-      return { label: '末法将至', detail: `灵气将在第四千七百年前后枯竭。以${REALMS[c.realm].name}之寿，约第 ${deathYear} 年便撑不住，等不到第八千年灵潮`, priority: 'warn' };
+  if (c.realm >= 1 && yr >= 1200 && yr < 4700) {
+    const mortalMonths = 80 * 12;
+    const curMofa = Math.max(0.4, c.mofaMult || 1);
+    const fullExtra = Math.max(0, c.lifespan - mortalMonths) / curMofa;
+    const mofaTotalMonths = mortalMonths + fullExtra * 0.4;
+    const deathYear = Math.floor((mofaTotalMonths - START_AGE_MONTHS) / 12) + 1;
+    if (deathYear < 8000 && (mortalMonths + fullExtra) / 12 > 4500) {
+      return { label: '末法将至', detail: `灵气将在第四千七百年前后枯竭。以${REALMS[c.realm].name}之寿，灵气跌落时约第 ${Math.max(yr + 1, deathYear)} 年便撑不住，等不到第八千年灵潮`, priority: 'warn' };
     }
   }
   const conflict = techAlignmentConflict(c);
@@ -669,7 +672,8 @@ export function defaultLawFor(char) {
   if (rootMap[char.rootId]) return rootMap[char.rootId];
   const sectMap = {
     taixuan: 'sword', qingyun: 'star', danxia: 'pill', tianyin: 'karma',
-    wanxiang: 'array', hanshan: 'time', wanbao: 'space', xuemo: 'blood',
+    wanxiang: 'array', hanshan: 'time', wanbao: 'space', wanshou: 'space',
+    jiguan: 'array', xuemo: 'blood', hehuan: 'karma', youming: 'blood',
     zixiao_jian: 'sword', fanyu_chan: 'karma', leiyin_dian: 'thunder',
     lingyun_dan: 'pill', xinghe_ge: 'array', yushou_gu: 'space',
     jiuyou_gui: 'time', wuxiang_mo: 'blood',
@@ -778,12 +782,16 @@ export function recomputeDerived(char) {
   char.bonusLifespan = clamp(char.bonusLifespan || 0, -60000, 120000);
   const effectiveBonus = clamp(char.bonusLifespan, bonusMinMonths, bonusCapMonths);
   char.lifespanBase = Math.round(baseYears * 12);
-  // v8 末法折寿：灵气低于 50 时，修士寿元随灵气折损，灵气为 0 时只剩四成（凡人不受影响）
+  // v8 末法折寿：灵气低于 50 时，超出凡人 80 岁之上的修仙延寿随灵气折损至四成（确保突破高境永不倒扣寿元！）
   const yearNow = Math.max(1, Math.floor(((char.age ?? START_AGE_MONTHS) - START_AGE_MONTHS) / 12) + 1);
   const Lnow = lingqiAt(yearNow);
-  const mofaMult = char.realm >= 1 ? 0.4 + 0.6 * clamp(Lnow / 50, 0, 1) : 1;
+  const mofaMult = 0.4 + 0.6 * clamp(Lnow / 50, 0, 1);
   char.mofaMult = mofaMult;
-  char.lifespan = Math.max(12 * 30, Math.round((char.lifespanBase + effectiveBonus) * jieshuMods(char.jieshu || 0).lifespanMult * mofaMult));
+  const mortalBaseMonths = 80 * 12;
+  const totalBaseMonths = char.lifespanBase + effectiveBonus;
+  const cultExtraMonths = Math.max(0, totalBaseMonths - mortalBaseMonths);
+  const mofaAdjustedMonths = Math.min(totalBaseMonths, mortalBaseMonths) + cultExtraMonths * mofaMult;
+  char.lifespan = Math.max(12 * 30, Math.round(mofaAdjustedMonths * jieshuMods(char.jieshu || 0).lifespanMult));
 
   char.hp = clamp(char.hp, 0, char.maxHp);
   char.mp = clamp(char.mp, 0, char.maxMp);
@@ -934,7 +942,7 @@ export function advanceMonths(state, months, rng) {
   char.hp = clamp(char.hp + regen, 0, char.maxHp);
   char.mp = clamp(char.mp + Math.round(char.maxMp * 0.2 * months), 0, char.maxMp);
   const perks = sectPerks(char);
-  if (char.sectId) {
+  if (char.sectId && char.sectId !== 'sanxiu') {
     const pm = REALMS[char.realm]?.powerMult || 1;
     const stipend = Math.round(((perks.stones || 0) + (char.sectRank || 0) * 15) * Math.sqrt(pm) * months * 0.5);
     if (stipend) { char.stones += stipend; notes.push(`门户月俸 +${stipend} 灵石`); }

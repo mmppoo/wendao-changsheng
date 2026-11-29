@@ -555,7 +555,7 @@ function renderSubhubBar() {
     grudgeBook: { icon: 'fate', title: '恩怨簿', badge: `待报 ${(s.grudges || []).filter((g) => g.status === 'owe').length} 笔`, cls: 'jade', back: 'cityHub', backLabel: '← 市集' },
     tianji: {
       icon: 'fate',
-      title: { prodigy: '同境天骄榜', upset: '逆伐越阶榜', weapon: '神兵试剑榜', bounty: '五域通缉黑榜' }[s.scene?.board] || '五域风云榜',
+      title: { prodigy: '同境天骄榜', youth: '骨龄天骄榜', upset: '逆伐越阶榜', weapon: '神兵试剑榜', bounty: '五域通缉黑榜' }[s.scene?.board] || '五域风云榜',
       badge: `声望 ${c.reputation}`,
       cls: 'jade',
       back: 'cityHub',

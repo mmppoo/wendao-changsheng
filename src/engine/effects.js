@@ -25,8 +25,14 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     if (gained) out.push(`修为 +${gained}`);
   }
   if (effects.expPct) {
-    const gained = gainExp(state, Math.round(needExp(c) * effects.expPct));
-    if (gained) out.push(`修为 +${gained}`);
+    let pct = effects.expPct;
+    let diluted = false;
+    if (effects._effRealm != null && (c.realm || 0) > effects._effRealm) {
+      pct = pct / Math.pow(2.5, c.realm - effects._effRealm);
+      diluted = true;
+    }
+    const gained = gainExp(state, Math.max(1, Math.round(needExp(c) * pct)));
+    if (gained) out.push(`修为 +${gained}${diluted ? '（丹药阶位偏低，药力对本境已大幅衰减）' : ''}`);
   }
   if (effects.stones) {
     if (effects.stones < 0) {

@@ -1905,16 +1905,16 @@ test('v8.7 第二轮引擎与剧情深度逻辑审计回归：法则分池、同
   assert.ok(fsNode.text.includes('我家公子') && !fsNode.text.includes('我家小姐'), '女主触发退婚遇事应自适应称「我家公子」');
 });
 
-test('v8.8.1 榜单人口金字塔与高压争锋：百强/七十二/三十六/十二/九尊，前十全员大圆满 + 动态骨龄百强榜抢位', async () => {
+test('v8.8.1 榜单人口金字塔与高压争锋：百强/七十二/三十六/十二/三尊，前排全员大圆满 + 动态骨龄百强榜抢位', async () => {
   const { ensureLadder, ensureYouthBoard, tickYouthBoard, buildLadderNode, prodigySubRealmSpec } = await import('../src/engine/ladder.js');
 
-  // 1. 同境天骄榜：按五域真实人口金字塔建榜——炼气三万八千人争百强，第 100 名起跳即炼气七层巅峰，前 10/5/3/1 全员炼气九层大圆满！
+  // 1. 同境天骄榜：按五域真实人口金字塔建榜——炼气三万七千人争百强，第 100 名起跳即炼气七层巅峰，前 10/5/3/1 全员炼气九层大圆满！
   const g1 = fresh({ seed: 8801 });
   assert.equal(g1.state.char.realm, 0);
   assert.equal(g1.state.char.layer, 0);
   const lad0 = ensureLadder(g1);
   assert.equal(lad0.boardCapacity, 100, '炼气榜应为百强榜（100 席）');
-  assert.equal(lad0.population, 38000, '炼气期五域真实基数应为三万八千人级别');
+  assert.equal(lad0.population, 37000, '炼气期五域真实基数应为三万七千人');
   assert.equal(lad0.rivals.length, 7, '百强榜设 7 个晋升卡位（100/50/20/10/5/3/1）');
   assert.equal(lad0.rivals[6].rank, 100);
   assert.equal(lad0.rivals[6].subRealmLabel, '炼气七层巅峰', '第 100 名百强守门员须为炼气七层巅峰');
@@ -1925,13 +1925,13 @@ test('v8.8.1 榜单人口金字塔与高压争锋：百强/七十二/三十六/�
     assert.ok(lad0.rivals[i - 1].scaleMult > lad0.rivals[i].scaleMult, '同境榜各卡位战力须严格单调递进');
   }
   const pNode0 = buildLadderNode(g1);
-  assert.ok(pNode0.text.includes('三万八千') && pNode0.text.includes('万名开外'), '未入榜时应展示在数万同境中的估位');
+  assert.ok(pNode0.text.includes('三万七千') && pNode0.text.includes('万名开外'), '未入榜时应展示在数万同境中的估位');
   g1.act_ladderChallenge({ params: { board: 'prodigy', rank: 1 } });
   assert.equal(g1.state.combat.enemy.realmLabel, '炼气九层大圆满', '实战抬头须标明炼气九层大圆满');
   assert.ok(g1.state.combat.enemy.atk > g1.playerAtk(), '炼气一层硬碰炼气九层大圆满榜首须承受明显数值压制');
   g1.state.combat = null;
 
-  // 高境金字塔递减：结丹 72 强、真仙 9 尊
+  // 高境金字塔递减：结丹 72 强、真仙 3 尊
   const g2 = fresh({ seed: 8802 });
   g2.state.char.realm = 2; // 结丹初期
   g2.state.char.layer = 0;
@@ -1949,11 +1949,11 @@ test('v8.8.1 榜单人口金字塔与高压争锋：百强/七十二/三十六/�
   gImm.state.char.realm = 9;
   recomputeDerived(gImm.state.char);
   const lad9 = ensureLadder(gImm);
-  assert.equal(lad9.boardCapacity, 9, '真仙期仅录九尊');
-  assert.equal(lad9.rivals.length, 5);
+  assert.equal(lad9.boardCapacity, 3, '真仙期古今仅六仙，录三尊');
+  assert.equal(lad9.rivals.length, 3);
   assert.equal(prodigySubRealmSpec(9, 1).label, '真仙大圆满·绝顶');
 
-  // 2. 五域骨龄天骄榜：开局 16 岁进入 ≤50 岁《五域潜龙百强榜》（四万两千人争 100 席），第 100 名已是 34 岁炼气八层、榜首为 48 岁筑基大圆满！
+  // 2. 五域骨龄天骄榜：开局 16 岁进入 ≤50 岁《五域潜龙百强榜》（两万四千人争 100 席），第 100 名已是 34 岁炼气八层、榜首为 48 岁筑基大圆满！
   const g3 = fresh({ seed: 8803 });
   g3.act_openTianji({ params: { board: 'youth' } });
   const yNode = buildLadderNode(g3);
@@ -1997,10 +1997,129 @@ test('v8.8.1 榜单人口金字塔与高压争锋：百强/七十二/三十六/�
     assert.ok(prev.realm * 10 + prev.layer >= curr.realm * 10 + curr.layer, '同代妖孽自主突破绝不得造成下席修为倒挂上席');
   }
 
-  // 4. 超龄自动封碑归档并切入下一世代《百岁青云百强榜》
+  // 4. 超龄自动封碑归档并切入下一世代《两甲子青云百强榜》
   g3.state.char.age = 52 * 12; // 跨过 50 岁
   const nextY = ensureYouthBoard(g3);
-  assert.equal(nextY.bracket.id, 'b120', '跨过 50 岁应切入《百岁青云百强榜》');
+  assert.equal(nextY.bracket.id, 'b120', '跨过 50 岁应切入《两甲子青云百强榜》');
   assert.equal(nextY.cur.boardCapacity, 100);
   assert.equal(nextY.yb.archive.b50?.crowned, true, '昔年少年至尊纪录须永久封碑归档');
+});
+
+test('v8.9 全盘合理性深度体检回归：人口平账、灵气对齐、渡劫三劫、末法不倒扣寿元、丹药衰减、黑榜与战斗平衡', async () => {
+  const { REALM_BOARD_SCALE, YOUTH_BRACKETS, ensureLadder, ensureYouthBoard, tickYouthBoard, buildLadderNode, prodigySubRealmSpec } = await import('../src/engine/ladder.js');
+  const { recomputeDerived, advanceMonths, START_AGE_MONTHS, needExp } = await import('../src/engine/state.js');
+  const { NPC_BY_ID } = await import('../src/data/npcs.js');
+  const { startFaceSlapEncounter, buildFaceSlapNode } = await import('../src/engine/faceSlap.js');
+
+  // 1. 人口矩阵严格平账：同境十境总人口 === 骨龄五档总人口 === 46,000（零幽灵人口）
+  const realmSum = REALM_BOARD_SCALE.reduce((a, b) => a + b.population, 0);
+  const youthSum = YOUTH_BRACKETS.reduce((a, b) => a + b.population, 0);
+  assert.equal(realmSum, 46000);
+  assert.equal(youthSum, 46000, '同境人口总和与骨龄五档总和必须严格相等');
+
+  // 2. 渡劫期严格三劫（layer 0..2），绝不出现越界 layer 3 或假越层；真仙/渡劫榜外估位绝不大于总人口
+  assert.equal(prodigySubRealmSpec(8, 1).layer, 2);
+  assert.equal(prodigySubRealmSpec(8, 1).label, '渡劫三劫圆满');
+  const gDujie = fresh({ seed: 8901 });
+  gDujie.state.char.realm = 8;
+  gDujie.state.char.layer = 2;
+  recomputeDerived(gDujie.state.char);
+  const nodeDujie = buildLadderNode(gDujie);
+  assert.ok(!nodeDujie.text.includes('24 名'), '渡劫共 9 人，榜外估位绝不可超过 9');
+  assert.ok(!nodeDujie.choices.some((ch) => (ch.hint || '').includes('高你 1 小阶')), '渡劫三劫圆满面对同境榜首不得出现假越层提示');
+
+  // 3. 骨龄榜警讯不被 buildLadderNode 提前抹除；玩家超规格（35 岁元婴坐镇潜龙榜第 1）不被弱者强行挤落；b350 对齐元婴上限
+  const b350 = YOUTH_BRACKETS.find((b) => b.id === 'b350');
+  assert.equal(b350.ceilingRealm, 3, '121~350 岁（第 106~335 年）天地未开化神，榜首应为元婴大圆满');
+  const gY = fresh({ seed: 8902 });
+  gY.act_openTianji({ params: { board: 'youth' } });
+  const { yb, cur } = ensureYouthBoard(gY);
+  yb.overtakenAlert = '【榜位被夺！】测试警讯';
+  const yText1 = buildLadderNode(gY).text;
+  const yText2 = buildLadderNode(gY).text;
+  assert.ok(yText1.includes('测试警讯') && yText2.includes('测试警讯'), '多次渲染 buildLadderNode 绝不可提前清空榜位被夺警讯');
+
+  gY.state.char.realm = 3; // 35 岁元婴老祖坐镇 b50 第 1
+  gY.state.char.age = 35 * 12;
+  cur.playerRank = 1;
+  yb.lastTickAge = 30 * 12;
+  yb.lastPressureAt = 30 * 12;
+  gY.rng.chance = () => true;
+  tickYouthBoard(gY);
+  assert.equal(cur.playerRank, 1, '修为远超世代天花板的玩家绝不可被更弱妖孽抢位挤落');
+
+  // 4. 末法年代（L=0）破入筑基绝不倒扣寿元 + 散修绝不领门户月俸
+  const gMofa = fresh({ seed: 8903 });
+  gMofa.state.char.age = START_AGE_MONTHS + 5500 * 12; // 末法深期 L=0
+  gMofa.state.char.realm = 0;
+  recomputeDerived(gMofa.state.char);
+  const lifeR0 = gMofa.state.char.lifespan;
+  gMofa.state.char.realm = 1;
+  recomputeDerived(gMofa.state.char);
+  const lifeR1 = gMofa.state.char.lifespan;
+  assert.ok(lifeR1 > lifeR0, `末法期破筑基寿元(${lifeR1})必须高于炼气(${lifeR0})，绝不可倒扣减寿`);
+
+  const gSan = fresh({ seed: 8904 });
+  gSan.state.char.sectId = 'sanxiu';
+  gSan.state.char.sectRank = 3;
+  const stBefore = gSan.state.char.stones;
+  advanceMonths(gSan.state, 6, gSan.rng);
+  assert.equal(gSan.state.char.stones, stBefore, '散修绝不可凭职阶领取门户月俸');
+
+  // 5. 低阶 expPct 丹药在高境大幅衰减（杜绝 380 石聚灵丹 6 颗嗑满渡劫）+ matchRealm 尸体灵石按 pm^0.55 而非线性暴涨
+  const gPill = fresh({ seed: 8905 });
+  gPill.state.char.realm = 8;
+  gPill.state.char.exp = 0;
+  gPill.state.char.inventory.push({ id: 'juling_dan', qty: 1 });
+  recomputeDerived(gPill.state.char);
+  gPill.useInventoryItem('juling_dan');
+  assert.ok(gPill.state.char.exp < needExp(gPill.state.char) * 0.01, '聚灵丹在渡劫期药力须大幅衰减，不可按 18% 满额加修为');
+
+  gPill.state.char.realm = 9;
+  recomputeDerived(gPill.state.char);
+  gPill.startCombat({ enemy: 'rogue', matchRealm: 9 });
+  assert.ok(gPill.state.combat.enemy.stones < 25000, '高境匹配敌手掉落灵石须按 pm^0.55 缩放，绝不可爆出数十万上百万');
+  gPill.state.combat = null;
+
+  // 6. 玉门/白驼探索遇怪按境界封顶防一回合暴毙 + 林照可在生前（结丹境）结识 + 凡人农夫切磋绝不化身真仙 + 叛门彻底收回原宗秘传
+  const gKl = fresh({ seed: 8906 });
+  gKl.state.char.realm = 5;
+  gKl.state.char.regionId = 'kunlun';
+  recomputeDerived(gKl.state.char);
+  gKl.act_regionHunt();
+  assert.ok(gKl.state.combat.enemy.realm <= 5, '炼虚期在玉门沙州狩猎绝不可撞上大乘必死野怪');
+  gKl.state.combat = null;
+
+  assert.ok(NPC_BY_ID.npc_qinglian.minRealm <= 3, '北境林照须在寿终（835 年）之前即可达成的境界开放结识');
+  const gSpar = fresh({ seed: 8907 });
+  gSpar.state.char.realm = 9;
+  recomputeDerived(gSpar.state.char);
+  gSpar.act_npcSpar({ params: { npcId: 'npc_lin' } });
+  assert.ok(gSpar.state.combat.enemy.realm <= 2, '真仙与凡人农夫阿衡切磋，绝不可把农夫缩放到真仙境');
+  gSpar.state.combat = null;
+
+  const gBet = fresh({ seed: 8908 });
+  gBet.state.char.sectId = 'taixuan';
+  gBet.state.char.contribution = 1000;
+  gBet.act_buySectManual({ params: { manualId: 'tx_lib_1' } });
+  gBet.act_sectLeave();
+  assert.equal(gBet.state.char.techniques.some((t) => t.sectId === 'taixuan'), false, '叛门后须彻底收回原宗专属秘传，不可再手动装回');
+  assert.equal(gBet.entryRankForRealm(7), 4, '礼聘至多至长老（rank 4），太上长老须凭本门功劳晋升');
+
+  // 7. 炼气一层藏息不触发假「放出炼气一层吓退」+ 真仙期街头遇事不刷同阶真仙小混混 + 拍卖竞价不打折穿帮
+  const gFs = fresh({ seed: 8909 });
+  gFs.state.char.realm = 0;
+  gFs.state.char.layer = 0;
+  gFs.state.char.auraStance = 'hide';
+  startFaceSlapEncounter(gFs, { context: 'city', forceRelTier: 'higher' });
+  const fsView = buildFaceSlapNode(gFs);
+  assert.ok(!fsView.choices.some((ch) => ch.label.includes('不再藏了')), '炼气一层未压低境界时绝不弹出假隐藏「不再藏了」文案');
+
+  const gImmFs = fresh({ seed: 8910 });
+  gImmFs.state.char.realm = 9;
+  recomputeDerived(gImmFs.state.char);
+  for (let i = 0; i < 15; i++) {
+    startFaceSlapEncounter(gImmFs, { context: 'city' });
+    assert.ok(gImmFs.state.faceSlap.provokerRealm < 9, '真仙期街市遇事绝不随手刷出同阶真仙小混混');
+  }
 });
