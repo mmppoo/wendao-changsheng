@@ -3260,7 +3260,7 @@ export const WORLD_SECTS_ALL = [
           p: 0.58, attrs: { 魅力: 0.014, 气运: 0.01 },
           success: {
             text: '那金主竟是落霞城一家落魄世家，见事迹败露吓得连夜送来一千灵石与珍稀灵材求和。算盘一响，万宝阁滴血未流净赚一笔。',
-            effects: { stones: 1050, contribution: 260, karma: -10, attrs: { 魅力: 2 } },
+            effects: { stones: 1000, contribution: 260, karma: -10, attrs: { 魅力: 2 } },
           },
           fail: {
             text: '对方狗急跳墙放火烧了作坊逃之夭夭，虽止住了伪简流入，却落了个两手空空。',
@@ -5762,7 +5762,7 @@ export const WORLD_SECTS_ALL = [
         label: '暗中帮琴姬一把，事后找她分钱', hint: '暗助合欢 · 损业力得厚礼与魅力',
         outcome: {
           text: '两宗执事彻底翻脸大打出手，正道边境防线瞬间松动。夜半琴姬翻窗而来，笑吟吟奉上一瓶驻颜丹与六百灵石：「阁下真懂风雅。」',
-          effects: { stones: 650, items: ['zhuyan_dan'], attrs: { 魅力: 3 }, karma: -35, demon: 8 },
+          effects: { stones: 600, items: ['zhuyan_dan'], attrs: { 魅力: 3 }, karma: -35, demon: 8 },
         },
       },
       {
@@ -6633,7 +6633,7 @@ export const WORLD_SECTS_ALL = [
           },
           fail: {
             text: '吆喝得嗓子冒烟也没几个冤大头上钩，只勉强卖出了几十块灵石填饱肚子。',
-            effects: { stones: 95, attrs: { 魅力: 1 }, contribution: 70 },
+            effects: { stones: 60, attrs: { 魅力: 1 }, contribution: 70 },
           },
         },
       },

@@ -1375,3 +1375,23 @@ test('事件选项全部点不了时有退路', () => {
   g.choose(-1);
   assert.equal(g.state.scene.id, 'hub');
 });
+
+test('内省奇遇：一世里没见过的先出，轮完一遍才重复；真仙闭关不再写「修到满」', async () => {
+  const { pickEvent, buildHub } = await import('../src/engine/narrative.js');
+  const g = fresh();
+  g.state.char.realm = 3;
+  const ids = [];
+  for (let i = 0; i < 400; i++) {
+    const ev = pickEvent(g.state, g.rng, g, 'inner');
+    if (!ev) break;
+    ids.push(ev.id);
+    if (g.state.innerCycles) break;
+  }
+  const firstCycle = ids.slice(0, ids.length - 1);
+  assert.ok(firstCycle.length >= 10, '元婴应有十件以上内省奇遇');
+  assert.equal(new Set(firstCycle).size, firstCycle.length, '第一轮里不应重复');
+  g.state.char.realm = 9;
+  const label = JSON.stringify(buildHub(g));
+  assert.ok(!label.includes('闭关到修为满'), '真仙不应显示闭关到修为满');
+  assert.ok(label.includes('闭关静坐'));
+});

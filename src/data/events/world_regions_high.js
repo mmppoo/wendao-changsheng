@@ -1499,7 +1499,7 @@ export const WORLD_REGIONS_HIGH = [
         hint: '敬贤得宝 · 得化婴丹与阵道修为',
         outcome: {
           text: '你恭敬礼拜后启开玉匣，内藏一粒化婴丹、两千灵石与一卷避煞心得。雨歇之时，你顺手以土石掩埋遗骸。',
-          effects: { items: ['huaying_dan'], stones: 2200, karma: 30, expPct: 0.18 },
+          effects: { items: ['huaying_dan'], stones: 2000, karma: 30, expPct: 0.18 },
         },
       },
       {

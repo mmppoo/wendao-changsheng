@@ -83,7 +83,7 @@ export const ORIGIN_COMEBACK_EVENTS = [
         outcome: {
           text: '你既未拍案也未动气，径直在管事对面落座，不紧不慢提起了当年退婚书上的措辞，顺带点出河洛支脉近来在临河城采买灵药时几处见不得光的地方。\n\n管事听出弦外之音，鬓角渗出冷汗，不敢敷衍半句。一盏茶工夫后，他亲笔签下让利文书，又把随身的五百灵石、一株千年灵草和一瓶培元丹推到你手边，只求日后行个方便。',
           effects: {
-            stones: 520,
+            stones: 500,
             items: ['qiannian_lingcao', 'peiyuan_dan'],
             reputation: 45,
             attrs: { 悟性: 2, 神识: 1 },
@@ -390,7 +390,7 @@ export const ORIGIN_COMEBACK_EVENTS = [
         outcome: {
           text: '你合上书卷，打开礼匣验过成色：「既来求符，照临河坊间行价，外加旧日同窗的润笔礼，正好合算。」\n\n那同窗见你肯收，反倒松了口气，除了五百灵石、破邪符与清心丹，还主动递上一枚门阀在州府的通关信物，恳请日后多加照拂。你把信物收进袖袋，重新斟了一盏茶。',
           effects: {
-            stones: 540,
+            stones: 500,
             items: ['poxie_fu', 'qingxin_dan'],
             reputation: 45,
             attrs: { 悟性: 2, 神识: 2 },

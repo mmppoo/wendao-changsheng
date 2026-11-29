@@ -113,6 +113,13 @@ export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
   const recent = state.recent || [];
   let candidates = pool.filter((ev) => !recent.includes(ev.id));
   if (candidates.length < Math.min(6, pool.length)) candidates = pool;
+  // 闭关里的内省奇遇：这一世没见过的先出，全见过一轮才会重复
+  if (kind === 'inner') {
+    const seen = Array.isArray(state.innerSeen) ? state.innerSeen : [];
+    let fresh = pool.filter((ev) => !seen.includes(ev.id));
+    if (!fresh.length) { state.innerSeen = []; state.innerCycles = (state.innerCycles || 0) + 1; fresh = candidates; }
+    candidates = fresh;
+  }
   const luck = 1 + state.char.attrs.气运 * 0.02;
   const picked = rng.weighted(candidates, (ev) => {
     let w = (ev.weight || 1) * (ev.tier && ev.tier >= 4 ? luck : 1);
@@ -121,6 +128,7 @@ export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
   });
   if (picked) {
     state.recent = [picked.id, ...recent.filter((id) => id !== picked.id)].slice(0, 14);
+    if (kind === 'inner') state.innerSeen = [...(Array.isArray(state.innerSeen) ? state.innerSeen : []), picked.id];
   }
   return picked;
 }
@@ -137,6 +145,13 @@ export function seclusionChoice(state, extra = {}) {
     return {
       id: 'seclusion', label: '闭关等待时机',
       hint: `修为已满，但${bn.missing[0] || '冲关条件未到'}；闭关到条件够了自动出关`,
+      action: 'seclusion', effect: 'quiet', ...extra,
+    };
+  }
+  if (c.realm >= REALMS.length - 1) {
+    return {
+      id: 'seclusion', label: '闭关静坐',
+      hint: '已是此世极境，修为不会再涨；闭关只为静心，遇到大事、心魔过重会自动出关（最长一百年）',
       action: 'seclusion', effect: 'quiet', ...extra,
     };
   }

@@ -2181,7 +2181,7 @@ export const WORLD_REGIONS_LOW = [
           p: 0.6,
           attrs: { 神识: 0.015, 气运: 0.012 },
           success: {
-            text: '神识绕开两只蛰伏的毒蜈蚣，灵力精准卷出一枚蒙尘玉简与三块灵石——竟是失传已久的《青风剑谱玉简》！',
+            text: '神识绕开两只蛰伏的毒蜈蚣，灵力精准卷出一枚蒙尘玉简与三十块灵石——竟是失传已久的《青风剑谱玉简》！',
             effects: { items: ['yujian_qingfeng'], stones: 30, exp: 55 },
           },
           fail: {
@@ -6035,7 +6035,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'cultivator',
           win: {
             text: '剑气炸毁血池阵眼，邪修惨叫毙命！你净化池底残留煞气，搜得两百灵石、聚灵丹与正道厚重功德。',
-            effects: { stones: 210, items: ['juling_dan', 'poxie_fu'], karma: 26, reputation: 20 },
+            effects: { stones: 200, items: ['juling_dan', 'poxie_fu'], karma: 26, reputation: 20 },
           },
           lose: {
             text: '邪修借血池煞气威能大涨，你硬接一掌吐血退走，不敢恋战。',
@@ -6787,7 +6787,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'sea_yaksha',
           win: {
             text: '三叉戟断作两截，夜叉沉尸海底！脱困的采珠散修感激涕零，将藏在袖中的极品菱湖莲心与四百灵石悉数献上。',
-            effects: { items: ['guixu_shanhu', 'bixue_dan'], stones: 420, karma: 22, reputation: 18 },
+            effects: { items: ['guixu_shanhu', 'bixue_dan'], stones: 400, karma: 22, reputation: 18 },
           },
           lose: {
             text: '珊瑚迷宫地形曲折不利剑招，你负伤冲破水围逃出海面。',
@@ -6906,7 +6906,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'corpse_general',
           win: {
             text: '斩杀守塔尸将后，惨白鬼火骤然转作温暖金芒，重新成为护航明灯！你在塔顶灯座暗格寻得聚灵阵符与六百灵石！',
-            effects: { items: ['juling_zhenfu', 'poxie_fu'], stones: 620, karma: 26, reputation: 22 },
+            effects: { items: ['juling_zhenfu', 'poxie_fu'], stones: 600, karma: 26, reputation: 22 },
           },
           lose: {
             text: '狭窄塔梯毒气弥漫，你中掌破窗跃出海面，狼狈遁走。',
@@ -6958,7 +6958,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'ancient_puppet',
           win: {
             text: '破开残损守库傀儡，你在防水玉匣中收得冰心雪莲丹、西陲磁砂与五百灵石！',
-            effects: { items: ['bingxin_dan', 'xingchen_sha'], stones: 520, exp: 520 },
+            effects: { items: ['bingxin_dan', 'xingchen_sha'], stones: 500, exp: 520 },
           },
           lose: {
             text: '海底水阻极重，被傀儡重拳逼退，无奈浮出水面。',
@@ -7402,7 +7402,7 @@ export const WORLD_REGIONS_LOW = [
             effects: { items: ['leimu', 'juling_zhenfu', 'dahuan_dan'], exp: 420 },
           },
           fail: {
-            text: '风眼移动极快，你刚捞起两块灵石便被旋转风墙擦中衣袖，忙加速冲出云霄。',
+            text: '风眼移动极快，你刚捞起两百来块灵石便被旋转风墙擦中衣袖，忙加速冲出云霄。',
             effects: { hp: -110, stones: 240 },
           },
         },
@@ -7427,7 +7427,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'corpse_general',
           win: {
             text: '尸将化灰，千载寻仙执念终得安息！你在御书房暗匣里起出方士炼制的松鹤延寿丹配方灵药与八百灵石！',
-            effects: { items: ['yanshou_dan', 'bingxin_dan'], stones: 820, karma: 16, exp: 640 },
+            effects: { items: ['yanshou_dan', 'bingxin_dan'], stones: 800, karma: 16, exp: 640 },
           },
           lose: {
             text: '沉船木梁轰然塌落配合尸毒攻心，你狼狈破舱浮出海面。',
@@ -7583,7 +7583,7 @@ export const WORLD_REGIONS_LOW = [
           attrs: { 悟性: 0.016, 神识: 0.012 },
           success: {
             text: '指针嗡然转动三周，一道光幕投射海空——竟标出三处归墟沉宝方位！你顺着最近一处礁洞起出《伏羲八卦阵简》与五百灵石！',
-            effects: { items: ['yujian_bagua', 'xingchen_sha'], stones: 520, lawExp: 20, lawId: 'array' },
+            effects: { items: ['yujian_bagua', 'xingchen_sha'], stones: 500, lawExp: 20, lawId: 'array' },
           },
           fail: {
             text: '真火稍猛震裂了半边指针，罗盘化作凡铜。不过你在修复过程中也摸清了古八卦定位之妙。',
@@ -7619,7 +7619,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'coral_demon',
           win: {
             text: '斩杀盘踞鬼哭礁的海妖后，你终在淤泥中摸出那只完好无损的素白寒玉镯。老翁捧镯老泪纵横，依约奉上珍藏的聚灵阵符、寒潭玄冰髓与六百灵石！',
-            effects: { items: ['juling_zhenfu', 'bihai_xuanbing'], stones: 620, karma: 28, reputation: 22 },
+            effects: { items: ['juling_zhenfu', 'bihai_xuanbing'], stones: 600, karma: 28, reputation: 22 },
           },
           lose: {
             text: '鬼哭礁暗流汹涌叠加海妖围攻，你负伤浮出海面，只得向老翁惭愧致歉。',
