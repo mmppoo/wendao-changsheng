@@ -784,7 +784,7 @@ function renderCharPanel() {
     </div>
 
     <div class="meter">
-      <div class="meter-top"><span>修为</span><b>${formatNum(c.exp)} / ${formatNum(expNeed)}</b></div>
+      <div class="meter-top"><span>修为</span><b>${Number.isFinite(expNeed) ? `${formatNum(c.exp)} / ${formatNum(expNeed)}` : '已到极境'}</b></div>
       <div class="bar exp"><i style="width:${expPct}%"></i></div>
     </div>
     <div class="meter">

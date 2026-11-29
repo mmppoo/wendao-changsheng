@@ -192,7 +192,7 @@ function summaryText(state, review) {
   }
   const sect = c.sectId && c.sectId !== 'sanxiu' && c.sectId !== 'player_sect' ? SECT_BY_ID[c.sectId] : null;
   if (state.flags?.['开宗立派']) parts.push(`后来自立门户${c.playerSectName ? `「${c.playerSectName}」` : ''}。`);
-  else if (sect) parts.push((c.sectRank || 0) > 0 ? `身在${sect.name}，做到${sectRankName(c.sectId, c.sectRank)}。` : `身在${sect.name}，做个${sectRankName(c.sectId, 0)}。`);
+  else if (sect) parts.push((c.sectRank || 0) > 0 ? `身在${sect.name}，做到${sectRankName(c.sectId, c.sectRank)}。` : `身在${sect.name}，一直是${sectRankName(c.sectId, 0)}。`);
   else if (c.sectId === 'sanxiu' || !c.sectId) parts.push('一生没有门户依靠。');
   const bonds = [];
   if (state.flags?.['道侣']) bonds.push(`与${spouseName(state) || '道侣'}结为道侣`);
@@ -223,11 +223,18 @@ export function buildLifeReview(state, cause) {
   const review = { cause, causeLabel: causeLabel(cause), lines, total, grade, epithet: epithetOf(lines, state, total, cause) };
   const t = state.lifeTrack || { nodes: [] };
   const rewrites = (state.rewrites || []).map((r) => ({ year: r.year, kind: 'rewrite', text: r.text }));
-  review.timeline = [...(t.nodes || []), ...rewrites]
-    .filter((n) => n && n.text)
-    .sort((a, b) => a.year - b.year)
-    .slice(0, 12);
+  // 生平最多列 12 条：境界、道侣、开宗、门户优先，其次改写的大事，称号最后；末尾补上这一世怎么走的
+  const PRI = { realm: 0, dao: 0, kaizong: 0, sect: 1, rewrite: 2, title: 3 };
+  const all = [...(t.nodes || []), ...rewrites].filter((n) => n && n.text);
+  const kept = all
+    .map((n, i) => ({ n, i }))
+    .sort((a, b) => (PRI[a.n.kind] ?? 2) - (PRI[b.n.kind] ?? 2) || a.i - b.i)
+    .slice(0, 11)
+    .map((x) => x.n)
+    .sort((a, b) => a.year - b.year);
   review.year = yearOfAge(state.char.age);
+  kept.push({ year: review.year, kind: 'end', text: review.causeLabel });
+  review.timeline = kept;
   review.age = Math.floor(state.char.age / 12);
   review.realm = realmLabel(state.char);
   review.summary = summaryText(state, review);
