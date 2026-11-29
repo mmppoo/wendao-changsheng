@@ -188,7 +188,7 @@
 
 /* —— 标题页 —— */
 :root[data-ui] .title-inner { padding: 28px 22px; }
-:root[data-ui] .title-inner h1, :root[data-ui] .title-main { font-size: 48px; letter-spacing: 0.18em; color: var(--ui-title); text-shadow: 4px 4px 0 var(--ui-edge-dark); }
+:root[data-ui] .title-inner h1, :root[data-ui] .title-main { font-size: clamp(32px, 9vw, 48px); letter-spacing: 0.1em; color: var(--ui-title); text-shadow: 4px 4px 0 var(--ui-edge-dark); white-space: nowrap; }
 :root[data-ui] .title-sub, :root[data-ui] .eyebrow { font-size: 12px; }
 :root[data-ui] .title-highlights span {
   border: 0; border-radius: 0; font-size: 12px;

@@ -1688,7 +1688,7 @@ function wireMobileNav() {
       renderRightPanel();
     } else if (btn.dataset.logAct === 'export') {
       const c = game.state.char;
-      const header = `《问道长生》修仙传记 · ${c.name}（${realmLabel(c)} · ${Math.floor(c.age / 12)}岁）\n========================================\n`;
+      const header = `《这仙我修定了》修仙传记 · ${c.name}（${realmLabel(c)} · ${Math.floor(c.age / 12)}岁）\n========================================\n`;
       const body = (game.state.log || []).map((l) => `[${ageLabel(l.at)}] ${l.t}`).join('\n');
       const blob = new Blob([header + body], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -1942,7 +1942,7 @@ function wireOverlays() {
   });
   $('menu-about').addEventListener('click', () => {
     $('menu-body').innerHTML = `
-      <h4>关于《问道长生》</h4>
+      <h4>关于《这仙我修定了》</h4>
       <p>像素画面随地域、境界与年代变化。</p>
     `;
   });

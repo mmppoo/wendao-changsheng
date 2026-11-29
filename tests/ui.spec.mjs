@@ -214,7 +214,7 @@ async function main() {
         canvasW: document.getElementById('title-pixel-canvas')?.width || 0,
         overflow: document.documentElement.scrollWidth > window.innerWidth
       }))()`);
-      if (info.title !== '问道长生') throw new Error('标题错误 ' + info.title);
+      if (info.title !== '这仙我修定了') throw new Error('标题错误 ' + info.title);
       if (info.canvasW < 200) throw new Error('像素标题画布缺失 width=' + info.canvasW);
       if (info.overflow) throw new Error('标题页横向溢出');
       return `${info.title} · pixelCanvas=${info.canvasW}px`;
@@ -714,7 +714,7 @@ async function main() {
         canvasW: document.getElementById('title-pixel-canvas')?.width || 0,
         hasDebug: typeof window.render_game_to_text === 'function'
       }))()`);
-      if (ok.title !== '问道长生' || ok.canvasW < 200 || !ok.hasDebug) throw new Error(JSON.stringify(ok));
+      if (ok.title !== '这仙我修定了' || ok.canvasW < 200 || !ok.hasDebug) throw new Error(JSON.stringify(ok));
       return `离线单文件像素画布=${ok.canvasW}px`;
     });
 
