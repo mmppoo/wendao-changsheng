@@ -553,7 +553,7 @@ function renderSubhubBar() {
     arena: { icon: 'sword', title: '问道擂台', badge: `${s.counters?.arena_win || 0} 胜`, cls: '', back: 'cityHub', backLabel: '← 市集' },
     fairHub: { icon: 'city', title: '坊间盛会', badge: `灵石 ${formatNum(c.stones)}`, cls: '', back: 'cityHub', backLabel: '← 市集' },
     grudgeBook: { icon: 'fate', title: '恩怨簿', badge: `待报 ${(s.grudges || []).filter((g) => g.status === 'owe').length} 笔`, cls: 'jade', back: 'cityHub', backLabel: '← 市集' },
-    tianji: { icon: 'fate', title: '坊间名录', badge: `声望 ${c.reputation}`, cls: 'jade', back: 'cityHub', backLabel: '← 市集' },
+    tianji: { icon: 'fate', title: '五域风云榜', badge: `声望 ${c.reputation}`, cls: 'jade', back: 'cityHub', backLabel: '← 市集' },
     npcHub: { icon: 'npc', title: '人脉交游', badge: `已识 ${Object.keys(s.metNpcs || {}).length} 人`, cls: 'jade', back: 'hub', backLabel: '← 主界' },
     npcDetail: { icon: 'npc', title: '人脉交游', badge: `灵石 ${formatNum(c.stones)}`, cls: 'jade', back: 'npcHub', backLabel: '← 人脉' },
   }[id];
@@ -986,7 +986,7 @@ function choiceIconFor(ch) {
     openSectLibrary: 'book', buySectManual: 'book',
     openSectTreasury: 'treasury', buySectTreasury: 'treasury',
     sectVein: 'vein', openSectPromote: 'promote', sectPromote: 'promote',
-    openCity: 'city', market: 'city', buyItem: 'city', sellMenu: 'city', sellItem: 'city', sellBulkLow: 'treasury', openTechShop: 'book', buyWorldTech: 'book', auction: 'treasury', bidItem: 'treasury', openArena: 'sword', arenaFight: 'sword', openTianji: 'fate',
+    openCity: 'city', market: 'city', buyItem: 'city', sellMenu: 'city', sellItem: 'city', sellBulkLow: 'treasury', openTechShop: 'book', buyWorldTech: 'book', auction: 'treasury', bidItem: 'treasury', auctionBait: 'fate', auctionSalvage: 'treasury', openArena: 'sword', arenaFight: 'sword', openTianji: 'fate', ladderChallenge: 'sword',
     cityEncounter: 'city', openFair: 'treasury', fairPlay: 'treasury', openGrudgeBook: 'fate', grudgeRevenge: 'sword', cycleAuraStance: 'guard', faceSlapResolve: 'sword',
     openNpcHub: 'npc', meetNpc: 'npc', openNpc: 'npc', npcChat: 'npc', npcGift: 'treasury', npcSpar: 'sword', npcTeach: 'book', npcBond: 'npc',
     fate: 'fate',

@@ -19,6 +19,7 @@ import { WORLD_KARMA_NPCS } from './world_karma_npcs.js';
 import { NEMESIS_EVENTS, NEMESIS_TRIGGERS } from './nemesis.js';
 import { ORIGIN_OPENINGS } from './origin_openings.js';
 import { ORIGIN_COMEBACK_EVENTS, ORIGIN_COMEBACK_TRIGGERS } from './origin_comebacks.js';
+import { WANGGAN_EVENTS } from './expansion_wanggan.js';
 import { ERA1_EVENTS_A } from '../history/era1_b002_b025.js';
 import { ERA1_EVENTS_B } from '../history/era1_b026_b050.js';
 import { ERA1_EVENTS_C } from '../history/era1_b051_b075.js';
@@ -46,6 +47,7 @@ export const ALL_EVENTS = [
   ...NEMESIS_EVENTS,
   ...ORIGIN_OPENINGS,
   ...ORIGIN_COMEBACK_EVENTS,
+  ...WANGGAN_EVENTS,
   ...ERA1_EVENTS_A,
   ...ERA1_EVENTS_B,
   ...ERA1_EVENTS_C,

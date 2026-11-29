@@ -13,6 +13,8 @@ import {
   buildGrudgeBookNode, startGrudgeRevenge, addFactionDread, recordGrudge, settleGrudge,
 } from './faceSlap.js';
 import { buildFairHubNode, resolveFairPlay } from './fair.js';
+import { goldenFingerVoice, breakthroughSpectacle, formatCombatAttackLine } from './flavor.js';
+import { buildLadderNode, startLadderChallenge, boardNameForRealm } from './ladder.js';
 import { applyEffects } from './effects.js';
 import {
   EVENTS, buildRegistry, buildHub, choiceAvailable, markChoiceTaken, pickEvent, innerEventRate,
@@ -160,6 +162,7 @@ export class Game {
     if (!state.factionDread || typeof state.factionDread !== 'object') state.factionDread = {};
     if (!state.factionTributeAt || typeof state.factionTributeAt !== 'object') state.factionTributeAt = {};
     if (!state.fairCooldowns || typeof state.fairCooldowns !== 'object') state.fairCooldowns = {};
+    if (!state.ladder || typeof state.ladder !== 'object') state.ladder = {};
     if (!c.auraStance) c.auraStance = c.goldenFingerId === 'gf_stealth' ? 'hide' : 'normal';
     // 州府长官「顾衡」改名「裴衡」（和守将顾淮太像），旧存档的好感接过来
     if (c.relations && c.relations['顾衡'] != null && c.relations['裴衡'] == null) { c.relations['裴衡'] = c.relations['顾衡']; delete c.relations['顾衡']; }
@@ -383,6 +386,23 @@ export class Game {
     if (outcome.arenaWin) {
       s.counters.arena_win = (s.counters.arena_win || 0) + 1;
       lines.push(`【擂台】已胜 ${s.counters.arena_win} 场。`);
+    }
+    if (outcome.ladderWin) {
+      const lw = outcome.ladderWin;
+      const lad = s.ladder?.[lw.realm];
+      if (lad) {
+        const rv = lad.rivals.find((x) => x.rank === lw.rank);
+        if (rv) rv.defeated = true;
+        lad.playerRank = Math.min(lad.playerRank || 6, lw.rank);
+        if (lw.isCrown) lad.crowned = true;
+      }
+      s.counters.ladder_wins = (s.counters.ladder_wins || 0) + 1;
+      lines.push(lw.isCrown
+        ? `【登顶魁首】你已力压「${lw.targetName}」，夺下「${lw.boardName}」第一人并获称号「${lw.crownTitle}」！`
+        : `【踢榜成功】跻身「${lw.boardName}」第 ${lw.rank} 名！`);
+      this.pushRumor(lw.isCrown
+        ? `【五域轰动】「${s.char.name}」当众击败「${lw.targetName}」，登顶「${lw.boardName}」第一人！`
+        : `【风云热议】黑马「${s.char.name}」公开踢榜击败「${lw.targetName}」，杀入「${lw.boardName}」第 ${lw.rank} 名！`);
     }
     if (outcome.delveAdvance && s.delve) {
       const da = outcome.delveAdvance;
@@ -739,8 +759,9 @@ export class Game {
       }
     }
     const yearsStr = totalMonths >= 12 ? `${(totalMonths / 12).toFixed(totalMonths % 12 ? 1 : 0)} 年` : `${totalMonths} 个月`;
+    const gfNote = this.rng.chance(0.75) ? goldenFingerVoice(s, 'cultivate', this.rng) : null;
     s.scene.result = {
-      text: `你闭关 ${yearsStr}（第${startYear}年 → 第${worldYear(s)}年）。\n\n出关原因：${stopReason}。`,
+      text: `你闭关 ${yearsStr}（第${startYear}年 → 第${worldYear(s)}年）。\n\n出关原因：${stopReason}。${gfNote ? `\n\n${gfNote}` : ''}`,
       lines: [...(c.realm >= REALMS.length - 1 ? [] : [`修为 +${Math.round(totalExp).toLocaleString()}${taiyinMult > 1 ? '（太阴灵根 +30%）' : ''}`]), ...notes.slice(0, 4), ...heard.slice(-6)],
       fx: canBreakthrough(c) && bottleneckStatus(s).ok ? 'breakthrough' : null,
       returnTo: 'hub',
@@ -2168,7 +2189,7 @@ export class Game {
         { id: 'city_techs', label: '书肆', hint: '用灵石买功法残卷', action: 'openTechShop' },
         { id: 'city_auction', label: '通远商会 · 拍卖', hint: aucHint, action: 'auction' },
         { id: 'city_arena', label: '问道擂台', hint: `一月 · 与同境界的人比试（已胜 ${s.counters.arena_win || 0} 场），赢声望与灵石`, action: 'openArena' },
-        { id: 'city_tianji', label: '坊间名录', hint: '看看坊间怎么排你，可接官府悬赏', action: 'openTianji' },
+        { id: 'city_tianji', label: `${boardNameForRealm(c.realm)} · 踢榜`, hint: '看本境天骄排位、下战书踢榜夺魁，亦可接悬赏', action: 'openTianji', effect: 'primary' },
         { id: 'back_hub', label: '离开', hint: '返回主界面', action: 'backHub' },
       ],
       subhub: true,
@@ -2336,19 +2357,11 @@ export class Game {
   }
 
   buildTianjiNode() {
-    const s = this.state;
-    const c = s.char;
-    const rankNum = Math.max(1, 108 - c.realm * 11 - Math.floor(Math.max(0, c.reputation) / 25) - s.stats.kills * 2 - (s.counters.arena_win || 0) * 3);
-    const rumors = (s.rumors || []).slice(0, 6).map((r) => `· ${r}`).join('\n');
-    return {
-      id: 'tianji',
-      title: '坊间名录',
-      text: `坊间按名声排的名录。\n\n你排在第 ${rankNum} 位（声望 ${c.reputation} · 擂台 ${s.counters.arena_win || 0} 胜 · 斩敌 ${s.stats.kills}）\n战力：攻 ${this.playerAtk().toLocaleString()} / 术 ${this.playerSpellAtk().toLocaleString()} / 防 ${this.playerDef().toLocaleString()}\n\n【近期五域风闻】\n${rumors || '· 近期风平浪静。'}`,
-      choices: [
-        { id: 'tianji_bounty', label: '接官府悬赏', hint: '两月 · 追捕当地通缉要犯，得灵石与声望', action: 'regionHunt' },
-        { id: 'back_city', label: '离开', hint: '', action: 'openCity' },
-      ],
-    };
+    return buildLadderNode(this);
+  }
+
+  act_ladderChallenge(ch = {}) {
+    return startLadderChallenge(this, ch.params?.rank);
   }
 
   /* ---------------- 支柱五：十二红尘道友（全 12 人专属论道 / 按价赠礼 / 唯一传艺 / 多道友结侣） ---------------- */
@@ -2856,8 +2869,9 @@ export class Game {
         return;
       }
     }
+    const gfLine = this.rng.chance(0.55) ? goldenFingerVoice(s, 'cultivate', this.rng) : null;
     s.scene.result = {
-      text: this.cultivationFlavor(months),
+      text: gfLine ? `${this.cultivationFlavor(months)}\n\n${gfLine}` : this.cultivationFlavor(months),
       lines,
       returnTo: ch.params?.returnTo || null,
     };
@@ -3110,9 +3124,15 @@ export class Game {
       const base = def?.price || 1000;
       // 溢价起拍：市价 1.05x–1.35x（不再 2 折倾销！）
       const startPrice = Math.round(base * (1.05 + this.rng.next() * 0.3));
-      return { id, startPrice, curPrice: startPrice, sold: false, bids: 0 };
+      return { id, startPrice, curPrice: startPrice, sold: false, bids: 0, baited: false };
     });
-    s.auctionRound = { nextAt: c.age + 120, lots };
+    const salvageNames = ['蒙尘锈剑柄', '裂纹旧药鼎', '焦黑残玉匣', '无字玄铁牌'];
+    const salvagePrice = Math.round(180 * Math.pow(REALMS[c.realm]?.powerMult || 1, 0.45));
+    s.auctionRound = {
+      nextAt: c.age + 120,
+      lots,
+      salvage: { name: this.rng.pick(salvageNames), price: salvagePrice, taken: false },
+    };
     return s.auctionRound;
   }
 
@@ -3131,10 +3151,11 @@ export class Game {
     const round = this.ensureAuctionRound();
     const remainYears = Math.max(1, Math.ceil((round.nextAt - c.age) / 12));
     const discount = this.shopDiscountMult();
-    const choices = round.lots.map((lot, idx) => {
+    const choices = [];
+    round.lots.forEach((lot, idx) => {
       const def = ITEM_BY_ID[lot.id];
       const price = Math.round(lot.curPrice * discount);
-      return {
+      choices.push({
         id: `bid_${lot.id}`,
         label: lot.sold ? `【已成交】${def?.name || lot.id}` : `出价 · ${def?.name || lot.id}（${price.toLocaleString()} 灵石）`,
         hint: lot.sold ? `本届仅此一件，${remainYears} 年后换新` : `${def?.desc || ''}（已叫价 ${lot.bids} 轮）`,
@@ -3142,15 +3163,122 @@ export class Game {
         params: { idx, id: lot.id, price, highValue: (def?.price || 0) >= 4000 },
         disabled: lot.sold || c.stones < price,
         reason: lot.sold ? '已售罄' : `灵石不足（需 ${price.toLocaleString()}）`,
-      };
+      });
+      // 网文经典桥段：二楼包厢恶意抬价时，可故意再抬猛火后突然撒手，坑冤大头溢价接盘！
+      if (!lot.sold && lot.bids >= 1 && !lot.baited) {
+        choices.push({
+          id: `bait_${lot.id}`,
+          label: `阴二楼一手 · 故意哄抬「${def?.name || lot.id}」再突然撤手`,
+          hint: '悟性/魅力博弈 · 坑得二楼天价接盘、当众出丑（每品限一次）',
+          action: 'auctionBait',
+          params: { idx },
+          effect: 'primary',
+        });
+      }
     });
+    // 每届限量一件：无人识货的流拍蒙尘残物，慧眼捡漏
+    if (round.salvage) {
+      const sv = round.salvage;
+      const keen = c.goldenFingerId === 'gf_karma_mirror' || c.originId === 'merchant' || c.originId === 'artifact_spirit';
+      choices.push({
+        id: 'auction_salvage',
+        label: sv.taken ? `【已拍走】流拍残件 · ${sv.name}` : `捡漏流拍残件 · ${sv.name}（${sv.price.toLocaleString()} 灵石）`,
+        hint: sv.taken ? `本届残件已无，${remainYears} 年后再来` : `满场无人问津的旧物 · 神识/气运鉴定${keen ? '（你的慧眼极占优势）' : ''}`,
+        action: 'auctionSalvage',
+        disabled: sv.taken || c.stones < sv.price,
+        reason: sv.taken ? '已拍走' : `需 ${sv.price.toLocaleString()} 灵石`,
+      });
+    }
     choices.push({ id: 'leave_auction', label: '离开拍卖', hint: '', action: 'openCity' });
     return {
       id: 'auction',
       title: `通远商会 · 拍卖（${remainYears} 年后换下一批）`,
-      text: `商会十年一次的拍卖。每件只有一份，来竞价的多是各地有名的人物。\n\n当前身家：${c.stones.toLocaleString()} 灵石`,
+      text: `商会十年一次的大拍，二楼天字包厢坐满各方门阀与宗门执事。每件奇珍仅此一份——既可凭财力竞拍，遇上包厢恶意抬价也可设局坑杀，顺道还能在流拍残件里碰碰慧眼。\n\n当前身家：${c.stones.toLocaleString()} 灵石`,
       choices,
     };
+  }
+
+  act_auctionBait(ch = {}) {
+    const s = this.state;
+    const c = s.char;
+    const round = this.ensureAuctionRound();
+    const lot = round.lots[ch.params?.idx];
+    if (!lot || lot.sold || lot.bids < 1 || lot.baited) return { error: '此时无法设局坑拍' };
+    lot.baited = true;
+    const name = ITEM_BY_ID[lot.id]?.name || lot.id;
+    const p = clamp(0.56 + (c.attrs.悟性 || 10) * 0.008 + (c.attrs.魅力 || 5) * 0.006 + (c.goldenFingerId === 'gf_karma_mirror' ? 0.16 : 0), 0.4, 0.93);
+    if (this.rng.chance(p)) {
+      const skyPrice = Math.round(lot.curPrice * 1.45);
+      lot.curPrice = skyPrice;
+      lot.sold = true;
+      c.reputation += 45 + c.realm * 10;
+      s.counters.auction_bait_wins = (s.counters.auction_bait_wins || 0) + 1;
+      const gotDaoxin = s.counters.auction_bait_wins <= 4;
+      if (gotDaoxin) c.attrs.道心 += 1;
+      s.counters.faceslap_wins = (s.counters.faceslap_wins || 0) + 1;
+      s.counters.lowkey_wins = (s.counters.lowkey_wins || 0) + 1;
+      this.pushRumor(`【拍场笑谈】「${c.name}」在通远商会故意抬价后撒手，坑得二楼天字包厢以 ${skyPrice.toLocaleString()} 灵石冤大头价接盘「${name}」！`);
+      s.scene.result = {
+        text: `你故意面露急切，连举两次牌将「${name}」推高三成。二楼天字包厢那名嚣张阔少果然彻底上头，冷笑着拍案砸出 ${skyPrice.toLocaleString()} 灵石的高价死压你一头。\n\n下一瞬，你笑着把号牌往桌上一扣，高声抱拳：「兄台家底丰厚，在下甘拜下风，让了！」\n\n金槌应声落地。全场沉默一息，随即哄堂大笑！二楼包厢里猛地传来一声「咔嚓」——紫檀扶手被那冤大头当场捏碎。`,
+        lines: [`【拍场坑杀】零花费坑得二楼天价接盘：声望 +${45 + c.realm * 10}${gotDaoxin ? '，道心 +1' : ''}`],
+        fx: 'breakthrough',
+        returnTo: 'auction',
+      };
+    } else {
+      c.reputation = Math.max(0, c.reputation - 15);
+      s.scene.result = {
+        text: `你故意挑眉加价试探，二楼包厢里那位老江湖却眼光毒辣，哈哈一笑直接收回号牌：「既然道友如此钟爱，那便让给道友了。」\n\n你只得当众摆手悔拍，场中响起几声低笑，颜面微损。`,
+        lines: ['二楼看穿了你的试探，设局未成，声望 -15。'],
+        returnTo: 'auction',
+      };
+    }
+    this.afterAction();
+    this.emit();
+  }
+
+  act_auctionSalvage() {
+    const s = this.state;
+    const c = s.char;
+    const round = this.ensureAuctionRound();
+    const sv = round.salvage;
+    if (!sv || sv.taken) return { error: '本届流拍残件已被拍走' };
+    if (c.stones < sv.price) return { error: `灵石不足（需 ${sv.price.toLocaleString()}）` };
+    c.stones -= sv.price;
+    s.stats.goldSpent = (s.stats.goldSpent || 0) + sv.price;
+    sv.taken = true;
+    const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
+    const bonus = (c.goldenFingerId === 'gf_karma_mirror' ? 0.25 : 0)
+      + (c.originId === 'merchant' || c.originId === 'artifact_spirit' ? 0.16 : 0)
+      + (c.goldenFingerId === 'gf_sword_elder' ? 0.12 : 0);
+    const p = clamp(0.36 + (c.attrs.神识 || 10) * 0.008 + (c.attrs.气运 || 5) * 0.007 + bonus, 0.28, 0.9);
+    if (this.rng.chance(p)) {
+      const rarePool = region.veinYield?.items?.length ? region.veinYield.items : ['pozhang_dan', 'dahuan_dan'];
+      const gotId = this.rng.pick(rarePool);
+      const gotName = ITEM_BY_ID[gotId]?.name || gotId;
+      addItem(s, gotId, 1);
+      const gotExp = gainExp(s, Math.round(monthlyExp(s) * 1.4));
+      const lawLines = gainLawExp(s, 18 + c.realm * 5);
+      c.reputation += 40 + c.realm * 8;
+      this.pushRumor(`【慧眼捡漏】「${c.name}」在通远商会以 ${sv.price.toLocaleString()} 灵石买下流拍的「${sv.name}」，当场震出「${gotName}」，全场悔青肠子！`);
+      const gfNote = goldenFingerVoice(s, 'salvage', this.rng);
+      s.scene.result = {
+        text: `台上拍卖师刚要撤下这件无人出价的「${sv.name}」，你平静举牌买断。周围几个世家子弟低声嗤笑你捡破烂。\n\n你指尖灌注灵力朝锈壳轻轻一叩——灰皮寸寸剥落，一道清亮宝光冲天而起，竟藏着一件完好无损的「${gotName}」与一缕古修残韵！满场哄笑戛然而止，连二楼包厢都齐刷刷探出头来。${gfNote ? `\n\n${gfNote}` : ''}`,
+        lines: [`【拍场捡漏】耗 ${sv.price.toLocaleString()} 灵石，开出「${gotName}」×1，修为 +${gotExp.toLocaleString()}，声望 +${40 + c.realm * 8}`, ...lawLines],
+        fx: 'breakthrough',
+        returnTo: 'auction',
+      };
+    } else {
+      s.counters.salvage_fail_sense = (s.counters.salvage_fail_sense || 0) + 1;
+      const gotSense = s.counters.salvage_fail_sense <= 4;
+      if (gotSense) c.attrs.神识 += 1;
+      s.scene.result = {
+        text: `你拍下这件「${sv.name}」带回雅座细细拆解，里头果真只是块耗尽灵气的寻常旧铁。虽亏了 ${sv.price.toLocaleString()} 灵石，${gotSense ? '倒也磨砺了一分鉴物神识。' : '下次且再留神。'}`,
+        lines: [`捡漏走眼（-${sv.price.toLocaleString()} 灵石）${gotSense ? '，神识 +1' : ''}`],
+        returnTo: 'auction',
+      };
+    }
+    this.afterAction();
+    this.emit();
   }
 
   act_bidItem(ch) {
@@ -3562,20 +3690,22 @@ export class Game {
           c.stones += legacy;
           extraMajor.push(`【轮回余财】破境后想起埋财之处，灵石 +${legacy.toLocaleString()}`);
         }
+        let chosenDaoBase = null;
+        let chosenGoldCore = null;
         if (c.realm === 1 && !c.daoBaseQuality) {
           const score = c.attrs.道心 + c.attrs.根骨 + c.attrs.悟性 * 0.5 + qualityBonus - c.demon * 0.4 + (c.rootId === 'tianling' || c.rootId === 'hundun' ? 24 : 0);
           let chosen = DAO_BASE_QUALITIES[0];
           for (const q of DAO_BASE_QUALITIES) if (score >= q.minScore) chosen = q;
           c.daoBaseQuality = chosen.id;
+          chosenDaoBase = chosen;
           extraMajor.push(`【筑基】道基为「${chosen.name}」，此后战力长久提升。${chosen.desc}`);
-          this.pushRumor(`【五域风闻】「${c.name}」筑基，道基为「${chosen.name}」。`);
         } else if (c.realm === 2 && !c.goldenCoreQuality) {
           const score = c.attrs.道心 + c.attrs.悟性 * 0.8 + c.attrs.神识 * 0.5 + qualityBonus - c.demon * 0.4 + (c.daoBaseQuality === 'tiandao' ? 18 : c.daoBaseQuality === 'shang' ? 8 : 0);
           let chosen = GOLDEN_CORE_QUALITIES[0];
           for (const q of GOLDEN_CORE_QUALITIES) if (score >= q.minScore) chosen = q;
           c.goldenCoreQuality = chosen.id;
+          chosenGoldCore = chosen;
           extraMajor.push(`【结丹】结成「${chosen.name}」，此后战力长久提升。${chosen.desc}`);
-          this.pushRumor(`【五域风闻】「${c.name}」结丹，丹成「${chosen.name}」。`);
         }
         recomputeDerived(c);
         c.hp = c.maxHp;
@@ -3584,10 +3714,13 @@ export class Game {
           s.stats.tribulations++;
           return this.startTribulation([prefix, ...extraMajor].filter(Boolean).join('\n'));
         }
+        const spec = breakthroughSpectacle(s, { daoBase: chosenDaoBase, goldCore: chosenGoldCore });
+        if (spec.rumor) this.pushRumor(spec.rumor);
+        const gfVoice = goldenFingerVoice(s, 'breakthrough', this.rng);
         s.scene = {
           id: 'hub',
           result: {
-            text: `${prefix ? `${prefix}\n\n` : ''}灵气化液，经脉拓宽。你踏入【${realmLabel(c)}】，可同时修的功法增至 ${maxTechSlots(c.realm)} 部。`,
+            text: `${prefix ? `${prefix}\n\n` : ''}${spec.text}\n\n可同时修的功法增至 ${maxTechSlots(c.realm)} 部。${gfVoice ? `\n\n${gfVoice}` : ''}`,
             lines: [`大境突破：${realmLabel(c)}`, ...extraMajor],
             fx: 'breakthrough',
           },
@@ -3605,8 +3738,9 @@ export class Game {
         recomputeDerived(c);
         extraLines.push(`星辰窍穴共鸣：${pick} +2`);
       }
+      const gfMinor = this.rng.chance(0.45) ? goldenFingerVoice(s, 'breakthrough', this.rng) : null;
       s.scene.result = {
-        text: `${prefix ? `${prefix}\n\n` : ''}壁垒轰然碎裂，灵气如春潮倒灌丹田。你睁开双目，天地气机较先前更清澈一分。`,
+        text: `${prefix ? `${prefix}\n\n` : ''}壁垒轰然碎裂，灵气如春潮倒灌丹田。你睁开双目，天地气机较先前更清澈一分。${gfMinor ? `\n\n${gfMinor}` : ''}`,
         lines: extraLines,
         fx: 'breakthrough',
       };
@@ -3760,12 +3894,17 @@ export class Game {
       addItem(s, 'pozhang_dan', 1);
       extraTrib.push(`【${GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘'}】破境所得：灵石 +${bonusStones.toLocaleString()}，破障丹 ×1`);
     }
-    this.pushRumor(`【五域风闻】「${s.char.name}」渡过${['', '一', '二', '三', '四', '五'][t.total] || t.total}重天雷，踏入${REALMS[s.char.realm].name}之境。`);
+    const gc = GOLDEN_CORE_QUALITIES.find((q) => q.id === s.char.goldenCoreQuality) || null;
+    const spec = breakthroughSpectacle(s, { goldCore: gc });
+    const gfVoice = failedCount === 0 ? goldenFingerVoice(s, 'breakthrough', this.rng) : null;
+    this.pushRumor(failedCount === 0 && spec.rumor
+      ? spec.rumor
+      : `【五域风闻】「${s.char.name}」渡过${['', '一', '二', '三', '四', '五'][t.total] || t.total}重天雷，踏入${REALMS[s.char.realm].name}之境。`);
     s.scene = {
       id: 'hub',
       result: {
         text: failedCount === 0
-          ? `劫云散尽，霞光漫天。你立于焦土之上，周身气机翻天覆地——你已真正踏入${REALMS[s.char.realm].name}之境。`
+          ? `劫云散尽，霞光漫天。\n\n${spec.text}${gfVoice ? `\n\n${gfVoice}` : ''}`
           : `劫云散去。你虽捡回一命踏入${REALMS[s.char.realm].name}之境，此劫终未圆满，累计折损寿元 ${failedCount * 10} 年。`,
         lines: extraTrib,
         fx: failedCount === 0 ? 'breakthrough' : 'tribulation_hit',
@@ -4171,7 +4310,11 @@ export class Game {
         cb.hp -= dmg;
         dealt = dmg;
         s.scene.fx = 'combat_slash';
-        log.push(`${counter ? '【蓄势反击】你看准破绽，一击而入。' : crit ? '这一击正中要害。' : '你欺身出手。'}造成 ${dmg.toLocaleString()} 伤害。`);
+        log.push(formatCombatAttackLine(s, e, dmg, { crit, counter, mode: 'attack', rng: this.rng }));
+        if ((crit || counter) && this.rng.chance(0.45)) {
+          const gfCrit = goldenFingerVoice(s, 'combat_crit', this.rng);
+          if (gfCrit) log.push(gfCrit);
+        }
       }
     } else if (mode === 'art') {
       const counter = cb.counterReady;
@@ -4183,7 +4326,7 @@ export class Game {
       dealt = dmg;
       if (intent.kind === 'heal') interrupted = true;
       s.scene.fx = 'combat_slash';
-      log.push(`【${this.bestSignatureArt()}】破开护体灵光，重创 ${dmg.toLocaleString()} 伤害${interrupted ? '并打断敌手疗伤。' : '。'}`);
+      log.push(formatCombatAttackLine(s, e, dmg, { mode: 'art', artName: this.bestSignatureArt(), interrupted, rng: this.rng }));
     } else if (mode === 'spell') {
       const cost = Math.round(c.maxMp * 0.12);
       if (c.mp >= cost) {
@@ -4192,7 +4335,7 @@ export class Game {
         cb.hp -= dmg;
         dealt = dmg;
         s.scene.fx = 'combat_spell';
-        log.push(`法诀引动天地灵气轰落，造成 ${dmg.toLocaleString()} 伤害。`);
+        log.push(formatCombatAttackLine(s, e, dmg, { mode: 'spell', rng: this.rng }));
       } else {
         log.push('灵力不济，法诀半途溃散。');
       }
@@ -4284,6 +4427,10 @@ export class Game {
         this.pushRumor(`【风闻】「${c.name}」以${REALMS[c.realm]?.name}修为越阶斩了${e.name}。`);
       }
       log.push(`${e.name}伏诛。搜得灵石 +${stones.toLocaleString()}，实战修为 +${gained.toLocaleString()}。`);
+      if (gap < 0 || this.rng.chance(0.55)) {
+        const gfWin = goldenFingerVoice(s, gap < 0 ? 'combat_upset' : 'combat_win', this.rng);
+        if (gfWin) log.push(gfWin);
+      }
       if (devour) {
         c.demon = Math.min(100, (c.demon || 0) + 2);
         if (this.rng.chance(0.25)) {

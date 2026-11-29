@@ -1,7 +1,7 @@
 {
   "name": "wendao-changsheng",
-  "version": "8.4.0",
-  "description": "《问道长生》v8.4 宁朝五域·全库严谨性审计加固版（天劫记账防刷、秘境旧事件封堵、21宗门接线与界面精修）。",
+  "version": "8.5.0",
+  "description": "《问道长生》v8.5 网感全面觉醒版（九大金手指活态旁白、破境天地异象、五域风云踢榜、拍卖坑杀捡漏、映画斗法与十二大爽剧）。",
   "type": "module",
   "private": false,
   "scripts": {

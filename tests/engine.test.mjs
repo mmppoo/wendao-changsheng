@@ -1509,3 +1509,101 @@ test('v8.4 严谨性专项回归：天劫记账与逃劫防刷、秘境封堵旧
   const store = new SaveStore(null);
   assert.throws(() => store.importFromText(JSON.stringify({ version: 7, state: { version: 7, char: { name: '旧档' } } })), /旧世界存档/);
 });
+
+test('v8.5 网感全面觉醒回归：12大爽剧全活跃、风云榜踢榜冷却与夺魁、拍卖坑杀捡漏防刷、九大金手指活态旁白与破境异象', async () => {
+  const { LEGACY_EVENT_IDS } = await import('../src/data/events/index.js');
+  const { WANGGAN_EVENTS } = await import('../src/data/events/expansion_wanggan.js');
+  const { GOLDEN_FINGERS } = await import('../src/data/golden_fingers.js');
+  const { hubAtmosphereLine, goldenFingerVoice, breakthroughSpectacle, formatCombatAttackLine } = await import('../src/engine/flavor.js');
+  const { buildLadderNode, boardNameForRealm } = await import('../src/engine/ladder.js');
+
+  // 1. 12 大经典网文爽剧全部注册、无一误落入 LEGACY_EVENT_IDS、全部标记 once: true
+  assert.equal(WANGGAN_EVENTS.length, 12, '应有 12 条网感爽剧事件');
+  for (const ev of WANGGAN_EVENTS) {
+    assert.equal(LEGACY_EVENT_IDS.has(ev.id), false, `${ev.id} 不应落入 LEGACY_EVENT_IDS`);
+    assert.equal(ev.once, true, `${ev.id} 应为 once: true 防止刷取`);
+  }
+
+  // 2. 九大金手指均有至少一个活态旁白触发；破境异象按道基/结丹品质与境界分层；主界氛围响应境界
+  const g1 = fresh({ seed: 8501, goldenFingerId: 'gf_sword_elder' });
+  for (const gf of GOLDEN_FINGERS) {
+    g1.state.char.goldenFingerId = gf.id;
+    const anyVoice = ['cultivate', 'breakthrough', 'combat_crit', 'combat_win', 'combat_upset', 'salvage']
+      .map((tr) => goldenFingerVoice(g1.state, tr, g1.rng))
+      .filter(Boolean);
+    assert.ok(anyVoice.length >= 1, `${gf.id} 应至少有一条活态旁白`);
+  }
+  g1.state.char.goldenFingerId = 'gf_sword_elder';
+  g1.state.char.realm = 1;
+  const specTiandao = breakthroughSpectacle(g1.state, { daoBase: { id: 'tiandao', name: '天道筑基' } });
+  assert.ok(specTiandao.text.includes('天道筑基') && specTiandao.rumor.includes('天道筑基'), '天道筑基应触发专属异象与五域风闻');
+  g1.state.char.realm = 2;
+  const specJiuwen = breakthroughSpectacle(g1.state, { goldCore: { id: 'jiuwen', name: '九纹结丹' } });
+  assert.ok(specJiuwen.text.includes('九纹结丹') && specJiuwen.rumor.includes('九纹结丹'), '九纹结丹应触发专属异象');
+  g1.state.char.realm = 3;
+  g1.state.turn = 0;
+  const hubLine = hubAtmosphereLine(g1.state, 'qingniu', '旧平淡句');
+  assert.notEqual(hubLine, '旧平淡句', '元婴老祖主界氛围应随境界动态变化');
+  g1.state.char.artifactLevel = 3;
+  g1.state.char.artifactName = '玄霜剑';
+  const atkLine = formatCombatAttackLine(g1.state, { name: '黑衣散修', realm: 3 }, 320, { crit: true, mode: 'attack', rng: g1.rng });
+  assert.ok(atkLine.includes('320') && atkLine.includes('玄霜剑'), '映画斗法应结合真实本命法宝名与伤害');
+
+  // 3. 五域风云榜：每境 5 名同境天骄、宿敌镇榜首、严格 6 月冷却、通关第 1 名获魁首称号且不可重复刷
+  const g2 = fresh({ seed: 8502 });
+  g2.state.char.realm = 1;
+  g2.state.flags['宿敌名'] = '林傲天';
+  recomputeDerived(g2.state.char);
+  g2.act_openTianji();
+  const node = buildLadderNode(g2);
+  assert.equal(node.id, 'tianji');
+  assert.ok(node.title.includes(boardNameForRealm(1)), '筑基期应展示南泽潜龙榜');
+  assert.equal(g2.state.ladder[1].rivals.length, 5, '应生成 5 位同境天骄');
+  assert.equal(g2.state.ladder[1].rivals[0].name, '林傲天', '宿敌健在时应位列榜首');
+
+  // 踢第 5 名并验证 6 月冷却
+  g2.act_ladderChallenge({ params: { rank: 5 } });
+  assert.equal(g2.state.scene.id, 'combat', '递战书应进入同境实战斗法');
+  assert.ok(g2.state.ladderCdUntil > g2.state.char.age, '开战后应立即记录 6 个月踢榜冷却');
+  const cbWin = g2.state.combat.onWin;
+  g2.state.combat = null;
+  g2.state.scene = { id: 'hub', result: null };
+  g2.resolveOutcome(cbWin, []);
+  assert.equal(g2.state.ladder[1].playerRank, 5, '击败第 5 名后榜位应更新为第 5');
+  const cdErr = g2.act_ladderChallenge({ params: { rank: 4 } });
+  assert.ok(cdErr?.error, '冷却期内不可再次踢榜');
+
+  // 推进冷却并打下榜首，校验一次性魁首称号与防重刷
+  g2.state.char.age = g2.state.ladderCdUntil + 1;
+  g2.act_ladderChallenge({ params: { rank: 1 } });
+  const crownWin = g2.state.combat.onWin;
+  g2.state.combat = null;
+  g2.state.scene = { id: 'hub', result: null };
+  g2.resolveOutcome(crownWin, []);
+  assert.equal(g2.state.ladder[1].playerRank, 1, '击败榜首后应登顶第 1 名');
+  assert.ok(g2.state.char.titles.includes('潜龙第一'), '筑基登顶应获称号「潜龙第一」');
+  g2.state.char.age = g2.state.ladderCdUntil + 1;
+  const repeatErr = g2.act_ladderChallenge({ params: { rank: 1 } });
+  assert.ok(repeatErr?.error, '已拿下的榜位不可重复刷取');
+
+  // 4. 拍卖会坑杀二楼 + 捡漏流拍残件：均严格单次防刷，且道心/神识有生涯上限
+  const g3 = fresh({ seed: 8503 });
+  g3.state.char.stones = 20000;
+  g3.state.char.attrs.悟性 = 99;
+  g3.state.char.attrs.神识 = 99;
+  g3.act_auction();
+  const round = g3.ensureAuctionRound();
+  round.lots[0].bids = 1; // 模拟二楼已抬价
+  const baitChoices = g3.choices().filter((ch) => ch.action === 'auctionBait');
+  assert.ok(baitChoices.length >= 1, '二楼抬价后应出现「阴二楼一手」选项');
+  g3.act_auctionBait({ params: { idx: 0 } });
+  assert.equal(round.lots[0].baited, true, '每件拍品仅可设局坑拍一次');
+  assert.ok(g3.act_auctionBait({ params: { idx: 0 } })?.error, '同一拍品不可重复坑拍');
+
+  assert.equal(round.salvage.taken, false, '每届拍卖应有一件待捡漏的流拍残件');
+  const stonesBefore = g3.state.char.stones;
+  g3.act_auctionSalvage();
+  assert.equal(round.salvage.taken, true, '流拍残件拍下后应标记 taken');
+  assert.ok(g3.state.char.stones < stonesBefore, '捡漏应如实扣除灵石');
+  assert.ok(g3.act_auctionSalvage()?.error, '每届仅一件流拍残件，不可重复捡漏');
+});

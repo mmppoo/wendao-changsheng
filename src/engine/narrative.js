@@ -11,6 +11,7 @@ import {
   lifespanAlert, activeTechniques, maxTechSlots, techAlignmentConflict,
   currentWorldEra, activeDaoGoal,
 } from './state.js';
+import { hubAtmosphereLine } from './flavor.js';
 
 export const EVENTS = [];
 const SEEN_CHOICE_PREFIX = 'pick:';
@@ -289,7 +290,8 @@ export function buildHub(game) {
         jiuxiao: ['白驼废墟里只有风声，流沙底下压着旧府的屋脊。'],
       };
       const lines = SCENES[c.regionId] || SCENES.qingniu;
-      const sceneLine = lines[(state.turn + c.realm) % lines.length];
+      const baseSceneLine = lines[(state.turn + c.realm) % lines.length];
+      const sceneLine = hubAtmosphereLine(state, c.regionId, baseSceneLine);
       const alert = lifespanAlert(c);
       const alignInfo = techAlignmentConflict(c);
       const notes = [];
