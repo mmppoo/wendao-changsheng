@@ -14,7 +14,7 @@ import {
 } from './faceSlap.js';
 import { buildFairHubNode, resolveFairPlay } from './fair.js';
 import { goldenFingerVoice, breakthroughSpectacle, formatCombatAttackLine } from './flavor.js';
-import { buildLadderNode, startLadderChallenge, startLadderDefend, boardNameForRealm } from './ladder.js';
+import { buildLadderNode, startLadderChallenge, startLadderDefend, boardNameForRealm, tickYouthBoard } from './ladder.js';
 import { applyEffects } from './effects.js';
 import {
   EVENTS, buildRegistry, buildHub, choiceAvailable, markChoiceTaken, pickEvent, innerEventRate,
@@ -442,6 +442,34 @@ export class Game {
         s.counters.bounty_kills = (s.counters.bounty_kills || 0) + 1;
         lines.push(`【黑榜销名】通缉恶修「${lw.targetName}」已伏诛，官府赏格落账！`);
         this.pushRumor(`【州府捷报】通缉黑榜恶修「${lw.targetName}」已被「${s.char.name}」当场格杀！`);
+      } else if (lw.board === 'youth') {
+        const cur = s.youthBoard?.brackets?.[lw.bracketId];
+        if (cur) {
+          for (const rv of cur.rivals) {
+            if (rv.rank === lw.rank) rv.defeated = true;
+            else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
+          }
+          cur.playerRank = Math.min(cur.playerRank || 8, lw.rank);
+          if (lw.rank < (cur.bestRank || 8)) {
+            cur.bestRank = lw.rank;
+            cur.bestAge = lw.playerAge || Math.floor((s.char.age || 192) / 12);
+          }
+          cur.claimedRanks = Array.from(new Set([...(cur.claimedRanks || []), lw.rank]));
+          if (lw.isCrown) cur.crowned = true;
+        }
+        if (s.youthBoard) {
+          s.youthBoard.lastPressureAt = s.char.age;
+          s.youthBoard.overtakenAlert = null;
+        }
+        s.counters.youth_ladder_wins = (s.counters.youth_ladder_wins || 0) + 1;
+        lines.push(lw.isCrown
+          ? (lw.firstCrown !== false
+            ? `【骨龄榜登顶】${lw.playerAge} 岁力压 ${lw.targetAge} 岁「${lw.targetName}」（${lw.targetSubRealm}），登顶《${lw.boardName}》第一，赐绝世称号「${lw.crownTitle}」！`
+            : `【夺回至尊】再克抢位妖孽「${lw.targetName}」，重坐《${lw.boardName}》第一宝座！`)
+          : `【骨龄争锋大胜】跻身《${lw.boardName}》第 ${lw.rank} 名${lw.isRealmUpset ? '（跨大境斩落妖孽！）' : (lw.isYounger ? '（以幼伐长！）' : '')}！`);
+        this.pushRumor(lw.isCrown
+          ? `【五域大震】年仅 ${lw.playerAge} 岁的「${s.char.name}」${lw.isRealmUpset ? '跨大境' : ''}挑落 ${lw.targetAge} 岁【${lw.targetSubRealm}】妖孽「${lw.targetName}」，登顶《${lw.boardName}》封号「${lw.crownTitle}」！`
+          : `【骨龄榜震动】${lw.playerAge} 岁的「${s.char.name}」${lw.isRealmUpset ? '逆阶' : (lw.isYounger ? '以幼伐长' : '')}击败「${lw.targetName}」（${lw.targetSubRealm}），强势杀入《${lw.boardName}》第 ${lw.rank} 名！`);
       } else if (lw.board === 'defend') {
         const lad = s.ladder?.[lw.realm];
         if (lad) lad.defendWins = (lad.defendWins || 0) + 1;
@@ -459,12 +487,12 @@ export class Game {
         }
         lines.push(lw.isCrown
           ? (lw.firstCrown !== false
-            ? `【登顶魁首】你已力压「${lw.targetName}」，夺下「${lw.boardName}」第一人并获称号「${lw.crownTitle}」！`
-            : `【重登榜首】你再次力压「${lw.targetName}」，夺回「${lw.boardName}」第一宝座！`)
-          : `【踢榜成功】跻身「${lw.boardName}」第 ${lw.rank} 名${lw.isJump ? '（越位直挑，低位已甩在身后）' : ''}！`);
+            ? `【登顶魁首】你已力压${lw.subRealmLabel || ''}「${lw.targetName}」，夺下「${lw.boardName}」第一人并获称号「${lw.crownTitle}」！`
+            : `【重登榜首】你再次力压${lw.subRealmLabel || ''}「${lw.targetName}」，夺回「${lw.boardName}」第一宝座！`)
+          : `【踢榜成功】跻身「${lw.boardName}」第 ${lw.rank} 名${lw.isSubUpset ? `（越层逆伐${lw.subRealmLabel || ''}！）` : (lw.isJump ? '（越位直挑，低位已甩在身后）' : '')}！`);
         this.pushRumor(lw.isCrown
-          ? `【五域轰动】「${s.char.name}」${lw.isJump ? '越位直挑一步登天，' : ''}当众击败「${lw.targetName}」，${lw.firstCrown !== false ? '登顶' : '夺回'}「${lw.boardName}」第一人！`
-          : `【风云热议】黑马「${s.char.name}」公开踢榜击败「${lw.targetName}」，杀入「${lw.boardName}」第 ${lw.rank} 名！`);
+          ? `【五域轰动】「${s.char.name}」${lw.isSubUpset ? `以${realmLabel(s.char)}越层掀翻${lw.subRealmLabel || '大圆满'}榜首，` : (lw.isJump ? '越位直挑一步登天，' : '')}当众击败「${lw.targetName}」，${lw.firstCrown !== false ? '登顶' : '夺回'}「${lw.boardName}」第一人！`
+          : `【风云热议】黑马「${s.char.name}」${lw.isSubUpset ? `越层击败${lw.subRealmLabel || ''}` : '公开踢榜击败'}「${lw.targetName}」，杀入「${lw.boardName}」第 ${lw.rank} 名！`);
       }
     }
     if (outcome.ladderLoseDefend) {
@@ -477,6 +505,7 @@ export class Game {
           top.name = ld.challenger.name;
           top.sectName = ld.challenger.sectName;
           top.style = ld.challenger.style;
+          if (ld.challenger.subRealmLabel) top.subRealmLabel = ld.challenger.subRealmLabel;
           top.isNemesis = false;
           top.defeated = false;
           top.bypassed = false;
@@ -2288,7 +2317,7 @@ export class Game {
         { id: 'city_techs', label: '书肆', hint: '用灵石买功法残卷', action: 'openTechShop' },
         { id: 'city_auction', label: '通远商会 · 拍卖', hint: aucHint, action: 'auction' },
         { id: 'city_arena', label: '问道擂台', hint: `一月 · 与同境界的人比试（已胜 ${s.counters.arena_win || 0} 场），赢声望与灵石`, action: 'openArena' },
-        { id: 'city_tianji', label: `${boardNameForRealm(c.realm)} · 五域四榜`, hint: '同境天骄榜 / 逆伐越阶榜 / 神兵试剑榜 / 生死通缉黑榜', action: 'openTianji', effect: 'primary' },
+        { id: 'city_tianji', label: s.youthBoard?.overtakenAlert ? `${boardNameForRealm(c.realm)} · 五域五榜【骨龄榜告急】` : `${boardNameForRealm(c.realm)} · 五域五榜`, hint: '同境天骄（榜首大圆满）/ 骨龄天骄（同代高压争锋）/ 逆伐越阶 / 神兵试剑 / 通缉黑榜', action: 'openTianji', effect: 'primary' },
         { id: 'back_hub', label: '离开', hint: '返回主界面', action: 'backHub' },
       ],
       subhub: true,
@@ -5115,6 +5144,8 @@ export class Game {
       return this.finishEnding(this.pickNaturalEnding(cause), cause);
     }
     this.checkAchievements();
+    // v8.8：同代骨龄天骄随岁月动态成长、超龄换代与抢位施压
+    tickYouthBoard(this);
     // v8：第一纪元终局（第 10000 年）落定后，此世随纪元一同终结（无尽纪元尚未开放）
     if (s.flags.e1d_end && !s.scene.result && worldYear(s) >= 10000) {
       return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end' }), { kind: 'era_end' });

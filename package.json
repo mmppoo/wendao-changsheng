@@ -1,7 +1,7 @@
 {
   "name": "wendao-changsheng",
-  "version": "8.7.0",
-  "description": "《问道长生》v8.7 第二轮全库引擎与剧情深度逻辑审计加固版（法则分池、同境缩放、结局成就全可达、男女主全适配与五域生态统一）。",
+  "version": "8.8.0",
+  "description": "《问道长生》v8.8 五域五榜高压争锋版（同境天骄严格小阶梯·榜首必大圆满 + 全新动态成长抢位《五域骨龄天骄榜》）。",
   "type": "module",
   "private": false,
   "scripts": {
