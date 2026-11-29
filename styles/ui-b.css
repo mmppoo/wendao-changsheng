@@ -62,3 +62,7 @@
   --ui-title: #f0d08a;
   color: #eadcb8;
 }
+:root[data-ui="b"] .shop-perk,
+:root[data-ui="b"] .shop-done,
+:root[data-ui="b"] .lr-karma-unlocks,
+:root[data-ui="b"] .alloc-val small { color: #2b6e4a; }

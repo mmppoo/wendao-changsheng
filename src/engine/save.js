@@ -1,42 +1,38 @@
 import { SAVE_VERSION } from './state.js';
 import { realmLabel } from '../data/realms.js';
-import { TALENT_BY_ID } from '../data/talents.js';
+import { spentTotalKarma, migrateMeta } from './meta.js';
 
 /** 存档：localStorage 四个手动槽 + 自动槽；支持导入导出 JSON。 */
 const PREFIX = 'wendao.v3.';
 const META_KEY = `${PREFIX}meta`;
 const SLOT_KEY = (n) => `${PREFIX}slot.${n}`;
 
-function spentTalentKarma(levels = {}, talents = []) {
-  const map = { ...(levels || {}) };
-  for (const id of talents || []) if (!map[id]) map[id] = 1;
-  let spent = 0;
-  for (const [id, lv] of Object.entries(map)) {
-    const t = TALENT_BY_ID[id];
-    const n = Math.max(0, Number(lv) || 0);
-    if (!t || !n) continue;
-    spent += (t.cost * n * (n + 1)) / 2;
-  }
-  return spent;
-}
-
 export function mergeMeta(primary = {}, secondary = {}) {
-  const a = primary || {};
-  const b = secondary || {};
+  const a = primary ? { ...primary } : {};
+  const b = secondary ? { ...secondary } : {};
+  if ((a.metaVersion || 0) < 9 && (a.runs || 0) >= 1) migrateMeta(a);
+  if ((b.metaVersion || 0) < 9 && (b.runs || 0) >= 1) migrateMeta(b);
   const achievements = { ...(b.achievements || {}), ...(a.achievements || {}) };
   for (const [k, v] of Object.entries(b.achievements || {})) {
     if (achievements[k] && v) achievements[k] = Math.min(Number(achievements[k]) || v, Number(v) || achievements[k]);
   }
-  // v8：先整体保留两边的字段（新加的跨世字段不会在合并时丢失），再按规则合并已知字段
+  // v9：先整体保留两边的字段（新加的跨世字段不会在合并时丢失），再按规则合并已知字段
   const talentLevels = { ...(b.talentLevels || {}) };
   for (const [k, v] of Object.entries(a.talentLevels || {})) talentLevels[k] = Math.max(talentLevels[k] || 0, v || 0);
   const talents = Array.from(new Set([...(b.talents || []), ...(a.talents || [])]));
   for (const id of talents) if (!talentLevels[id]) talentLevels[id] = 1;
-  // 严谨守恒：按「历世累计获得轮回点 - 当前已点天赋总花费」结算余点，彻底杜绝读旧档复制轮回点
-  const earnedA = Math.max(a.karmaEarned || 0, (a.karmaPoints || 0) + spentTalentKarma(a.talentLevels, a.talents));
-  const earnedB = Math.max(b.karmaEarned || 0, (b.karmaPoints || 0) + spentTalentKarma(b.talentLevels, b.talents));
+
+  const metaUpgrades = { ...(b.metaUpgrades || {}) };
+  for (const [k, v] of Object.entries(a.metaUpgrades || {})) metaUpgrades[k] = Math.max(metaUpgrades[k] || 0, Number(v) || 0);
+  const purchasedOrigins = Array.from(new Set([...(b.purchasedOrigins || []), ...(a.purchasedOrigins || [])]));
+  const purchasedGF = Array.from(new Set([...(b.purchasedGF || []), ...(a.purchasedGF || [])]));
+
+  // 严谨守恒：按「历世累计获得轮回点 - 当前全部已消费轮回点（天赋+购买出身+购买机缘+特权）」结算余点，彻底杜绝读旧档复制轮回点
+  const earnedA = Math.max(a.karmaEarned || 0, (a.karmaPoints || 0) + spentTotalKarma(a));
+  const earnedB = Math.max(b.karmaEarned || 0, (b.karmaPoints || 0) + spentTotalKarma(b));
   const karmaEarned = Math.max(earnedA, earnedB);
-  const karmaPoints = Math.max(0, karmaEarned - spentTalentKarma(talentLevels, talents));
+  const mergedSpent = spentTotalKarma({ talentLevels, talents, purchasedOrigins, purchasedGF, metaUpgrades });
+  const karmaPoints = Math.max(0, karmaEarned - mergedSpent);
   // 深度合并轮回手札（保留亲历、已改写、最高改写次数与历世并集，绝不被旧档覆盖退回风闻）
   const handbook = {};
   const hbKeys = new Set([...Object.keys(b.handbook || {}), ...Object.keys(a.handbook || {})]);
@@ -64,13 +60,17 @@ export function mergeMeta(primary = {}, secondary = {}) {
   return {
     ...b,
     ...a,
+    metaVersion: Math.max(a.metaVersion || 0, b.metaVersion || 0),
     talentLevels,
+    metaUpgrades,
+    purchasedOrigins,
+    purchasedGF,
     handbook,
     jieshuCleared,
     bestLifeScore,
     pendingLegacy,
-    unlockedOrigins: Array.from(new Set([...(b.unlockedOrigins || []), ...(a.unlockedOrigins || [])])),
-    unlockedGF: Array.from(new Set([...(b.unlockedGF || []), ...(a.unlockedGF || [])])),
+    unlockedOrigins: Array.from(new Set([...(b.unlockedOrigins || []), ...(a.unlockedOrigins || []), ...purchasedOrigins])),
+    unlockedGF: Array.from(new Set([...(b.unlockedGF || []), ...(a.unlockedGF || []), ...purchasedGF])),
     era1Endings: Array.from(new Set([...(b.era1Endings || []), ...(a.era1Endings || [])])),
     maxRealm: Math.max(a.maxRealm || 0, b.maxRealm || 0),
     maxAge: Math.max(a.maxAge || 0, b.maxAge || 0),

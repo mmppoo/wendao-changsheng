@@ -9,7 +9,10 @@ import { ORIGIN_INITIAL_MET_NPCS } from '../data/npcs.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { SECT_BY_ID, SECT_RANKS, PLAYER_SECT_TEMPLATE, sectRank } from '../data/sects.js';
 import { TALENT_BY_ID } from '../data/talents.js';
-import { talentLevel, talentScale, jieshuMods, migrateMeta } from './meta.js';
+import {
+  talentLevel, talentScale, jieshuMods, migrateMeta,
+  freeAttrPointsOf, FREE_ATTR_SINGLE_CAP,
+} from './meta.js';
 import { ERA1_CHAPTERS, chapterForYear } from '../data/history/chronicle.js';
 import { freshCentury1World } from '../data/history/index.js';
 import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
@@ -409,7 +412,7 @@ export function lifespanAlert(char) {
   return { level: 'ok', remainYears, remainMonths, text: '' };
 }
 
-export function createRun({ seed, name, gender, originId, rootId, goldenFingerId = null, meta = {}, jieshu = 0 }) {
+export function createRun({ seed, name, gender, originId, rootId, goldenFingerId = null, meta = {}, jieshu = 0, allocAttrs = null }) {
   const rng = new RNG(seed);
   const origin = ORIGIN_BY_ID[originId] || ORIGIN_BY_ID.farmer;
   const root = ROOT_BY_ID[rootId] || ROOT_BY_ID.wuling;
@@ -530,6 +533,24 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     if (ap.flag) Object.assign(talentFlags, ap.flag);
   }
 
+  // v9：先天自由加点（严格按轮回特权上限与单项上限校验，写入 talentAttrBonus 避免被基础上限裁掉）
+  const maxFreePts = freeAttrPointsOf(meta);
+  const appliedAlloc = {};
+  if (allocAttrs && maxFreePts > 0) {
+    let used = 0;
+    for (const k of ATTR_KEYS) {
+      const raw = Math.max(0, Math.floor(Number(allocAttrs[k]) || 0));
+      const add = Math.min(raw, FREE_ATTR_SINGLE_CAP, maxFreePts - used);
+      if (add > 0) {
+        attrs[k] = (attrs[k] || 0) + add;
+        char.talentAttrBonus[k] = (char.talentAttrBonus[k] || 0) + add;
+        appliedAlloc[k] = add;
+        used += add;
+      }
+    }
+  }
+  char.allocAttrs = appliedAlloc;
+
   // v8：轮回遗泽
   const legacyNotes = [];
   for (const lg of meta.pendingLegacy || []) {
@@ -592,6 +613,9 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
       cycle: meta.cycle || 1,
       karmaPoints: meta.karmaPoints || 0,
       talents: meta.talents || [],
+      metaUpgrades: meta.metaUpgrades || {},
+      purchasedOrigins: meta.purchasedOrigins || [],
+      purchasedGF: meta.purchasedGF || [],
       unlockedEndings: meta.unlockedEndings || [],
       achievements: meta.achievements || {},
       rootsSeen,

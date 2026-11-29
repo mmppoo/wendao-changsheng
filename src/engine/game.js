@@ -41,7 +41,10 @@ import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './histo
 import { trackLife, buildLifeReview } from './lifeReview.js';
 import { NEMESIS_ARCHETYPES } from '../data/events/nemesis.js';
 import { freshCentury1World } from '../data/history/index.js';
-import { jieshuMods, chooseEnding, endingKarma, recordLifeStats, refreshUnlocks, legacyOptions, setLegacy, talentLevel, talentScale } from './meta.js';
+import {
+  jieshuMods, chooseEnding, endingKarma, recordLifeStats, refreshUnlocks,
+  legacyOptions, setLegacy, talentLevel, talentScale, totalLegacySlots, spentTotalKarma,
+} from './meta.js';
 import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
 import { REGIONS, REGION_BY_ID } from '../data/regions.js';
 import {
@@ -111,10 +114,10 @@ export class Game {
 
   /* ---------------- lifecycle ---------------- */
 
-  newRun({ seed, name, gender, originId, rootId, goldenFingerId, meta, jieshu = 0 } = {}) {
+  newRun({ seed, name, gender, originId, rootId, goldenFingerId, meta, jieshu = 0, allocAttrs = null } = {}) {
     const s = createRun({
       seed: seed ?? (Date.now() >>> 0), name, gender, originId, rootId, goldenFingerId,
-      meta: meta || this.meta, jieshu,
+      meta: meta || this.meta, jieshu, allocAttrs,
     });
     this.rng = new RNG(s.seed);
     this.state = s;
@@ -5058,13 +5061,22 @@ export class Game {
     if (firstTime) s.meta.unlockedEndings.push(ending.id);
     s.meta.runs = (s.meta.runs || 0) + 1;
     s.meta.totalDeaths = (s.meta.totalDeaths || 0) + 1;
-    // v8：轮回点 = 保底 + 境界 + 首见结局（按品阶）× 劫数倍率；渡劫身死按实际已成之境折算
+    // v9：轮回积分 = 保底 + 境界 + 一世评等 + 修道年岁 + 改写史册 + 首见结局 + 凡骨挑战，再乘劫数与轮回印记倍率
     const settledRealm = (s.tribulation || s.flags['渡劫失败']) ? Math.max(0, (s.char.realm || 0) - 1) : (s.char.realm || 0);
     const karma = endingKarma({
-      ending, firstTime, realm: settledRealm, jieshu: s.char.jieshu || 0, pureMortal: s.char.goldenFingerId === 'gf_none',
+      ending,
+      firstTime,
+      realm: settledRealm,
+      jieshu: s.char.jieshu || 0,
+      pureMortal: s.char.goldenFingerId === 'gf_none',
+      lifeScore: review.total,
+      years: worldYear(s),
+      rewrites: (s.rewrites || []).length,
+      meta: s.meta,
     });
+    if (s.meta.karmaEarned == null) s.meta.karmaEarned = (s.meta.karmaPoints || 0) + spentTotalKarma(s.meta);
     s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karma.total;
-    if (s.meta.karmaEarned != null) s.meta.karmaEarned += karma.total;
+    s.meta.karmaEarned += karma.total;
     recordLifeStats(s.meta, s);
     const unlocks = refreshUnlocks(s.meta);
     s.endingReport = { firstTime, karma, unlocks, review };
@@ -5082,17 +5094,15 @@ export class Game {
     const s = this.state;
     const ending = ENDING_BY_ID[s.flags.endingId] || ENDINGS[ENDINGS.length - 1];
     const rep = s.endingReport || {};
-    const year = worldYear(s);
-    const rewrites = s.rewrites || [];
-    const slots = jieshuMods(s.char.jieshu || 0).legacySlots;
+    const slots = totalLegacySlots(s.meta, s.char.jieshu || 0);
     const picked = s.legacyPicks || [];
     const opts = legacyOptions(s);
     const lines = [
       formatText(ending.text, s),
       '',
       rep.firstTime ? '（新收录结局）' : '',
-      rep.karma ? `轮回点 +${rep.karma.total}${rep.karma.first ? `（其中新结局 ${rep.karma.first}）` : ''}` : '',
-      rep.unlocks?.length ? `新解锁：${rep.unlocks.join('、')}` : '',
+      rep.karma ? `此世轮回积分 +${rep.karma.total}${rep.karma.first ? `（含首见结局 +${rep.karma.first}）` : ''} · 现有可用 ${s.meta.karmaPoints || 0} 点` : '',
+      rep.unlocks?.length ? `里程碑免费解锁：${rep.unlocks.join('、')}` : '',
       `轮回手札已记 ${Object.keys(s.meta.handbook || {}).length} 件大事 · 结局 ${s.meta.unlockedEndings.length}/${ENDINGS.length}`,
       opts.length ? `\n【轮回遗泽】可带入来世 ${slots} 样（已择 ${picked.length}）：` : '',
     ].filter((x) => x !== '');
@@ -5106,9 +5116,20 @@ export class Game {
         disabled: !on && picked.length >= slots,
       };
     });
-    choices.push({ label: '回到第一年重来', hint: '带着轮回手札和选好的遗物，从青石镇河湾渡口重新开始', action: 'reincarnate', effect: 'primary' });
+    choices.push({ label: '回到第一年重来', hint: '带着轮回手札、轮回点与遗泽回到青石镇重新开始', action: 'reincarnate', effect: 'primary' });
     choices.push({ label: '回看此生', hint: '查看战力、法则与成就总览', action: 'fate' });
-    return { id: 'ending', title: ending.name, text: lines.join('\n'), choices, review: rep.review || null, endingTier: ending.tier, endingSummary: ending.summary || '' };
+    return {
+      id: 'ending',
+      title: ending.name,
+      text: lines.join('\n'),
+      choices,
+      review: rep.review || null,
+      karmaReport: rep.karma || null,
+      unlocks: rep.unlocks || [],
+      firstTime: Boolean(rep.firstTime),
+      endingTier: ending.tier,
+      endingSummary: ending.summary || '',
+    };
   }
 
   act_pickLegacy(ch) {
@@ -5117,7 +5138,7 @@ export class Game {
     const picked = s.legacyPicks || [];
     const idx = picked.findIndex((p) => p.kind === kind && p.id === id);
     if (idx >= 0) picked.splice(idx, 1);
-    else if (picked.length < jieshuMods(s.char.jieshu || 0).legacySlots) {
+    else if (picked.length < totalLegacySlots(s.meta, s.char.jieshu || 0)) {
       const opt = legacyOptions(s).find((o) => o.kind === kind && o.id === id);
       if (opt) picked.push(opt);
     }
@@ -5189,8 +5210,9 @@ export class Game {
       s.meta.achKarmaGranted = expectedBuckets;
     }
     if (karmaAdd > 0) {
+      if (s.meta.karmaEarned == null) s.meta.karmaEarned = (s.meta.karmaPoints || 0) + spentTotalKarma(s.meta);
       s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karmaAdd;
-      if (s.meta.karmaEarned != null) s.meta.karmaEarned += karmaAdd;
+      s.meta.karmaEarned += karmaAdd;
     }
     if (this.meta && this.meta !== s.meta) {
       this.meta.achievements[id] = s.meta.achievements[id];

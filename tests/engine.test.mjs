@@ -996,7 +996,8 @@ test('v8 存档：旧世界进行中的存档不载入；老玩家已开放的�
   assert.ok(originUnlocked(old, 'outsider'), '记过一世之后也不能锁回去');
   const fresh0 = { runs: 0 };
   migrateMeta(fresh0);
-  assert.equal(originUnlocked(fresh0, 'outsider'), true, '出身一开始全部开放');
+  assert.equal(originUnlocked(fresh0, 'fallen_clan'), true, '初始四大出身默认开放');
+  assert.equal(originUnlocked(fresh0, 'outsider'), false, '新玩家高阶出身需轮回点或里程碑解锁');
 });
 
 test('v8 审计修复：做过的宗门任务冷却，不会连着上榜', () => {
@@ -2213,4 +2214,137 @@ test('v8.9 全盘合理性深度体检回归：人口平账、灵气对齐、渡
   }
   assert.ok(delveBossRealms.has(0) && delveBossRealms.has(1), '青石老窑第 5 层镇殿大妖应随机出现炼气九层大圆满与筑基初期妖王');
   assert.ok(delveBossLabels.has('炼气九层大圆满'), '第 5 层炼气大妖应为炼气九层大圆满');
+});
+
+test('v9.0 商业化轮回积分结算、双路径解锁（出身/金手指）、轮回特权、先天加点与存档守恒', async () => {
+  const {
+    originUnlocked, goldenFingerUnlocked, availableOrigins, availableGoldenFingers,
+    buyOriginUnlock, buyGFUnlock, buyMetaUpgrade, buyTalentLevel,
+    freeAttrPointsOf, rerollChargesOf, rootLuckMultOf, karmaBonusMultOf,
+    extraLegacySlotsOf, totalLegacySlots, spentTotalKarma, endingKarma,
+    refreshUnlocks, migrateMeta, FREE_ATTR_SINGLE_CAP,
+  } = await import('../src/engine/meta.js');
+  const { mergeMeta } = await import('../src/engine/save.js');
+  const { recomputeDerived } = await import('../src/engine/state.js');
+
+  // 1. 初始状态：4 出身 + 3 金手指开放，其余锁定
+  const freshMeta = migrateMeta({ runs: 0, karmaPoints: 0 });
+  assert.equal(availableOrigins(freshMeta).length, 4, '初始应开放 4 个出身');
+  assert.equal(availableGoldenFingers(freshMeta).length, 3, '初始应开放 3 个金手指');
+  assert.equal(originUnlocked(freshMeta, 'fallen_clan'), true);
+  assert.equal(originUnlocked(freshMeta, 'outsider'), false);
+  assert.equal(goldenFingerUnlocked(freshMeta, 'gf_bottle'), true);
+  assert.equal(goldenFingerUnlocked(freshMeta, 'gf_sword_elder'), true);
+  assert.equal(goldenFingerUnlocked(freshMeta, 'gf_none'), true);
+  assert.equal(goldenFingerUnlocked(freshMeta, 'gf_panel'), false);
+
+  // 老玩家（v8 玩过至少一世）不收回已开放出身与机缘，且不虚增花费
+  const oldV8 = migrateMeta({ metaVersion: 8, runs: 2, karmaPoints: 10 });
+  assert.equal(availableOrigins(oldV8).length, 11);
+  assert.equal(availableGoldenFingers(oldV8).length, 9);
+  assert.equal(spentTotalKarma(oldV8), 0, '旧档免费继承不应计入已花费积分');
+
+  // 2. 轮回点购买解锁出身与金手指 + 边界校验
+  const m = migrateMeta({ runs: 0, karmaPoints: 25, karmaEarned: 25 });
+  assert.equal(buyOriginUnlock(m, 'outsider').ok, true);
+  assert.equal(m.karmaPoints, 10);
+  assert.equal(originUnlocked(m, 'outsider'), true);
+  assert.equal(buyOriginUnlock(m, 'outsider').ok, false, '已解锁不可重复扣费');
+  assert.equal(buyGFUnlock(m, 'gf_devour').ok, false, '积分不足 14 点不可购买吞天魔功');
+  assert.equal(buyGFUnlock(m, 'gf_panel').ok, true);
+  assert.equal(m.karmaPoints, 4);
+  assert.equal(goldenFingerUnlocked(m, 'gf_panel'), true);
+  assert.equal(spentTotalKarma(m), 15 + 6, '累计消费应等于已买出身+机缘');
+
+  // 3. 里程碑免费自动解锁（不扣轮回点也不计入花费）
+  m.maxAge = 65;
+  m.totalKills = 6;
+  const newly = refreshUnlocks(m);
+  assert.ok(newly.some((x) => x.includes('猎户少年')), '斩敌≥5 自动解锁猎户少年');
+  assert.ok(newly.some((x) => x.includes('龟息藏锋诀')), '享年≥60 自动解锁龟息藏锋诀');
+  assert.equal(m.karmaPoints, 4, '里程碑解锁不扣积分');
+  assert.equal(spentTotalKarma(m), 21, '里程碑免费解锁不计入花费');
+
+  // 4. 轮回特权升级（先天自由点、八卦重测、灵脉祈福、轮回印记、轮回渡囊）
+  const up = migrateMeta({ runs: 1, metaVersion: 9, karmaPoints: 80, karmaEarned: 80 });
+  assert.equal(freeAttrPointsOf(up), 0);
+  assert.equal(rerollChargesOf(up), 1);
+  assert.equal(rootLuckMultOf(up), 1);
+  assert.equal(karmaBonusMultOf(up), 1);
+  assert.equal(extraLegacySlotsOf(up), 0);
+  assert.equal(buyMetaUpgrade(up, 'u_free_points').ok, true); // 3 pts -> +3
+  assert.equal(buyMetaUpgrade(up, 'u_free_points').ok, true); // 6 pts -> +6
+  assert.equal(buyMetaUpgrade(up, 'u_rerolls').ok, true);     // 4 pts -> 2 次
+  assert.equal(buyMetaUpgrade(up, 'u_root_luck').ok, true);   // 5 pts -> 1.25×
+  assert.equal(buyMetaUpgrade(up, 'u_karma_rate').ok, true);  // 6 pts -> 1.15×
+  assert.equal(buyMetaUpgrade(up, 'u_legacy_slot').ok, true); // 12 pts -> +1 槽
+  assert.equal(freeAttrPointsOf(up), 6);
+  assert.equal(rerollChargesOf(up), 2);
+  assert.equal(rootLuckMultOf(up), 1.25);
+  assert.equal(karmaBonusMultOf(up), 1.15);
+  assert.equal(totalLegacySlots(up, 0), 2, '常世 1 槽 + 轮回渡囊 1 槽 = 2 槽');
+  assert.equal(totalLegacySlots(up, 8), 4, '八重劫 3 槽 + 轮回渡囊 1 槽 = 4 槽');
+  assert.equal(up.karmaPoints, 80 - (3 + 6 + 4 + 5 + 6 + 12));
+
+  // 5. 开局先天自由加点校验（防超配、防单项越界、不被基础上限裁掉）
+  const gBase = new Game({ meta: up });
+  gBase.newRun({ seed: 9001, name: '基准', gender: '男', originId: 'farmer', rootId: 'shuangling', goldenFingerId: 'gf_bottle', meta: up });
+  const gAlloc = new Game({ meta: up });
+  gAlloc.newRun({
+    seed: 9001, name: '加点', gender: '男', originId: 'farmer', rootId: 'shuangling', goldenFingerId: 'gf_bottle',
+    meta: up, allocAttrs: { 悟性: 4, 根骨: 99, 气运: 5 }, // 请求 4+99+5，严格截断为池上限 6（悟性+4、根骨+2）
+  });
+  assert.equal(gAlloc.state.char.attrs.悟性, gBase.state.char.attrs.悟性 + 4);
+  assert.equal(gAlloc.state.char.attrs.根骨, gBase.state.char.attrs.根骨 + 2);
+  assert.equal(gAlloc.state.char.attrs.气运, gBase.state.char.attrs.气运);
+  // 满级 20 点时，单项也不可超过 FREE_ATTR_SINGLE_CAP (12)
+  const upMax = migrateMeta({ runs: 1, metaVersion: 9, karmaPoints: 200, karmaEarned: 200, metaUpgrades: { u_free_points: 5 } });
+  const gCap = new Game({ meta: upMax });
+  gCap.newRun({
+    seed: 9002, name: '单项封顶', gender: '女', originId: 'scholar', rootId: 'hundun', goldenFingerId: 'gf_bottle',
+    meta: upMax, allocAttrs: { 悟性: 20, 气运: 8 },
+  });
+  assert.equal(gCap.state.char.allocAttrs.悟性, FREE_ATTR_SINGLE_CAP, '单项自由加点应封顶 12');
+  assert.equal(gCap.state.char.allocAttrs.气运, 8);
+  const wuBefore = gCap.state.char.attrs.悟性;
+  recomputeDerived(gCap.state.char);
+  assert.equal(gCap.state.char.attrs.悟性, wuBefore, '先天自由加点写入 talentAttrBonus，recomputeDerived 不得裁掉');
+
+  // 6. 终局轮回积分明细与结算集成
+  const kTest = endingKarma({
+    ending: { tier: '玄' }, firstTime: true, realm: 2, jieshu: 2, pureMortal: true,
+    lifeScore: 75, years: 160, rewrites: 2, meta: up,
+  });
+  // 3(保底) + 6(结丹) + 9(乙等) + 3(160年) + 4(改写×2) + 6(首见玄阶) + 4(凡骨) = 35
+  assert.equal(kTest.subtotal, 35);
+  assert.equal(kTest.jieshuMult, 1.5);
+  assert.equal(kTest.rateMult, 1.15);
+  assert.equal(kTest.total, Math.round(35 * 1.5 * 1.15));
+  assert.ok(kTest.items.length >= 6);
+
+  // 真实终局写入 meta & endingNode.karmaReport
+  const gEnd = new Game({ meta: { runs: 0, metaVersion: 9, karmaPoints: 0 } });
+  gEnd.newRun({ seed: 9003, name: '结算测试', gender: '男', originId: 'fallen_clan', rootId: 'shuangling', goldenFingerId: 'gf_bottle', meta: { runs: 0, metaVersion: 9, karmaPoints: 0 } });
+  gEnd.state.char.realm = 1;
+  gEnd.state.char.age = 192 + 65 * 12;
+  gEnd.finishEnding('e_mortal_dust', { kind: 'old_age' });
+  const endNode = gEnd.buildEndingNode();
+  assert.ok(endNode.karmaReport && endNode.karmaReport.total >= 6, `筑基首局结算积分应≥6，实际 ${endNode.karmaReport?.total}`);
+  assert.ok(gEnd.state.meta.karmaPoints >= endNode.karmaReport.total);
+  assert.ok(gEnd.state.meta.karmaEarned >= endNode.karmaReport.total);
+
+  // 7. 存档合并 mergeMeta 严格守恒（防读旧档白嫖已花积分）
+  const slotBeforeSpend = { metaVersion: 9, runs: 1, karmaPoints: 30, karmaEarned: 30, talentLevels: {}, metaUpgrades: {}, purchasedOrigins: [], purchasedGF: [] };
+  const liveAfterSpend = { ...slotBeforeSpend, talentLevels: {}, metaUpgrades: {}, purchasedOrigins: [], purchasedGF: [] };
+  buyOriginUnlock(liveAfterSpend, 'merchant');     // -6
+  buyGFUnlock(liveAfterSpend, 'gf_panel');         // -6
+  buyMetaUpgrade(liveAfterSpend, 'u_free_points'); // -3
+  buyTalentLevel(liveAfterSpend, 't_suhui');       // -2
+  assert.equal(liveAfterSpend.karmaPoints, 13);
+  const merged = mergeMeta(slotBeforeSpend, liveAfterSpend);
+  assert.equal(merged.karmaEarned, 30);
+  assert.equal(merged.karmaPoints, 13, '载入消费前旧档合并后，余点必须严格守恒为 13，不可复制轮回点');
+  assert.equal(originUnlocked(merged, 'merchant'), true);
+  assert.equal(goldenFingerUnlocked(merged, 'gf_panel'), true);
+  assert.equal(freeAttrPointsOf(merged), 3);
 });

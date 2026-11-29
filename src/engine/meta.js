@@ -1,21 +1,122 @@
 /**
- * 轮回长线（v8）：多世成长的总账。
+ * 轮回长线（v9）：面向完整肉鸽循环的跨世积分与解锁总账。
  *
- * 1. 天赋分阶：每个轮回天赋可点到五重，价格逐重递增，是长期的轮回点去处。
- * 2. 劫数：首次飞升后开启。每提一重劫数，世间更凶险，轮回点与收获更丰厚；最高十二重。
- * 3. 出身与机缘解锁：初入轮回只有少数出身与机缘可选，其余靠历世成就逐一解锁。
- * 4. 轮回遗泽：一世终了，可择一至三样东西带入来世（功法、宝物、灵石、道韵）。
- * 5. 结局收录：一世终了时，优先落入「尚未收录」的结局，并按结局品阶给首见奖励。
+ * 1. 轮回积分结算：一世终了按保底、境界、评等、年岁、改写、首见结局、凡骨挑战、劫数与轮回印记给出逐项明细。
+ * 2. 双路径解锁：初始开放 4 出身 + 3 机缘；其余 7 出身与 6 机缘既可耗轮回点立即解锁，也可达成历世里程碑免费解锁。
+ * 3. 轮回特权（META_UPGRADES）：先天自由加点池、八卦重测次数、灵脉祈福、轮回印记、轮回渡囊。
+ * 4. 天赋分阶：十二轮回天赋各五重，价格逐重递增。
+ * 5. 劫数与遗泽：活过第一个千年逐重解锁劫数（最高十二重）；遗泽名额由劫数与轮回渡囊叠加。
  */
 import { TALENTS, TALENT_BY_ID } from '../data/talents.js';
-import { ORIGINS } from '../data/origins.js';
-import { GOLDEN_FINGERS } from '../data/golden_fingers.js';
+import { ORIGINS, ORIGIN_BY_ID } from '../data/origins.js';
+import { GOLDEN_FINGERS, GOLDEN_FINGER_BY_ID } from '../data/golden_fingers.js';
 import { ENDINGS, ENDING_BY_ID } from '../data/endings.js';
 import { ITEM_BY_ID } from '../data/items.js';
+import { REALMS } from '../data/realms.js';
 
 export const TALENT_MAX_LEVEL = 5;
 export const JIESHU_MAX = 12;
-export const META_VERSION = 8;
+export const META_VERSION = 9;
+export const FREE_ATTR_SINGLE_CAP = 12;
+
+/* ------------------------------ 轮回特权（商业化长线强化） ------------------------------ */
+
+export const META_UPGRADES = [
+  {
+    id: 'u_free_points',
+    name: '先天自由点',
+    tag: '开局加点',
+    maxLevel: 5,
+    costs: [3, 6, 10, 15, 22],
+    values: [0, 3, 6, 10, 15, 20],
+    desc: '开局建角可自由分配至六维属性（悟性/根骨/神识/道心/气运/魅力），单项至多 +12。',
+    effectText: (lv) => (lv <= 0 ? '未开启（0 点）' : `开局自由属性点 +${[0, 3, 6, 10, 15, 20][lv]} 点`),
+  },
+  {
+    id: 'u_rerolls',
+    name: '八卦重测',
+    tag: '测灵特权',
+    maxLevel: 3,
+    costs: [4, 9, 16],
+    values: [1, 2, 3, 4],
+    desc: '提升测灵阵重测灵根的次数，便于挑选趁手灵根开局。',
+    effectText: (lv) => `每世可重测 ${[1, 2, 3, 4][lv] || 1} 次`,
+  },
+  {
+    id: 'u_root_luck',
+    name: '灵脉祈福',
+    tag: '测灵保底',
+    maxLevel: 4,
+    costs: [5, 10, 18, 28],
+    values: [1, 1.25, 1.55, 1.95, 2.4],
+    desc: '测灵阵运转时，玄品、地品、天品与仙品灵根的出现权重显著提高。',
+    effectText: (lv) => (lv <= 0 ? '常世概率' : `玄品及以上灵根权重 +${Math.round(([1, 1.25, 1.55, 1.95, 2.4][lv] - 1) * 100)}%`),
+  },
+  {
+    id: 'u_karma_rate',
+    name: '轮回印记',
+    tag: '积分增幅',
+    maxLevel: 4,
+    costs: [6, 12, 20, 30],
+    values: [1, 1.15, 1.3, 1.5, 1.75],
+    desc: '每世终局结算获得的轮回积分按比例提高，加速后续解锁与天赋修行。',
+    effectText: (lv) => (lv <= 0 ? '无加成' : `轮回积分结算 +${Math.round(([1, 1.15, 1.3, 1.5, 1.75][lv] - 1) * 100)}%`),
+  },
+  {
+    id: 'u_legacy_slot',
+    name: '轮回渡囊',
+    tag: '遗泽扩槽',
+    maxLevel: 2,
+    costs: [12, 25],
+    values: [0, 1, 2],
+    desc: '一世终了可额外多携一件功法、宝物、家财或道韵带入来世（与劫数名额叠加）。',
+    effectText: (lv) => (lv <= 0 ? '无额外名额' : `轮回遗泽额外 +${lv} 槽位`),
+  },
+];
+
+export const META_UPGRADE_BY_ID = Object.fromEntries(META_UPGRADES.map((u) => [u.id, u]));
+
+export function metaUpgradeLevel(meta, id) {
+  const def = META_UPGRADE_BY_ID[id];
+  if (!def) return 0;
+  const lv = Number(meta?.metaUpgrades?.[id] || 0);
+  return Math.max(0, Math.min(def.maxLevel, lv | 0));
+}
+
+export function metaUpgradeCost(id, nextLevel) {
+  const def = META_UPGRADE_BY_ID[id];
+  if (!def || nextLevel < 1 || nextLevel > def.maxLevel) return Infinity;
+  return def.costs[nextLevel - 1];
+}
+
+export function freeAttrPointsOf(meta) {
+  const def = META_UPGRADE_BY_ID.u_free_points;
+  return def.values[metaUpgradeLevel(meta, 'u_free_points')] || 0;
+}
+
+export function rerollChargesOf(meta) {
+  const def = META_UPGRADE_BY_ID.u_rerolls;
+  return def.values[metaUpgradeLevel(meta, 'u_rerolls')] || 1;
+}
+
+export function rootLuckMultOf(meta) {
+  const def = META_UPGRADE_BY_ID.u_root_luck;
+  return def.values[metaUpgradeLevel(meta, 'u_root_luck')] || 1;
+}
+
+export function karmaBonusMultOf(meta) {
+  const def = META_UPGRADE_BY_ID.u_karma_rate;
+  return def.values[metaUpgradeLevel(meta, 'u_karma_rate')] || 1;
+}
+
+export function extraLegacySlotsOf(meta) {
+  const def = META_UPGRADE_BY_ID.u_legacy_slot;
+  return def.values[metaUpgradeLevel(meta, 'u_legacy_slot')] || 0;
+}
+
+export function totalLegacySlots(meta, jieshu = 0) {
+  return jieshuMods(jieshu).legacySlots + extraLegacySlotsOf(meta);
+}
 
 /* ------------------------------ 天赋分阶 ------------------------------ */
 
@@ -30,6 +131,12 @@ export function talentCost(t, next) {
   return t.cost * next;
 }
 
+function ensureKarmaEarned(meta) {
+  if (meta.karmaEarned == null) {
+    meta.karmaEarned = (meta.karmaPoints || 0) + spentTotalKarma(meta);
+  }
+}
+
 export function buyTalentLevel(meta, id) {
   const t = TALENT_BY_ID[id];
   if (!t) return { ok: false, reason: '无此天赋' };
@@ -37,9 +144,23 @@ export function buyTalentLevel(meta, id) {
   if (cur >= TALENT_MAX_LEVEL) return { ok: false, reason: '已臻五重' };
   const cost = talentCost(t, cur + 1);
   if ((meta.karmaPoints || 0) < cost) return { ok: false, reason: `需 ${cost} 轮回点` };
+  ensureKarmaEarned(meta);
   meta.karmaPoints -= cost;
   meta.talentLevels = { ...(meta.talentLevels || {}), [id]: cur + 1 };
   if (!(meta.talents || []).includes(id)) meta.talents = [...(meta.talents || []), id];
+  return { ok: true, level: cur + 1, cost };
+}
+
+export function buyMetaUpgrade(meta, id) {
+  const def = META_UPGRADE_BY_ID[id];
+  if (!def) return { ok: false, reason: '无此特权' };
+  const cur = metaUpgradeLevel(meta, id);
+  if (cur >= def.maxLevel) return { ok: false, reason: '已臻圆满' };
+  const cost = metaUpgradeCost(id, cur + 1);
+  if ((meta.karmaPoints || 0) < cost) return { ok: false, reason: `需 ${cost} 轮回点` };
+  ensureKarmaEarned(meta);
+  meta.karmaPoints -= cost;
+  meta.metaUpgrades = { ...(meta.metaUpgrades || {}), [id]: cur + 1 };
   return { ok: true, level: cur + 1, cost };
 }
 
@@ -90,61 +211,199 @@ export function jieshuMods(j = 0) {
   };
 }
 
-/* ------------------------------ 出身与机缘解锁 ------------------------------ */
+/* ------------------------------ 出身与机缘解锁（积分购买 + 里程碑双路径） ------------------------------ */
 
 /** 此世无飞升。「过关」口径改为：某一世活过第一个千年（第 1000 年，五域会盟之世）。 */
 const CLEAR_YEAR = 1000;
 
 function endingCount(meta) { return (meta?.unlockedEndings || []).length; }
-function cleared(meta) { return (meta?.maxYear || 0) >= CLEAR_YEAR; }
 
-/** 解锁条件：{ test(meta) → bool, hint 文案 }。未列出的默认开放。 */
-/** 解锁条件：{ test(meta) → bool, hint 文案 }。出身与金手指一开始全部开放（未列出的默认开放）。 */
-export const ORIGIN_UNLOCKS = {};
+/**
+ * 出身解锁规则（未列出的 4 项初始开放：山野农家、破落世家、孤儿乞童、寒门书生）。
+ * 每一项均支持「轮回点直接解锁」或「历世里程碑免费解锁」。
+ */
+export const ORIGIN_UNLOCKS = {
+  hunter: {
+    cost: 4,
+    test: (m) => (m.totalKills || 0) >= 5,
+    hint: '历世累计斩敌达 5 次',
+  },
+  wanderer: {
+    cost: 5,
+    test: (m) => (m.maxRealm || 0) >= 1,
+    hint: '任一世修至筑基期',
+  },
+  merchant: {
+    cost: 6,
+    test: (m) => (m.maxRealm || 0) >= 1 || endingCount(m) >= 2,
+    hint: '修至筑基期，或收录 2 个结局',
+  },
+  royal: {
+    cost: 8,
+    test: (m) => endingCount(m) >= 2,
+    hint: '历世收录 2 个不同结局',
+  },
+  demon_child: {
+    cost: 10,
+    test: (m) => (m.maxRealm || 0) >= 2 || (m.totalKills || 0) >= 20,
+    hint: '修至结丹期，或累计斩敌 20 次',
+  },
+  artifact_spirit: {
+    cost: 12,
+    test: (m) => (m.maxRealm || 0) >= 3 || endingCount(m) >= 4,
+    hint: '修至元婴期，或收录 4 个结局',
+  },
+  outsider: {
+    cost: 15,
+    test: (m) => (m.maxYear || 0) >= 300 || endingCount(m) >= 6,
+    hint: '单世活过第 300 年，或收录 6 个结局',
+  },
+};
 
-export const GF_UNLOCKS = {};
+/**
+ * 金手指解锁规则（未列出的 3 项初始开放：神秘绿瓶、戒中老祖、凡骨无奇）。
+ * 每一项均支持「轮回点直接解锁」或「历世里程碑免费解锁」。
+ */
+export const GF_UNLOCKS = {
+  gf_stealth: {
+    cost: 5,
+    test: (m) => (m.maxAge || 0) >= 60,
+    hint: '单世享年达 60 岁',
+  },
+  gf_panel: {
+    cost: 6,
+    test: (m) => (m.maxRealm || 0) >= 1,
+    hint: '任一世修至筑基期',
+  },
+  gf_beast: {
+    cost: 8,
+    test: (m) => (m.maxRegions || 0) >= 3,
+    hint: '单世踏足 3 处地域',
+  },
+  gf_karma_mirror: {
+    cost: 10,
+    test: (m) => (m.maxRealm || 0) >= 2 || endingCount(m) >= 3,
+    hint: '修至结丹期，或收录 3 个结局',
+  },
+  gf_signin: {
+    cost: 12,
+    test: (m) => (m.maxRegions || 0) >= 5,
+    hint: '单世踏足 5 处地域',
+  },
+  gf_devour: {
+    cost: 14,
+    test: (m) => (m.maxRealm || 0) >= 2 && (m.totalKills || 0) >= 15,
+    hint: '修至结丹期且累计斩敌 15 次',
+  },
+};
 
-/** 旧存档（v8 之前）已经玩过的人，全部开放，不收回已有内容。 */
+/** 旧存档（v9 之前）已经玩过至少一世的老玩家，保留其此前已全部开放的出身与机缘，不收回。 */
 function legacyOpen(meta) {
-  return !meta?.metaVersion && (meta?.runs || 0) >= 1;
+  const v = meta?.metaVersion || 0;
+  return v < META_VERSION && (meta?.runs || 0) >= 1;
 }
 
 export function originUnlocked(meta, id) {
   const rule = ORIGIN_UNLOCKS[id];
   if (!rule || legacyOpen(meta)) return true;
-  return (meta?.unlockedOrigins || []).includes(id) || rule.test(meta || {});
+  return (meta?.unlockedOrigins || []).includes(id)
+    || (meta?.purchasedOrigins || []).includes(id)
+    || rule.test(meta || {});
 }
 
 export function goldenFingerUnlocked(meta, id) {
   const rule = GF_UNLOCKS[id];
   if (!rule || legacyOpen(meta)) return true;
-  return (meta?.unlockedGF || []).includes(id) || rule.test(meta || {});
+  return (meta?.unlockedGF || []).includes(id)
+    || (meta?.purchasedGF || []).includes(id)
+    || rule.test(meta || {});
 }
 
 export function availableOrigins(meta) { return ORIGINS.filter((o) => originUnlocked(meta, o.id)); }
 export function availableGoldenFingers(meta) { return GOLDEN_FINGERS.filter((g) => goldenFingerUnlocked(meta, g.id)); }
 
-/** 结算一世后调用：把新满足的解锁写进 meta，返回新解锁的名字列表（给结局页播报）。 */
+/** 消耗轮回点立即解锁指定出身。 */
+export function buyOriginUnlock(meta, id) {
+  const o = ORIGIN_BY_ID[id];
+  const rule = ORIGIN_UNLOCKS[id];
+  if (!o) return { ok: false, reason: '无此出身' };
+  if (!rule || originUnlocked(meta, id)) return { ok: false, reason: '该出身已解锁' };
+  const cost = rule.cost;
+  if ((meta.karmaPoints || 0) < cost) return { ok: false, reason: `需 ${cost} 轮回点` };
+  ensureKarmaEarned(meta);
+  meta.karmaPoints -= cost;
+  meta.purchasedOrigins = Array.from(new Set([...(meta.purchasedOrigins || []), id]));
+  meta.unlockedOrigins = Array.from(new Set([...(meta.unlockedOrigins || []), id]));
+  return { ok: true, id, name: o.name, cost };
+}
+
+/** 消耗轮回点立即解锁指定随身机缘（金手指）。 */
+export function buyGFUnlock(meta, id) {
+  const g = GOLDEN_FINGER_BY_ID[id];
+  const rule = GF_UNLOCKS[id];
+  if (!g) return { ok: false, reason: '无机缘记录' };
+  if (!rule || goldenFingerUnlocked(meta, id)) return { ok: false, reason: '该机缘已解锁' };
+  const cost = rule.cost;
+  if ((meta.karmaPoints || 0) < cost) return { ok: false, reason: `需 ${cost} 轮回点` };
+  ensureKarmaEarned(meta);
+  meta.karmaPoints -= cost;
+  meta.purchasedGF = Array.from(new Set([...(meta.purchasedGF || []), id]));
+  meta.unlockedGF = Array.from(new Set([...(meta.unlockedGF || []), id]));
+  return { ok: true, id, name: g.name, cost };
+}
+
+/** 结算一世后调用：把新满足里程碑的解锁写进 meta（免费解锁，不计入花费），返回新解锁的名字列表。 */
 export function refreshUnlocks(meta) {
   const fresh = [];
   meta.unlockedOrigins = meta.unlockedOrigins || [];
   meta.unlockedGF = meta.unlockedGF || [];
   for (const o of ORIGINS) {
     const rule = ORIGIN_UNLOCKS[o.id];
-    if (!rule || meta.unlockedOrigins.includes(o.id)) continue;
+    if (!rule || meta.unlockedOrigins.includes(o.id) || (meta.purchasedOrigins || []).includes(o.id)) continue;
     if (rule.test(meta)) { meta.unlockedOrigins.push(o.id); fresh.push(`出身「${o.name}」`); }
   }
   for (const g of GOLDEN_FINGERS) {
     const rule = GF_UNLOCKS[g.id];
-    if (!rule || meta.unlockedGF.includes(g.id)) continue;
+    if (!rule || meta.unlockedGF.includes(g.id) || (meta.purchasedGF || []).includes(g.id)) continue;
     if (rule.test(meta)) { meta.unlockedGF.push(g.id); fresh.push(`机缘「${g.name}」`); }
   }
   return fresh;
 }
 
-/* ------------------------------ 结局收录与轮回点 ------------------------------ */
+/* ------------------------------ 轮回点消耗总账（供存档合并守恒） ------------------------------ */
 
-export const ENDING_TIER_KARMA = { 凡: 1, 黄: 2, 玄: 3, 地: 4, 天: 6, 仙: 8 };
+export function spentTotalKarma(meta = {}) {
+  let spent = 0;
+  // 1. 十二轮回天赋
+  const map = { ...(meta.talentLevels || {}) };
+  for (const id of meta.talents || []) if (!map[id]) map[id] = 1;
+  for (const [id, lv] of Object.entries(map)) {
+    const t = TALENT_BY_ID[id];
+    const n = Math.max(0, Number(lv) || 0);
+    if (!t || !n) continue;
+    spent += (t.cost * n * (n + 1)) / 2;
+  }
+  // 2. 轮回点购买的出身解锁
+  for (const id of new Set(meta.purchasedOrigins || [])) {
+    if (ORIGIN_UNLOCKS[id]) spent += ORIGIN_UNLOCKS[id].cost;
+  }
+  // 3. 轮回点购买的机缘解锁
+  for (const id of new Set(meta.purchasedGF || [])) {
+    if (GF_UNLOCKS[id]) spent += GF_UNLOCKS[id].cost;
+  }
+  // 4. 轮回特权升级
+  for (const [id, lv] of Object.entries(meta.metaUpgrades || {})) {
+    const def = META_UPGRADE_BY_ID[id];
+    const n = Math.max(0, Math.min(def?.maxLevel || 0, Number(lv) || 0));
+    if (!def || !n) continue;
+    for (let i = 0; i < n; i++) spent += def.costs[i] || 0;
+  }
+  return spent;
+}
+
+/* ------------------------------ 结局收录与轮回积分结算 ------------------------------ */
+
+export const ENDING_TIER_KARMA = { 凡: 2, 黄: 4, 玄: 6, 地: 9, 天: 14, 仙: 22 };
 
 /**
  * 在所有满足条件的结局中挑一个：优先尚未收录的（其中按 priority 最高），
@@ -157,12 +416,54 @@ export function chooseEnding(meta, matches) {
   return { ending: fresh || sorted[0] || null, candidates: sorted };
 }
 
-/** 一世结算的轮回点：保底 + 境界 + 首见结局奖励，再乘劫数倍率。 */
-export function endingKarma({ ending, firstTime, realm, jieshu, pureMortal }) {
-  const base = 1 + Math.floor((realm || 0) / 2) + (pureMortal ? 2 : 0);
-  const first = firstTime ? (ENDING_TIER_KARMA[ending?.tier] || 2) : 0;
-  const mult = jieshuMods(jieshu).karmaMult;
-  return { base, first, mult, total: Math.round((base + first) * mult) };
+function gradeBonusKarma(score = 0) {
+  const s = Number(score) || 0;
+  if (s >= 85) return { pts: 15, label: '甲等评定' };
+  if (s >= 70) return { pts: 9, label: '乙等评定' };
+  if (s >= 50) return { pts: 5, label: '丙等评定' };
+  if (s >= 30) return { pts: 2, label: '丁等评定' };
+  return { pts: 0, label: '' };
+}
+
+/**
+ * 一世结算的轮回积分：
+ * 历世保底 + 止步境界 + 一世评等 + 修道年岁 + 改写史册 + 首见结局 + 凡骨挑战，
+ * 再乘「劫数倍率 × 轮回印记倍率」，返回逐项明细 items 供结局页展示。
+ */
+export function endingKarma({
+  ending, firstTime, realm = 0, jieshu = 0, pureMortal = false,
+  lifeScore = 0, years = 0, rewrites = 0, meta = null,
+}) {
+  const items = [];
+  const baseKeep = 3;
+  items.push({ label: '历世保底', pts: baseKeep });
+
+  const r = Math.max(0, realm | 0);
+  const realmPts = r * 3;
+  if (realmPts > 0) items.push({ label: `止步${REALMS[r]?.name || '高境'}`, pts: realmPts });
+
+  const gb = gradeBonusKarma(lifeScore);
+  if (gb.pts > 0) items.push({ label: gb.label, pts: gb.pts });
+
+  const yearPts = Math.min(12, Math.floor(Math.max(0, Number(years) || 0) / 50));
+  if (yearPts > 0) items.push({ label: `修道 ${Math.floor(years)} 载`, pts: yearPts });
+
+  const rewritePts = Math.min(10, Math.max(0, rewrites | 0) * 2);
+  if (rewritePts > 0) items.push({ label: `改写史册 ×${rewrites}`, pts: rewritePts });
+
+  const first = firstTime ? (ENDING_TIER_KARMA[ending?.tier] || 3) : 0;
+  if (first > 0) items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
+
+  const mortalPts = pureMortal ? 4 : 0;
+  if (mortalPts > 0) items.push({ label: '赤手凡骨挑战', pts: mortalPts });
+
+  const base = items.reduce((a, x) => a + x.pts, 0) - first;
+  const subtotal = base + first;
+  const jieshuMult = jieshuMods(jieshu).karmaMult;
+  const rateMult = karmaBonusMultOf(meta);
+  const mult = +(jieshuMult * rateMult).toFixed(4);
+  const total = Math.max(1, Math.round(subtotal * mult));
+  return { base, first, subtotal, jieshuMult, rateMult, mult, total, items };
 }
 
 /** 一世终了时更新跨世统计（解锁条件读这些）。 */
@@ -227,7 +528,7 @@ export function setLegacy(meta, picks) {
 
 export function migrateMeta(meta) {
   if (!meta) return meta;
-  // 旧存档（v8 之前）玩过的人：已开放的出身与机缘全部写进解锁名单，之后不会再被锁回去
+  // 旧存档（v9 之前）已玩过至少一世的老玩家：保留全部已开放的出身与机缘，不收回（不计为积分花费）
   if (legacyOpen(meta)) {
     meta.unlockedOrigins = Array.from(new Set([...(meta.unlockedOrigins || []), ...ORIGINS.map((o) => o.id)]));
     meta.unlockedGF = Array.from(new Set([...(meta.unlockedGF || []), ...GOLDEN_FINGERS.map((g) => g.id)]));
@@ -237,6 +538,9 @@ export function migrateMeta(meta) {
     meta.talentLevels = {};
     for (const id of meta.talents || []) meta.talentLevels[id] = 1;
   }
+  if (!meta.metaUpgrades) meta.metaUpgrades = {};
+  if (!meta.purchasedOrigins) meta.purchasedOrigins = [];
+  if (!meta.purchasedGF) meta.purchasedGF = [];
   if (meta.maxRealm == null) {
     const tiers = (meta.unlockedEndings || []).map((id) => ENDING_BY_ID[id]?.tier);
     meta.maxRealm = tiers.includes('仙') ? 9 : 0;

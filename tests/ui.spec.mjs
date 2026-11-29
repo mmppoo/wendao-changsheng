@@ -474,14 +474,37 @@ async function main() {
       await sleep(250);
       const reviewText = await client.eval('document.getElementById("life-review").hidden ? "" : document.getElementById("life-review").textContent');
       if (!endInfo || !reviewText.includes('总评') || !reviewText.includes('各项得分') || !reviewText.includes('生平')) throw new Error('结局没有一世评定：' + endInfo);
+      if (!reviewText.includes('此生轮回积分结算') || !reviewText.includes('轮回点')) throw new Error('结局缺少轮回积分结算卡片');
       await client.screenshot(path.join(ART, '06-ending-desktop.jpg'));
       await setViewport(390, 844, true);
       await sleep(400);
       await client.screenshot(path.join(ART, '06b-ending-mobile.jpg'));
       await setViewport(1440, 900);
       await sleep(300);
+      // v9.0：从结局结算卡直达轮回宝阁，解锁先天自由点与金手指，并验证建角页加点与解锁生效
+      await click('#life-review [data-open-shop]');
+      await waitFor(() => client.eval('!document.getElementById("shop-overlay").hidden'));
+      await sleep(150);
+      await client.screenshot(path.join(ART, '06c-shop-desktop.jpg'));
+      const ptsBeforeShop = await client.eval('(window.__game?.state?.meta?.karmaPoints) || 0');
+      await click('#shop-tabs .tab[data-stab="upgrades"]');
+      await sleep(100);
+      await click('#shop-body button[data-shop-upgrade="u_free_points"]');
+      await sleep(100);
+      const ptsAfterUp = await client.eval('(window.__game?.state?.meta?.karmaPoints) || 0');
+      if (ptsAfterUp >= ptsBeforeShop) throw new Error(`升级先天自由点未扣积分: ${ptsBeforeShop} -> ${ptsAfterUp}`);
+      await click('[data-close="shop-overlay"]');
       await click('#choices .choice.is-primary');
       await waitFor(() => client.eval('!document.getElementById("create-screen").hidden'));
+      // 验证建角页出现先天加点面板且可点击 + 加点
+      const allocBtns = await client.eval('document.querySelectorAll("#alloc-block .alloc-btn").length');
+      if (allocBtns < 12) throw new Error(`先天加点器未渲染 btns=${allocBtns}`);
+      await click('#alloc-block button[data-alloc-attr="悟性"][data-alloc-delta="1"]');
+      await click('#alloc-block button[data-alloc-attr="气运"][data-alloc-delta="1"]');
+      await sleep(120);
+      await client.screenshot(path.join(ART, '06d-create-alloc-desktop.jpg'));
+      const allocBoosted = await client.eval('document.querySelectorAll("#alloc-block .alloc-cell.is-boosted").length');
+      if (allocBoosted !== 2) throw new Error(`先天加点未高亮 boosted=${allocBoosted}`);
       await click('#btn-back-title');
       await click('#btn-gallery');
       const tabs = await client.eval('document.querySelectorAll("#codex-tabs .tab").length');
