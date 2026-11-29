@@ -35,7 +35,9 @@ function causeOf(s) {
   if (s.flags?.bingjie) return 'bingjie';
   if (s.flags?.['渡劫失败']) return 'trib';
   if ((s.char?.demon || 0) >= 100) return 'demon';
+  if (s.endingReport?.review?.cause?.kind === 'wound') return 'wound';
   if ((s.char?.hp ?? 1) <= 0) return 'killed';
+  if (s.endingReport?.review?.cause?.kind === 'era_end') return 'era_end';
   return 'old';
 }
 
@@ -43,7 +45,9 @@ const CAUSE_LINE = {
   bingjie: (s) => `第${yearOf(s)}年，你挑了一个日子，散尽一身修为，兵解入轮回。`,
   trib: (s) => `第${yearOf(s)}年，天劫落下，你没有扛过去。`,
   demon: (s) => `第${yearOf(s)}年，心魔破关而出，你再没能把它压回去。`,
+  wound: (s) => `第${yearOf(s)}年，你伤重不治，气绝而逝。`,
   killed: (s) => `第${yearOf(s)}年，你死在一场斗战里。`,
+  era_end: () => '你与第一纪元一同走到了尽头。',
   old: (s) => `第${yearOf(s)}年，你的寿数走到了头。`,
 };
 
@@ -71,7 +75,7 @@ export const ENDINGS = [
 
 ${endLine(s)}
 
-玄衡宗《天机阁藏本》后来添了一条批注：${era(s)}，有一人身负混沌，未入任何门户，来去无迹。`,
+玄衡宗《天机阁藏本》后来添了一条批注：${era(s)}，有一人身负混沌，${s.char?.sectId && s.char.sectId !== 'sanxiu' ? '虽曾挂名门户，仍' : '未入任何门户，'}来去无迹。`,
   },
   {
     id: 'e_ten_laws_ascend', name: '万法朝宗', priority: 114, tier: '仙', hidden: true,

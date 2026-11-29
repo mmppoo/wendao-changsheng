@@ -293,6 +293,9 @@
   font-size: 12px;
   line-height: 1.6;
 }
+:root[data-ui] .panel-block {
+  padding: 0.45rem 0.55rem 0.45rem 0.72rem;
+}
 
 /* 天赋格 */
 :root[data-ui] .talent {

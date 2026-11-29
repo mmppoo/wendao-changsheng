@@ -23,12 +23,12 @@ export function policy(g) {
   if (s.scene.id === 'tribulation') return by('服天劫丹') || by('本命法宝') || by('肉身硬扛') || list[0];
   if (s.scene.id === 'breakthrough') {
     const bn = bottleneckStatus(s);
-    if (!bn.ok) return by('暂缓破境') || list[list.length - 1];
+    if (!bn.ok) return by('暂不冲关') || list[list.length - 1];
     return by('服') || by('直接冲关') || list[0];
   }
   if (s.scene.id === 'recruit') {
     const sect = list.find((ch) => ch.id !== 'recruit_later' && !ch.label.includes('散修'));
-    return sect || by('暂不入宗') || list[0];
+    return sect || by('暂不投身') || list[0];
   }
   if (s.scene.id === 'cave') {
     if (canBreakthrough(c) && bottleneckStatus(s).ok) return by('出洞府') || list[list.length - 1];
@@ -47,8 +47,8 @@ export function policy(g) {
     if (c.contribution >= 180 && c.techniques.length < targetTechs && s.turn % 5 === 0) return by('藏经阁') || list[0];
     if (c.contribution >= 450 && s.turn % 7 === 0) return byId('sect_treasury') || list[0];
     if (c.contribution >= 200 && s.turn % 3 === 0 && by('灵脉聚灵阵')) return by('灵脉聚灵阵');
-    if (c.contribution < 800 + (c.sectRank || 0) * 1500 && s.turn % 2 === 0) return by('任务堂') || list[0];
-    return by('离开山门') || list[list.length - 1];
+    if (c.contribution < 800 + (c.sectRank || 0) * 1500 && s.turn % 2 === 0) return by('差事榜') || list[0];
+    return by('离开') || list[list.length - 1];
   }
   if (s.scene.id === 'sectLibrary') {
     const book = list.find((ch) => !ch.label.includes('离开'));
@@ -89,7 +89,7 @@ export function policy(g) {
   // 真人在高境界会用长闭关跨越无事的岁月
   // 瓶颈缺的不是天地灵机（道心、法则不够）就去洞府参悟；只缺灵机才闭关等
   const bnNow = bottleneckStatus(s);
-  const onlyWaitingQi = canBreakthrough(c) && !bnNow.ok && bnNow.missing.every((m) => m.includes('天地灵机'));
+  const onlyWaitingQi = canBreakthrough(c) && !bnNow.ok && bnNow.missing.every((m) => m.includes('天地灵气') || m.includes('天地灵机'));
   if (canBreakthrough(c) && !bnNow.ok && !onlyWaitingQi && by('洞府修行')) return by('洞府修行');
   if (byId('seclusion') && (onlyWaitingQi || !canBreakthrough(c)) && s.turn % 4 !== 0) return byId('seclusion');
   const mod = s.turn % 10;

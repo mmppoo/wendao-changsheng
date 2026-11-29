@@ -204,7 +204,7 @@ export function resolveFairPlay(game, params = {}) {
   if (kind === 'craft') {
     const alchemySkill = Math.min(30, (s.counters.alchemy || 0) * 4) + (c.laws?.pill || 0) * 10;
     const forgeSkill = Math.min(30, (c.artifactLevel || 0) * 5);
-    const sectBoost = (c.sectId === 'danxia' || c.sectId === 'jiguan') ? 16 : 0;
+    const sectBoost = (c.sectId === 'danxia' || c.sectId === 'jiguan' || c.sectId === 'lingyun_dan') ? 16 : 0;
     const rootBoost = c.rootId === 'huo' ? 14 : 0;
     const gfBoost = c.goldenFingerId === 'gf_bottle' ? 18 : c.originId === 'artifact_spirit' ? 16 : 0;
     const mastery = Math.max(alchemySkill, forgeSkill) + sectBoost + rootBoost + gfBoost + (c.attrs.悟性 || 10) * 0.6;

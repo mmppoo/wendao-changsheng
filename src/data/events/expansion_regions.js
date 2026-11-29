@@ -1265,7 +1265,7 @@ export const REGION_EXPANSION = [
         label: '「用手中剑，管世间不平事」',
         hint: '剑道本心 · 根骨与道心并进',
         outcome: {
-          text: '道鉴清鸣一声，映出一道直贯九霄的青虹。大长老颔首：「锐气不折，可称剑修。」',
+          text: '道鉴清鸣一声，映出一道直贯云霄的青虹。大长老颔首：「锐气不折，可称剑修。」',
           effects: { attrs: { 根骨: 4, 道心: 5 }, karma: 30, flag: { 圣坛立剑誓: true } },
           goto: 'reg_zhongzhou_debate_3',
         },
@@ -1303,7 +1303,7 @@ export const REGION_EXPANSION = [
         label: '行礼，收下赏赐',
         hint: '得化神丹、法则残片与中州称号',
         outcome: {
-          text: '你接过玉盘向四方抱拳。自这一日起，中州九州茶肆皆传你登台论道之名。',
+          text: '你接过玉盘向四方抱拳。自这一日起，中州五域茶肆皆传你登台论道之名。',
           effects: { items: ['huashen_dan', 'faze_canpian'], stones: 1800, reputation: 120, title: '中州论道客', counter: { secrets: 1 } },
         },
       },

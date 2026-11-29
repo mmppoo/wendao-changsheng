@@ -147,6 +147,7 @@ export class SaveStore {
   importFromText(text) {
     const data = JSON.parse(text);
     if (!data?.state?.char) throw new Error('存档格式不对');
+    if ((data.version || data.state.version || 0) < SAVE_VERSION) throw new Error('旧世界存档无法载入当前版本');
     return data;
   }
 }

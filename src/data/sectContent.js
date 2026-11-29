@@ -976,9 +976,9 @@ export const SECT_MISSIONS = {
   ],
   tianyin: [
     {
-      id: 'ty_m1', tier: '杂役差事', title: '乱坟岗安魂', minRank: 0, minRealm: 1,
-      months: 3, contribution: 100, stones: 70, reputation: 15, enemy: 'ghost',
-      desc: '大水过后，镇外乱坟岗夜里不安宁。去诵经烧纸，镇住执念不散的怨魂。',
+      id: 'ty_m1', tier: '杂役差事', title: '乱坟岗安魂', minRank: 0, minRealm: 0,
+      months: 3, contribution: 100, stones: 70, reputation: 15, enemy: 'bone_crow',
+      desc: '大水过后，镇外乱坟岗常有黑鸦成群作祟。前去驱散凶鸦、诵经烧纸安魂。',
     },
     {
       id: 'ty_m2', tier: '庙祝差事', title: '捣毁邪教香堂', minRank: 1, minRealm: 2,
@@ -1084,9 +1084,9 @@ export const SECT_MISSIONS = {
   ],
   wanshou: [
     {
-      id: 'ws_m1', tier: '牧人差事', title: '驱赶闯营野兽', minRank: 0, minRealm: 1,
-      months: 3, contribution: 100, stones: 100, reputation: 8, enemy: 'beast',
-      desc: '一头发狂的野兽冲撞营地马圈，将它制服。',
+      id: 'ws_m1', tier: '牧人差事', title: '驱赶闯营野兽', minRank: 0, minRealm: 0,
+      months: 3, contribution: 100, stones: 100, reputation: 8, enemy: 'wild_boar',
+      desc: '一头发狂的赤眼山猪冲撞营地马圈，将它制服。',
     },
     {
       id: 'ws_m2', tier: '骑手差事', title: '收服山中灵猿', minRank: 1, minRealm: 1,
@@ -1192,9 +1192,9 @@ export const SECT_MISSIONS = {
   ],
   youming: [
     {
-      id: 'ym_m1', tier: '喽啰差事', title: '芦荡镇冤魂', minRank: 0, minRealm: 1,
-      months: 3, contribution: 100, stones: 95, reputation: -5, enemy: 'ghost',
-      desc: '芦荡里夜夜有哭声，寨里说是淹死的冤魂作怪，去把它镇住。',
+      id: 'ym_m1', tier: '喽啰差事', title: '芦荡清毒蟾', minRank: 0, minRealm: 0,
+      months: 3, contribution: 100, stones: 95, reputation: -5, enemy: 'mire_toad',
+      desc: '芦荡水闸附近聚起凶猛毒蟾伤了不少巡哨弟兄，前去将其斩杀清道。',
     },
     {
       id: 'ym_m2', tier: '水手差事', title: '掘前朝治水墓', minRank: 1, minRealm: 2,
@@ -1381,9 +1381,9 @@ export const SECT_MISSIONS = {
   ],
   jiuyou_gui: [
     {
-      id: 'jy_m1', tier: '引魂差事', title: '枯骨原收拢游魂', minRank: 0, minRealm: 1,
-      months: 3, contribution: 100, stones: 100, reputation: -6, enemy: 'ghost',
-      desc: '趁阴风大作入枯骨原，将四散的怨魂收入魂瓶，交予傀儡房淬炼骨傀。',
+      id: 'jy_m1', tier: '引魂差事', title: '枯骨原收拢游魂', minRank: 0, minRealm: 0,
+      months: 3, contribution: 100, stones: 100, reputation: -6, enemy: 'bone_crow',
+      desc: '趁阴风大作入枯骨原，斩杀抢食游魂的尸鸦，将游魂收入魂瓶交予傀儡房。',
     },
     {
       id: 'jy_m2', tier: '门徒悬赏', title: '古矿捉拿百载阴尸', minRank: 1, minRealm: 2,

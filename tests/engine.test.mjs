@@ -1395,3 +1395,117 @@ test('内省奇遇：一世里没见过的先出，轮完一遍才重复；真�
   assert.ok(!label.includes('闭关到修为满'), '真仙不应显示闭关到修为满');
   assert.ok(label.includes('闭关静坐'));
 });
+
+test('v8.4 严谨性专项回归：天劫记账与逃劫防刷、秘境封堵旧事件、新宗门魔修与入门差事、故人传人名、喂兽与收徒校验、剑心升级有效、旧存档导入拦截', async () => {
+  const { ALL_EVENTS, LEGACY_EVENT_IDS } = await import('../src/data/events/index.js');
+  const { SECTS } = await import('../src/data/sects.js');
+  const { SECT_MISSIONS } = await import('../src/data/sectContent.js');
+  const { techAlignmentConflict, defaultLawFor } = await import('../src/engine/state.js');
+  const { SaveStore } = await import('../src/engine/save.js');
+
+  // 1. 天劫未渡过不提前记入生平；逃劫不能反复刷修仙面板悟性；渡劫身死评定止于前一境圆满
+  const g1 = fresh({ goldenFingerId: 'gf_panel' });
+  const c1 = g1.state.char;
+  c1.realm = 1; c1.layer = 3; c1.exp = needExp(c1); c1.attrs.道心 = 60; c1.attrs.悟性 = 30;
+  c1.age += 12 * 10;
+  g1.resolveBreakthrough(1);
+  assert.equal(g1.state.scene.id, 'tribulation');
+  assert.equal(g1.state.lifeTrack.realmYears[2], undefined, '未渡过结丹天劫前不应记入成就结丹');
+  const wxOnce = c1.attrs.悟性;
+  g1.act_tribulationFlee();
+  assert.equal(c1.realm, 1);
+  // 再进一次结丹天劫，悟性不应重复叠加
+  c1.layer = 3; c1.exp = needExp(c1);
+  g1.resolveBreakthrough(1);
+  assert.equal(c1.attrs.悟性, wxOnce, '逃劫重入不应反复刷修仙面板悟性');
+  c1.hp = 1;
+  g1.act_tribulationStage({ params: { p: 0, mode: 'body' } });
+  const rv = g1.state.endingReport?.review;
+  assert.equal(rv.cause.kind, 'tribulation');
+  assert.equal(rv.realm, '筑基圆满', '结丹渡劫身死应止于筑基圆满');
+  assert.ok(!rv.summary.includes('年结丹'), '未渡过结丹不应在总评里写成就结丹');
+  assert.ok(rv.summary.includes('冲击结丹渡劫失败'), '总评应写明冲击哪一境失败');
+  assert.equal(g1.state.meta.maxRealm, 1, '渡劫身死不应将跨世最高境记为结丹');
+
+  // 2. 天劫前重失守、末重稳住：不应给「渡劫圆满」或肉身淬体奖励，应如实结算累计折寿
+  const g1b = fresh();
+  const c1b = g1b.state.char;
+  c1b.realm = 1; c1b.layer = 3; c1b.exp = needExp(c1b);
+  g1b.resolveBreakthrough(1);
+  const gguBefore = c1b.attrs.根骨;
+  c1b.hp = c1b.maxHp * 10; // 确保扛住三道雷
+  g1b.act_tribulationStage({ params: { p: 0, mode: 'body' } }); // 第 1 重失守
+  c1b.hp = c1b.maxHp * 10;
+  g1b.act_tribulationStage({ params: { p: 1, mode: 'body' } }); // 第 2 重稳住
+  c1b.hp = c1b.maxHp * 10;
+  g1b.act_tribulationStage({ params: { p: 1, mode: 'body' } }); // 第 3 重稳住
+  assert.equal(g1b.state.scene.id, 'hub');
+  assert.ok(g1b.state.scene.result.text.includes('未圆满'), '前重失守不应算渡劫圆满');
+  assert.equal(c1b.attrs.根骨, gguBefore, '前重失守不应得全肉身无损淬体奖励');
+
+  // 3. 秘境入口严格过滤 LEGACY_EVENT_IDS，且不会把旧世界事件塞给玩家
+  const g2 = fresh();
+  g2.state.char.realm = 7;
+  g2.state.char.regionId = 'jiuxiao';
+  g2.act_secretRealm();
+  assert.ok(!LEGACY_EVENT_IDS.has(g2.state.scene.id), `秘境不应进入旧世界事件：${g2.state.scene.id}`);
+
+  // 4. 所有 21 个宗门均有炼气外门可接的差事；新魔宗享受魔修加成与专属默认法则
+  for (const s of SECTS) {
+    const entry = (SECT_MISSIONS[s.id] || []).filter((m) => m.minRank === 0 && m.minRealm === 0);
+    assert.ok(entry.length >= 1, `${s.id} (${s.name}) 缺少 minRank=0,minRealm=0 入门差事`);
+  }
+  const g3 = fresh();
+  g3.state.char.sectId = 'wuxiang_mo';
+  g3.state.char.techniques = [{ id: 'xy_lib_1', name: '血月炼体诀', align: '邪', atk: 0.12, speed: 0.12 }];
+  g3.state.char.equippedTechs = ['xy_lib_1'];
+  assert.ok(techAlignmentConflict(g3.state.char).evilMasteryBonus > 0, '血月魔教应享有魔修加成');
+  assert.equal(defaultLawFor(g3.state.char), 'blood', '血月魔教默认法则应为血道');
+  g3.state.char.sectId = 'lingyun_dan';
+  assert.equal(defaultLawFor(g3.state.char), 'pill', '灵云丹阁默认法则应为丹道');
+
+  // 5. 收徒满员不白扣寿元，且按钮禁用；喂养灵兽按钮与实际条件一致（须同时满足内丹与灵石）
+  const g4 = fresh();
+  g4.state.char.realm = 1;
+  g4.state.char.petId = 'pet_bird';
+  g4.state.char.petLevel = 2;
+  g4.state.char.stones = 999999; // 只有灵石、没有妖兽内丹
+  const cave4 = g4.buildCaveNode();
+  const feedBtn = cave4.choices.find((x) => x.id === 'feed_pet');
+  assert.equal(feedBtn.disabled, true, '缺妖兽内丹时喂养灵兽按钮应禁用');
+  g4.state.counters.disciples = 12; // 筑基上限 (1+1)*6 = 12
+  const ageBefore = g4.state.char.age;
+  const recRes = g4.act_recruitDisciple();
+  assert.ok(recRes?.error, '满员收徒应返回错误');
+  assert.equal(g4.state.char.age, ageBefore, '满员收徒不应白扣寿元');
+  const recBtn = g4.buildCaveNode().choices.find((x) => x.id === 'recruit_disciple');
+  assert.equal(recBtn.disabled, true, '满员时洞府收徒按钮应禁用');
+
+  // 6. 故人老去传人接棒后，论道/传艺使用传人名字而非已故原名
+  const g5 = fresh();
+  g5.state.char.age = 192 + 12 * 180; // 第 181 年，徐娘已故，由徐氏传人接掌
+  g5.state.char.relations['徐娘'] = 50;
+  g5.act_npcChat({ params: { npcId: 'npc_yao' } });
+  const chatLines = (g5.state.scene.result?.lines || []).join('\n');
+  assert.ok(!chatLines.includes('【徐娘】'), `故人已逝后论道不应冒出原名：${chatLines}`);
+
+  // 7. 辞别散修后去投身门户，不该显示「叛离原门户未满五年」
+  const g6 = fresh();
+  g6.state.char.sectId = 'sanxiu';
+  g6.act_sectLeave();
+  const rec6 = g6.buildRecruitNode();
+  assert.ok(rec6.text.includes('辞别散修未满一年') && !rec6.text.includes('叛离原门户'), `散修冷却文案有误：${rec6.text}`);
+
+  // 8. 轮回天赋「剑心」升级后数值随重数增长，不再白花轮回点
+  const g7a = fresh({ meta: { talents: ['t_jianxin'], talentLevels: { t_jianxin: 1 } } });
+  const g7b = fresh({ meta: { talents: ['t_jianxin'], talentLevels: { t_jianxin: 5 } } });
+  assert.ok(g7b.state.char.attrs.根骨 > g7a.state.char.attrs.根骨, '剑心 5 重应高于 1 重');
+
+  // 9. h1c_* 历史事件保留叙事提示，不被 cleanChoices 误清空
+  const h1cSample = ALL_EVENTS.find((e) => e.id === 'h1c_b051_zhongzhou_gewuguan');
+  assert.equal(h1cSample?.choices?.[0]?.hint, '入格物馆', 'h1c 历史事件应保留选项提示');
+
+  // 10. 旧版本 JSON 存档导入应被拦截
+  const store = new SaveStore(null);
+  assert.throws(() => store.importFromText(JSON.stringify({ version: 7, state: { version: 7, char: { name: '旧档' } } })), /旧世界存档/);
+});

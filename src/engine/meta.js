@@ -168,7 +168,8 @@ export function endingKarma({ ending, firstTime, realm, jieshu, pureMortal }) {
 /** 一世终了时更新跨世统计（解锁条件读这些）。 */
 export function recordLifeStats(meta, state) {
   const c = state.char;
-  meta.maxRealm = Math.max(meta.maxRealm || 0, c.realm || 0);
+  const attainedRealm = state.flags?.['渡劫失败'] ? Math.max(0, (c.realm || 0) - 1) : (c.realm || 0);
+  meta.maxRealm = Math.max(meta.maxRealm || 0, attainedRealm);
   meta.maxAge = Math.max(meta.maxAge || 0, Math.floor((c.age || 0) / 12));
   meta.totalKills = (meta.totalKills || 0) + (state.stats?.kills || 0);
   const regions = Object.keys(c.regionProgress || {}).length;

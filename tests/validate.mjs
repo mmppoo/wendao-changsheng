@@ -1,5 +1,5 @@
 /** 内容校验：所有 id / goto / 条件 / 物品 / 成就 / 敌人 引用必须落地。 */
-import { ALL_EVENTS, STORY_TRIGGERS, LEGACY_TERMS } from '../src/data/events/index.js';
+import { ALL_EVENTS, STORY_TRIGGERS, LEGACY_TERMS, LEGACY_EVENT_IDS } from '../src/data/events/index.js';
 import { ACHIEVEMENTS } from '../src/data/achievements.js';
 import { ENDINGS } from '../src/data/endings.js';
 import { ITEM_BY_ID, ALCHEMY_RECIPES } from '../src/data/items.js';
@@ -184,6 +184,36 @@ for (const o of ORIGINS) {
 }
 for (const g of GOLDEN_FINGERS) {
   if (!GF_COUNTERS[g.id]) errors.push(`金手指 ${g.id} 缺少打脸专属应对 GF_COUNTERS`);
+}
+
+// v8.4：校验所有活跃可达事件不会 goto 进 LEGACY_EVENT_IDS，且全部 21 宗门均有炼气外门可接的差事
+const byId = new Map(ALL_EVENTS.map((e) => [e.id, e]));
+const activeRoots = new Set();
+for (const ev of ALL_EVENTS) {
+  if (!LEGACY_EVENT_IDS.has(ev.id) && ev.pool !== 'branch' && ev.pool !== 'story') activeRoots.add(ev.id);
+}
+for (const t of STORY_TRIGGERS) activeRoots.add(t.id);
+for (const r of REGIONS) for (const sid of r.secretRealms || []) if (!LEGACY_EVENT_IDS.has(sid)) activeRoots.add(sid);
+const seenReach = new Set();
+const q = [...activeRoots];
+while (q.length) {
+  const curId = q.shift();
+  if (seenReach.has(curId)) continue;
+  seenReach.add(curId);
+  const ev = byId.get(curId);
+  if (!ev) continue;
+  for (const ch of ev.choices || []) {
+    const outs = [ch.outcome, ch.roll?.success, ch.roll?.fail, ch.combat?.win, ch.combat?.lose, ch.outcome?.combat?.win, ch.outcome?.combat?.lose].filter(Boolean);
+    for (const o of outs) {
+      if (!o.goto) continue;
+      if (LEGACY_EVENT_IDS.has(o.goto)) errors.push(`活跃事件 ${curId} 跳入了旧世界事件 ${o.goto}`);
+      else q.push(o.goto);
+    }
+  }
+}
+for (const s of SECTS) {
+  const entry = (SECT_MISSIONS[s.id] || []).filter((m) => m.minRank === 0 && m.minRealm === 0);
+  if (!entry.length) errors.push(`宗门 ${s.id} 缺少 minRank=0,minRealm=0 的入门差事`);
 }
 
 const totalWeight = ROOTS.reduce((a, r) => a + r.weight, 0);

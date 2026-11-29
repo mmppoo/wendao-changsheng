@@ -26,7 +26,11 @@ export function trackLife(state) {
     if (year <= 1) state.lifeTrack.fromRealm = -1;
   }
   const t = state.lifeTrack;
-  for (let r = 1; r <= (c.realm || 0); r++) {
+  // 渡劫尚未扛过时，c.realm 已指向目标境以供天劫公式与渡劫结局判定，但尚未真正成就该境，不提前记入生平
+  const settledRealm = (state.tribulation || state.flags?.['渡劫失败'])
+    ? Math.max(0, (c.realm || 0) - 1)
+    : (c.realm || 0);
+  for (let r = 1; r <= settledRealm; r++) {
     if (t.realmYears[r] == null && r > t.fromRealm) {
       t.realmYears[r] = year;
       t.nodes.push({ year, kind: 'realm', text: `成就${REALMS[r]?.name || ''}` });
@@ -72,9 +76,20 @@ function spouseName(state) {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const logScale = (v, full) => clamp(Math.log10(1 + Math.max(0, v)) / Math.log10(1 + full), 0, 1);
 
-/** 七项评分。每项给出分数、满分和背后的事实。 */
-export function scoreLife(state) {
+/** 渡劫身死时 c.realm 指向所渡之境，但实际止步于前一境圆满。 */
+function effectiveRealmChar(state, cause) {
   const c = state.char;
+  if (cause?.kind === 'tribulation' && (c.realm || 0) > 0) {
+    const prev = c.realm - 1;
+    const prevLayers = REALMS[prev]?.layers || 1;
+    return { ...c, realm: prev, layer: prevLayers - 1 };
+  }
+  return c;
+}
+
+/** 七项评分。每项给出分数、满分和背后的事实。 */
+export function scoreLife(state, cause = null) {
+  const c = effectiveRealmChar(state, cause);
   const s = state;
   const year = yearOfAge(c.age);
   const layers = REALMS[c.realm]?.layers || 1;
@@ -160,7 +175,7 @@ function causeSentence(cause, state) {
     case 'combat': return `第 ${year} 年与${cause.enemy || '强敌'}一战，殒命当场`;
     case 'wound': return `第 ${year} 年伤重不治`;
     case 'demon': return `第 ${year} 年心魔反噬，走火入魔而亡`;
-    case 'tribulation': return `第 ${year} 年渡劫失败，身死道消`;
+    case 'tribulation': return `第 ${year} 年冲击${REALMS[c.realm]?.name || '下一境'}渡劫失败，身死道消`;
     case 'bingjie': return `第 ${year} 年主动兵解，转入轮回`;
     case 'era_end': return `随第一纪元一同落幕`;
     default: return `第 ${year} 年走到了尽头`;
@@ -204,9 +219,10 @@ function summaryText(state, review) {
   if (witnessed) deeds.push(`亲历大事 ${witnessed} 件${rewrites ? `，其中 ${rewrites} 件因你改了结局` : ''}`);
   if (state.stats?.kills) deeds.push(`斩敌 ${state.stats.kills}`);
   if (deeds.length) parts.push(`${deeds.join('；')}。`);
-  const maxReached = Math.max(c.realm || 0, ...Object.keys(t.realmYears || {}).map(Number));
-  const fell = maxReached > (c.realm || 0) ? `后来境界跌落，` : '';
-  parts.push(`${fell}${causeSentence(review.cause, state)}，止于${realmLabel(c)}。`);
+  const eff = effectiveRealmChar(state, review.cause);
+  const maxReached = Math.max(eff.realm || 0, ...Object.keys(t.realmYears || {}).map(Number));
+  const fell = maxReached > (eff.realm || 0) ? `后来境界跌落，` : '';
+  parts.push(`${fell}${causeSentence(review.cause, state)}，止于${realmLabel(eff)}。`);
   const ratio = (l) => l.score / l.max;
   const best = strongest(review.lines);
   const worst = [...review.lines].filter((l) => l.key !== 'years').sort((a, b) => ratio(a) - ratio(b))[0];
@@ -218,9 +234,10 @@ function summaryText(state, review) {
 /** 结局时调用一次，结果存进 endingReport，画面只读不算。 */
 export function buildLifeReview(state, cause) {
   trackLife(state);
-  const { lines, total } = scoreLife(state);
+  const eff = effectiveRealmChar(state, cause);
+  const { lines, total } = scoreLife(state, cause);
   const grade = gradeOf(total);
-  const review = { cause, causeLabel: causeLabel(cause), lines, total, grade, epithet: epithetOf(lines, state, total, cause) };
+  const review = { cause, causeLabel: causeLabel(cause), lines, total, grade, epithet: epithetOf(lines, { ...state, char: eff }, total, cause) };
   const t = state.lifeTrack || { nodes: [] };
   const rewrites = (state.rewrites || []).map((r) => ({ year: r.year, kind: 'rewrite', text: r.text }));
   // 生平最多 11 条加临终一条。先保：改写的前三件大事、道侣、开宗、第一次和最后两次破境；
@@ -246,7 +263,7 @@ export function buildLifeReview(state, cause) {
   kept.push({ year: review.year, kind: 'end', text: cause?.kind === 'event' || !review.causeLabel ? '辞世' : review.causeLabel });
   review.timeline = kept;
   review.age = Math.floor(state.char.age / 12);
-  review.realm = realmLabel(state.char);
+  review.realm = realmLabel(eff);
   review.summary = summaryText(state, review);
   return review;
 }

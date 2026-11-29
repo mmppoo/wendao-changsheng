@@ -89,7 +89,7 @@ export const STORY_EVENTS = [
   },
   {
     id: 'story_mother_3', title: '残魂', pool: 'story', tier: 4, weight: 0,
-    text: '母亲的残魂只够说三句话。\n\n「你父亲不是魔。」\n「血魔宗在养一个东西。」\n「别让它看见你。」',
+    text: '母亲的残魂只够说三句话。\n\n「你父亲不是魔。」\n「赤霞遗脉在养一个东西。」\n「别让它看见你。」',
     choices: [
       {
         label: '问她：那你呢', hint: '',

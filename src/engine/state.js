@@ -166,9 +166,12 @@ export function activeDaoGoal(state) {
 }
 
 const ATTR_KEYS = ['悟性', '根骨', '神识', '道心', '气运', '魅力'];
-const EVIL_SECTS = new Set(['xuemo', 'hehuan', 'youming']);
-const EVIL_TECH_PREFIXES = ['xm_lib_', 'hh_lib_', 'ym_lib_'];
-const RIGHTEOUS_TECH_PREFIXES = ['tx_lib_', 'qy_lib_', 'dx_lib_', 'ty_lib_', 'wx_lib_', 'hs_lib_'];
+const EVIL_TECH_PREFIXES = ['xm_lib_', 'hh_lib_', 'ym_lib_', 'jy_lib_', 'xy_lib_'];
+const RIGHTEOUS_TECH_PREFIXES = ['tx_lib_', 'qy_lib_', 'dx_lib_', 'ty_lib_', 'wx_lib_', 'hs_lib_', 'zx_lib_', 'fy_lib_', 'ly_lib_', 'ld_lib_'];
+
+function isEvilSect(sectId) {
+  return Boolean(sectId && SECT_BY_ID[sectId]?.align === '邪');
+}
 
 export function maxTechSlots(realm) {
   const r = Number(realm) || 0;
@@ -245,7 +248,7 @@ export function techAlignmentConflict(char) {
   }
   const sect = char?.sectId ? SECT_BY_ID[char.sectId] : null;
   const isRighteousSect = sect?.align === '正';
-  const isEvilCultivator = EVIL_SECTS.has(char?.sectId) || char?.rootId === 'xue' || char?.rootId === 'an';
+  const isEvilCultivator = isEvilSect(char?.sectId) || char?.rootId === 'xue' || char?.rootId === 'an';
   const conflict = (righteousCount > 0 && evilCount > 0) || (isRighteousSect && evilCount > 0);
   const demonPerHalfYear = conflict ? 4 : 0;
   const breakPenalty = conflict ? 8 : 0;
@@ -261,7 +264,7 @@ export function autoEquipBestTechniques(char) {
   if (!char || !Array.isArray(char.techniques)) return [];
   const cap = maxTechSlots(char.realm);
   const sect = char.sectId ? SECT_BY_ID[char.sectId] : null;
-  const preferEvil = EVIL_SECTS.has(char.sectId) || char.rootId === 'xue' || char.rootId === 'an';
+  const preferEvil = isEvilSect(char.sectId) || char.rootId === 'xue' || char.rootId === 'an';
   const forbidEvil = sect?.align === '正';
   const score = (t) => (TECH_GRADE_RANK[t.grade] ?? 1) * 0.45 + (t.atk || 0) * 1.4 + (t.speed || 0) * 1.3 + (t.def || 0) * 0.9 + (t.lifespan || 0) * 0.002;
   const sorted = [...char.techniques].sort((a, b) => score(b) - score(a));
@@ -658,8 +661,11 @@ export function defaultLawFor(char) {
   };
   if (rootMap[char.rootId]) return rootMap[char.rootId];
   const sectMap = {
-    taixuan: 'sword', qingyun: 'thunder', danxia: 'pill', tianyin: 'karma',
+    taixuan: 'sword', qingyun: 'star', danxia: 'pill', tianyin: 'karma',
     wanxiang: 'array', hanshan: 'time', wanbao: 'space', xuemo: 'blood',
+    zixiao_jian: 'sword', fanyu_chan: 'karma', leiyin_dian: 'thunder',
+    lingyun_dan: 'pill', xinghe_ge: 'array', yushou_gu: 'space',
+    jiuyou_gui: 'time', wuxiang_mo: 'blood',
   };
   if (sectMap[char.sectId]) return sectMap[char.sectId];
   return 'sword';

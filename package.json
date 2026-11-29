@@ -1,7 +1,7 @@
 {
   "name": "wendao-changsheng",
-  "version": "8.3.0",
-  "description": "《问道长生》v8.3 宁朝五域·去AI味精修、道号骰子、人脉岁月更迭、21宗门扩展与阅读视窗重构版。",
+  "version": "8.4.0",
+  "description": "《问道长生》v8.4 宁朝五域·全库严谨性审计加固版（天劫记账防刷、秘境旧事件封堵、21宗门接线与界面精修）。",
   "type": "module",
   "private": false,
   "scripts": {

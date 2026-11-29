@@ -19,7 +19,7 @@ import {
   formatText, contextOf, registerEvents,
   seclusionChoice,
 } from './narrative.js';
-import { ALL_EVENTS, STORY_TRIGGERS } from '../data/events/index.js';
+import { ALL_EVENTS, STORY_TRIGGERS, LEGACY_EVENT_IDS } from '../data/events/index.js';
 import { compileCondition, parseExpression, evaluate } from './expr.js';
 import {
   REALMS, realmLabel, LAW_BY_ID, LAW_STAGES,
@@ -36,7 +36,7 @@ import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './histo
 import { trackLife, buildLifeReview } from './lifeReview.js';
 import { NEMESIS_ARCHETYPES } from '../data/events/nemesis.js';
 import { freshCentury1World } from '../data/history/index.js';
-import { jieshuMods, chooseEnding, endingKarma, recordLifeStats, refreshUnlocks, legacyOptions, setLegacy } from './meta.js';
+import { jieshuMods, chooseEnding, endingKarma, recordLifeStats, refreshUnlocks, legacyOptions, setLegacy, talentLevel, talentScale } from './meta.js';
 import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
 import { REGIONS, REGION_BY_ID } from '../data/regions.js';
 import {
@@ -166,7 +166,7 @@ export class Game {
     if (!state.world) state.world = freshCentury1World();
     if (!state.history) state.history = {};
     if (state.buffs && (state.meta?.talents || []).includes('t_niming') && !state.buffs.permBreakBonus) {
-      state.buffs.permBreakBonus = 6;
+      state.buffs.permBreakBonus = 6 * talentScale(talentLevel(state.meta, 't_niming') || 1);
     }
     this.rng = new RNG(state.seed);
     this.rng.setState(state.rngState);
@@ -337,6 +337,11 @@ export class Game {
 
     const combatSpec = outcome?.combat || ch.combat;
     if (combatSpec) {
+      if (isDead(s) || s.char.demon >= 100) {
+        this.afterAction();
+        this.emit();
+        return;
+      }
       return this.startCombat(this.fitEventEnemy(combatSpec), { lines });
     }
 
@@ -609,20 +614,31 @@ export class Game {
     if (c.petId && PET_BY_ID[c.petId]) {
       const pLvl = c.petLevel || 1;
       const petCost = Math.round(600 * Math.pow(3.2, pLvl - 1));
+      const haveCores = itemCount(s, 'yaoshou_neidan');
+      const canFeed = pLvl < 5 && haveCores >= pLvl && c.stones >= petCost;
       choices.push({
         id: 'feed_pet',
         label: pLvl >= 5 ? `${PET_BY_ID[c.petId].name}（已到五阶）` : `喂养${PET_BY_ID[c.petId].name}（${pLvl}→${pLvl + 1}阶）`,
-        hint: pLvl >= 5 ? '灵兽已到顶阶' : `妖兽内丹或 ${petCost.toLocaleString()} 灵石 · 灵兽助战更强`,
+        hint: pLvl >= 5 ? '灵兽已到顶阶' : `需妖兽内丹 ×${pLvl}（有 ${haveCores}）与 ${petCost.toLocaleString()} 灵石 · 灵兽助战更强`,
         action: 'feedPet',
-        disabled: pLvl >= 5 || (c.stones < petCost && !hasItem(s, 'yaoshou_neidan')),
-        reason: pLvl >= 5 ? '已到顶阶' : `需妖兽内丹或 ${petCost.toLocaleString()} 灵石`,
+        disabled: !canFeed,
+        reason: pLvl >= 5 ? '已到顶阶' : `需妖兽内丹 ×${pLvl} 与 ${petCost.toLocaleString()} 灵石`,
       });
     }
 
     if (c.realm >= 1) {
+      const discCap = (c.realm + 1) * 6;
+      const discNow = s.counters.disciples || 0;
       choices.push(
         { id: 'preach', label: '开坛讲道', hint: `三个月 · 道心 +1，声望 +${10 + c.realm * 6}，法则感悟略增`, action: 'preach' },
-        { id: 'recruit_disciple', label: '收徒', hint: `三个月 · 收一到两名弟子，声望上涨（现有 ${s.counters.disciples || 0} 人，最多 ${(c.realm + 1) * 6} 人）`, action: 'recruitDisciple' },
+        {
+          id: 'recruit_disciple',
+          label: '收徒',
+          hint: `三个月 · 收一到两名弟子，声望上涨（现有 ${discNow} / ${discCap} 人）`,
+          action: 'recruitDisciple',
+          disabled: discNow >= discCap,
+          reason: `本境门下已满 ${discCap} 人`,
+        },
       );
     }
     if (c.goldenFingerId === 'gf_bottle') {
@@ -704,7 +720,7 @@ export class Game {
         if (notes.length < 3) notes.push(`【${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}】催熟 ${ITEM_BY_ID[herb]?.name} ×1`);
       }
       const tickNotes = advanceMonths(s, m, this.rng);
-      for (const n of tickNotes) if (n.includes('纪元') || n.includes('冲突')) notes.push(n);
+      for (const n of tickNotes) if (n.includes('灵气') || n.includes('相冲') || n.includes('心魔')) notes.push(n);
       if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
       if (this.pendingStory()) { this.afterAction(); this.emit(); return; }
       const hist = tickHistory(s, this.registry);
@@ -994,10 +1010,10 @@ export class Game {
   act_recruitDisciple() {
     const s = this.state;
     const c = s.char;
-    const lines = advanceMonths(s, 3, this.rng);
-    // 审计修复：门徒无上限、岁贡线性无限涨。门下至多 (境界+1)×6 人
+    // 审计修复：门徒上限须在推进时间前校验，免得满员时白扣三个月寿元
     const cap = (c.realm + 1) * 6;
     if ((s.counters.disciples || 0) >= cap) return { error: `以你${REALMS[c.realm]?.name}之境，门下至多 ${cap} 人` };
+    const lines = advanceMonths(s, 3, this.rng);
     const add = Math.min(cap - (s.counters.disciples || 0), (s.flags.开宗立派 || (c.sectRank || 0) >= 4) ? 2 : 1);
     s.counters.disciples = (s.counters.disciples || 0) + add;
     if (c.sectId === 'player_sect') c.playerSectDisciples = (c.playerSectDisciples || 0) + add;
@@ -1522,7 +1538,7 @@ export class Game {
         const nextTrial = SECT_PROMOTION_TRIALS.find((t) => t.fromRank === rankIdx);
     const veinCost = 80 + rankIdx * 50;
     const choices = [
-      { id: 'sect_missions', label: '差事榜', hint: '每两年换一批差事', action: 'openSectMissions' },
+      { id: 'sect_missions', label: '差事榜', hint: '每三年换一批差事', action: 'openSectMissions' },
       { id: 'sect_library', label: '藏经阁', hint: '用贡献换本门功法', action: 'openSectLibrary' },
       { id: 'sect_treasury', label: '宝库', hint: '用贡献换破境丹药、灵材与法器', action: 'openSectTreasury' },
       {
@@ -1545,7 +1561,7 @@ export class Game {
         id: 'sect_leave',
         label: c.sectId === 'sanxiu' ? '不再做散修' : '脱离门户',
         hint: c.sectId === 'sanxiu'
-          ? '散修来去自由，可另投门户，没有惩罚'
+          ? '辞别后一年内暂不可另投门户，无其他惩罚'
           : '原门户永不再收，五年内别处也不收，声望大跌',
         action: 'sectLeave',
       },
@@ -1575,7 +1591,14 @@ export class Game {
         disabled: lvl >= 5 || c.stones < upCost,
         reason: lvl >= 5 ? '已到顶阶' : `需 ${upCost.toLocaleString()} 灵石`,
       },
-      { id: 'psect_recruit', label: '收徒', hint: `三个月 · 收一到两名弟子，声望上涨（现有 ${s.counters.disciples || 0} 人）`, action: 'recruitDisciple' },
+      {
+        id: 'psect_recruit',
+        label: '收徒',
+        hint: `三个月 · 收一到两名弟子，声望上涨（现有 ${s.counters.disciples || 0} / ${(c.realm + 1) * 6} 人）`,
+        action: 'recruitDisciple',
+        disabled: (s.counters.disciples || 0) >= (c.realm + 1) * 6,
+        reason: `本境门下已满 ${(c.realm + 1) * 6} 人`,
+      },
       { id: 'psect_preach', label: '开坛讲道', hint: `三个月 · 道心 +1，声望上涨，法则感悟略增`, action: 'preach' },
       { id: 'psect_tribute', label: '收门人的岁贡', hint: `半年 · 门户越大、门徒越多，收的灵石和灵草越多`, action: 'collectTribute' },
       { id: 'sect_library', label: '藏经阁', hint: '学门户里收藏的功法', action: 'openSectLibrary' },
@@ -1645,8 +1668,11 @@ export class Game {
     } else if (eligible.length > 0) {
       const rest = lowFallback.filter((m) => !eligible.some((e) => e.id === m.id)).sort(() => this.rng.next() - 0.5);
       picked = [...eligible, ...rest].slice(0, 3);
-    } else {
+    } else if (lowFallback.length > 0) {
       picked = lowFallback.slice(0, 3);
+    } else {
+      // 若全部任务恰好都在冷却，取最早解冻的 1–3 件兜底，避免空榜
+      picked = [...list].sort((a, b) => ((s.flags[`任务冷却:${a.id}`] || 0) - (s.flags[`任务冷却:${b.id}`] || 0)) || (a.minRealm - b.minRealm)).slice(0, 3);
     }
     s.sectBoard = {
       sectId: key,
@@ -1695,7 +1721,7 @@ export class Game {
     return {
       id: 'sectMissions',
       title: `${this.currentSectName()} · 差事榜`,
-      text: `每两年换三件差事（距下次还有 ${remainM} 个月），每件只能做一次。\n\n累计完成差事：${s.counters.sect_missions_done || 0} 次`,
+      text: `每三年换三件差事（距下次还有 ${remainM} 个月），每件只能做一次。\n\n累计完成差事：${s.counters.sect_missions_done || 0} 次`,
       choices,
       subhub: true,
     };
@@ -1996,6 +2022,7 @@ export class Game {
       s.sectBoard = null;
       // 审计修复：辞别再重入可无限重抽任务榜、叠入门效果。散修辞别后一年内不能再入任何门户
       c.sectLeaveUntil = c.age + 12;
+      c.sectLeaveReason = 'sanxiu';
       recomputeDerived(c);
       s.scene.result = {
         text: '你与散修同道作别。一年之后，再择门户不迟。',
@@ -2011,6 +2038,7 @@ export class Game {
     c.sectBlacklist[oldId] = true;
     c.betrayCount = (c.betrayCount || 0) + 1;
     c.sectLeaveUntil = c.age + 60; // 5 年冷却
+    c.sectLeaveReason = 'betray';
     const repLoss = 100 * c.betrayCount;
     const karmaLoss = 40 * c.betrayCount;
     // 卸下原宗未达真传的秘传功法，防止 activeTechniques 自动重新装回原宗功法
@@ -2569,73 +2597,74 @@ export class Game {
     s.flags[cdKey] = c.age + 12;
     s.counters[cntKey] = (s.counters[cntKey] || 0) + 1;
 
-    // 全部 12 位道友各自实装专属论道效果！
+    // 全部 12 位道友各自实装专属论道效果（若故人已由后人接棒，提示统称当前接掌者）
+    const talker = snap.name;
     switch (npc.id) {
       case 'npc_su':
         c.attrs.道心 += 1;
-        if (rel >= 20) { c.attrs.悟性 += 1; lines.push(`【${npc.name}】剑心澄澈，悟性 +1，道心 +1。`, ...gainLawExp(s, 14, 'sword')); }
-        else lines.push(`【${npc.name}】道心 +1。`);
+        if (rel >= 20) { c.attrs.悟性 += 1; lines.push(`【${talker}】剑心澄澈，悟性 +1，道心 +1。`, ...gainLawExp(s, 14, 'sword')); }
+        else lines.push(`【${talker}】道心 +1。`);
         break;
       case 'npc_lu':
         c.attrs.根骨 += 1;
-        lines.push(`【${npc.name}】根骨 +1。`, ...gainLawExp(s, rel >= 30 ? 28 : 15, 'sword'));
+        lines.push(`【${talker}】根骨 +1。`, ...gainLawExp(s, rel >= 30 ? 28 : 15, 'sword'));
         break;
       case 'npc_yao':
         lines.push(...gainLawExp(s, 18, 'pill'));
         if (rel >= 25 && this.rng.chance(0.45)) {
           const pill = c.realm >= 2 ? 'dahuan_dan' : 'juling_dan';
           addItem(s, pill, 1);
-          lines.push(`【${npc.name}】临走塞给你一瓶「${ITEM_BY_ID[pill]?.name}」。`);
+          lines.push(`【${talker}】临走塞给你一瓶「${ITEM_BY_ID[pill]?.name}」。`);
         }
         break;
       case 'npc_gu':
         c.attrs.神识 += 1;
         c.attrs.气运 += 1;
-        lines.push(`【${npc.name}】神识 +1，气运 +1。`, ...gainLawExp(s, 16, 'karma'));
+        lines.push(`【${talker}】神识 +1，气运 +1。`, ...gainLawExp(s, 16, 'karma'));
         break;
       case 'npc_xuesha': {
         const got = gainExp(s, Math.round(monthlyExp(s) * 2.2));
         c.demon = clamp(c.demon + 2, 0, 100);
-        lines.push(`【${npc.name}】修为 +${got.toLocaleString()}，心魔 +2。`, ...gainLawExp(s, 22, 'blood'));
+        lines.push(`【${talker}】修为 +${got.toLocaleString()}，心魔 +2。`, ...gainLawExp(s, 22, 'blood'));
         break;
       }
       case 'npc_lin':
         c.reputation += 12;
         c.attrs.根骨 += 1;
-        lines.push(`【${npc.name}】声望 +12，根骨 +1。`, ...gainLawExp(s, 12, 'thunder'));
+        lines.push(`【${talker}】声望 +12，根骨 +1。`, ...gainLawExp(s, 12, 'thunder'));
         break;
       case 'npc_yunni':
         c.attrs.神识 += 1;
         c.demon = Math.max(0, c.demon - 4);
-        lines.push(`【${npc.name}】神识 +1，心魔 -4。`, ...gainLawExp(s, 22, 'space'));
+        lines.push(`【${talker}】神识 +1，心魔 -4。`, ...gainLawExp(s, 22, 'space'));
         break;
       case 'npc_xuanji': {
         c.attrs.悟性 += 1;
         const tipStones = 180 + c.realm * 140;
         c.stones += tipStones;
-        lines.push(`【${npc.name}】悟性 +1，鉴宝分红灵石 +${tipStones}。`, ...gainLawExp(s, 24, 'array'));
+        lines.push(`【${talker}】悟性 +1，鉴宝分红灵石 +${tipStones}。`, ...gainLawExp(s, 24, 'array'));
         break;
       }
       case 'npc_moheng':
         c.attrs.神识 += 2;
         c.karma -= 3;
-        lines.push(`【${npc.name}】神识 +2，业力 -3。`, ...gainLawExp(s, 26, 'time'));
+        lines.push(`【${talker}】神识 +2，业力 -3。`, ...gainLawExp(s, 26, 'time'));
         break;
       case 'npc_baiyou':
         c.attrs.魅力 += 1;
         c.attrs.气运 += 1;
         c.demon = Math.max(0, c.demon - 5);
-        lines.push(`【${npc.name}】魅力 +1，气运 +1，心魔 -5。`, ...gainLawExp(s, 18, 'karma'));
+        lines.push(`【${talker}】魅力 +1，气运 +1，心魔 -5。`, ...gainLawExp(s, 18, 'karma'));
         break;
       case 'npc_qinglian':
         c.attrs.悟性 += 2;
-        lines.push(`【${npc.name}】剑道感悟暴涨，悟性 +2。`, ...gainLawExp(s, 45, 'sword'));
+        lines.push(`【${talker}】剑道感悟暴涨，悟性 +2。`, ...gainLawExp(s, 45, 'sword'));
         break;
       case 'npc_siming':
         s.buffs.breakBonus = Math.max(s.buffs.breakBonus || 0, Math.min(45, (s.buffs.breakBonus || 0) + 6));
         c.bonusLifespan = (c.bonusLifespan || 0) + 12 * 10;
         recomputeDerived(c);
-        lines.push(`【${npc.name}】窥破天劫玄机，下次破境成算 +6%、寿元微增。`, ...gainLawExp(s, 45, 'star'));
+        lines.push(`【${talker}】窥破天劫玄机，下次破境成算 +6%、寿元微增。`, ...gainLawExp(s, 45, 'star'));
         break;
       default:
         break;
@@ -2710,12 +2739,12 @@ export class Game {
         log: `与${snap.name}切磋获胜`,
       },
       lose: {
-        text: `${npc.name}及时收招点到为止，将你扶起：「招式仍有破绽，回去再悟三日罢。」`,
+        text: `${snap.name}及时收招点到为止，将你扶起：「招式仍有破绽，回去再悟三日罢。」`,
         effects: { hp: Math.max(10, Math.round(c.maxHp * 0.45)), exp: Math.round(expGain * 0.6), attrs: { 悟性: 1 }, relation: { [npc.relationKey]: 3 }, lawExp: 12, lawId: sparLaw },
         returnTo: 'npcDetail',
         returnMeta: { npcId: npc.id },
       },
-    }, { lines: [...lines, `你向${npc.name}拱手请教，双方以本境实力点到为止。`] });
+    }, { lines: [...lines, `你向${snap.name}拱手请教，双方以本境实力点到为止。`] });
   }
 
   act_npcTeach(ch) {
@@ -2724,7 +2753,9 @@ export class Game {
     const npc = NPC_BY_ID[ch.params?.npcId];
     const tech = WORLD_TECH_BY_ID[ch.params?.techId];
     if (!npc || !tech) return;
-    if ((c.relations?.[npc.relationKey] || 0) < 35) return { error: `与${npc.name}好感尚不足 35` };
+    const isSpouse = c.spouseNpcId === npc.id || (npc.id === 'npc_su' && s.flags['道侣'] && !c.spouseNpcId);
+    const snap = npcSnapshot(npc, worldYear(s), isSpouse);
+    if ((c.relations?.[npc.relationKey] || 0) < 35) return { error: `与${snap.name}好感尚不足 35` };
     if (c.techniques.some((t) => t.id === tech.id)) return { error: '已习得此绝学' };
     const techObj = {
       id: tech.id, name: tech.name, speed: tech.speed, atk: tech.atk, def: tech.def,
@@ -2734,9 +2765,9 @@ export class Game {
     const equipped = this.autoEquipIfSpace(techObj);
     const lawLines = tech.lawId ? gainLawExp(s, 50, tech.lawId) : [];
     recomputeDerived(c);
-    this.pushLog(`${npc.name}亲传唯一绝学${tech.name}`);
+    this.pushLog(`${snap.name}亲传唯一绝学${tech.name}`);
     s.scene.result = {
-      text: `${npc.name}沉吟片刻，以指代笔在虚空中划出七道微光道纹：「这套【${tech.grade}品】${tech.name}乃我压箱底的唯一传承，今日便传予你罢。」\n\n${tech.desc}`,
+      text: `${snap.name}沉吟片刻，以指代笔在虚空中划出七道微光道纹：「这套【${tech.grade}品】${tech.name}乃${snap.agedOut ? `${npc.name}留下的` : '我压箱底的'}唯一传承，今日便传予你罢。」\n\n${tech.desc}`,
       lines: [`习得唯一绝学 ${tech.name}（绝招：${tech.artName}）${equipped ? '（已自动选用）' : '（可到洞府「功法」里选用）'}`, ...lawLines],
       fx: 'breakthrough',
       returnTo: 'npcDetail',
@@ -2891,8 +2922,9 @@ export class Game {
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
     const ctx = contextOf(s, this);
     const lines = advanceMonths(s, 6, this.rng);
-    // 严格校验每个候选秘境事件的 minRealm / maxRealm / require，杜绝绕过条件！
+    // 严格校验每个候选秘境事件的 LEGACY 过滤与 minRealm / maxRealm / require，杜绝旧世界事件与绕过条件！
     const validEntry = (id) => {
+      if (LEGACY_EVENT_IDS.has(id)) return false;
       if (s.flags[`ev:${id}`]) return false;
       const ev = this.registry.get(id);
       if (!ev) return false;
@@ -3370,7 +3402,12 @@ export class Game {
     if (!ch || !ch.sectId) return;
     if (c.sectBlacklist?.[ch.sectId]) return { error: '你曾叛离此宗，已被永除名籍' };
     if (c.sectLeaveUntil && c.age < c.sectLeaveUntil) {
-      return { error: `叛离原门户未满五年，还需 ${Math.ceil((c.sectLeaveUntil - c.age) / 12)} 年才能再投身` };
+      const leftM = Math.max(1, c.sectLeaveUntil - c.age);
+      return {
+        error: c.sectLeaveReason === 'sanxiu'
+          ? `辞别散修未满一年，还需 ${leftM} 个月才能另投门户`
+          : `叛离原门户未满五年，还需 ${Math.ceil(leftM / 12)} 年才能再投身`,
+      };
     }
     const sect = SECT_BY_ID[ch.sectId];
     if (!sect) return;
@@ -3508,9 +3545,16 @@ export class Game {
         c.realm++;
         c.layer = 0;
         const extraMajor = [];
-        if (c.goldenFingerId === 'gf_panel') {
+        if (c.goldenFingerId === 'gf_panel' && !s.flags[`面板破境:${c.realm}`]) {
+          s.flags[`面板破境:${c.realm}`] = true;
           c.attrs.悟性 += 2;
           extraMajor.push('【修仙面板】大境界突破，悟性 +2。');
+        }
+        if (c.rootId === 'xingchen' && !s.flags[`星辰大境:${c.realm}`]) {
+          s.flags[`星辰大境:${c.realm}`] = true;
+          const pick = this.rng.pick(['悟性', '根骨', '神识', '道心']);
+          c.attrs[pick] += 2;
+          extraMajor.push(`星辰窍穴共鸣：${pick} +2`);
         }
         if (s.flags['前世秘藏'] && !s.flags[`秘藏已领:${c.realm}`]) {
           s.flags[`秘藏已领:${c.realm}`] = true;
@@ -3647,6 +3691,7 @@ export class Game {
     const dmg = Math.round(this.tribulationHit(t.stage, t.total, mode, !ok) * (0.9 + this.rng.next() * 0.2));
     s.char.hp = Math.max(0, s.char.hp - dmg);
     if (!ok) {
+      t.failedCount = (t.failedCount || 0) + 1;
       s.char.injuries = (s.char.injuries || 0) + 2;
       s.char.demon = clamp(s.char.demon + 6, 0, 100);
       s.char.bonusLifespan = (s.char.bonusLifespan || 0) - 120;
@@ -3658,14 +3703,16 @@ export class Game {
         const cause = { kind: 'tribulation', scene: { title: `天劫 · 第${t.stage}重`, text: (t.logs || []).slice(-3).join('\n\n') } };
         return this.finishEnding(this.pickNaturalEnding(cause), cause);
       }
+      if (s.char.demon >= 100 || s.char.age >= s.char.lifespan) {
+        s.flags['渡劫失败'] = true;
+        const cause = s.char.demon >= 100
+          ? { kind: 'demon', scene: { title: `天劫 · 第${t.stage}重`, text: [...(t.logs || []).slice(-2), '劫雷轰心，心魔趁隙彻底反噬。'].join('\n\n') } }
+          : { kind: 'tribulation', scene: { title: `天劫 · 第${t.stage}重`, text: [...(t.logs || []).slice(-2), '重创折损十年寿元，你油尽灯枯倒在劫云之下。'].join('\n\n') } };
+        return this.finishEnding(this.pickNaturalEnding(cause), cause);
+      }
       t.stage++;
       if (t.stage > t.total) {
-        s.tribulation = null;
-        s.flags['渡过天劫'] = (s.flags['渡过天劫'] || 0) + 1;
-        s.scene = { id: 'hub', result: { text: '劫云散去。你虽捡回一命，此劫终未圆满，寿元折损十年。', lines: ['渡劫受创：寿元 -10 年'], fx: 'tribulation_hit' } };
-        this.afterAction();
-        this.emit();
-        return;
+        return this.finishTribulation(t);
       }
       this.emit();
       return;
@@ -3680,10 +3727,20 @@ export class Game {
     s.scene.fx = 'tribulation_pass';
     t.stage++;
     if (t.stage > t.total) {
-      s.tribulation = null;
+      return this.finishTribulation(t);
+    }
+    this.emit();
+  }
+
+  finishTribulation(t) {
+    const s = this.state;
+    const failedCount = t.failedCount || 0;
+    s.tribulation = null;
+    const extraTrib = [];
+    if (failedCount === 0) {
       s.char.attrs.道心 += s.char.rootId === 'hundun' ? 10 : 5;
       const bodyTempered = !t.notBodyOnly;
-      if (bodyTempered) s.char.attrs.根骨 += 2; // 整场天劫全凭肉身扛下，雷火淬体
+      if (bodyTempered) s.char.attrs.根骨 += 2; // 整场天劫全凭肉身无失误扛下，雷火淬体
       if (s.char.rootId === 'hundun') {
         s.char.attrs.根骨 += 2;
         s.char.attrs.悟性 += 2;
@@ -3691,28 +3748,32 @@ export class Game {
       recomputeDerived(s.char);
       s.char.hp = s.char.maxHp;
       s.char.mp = s.char.maxMp;
-      const extraTrib = [`渡劫圆满：踏入 ${realmLabel(s.char)}`, ...(bodyTempered ? ['全凭肉身扛过天雷，雷火淬体：根骨 +2'] : [])];
-      if (s.char.goldenFingerId === 'gf_signin') {
-        const bonusStones = Math.round(450 * Math.pow(REALMS[s.char.realm].powerMult, 0.55));
-        s.char.stones += bonusStones;
-        addItem(s, 'pozhang_dan', 1);
-        extraTrib.push(`【${GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘'}】破境所得：灵石 +${bonusStones.toLocaleString()}，破障丹 ×1`);
-      }
-      this.pushRumor(`【五域风闻】「${s.char.name}」渡过${['', '一', '二', '三', '四', '五'][t.total] || t.total}重天雷，踏入${REALMS[s.char.realm].name}之境。`);
-      s.scene = {
-        id: 'hub',
-        result: {
-          text: `劫云散尽，霞光漫天。你立于焦土之上，周身气机翻天覆地——你已真正踏入${REALMS[s.char.realm].name}之境。`,
-          lines: extraTrib,
-          fx: 'breakthrough',
-        },
-      };
-      s.flags['渡过天劫'] = (s.flags['渡过天劫'] || 0) + 1;
-      this.pushLog(`渡劫圆满·${REALMS[s.char.realm].name}`);
-      this.checkAchievements();
-      this.emit();
-      return;
+      extraTrib.push(`渡劫圆满：踏入 ${realmLabel(s.char)}`);
+      if (bodyTempered) extraTrib.push('全凭肉身扛过天雷，雷火淬体：根骨 +2');
+    } else {
+      recomputeDerived(s.char);
+      extraTrib.push(`渡劫有损：踏入 ${realmLabel(s.char)}（${failedCount} 重未稳住，累计折寿 ${failedCount * 10} 年）`);
     }
+    if (s.char.goldenFingerId === 'gf_signin') {
+      const bonusStones = Math.round(450 * Math.pow(REALMS[s.char.realm].powerMult, 0.55));
+      s.char.stones += bonusStones;
+      addItem(s, 'pozhang_dan', 1);
+      extraTrib.push(`【${GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘'}】破境所得：灵石 +${bonusStones.toLocaleString()}，破障丹 ×1`);
+    }
+    this.pushRumor(`【五域风闻】「${s.char.name}」渡过${['', '一', '二', '三', '四', '五'][t.total] || t.total}重天雷，踏入${REALMS[s.char.realm].name}之境。`);
+    s.scene = {
+      id: 'hub',
+      result: {
+        text: failedCount === 0
+          ? `劫云散尽，霞光漫天。你立于焦土之上，周身气机翻天覆地——你已真正踏入${REALMS[s.char.realm].name}之境。`
+          : `劫云散去。你虽捡回一命踏入${REALMS[s.char.realm].name}之境，此劫终未圆满，累计折损寿元 ${failedCount * 10} 年。`,
+        lines: extraTrib,
+        fx: failedCount === 0 ? 'breakthrough' : 'tribulation_hit',
+      },
+    };
+    s.flags['渡过天劫'] = (s.flags['渡过天劫'] || 0) + 1;
+    this.pushLog(`${failedCount === 0 ? '渡劫圆满' : '渡劫受创'}·${REALMS[s.char.realm].name}`);
+    this.afterAction();
     this.emit();
   }
 
@@ -4644,7 +4705,12 @@ export class Game {
     const c = s.char;
     const ctx = contextOf(s, this);
     const inCooldown = Boolean(c.sectLeaveUntil && c.age < c.sectLeaveUntil);
-    const cooldownY = inCooldown ? Math.ceil((c.sectLeaveUntil - c.age) / 12) : 0;
+    const cooldownM = inCooldown ? Math.max(1, c.sectLeaveUntil - c.age) : 0;
+    const cooldownY = inCooldown ? Math.ceil(cooldownM / 12) : 0;
+    const cooldownReason = c.sectLeaveReason === 'sanxiu' ? `还需 ${cooldownM} 月` : `还需 ${cooldownY} 年`;
+    const cooldownNote = c.sectLeaveReason === 'sanxiu'
+      ? `辞别散修未满一年，还需 ${cooldownM} 个月才能另投门户。`
+      : `叛离原门户未满五年，还需 ${cooldownY} 年才能再投身。`;
     const entryRank = this.entryRankForRealm(c.realm);
     const alignOrder = { 正: 0, 中: 1, 邪: 2, 散: 3 };
     const eligible = SECTS.filter((sect) => {
@@ -4660,14 +4726,14 @@ export class Game {
         action: 'joinSect',
         sectId: sect.id,
         disabled: banned || karmaBlocked || inCooldown,
-        reason: banned ? '已被除名' : inCooldown ? `还需 ${cooldownY} 年` : '恶行太多',
+        reason: banned ? '已被除名' : inCooldown ? cooldownReason : '恶行太多',
       };
     });
     choices.push({ id: 'recruit_later', label: '暂不投身', hint: '以后再说', action: 'backHub' });
     return {
       id: 'recruit',
       title: `投身宗门（合条件 ${eligible.length}/${SECTS.length}）`,
-      text: `五域大小仙宗与地方势力林立，以下门户眼下愿收你入门。${entryRank > 0 ? `以你${realmLabel(c)}的修为，入门可破格录用。` : '入门后须从最底层做起，凭功劳与考核逐级晋升。'}${inCooldown ? `\n\n叛离原门户未满五年，还需 ${cooldownY} 年才能再投身。` : ''}`,
+      text: `五域大小仙宗与地方势力林立，以下门户眼下愿收你入门。${entryRank > 0 ? `以你${realmLabel(c)}的修为，入门可破格录用。` : '入门后须从最底层做起，凭功劳与考核逐级晋升。'}${inCooldown ? `\n\n${cooldownNote}` : ''}`,
       choices,
     };
   }

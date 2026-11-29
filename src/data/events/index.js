@@ -191,8 +191,8 @@ const scaleEventVitals = (o) => {
 };
 for (const ev of ALL_EVENTS) {
   scaleEventVitals(ev);
-  // 纪元史事件的提示是叙事句，本身不剧透，保持原样
-  if (!/^(c\d|e\d|era\d)/.test(ev.id || '')) {
+  // 纪元史事件的提示是叙事句，本身不剧透，保持原样（含 h1c_*）
+  if (!ev.history && !/^(c\d|e\d|era\d|h1c_)/.test(ev.id || '')) {
     cleanChoices(ev.choices);
     for (const n of Object.values(ev.nodes || {})) cleanChoices(n.choices);
   }

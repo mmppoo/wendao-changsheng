@@ -890,13 +890,15 @@ button { cursor: pointer; }
 .combat-hud-row b { font-family: var(--font-kai); font-weight: 400; font-size: 0.94rem; color: #f7b8a8; }
 .combat-hud-row span { font-family: var(--font-mono); font-size: 0.7rem; color: var(--paper-dim); }
 
-.trib-steps { display: flex; gap: 0.45rem; }
+.trib-steps { display: flex; gap: 0.35rem; }
 .trib-orb {
   flex: 1;
+  min-width: 0;
   text-align: center;
-  padding: 0.24rem 0.4rem;
+  padding: 0.22rem 0.24rem;
   border: 1px solid rgba(182, 133, 240, 0.42);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
+  white-space: nowrap;
   font-family: var(--font-mono);
   color: var(--paper-faint);
   background: var(--ink-0);

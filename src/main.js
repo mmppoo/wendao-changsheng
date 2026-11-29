@@ -665,7 +665,7 @@ function renderSceneBanner() {
         <span>第 ${t.stage} / ${t.total} 重天雷</span>
       </div>
       <div class="trib-steps">
-        ${[1, 2, 3].map((n) => `
+        ${Array.from({ length: t.total || 3 }, (_, i) => i + 1).map((n) => `
           <div class="trib-orb ${n < t.stage ? 'is-done' : n === t.stage ? 'is-now' : ''}">
             ${n < t.stage ? `第${n}重 · 已渡` : n === t.stage ? `第${n}重 · 聚雷` : `第${n}重`}
           </div>
@@ -817,13 +817,13 @@ function renderCharPanel() {
       <div class="stat-line"><span>所在地</span><b>${escapeHtml(region.name)}（${regionProg}%）</b></div>
     </div>
 
-    <div class="panel-block">
+    ${!game.state.flags?.finished ? `<div class="panel-block">
       <h4>眼下</h4>
       <div class="goal-card ${goal.priority === 'critical' ? 'is-critical' : goal.priority === 'warn' ? 'is-warn' : ''}">
         <b>${escapeHtml(goal.label)}</b>
         <span>${escapeHtml(goal.detail)}</span>
       </div>
-    </div>
+    </div>` : ''}
 
     ${gf ? `<div class="panel-block"><h4>随身机缘</h4><div class="gf-pill-card"><b>${escapeHtml(gf.name)}（${escapeHtml(gf.tag)}）</b><span>${escapeHtml(gf.perk)}</span></div></div>` : ''}
 
@@ -979,7 +979,7 @@ function renderLifeReview(node) {
 function choiceIconFor(ch) {
   const map = {
     breakthrough: 'breakthrough', revisitGate: 'breakthrough',
-    openCave: 'cave', cultivate: 'cave', smartCultivate: 'cave', comprehend: 'book', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', alchemy: 'pill', refine: 'sword', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art',
+    openCave: 'cave', cultivate: 'cave', seclusion: 'cave', smartCultivate: 'cave', longSeclusion: 'cave', comprehend: 'book', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', alchemy: 'pill', refine: 'sword', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art', foundSect: 'sect', bingjie: 'fate', leaveEvent: 'flee',
     openRegion: 'region', regionExplore: 'region', regionHunt: 'sword', regionVein: 'vein', secretRealm: 'region', openRegionMap: 'region', gotoRegion: 'region', startDelve: 'region', delveStep: 'sword', delveExtract: 'flee',
     openSectHall: 'sect', sectRecruit: 'sect', joinSect: 'sect', upgradePlayerSect: 'vein', collectTribute: 'treasury',
     openSectMissions: 'mission', runSectMission: 'mission', sectTask: 'mission',
@@ -1351,6 +1351,7 @@ function wireOverlays() {
         c.setAttribute('aria-checked', 'false');
       });
       renderTalents();
+      renderCreateChoices();
       showScreen('create');
     }
   });

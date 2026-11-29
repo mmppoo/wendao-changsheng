@@ -37,8 +37,9 @@ export const TALENTS = [
   },
   {
     id: 't_jianxin', name: '剑心', cost: 3,
-    desc: '历次轮回练出的剑意刻在神魂里，拿起剑就懂。习得《无剑诀》并携青锋剑。',
+    desc: '历次轮回练出的剑意刻在神魂里，拿起剑就懂。根骨 +4、悟性 +2，习得《无剑诀》并携青锋剑。',
     apply: {
+      attrs: { 根骨: 4, 悟性: 2 },
       techniques: [{ id: 'wujian_jue', name: '《无剑诀》', atk: 0.22, speed: 0.08, align: '正', artName: '无剑心斩' }],
       items: ['qingfeng_jian'],
     },
