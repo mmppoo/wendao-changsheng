@@ -553,7 +553,14 @@ function renderSubhubBar() {
     arena: { icon: 'sword', title: '问道擂台', badge: `${s.counters?.arena_win || 0} 胜`, cls: '', back: 'cityHub', backLabel: '← 市集' },
     fairHub: { icon: 'city', title: '坊间盛会', badge: `灵石 ${formatNum(c.stones)}`, cls: '', back: 'cityHub', backLabel: '← 市集' },
     grudgeBook: { icon: 'fate', title: '恩怨簿', badge: `待报 ${(s.grudges || []).filter((g) => g.status === 'owe').length} 笔`, cls: 'jade', back: 'cityHub', backLabel: '← 市集' },
-    tianji: { icon: 'fate', title: '五域风云榜', badge: `声望 ${c.reputation}`, cls: 'jade', back: 'cityHub', backLabel: '← 市集' },
+    tianji: {
+      icon: 'fate',
+      title: { prodigy: '同境天骄榜', upset: '逆伐越阶榜', weapon: '神兵试剑榜', bounty: '五域通缉黑榜' }[s.scene?.board] || '五域风云榜',
+      badge: `声望 ${c.reputation}`,
+      cls: 'jade',
+      back: 'cityHub',
+      backLabel: '← 市集',
+    },
     npcHub: { icon: 'npc', title: '人脉交游', badge: `已识 ${Object.keys(s.metNpcs || {}).length} 人`, cls: 'jade', back: 'hub', backLabel: '← 主界' },
     npcDetail: { icon: 'npc', title: '人脉交游', badge: `灵石 ${formatNum(c.stones)}`, cls: 'jade', back: 'npcHub', backLabel: '← 人脉' },
   }[id];
@@ -986,7 +993,7 @@ function choiceIconFor(ch) {
     openSectLibrary: 'book', buySectManual: 'book',
     openSectTreasury: 'treasury', buySectTreasury: 'treasury',
     sectVein: 'vein', openSectPromote: 'promote', sectPromote: 'promote',
-    openCity: 'city', market: 'city', buyItem: 'city', sellMenu: 'city', sellItem: 'city', sellBulkLow: 'treasury', openTechShop: 'book', buyWorldTech: 'book', auction: 'treasury', bidItem: 'treasury', auctionBait: 'fate', auctionSalvage: 'treasury', openArena: 'sword', arenaFight: 'sword', openTianji: 'fate', ladderChallenge: 'sword',
+    openCity: 'city', market: 'city', buyItem: 'city', sellMenu: 'city', sellItem: 'city', sellBulkLow: 'treasury', openTechShop: 'book', buyWorldTech: 'book', auction: 'treasury', bidItem: 'treasury', auctionBait: 'fate', auctionSalvage: 'treasury', openArena: 'sword', arenaFight: 'sword', openTianji: 'fate', ladderChallenge: 'sword', ladderDefend: 'sword',
     cityEncounter: 'city', openFair: 'treasury', fairPlay: 'treasury', openGrudgeBook: 'fate', grudgeRevenge: 'sword', cycleAuraStance: 'guard', faceSlapResolve: 'sword',
     openNpcHub: 'npc', meetNpc: 'npc', openNpc: 'npc', npcChat: 'npc', npcGift: 'treasury', npcSpar: 'sword', npcTeach: 'book', npcBond: 'npc',
     fate: 'fate',
@@ -1149,7 +1156,16 @@ function wireMobileNav() {
     if (!btn || !game.state) return;
     sfx.play('click');
     const dest = btn.dataset.subhubBack;
-    if (dest === 'extract') { game.act_delveExtract(); renderAll(); return; }
+    if (dest === 'extract') {
+      const prev = snapshotChar();
+      game.act_delveExtract();
+      const curr = snapshotChar();
+      const deltas = computeDeltas(prev, curr);
+      ui.lastSnapshot = curr;
+      renderAll(deltas);
+      store.save(0, game);
+      return;
+    }
     const routes = {
       hub: () => game.act_backHub(),
       cave: () => game.act_openCave(),
@@ -1187,6 +1203,10 @@ function wireMobileNav() {
   $('char-panel')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-cycle-stance]');
     if (!btn || !game.state || game.state.flags.finished) return;
+    if (['faceSlap', 'combat', 'tribulation', 'ending'].includes(game.state.scene?.id)) {
+      toast('此刻交锋或渡劫正紧，暂不可切换修为外露');
+      return;
+    }
     sfx.play('click');
     const info = game.act_cycleAuraStance({ params: { silent: true } });
     renderAll();

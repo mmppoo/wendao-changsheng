@@ -10,6 +10,7 @@
 import { REALMS, realmLabel } from '../data/realms.js';
 import { ROOT_BY_ID } from '../data/roots.js';
 import { PET_BY_ID } from '../data/golden_fingers.js';
+import { ITEM_BY_ID } from '../data/items.js';
 import { SECT_BY_ID, sectRankName } from '../data/sects.js';
 import { activeTechniques, panelMastery } from './state.js';
 
@@ -36,18 +37,32 @@ export function hubAtmosphereLine(state, regionId, fallbackLine) {
   const honor = realmHonorific(r, c.gender);
   const turn = state.turn || 0;
 
+  const isRuins = regionId === 'jiuxiao';
+
   if (r >= 9) {
+    if (isRuins) {
+      return `漫天磁砂在你周身三尺外自行分开。你立于赤霞废墟高处望向五域山河，早已看透这一纪的灵潮兴衰。`;
+    }
     const pool = [
-      `你负手行过街巷，灵潮随步履暗涌。路过的筑基散修莫名觉得胸口发沉，却连你衣袂都没看清。`,
-      `茶馆里正讲到百年前那桩旧案，说书人压根不知道，当年一剑定局的那位仙尊就坐在窗边喝粗茶。`,
+      stance === 'hide'
+        ? `你敛尽真仙道韵，像个寻常老客般负手穿行街巷，身旁筑基散修擦肩而过，竟半点未觉。`
+        : `你负手行过街巷，灵潮随步履暗涌。路过的筑基散修莫名觉得胸口发沉，却连你衣袂都没看清。`,
+      `茶馆里正讲到百年前那桩旧案，说书人压根不知道，当年一锤定局的那位仙尊就坐在窗边喝粗茶。`,
       `五域山河起落如棋。你站在高处望了一眼远山云色，心里比谁都清楚这一纪的风向。`,
     ];
     return pool[turn % pool.length];
   }
   if (r >= 6) {
+    if (isRuins) {
+      return `风沙卷过白驼残垣，你周身${REALMS[r].name}灵光自然护体，连废墟深处游荡的古煞都不敢靠近十丈。`;
+    }
     const pool = [
-      `你未曾刻意放威压，街上往来的修士仍纷纷下意识退到道旁，连茶铺伙计添水时手腕都在轻颤。`,
-      `观星台本地的值夜官隔着半条街望了你一眼，回屋便急匆匆在底册里添了一行：「今日有${honor}过境。」`,
+      stance === 'hide'
+        ? `你把${REALMS[r].name}气机收进骨髓，缓步走过闹市，沿街往来的散修只当你是个寻常游方客。`
+        : `你未曾刻意放威压，街上往来的修士仍纷纷下意识退到道旁，连茶铺伙计添水时手腕都在轻颤。`,
+      stance === 'hide'
+        ? fallbackLine
+        : `本地几家大商号的掌事隔着半条街望了你一眼，回屋便急匆匆在底册里添了一行：「今日有${honor}过境。」`,
       fallbackLine,
     ];
     return pool[turn % pool.length];
@@ -99,6 +114,7 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
   const petName = c.petId ? (PET_BY_ID[c.petId]?.name || '灵兽') : '青鸾';
 
   if (gfId === 'gf_sword_elder') {
+    const kid = c.gender === '女' ? '丫头' : '小子';
     const map = {
       cultivate: [
         '【戒中老祖】「吐纳还算凑合，就是经脉拐弯处笨了点，换成老夫当年早冲破三道关了。」',
@@ -115,13 +131,13 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
       ],
       combat_win: [
         '【戒中老祖】「就这点本事也敢拦路？搜干净他储物袋，穷酸东西说不定还藏着块好料。」',
-        '【戒中老祖】「收拾得利索。小子，下回出手再狠三分，省得他还有力气喊长辈。」',
+        `【戒中老祖】「收拾得利索。${kid}，下回出手再狠三分，省得他还有力气喊长辈。」`,
       ],
       combat_upset: [
-        '【戒中老祖】「越阶把人劈了？！好小子，老夫当年挑中你果然没走眼！」',
+        `【戒中老祖】「越阶把人劈了？！好${kid}，老夫当年挑中你果然没走眼！」`,
       ],
       salvage: [
-        '【戒中老祖】「哈哈哈！满场眼瞎的家伙，偏偏让你小子把真货抄着了！」',
+        `【戒中老祖】「哈哈哈！满场眼瞎的家伙，偏偏让你这${kid}把真货抄着了！」`,
       ],
     };
     return map[trigger] ? pick(map[trigger]) : null;
@@ -230,15 +246,29 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
   }
 
   if (gfId === 'gf_beast') {
+    const pid = c.petId || 'pet_bird';
+    const critLine = pid === 'pet_turtle'
+      ? `【御兽灵契】${petName}玄甲震地激起水浪扰乱敌势，你顺势一击正中要害！`
+      : pid === 'pet_fox'
+        ? `【御兽灵契】${petName}九尾轻摇晃出幻影，敌手一滞间被你直取要害！`
+        : pid === 'pet_beetle'
+          ? `【御兽灵契】${petName}化作金光噬穿对方护体一角，你顺势猛击要害！`
+          : `【御兽灵契】${petName}清鸣掠空封住敌手退路，你顺势一击正中要害！`;
+    const winLine = pid === 'pet_turtle'
+      ? `【御兽灵契】${petName}慢悠悠爬过战场，用爪子拍出一只滚落石缝的储物袋。`
+      : pid === 'pet_fox'
+        ? `【御兽灵契】${petName}轻盈一跃，衔回一只滚落草丛的储物袋放到你脚边。`
+        : pid === 'pet_beetle'
+          ? `【御兽灵契】${petName}嗡鸣绕飞一圈，替你挑出角落里藏着的灵石袋。`
+          : `【御兽灵契】${petName}得意地扑棱两下翅膀，叼回一只滚落草丛的储物袋。`;
     const map = {
       cultivate: [
         `【御兽灵契】${petName}伏在蒲团旁随你一同吐纳，呼吸间竟与你气机隐隐相合。`,
       ],
-      combat_crit: [
-        `【御兽灵契】${petName}清鸣掠空封住敌手退路，你顺势一击正中要害！`,
-      ],
-      combat_win: [
-        `【御兽灵契】${petName}得意地扑棱两下翅膀，叼回一只滚落草丛的储物袋。`,
+      combat_crit: [critLine],
+      combat_win: [winLine],
+      salvage: [
+        `【御兽灵契】${petName}冲着锈壳低叫了一声，灵兽对宝气的嗅觉果然没出错！`,
       ],
     };
     return map[trigger] ? pick(map[trigger]) : null;
@@ -324,7 +354,8 @@ export function formatCombatAttackLine(state, enemy, dmg, { crit = false, counte
   const pick = (arr) => arr[rng ? rng.int(0, arr.length - 1) : 0];
   const gap = (c.realm || 0) - (enemy.mortal ? 0 : (enemy.realm || 0));
   const hasArtifact = (c.artifactLevel || 0) > 0 && c.artifactName && c.artifactName !== '无名青锋';
-  const weapon = hasArtifact ? `本命「${c.artifactName}」` : '手中兵刃';
+  const ownedWeapon = !hasArtifact && (c.inventory || []).some((it) => (it.qty ?? 1) > 0 && (ITEM_BY_ID[it.id]?.equip?.atk || 0) > 0);
+  const weapon = hasArtifact ? `本命「${c.artifactName}」` : (ownedWeapon ? '手中兵刃' : '双掌灵劲');
   const active = activeTechniques(c);
   const techName = active.length ? active[active.length - 1].name : '';
   const root = ROOT_BY_ID[c.rootId];

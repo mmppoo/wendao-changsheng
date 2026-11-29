@@ -79,7 +79,7 @@ const logScale = (v, full) => clamp(Math.log10(1 + Math.max(0, v)) / Math.log10(
 /** 渡劫身死时 c.realm 指向所渡之境，但实际止步于前一境圆满。 */
 function effectiveRealmChar(state, cause) {
   const c = state.char;
-  if (cause?.kind === 'tribulation' && (c.realm || 0) > 0) {
+  if ((cause?.kind === 'tribulation' || state.flags?.['渡劫失败'] || state.tribulation) && (c.realm || 0) > 0) {
     const prev = c.realm - 1;
     const prevLayers = REALMS[prev]?.layers || 1;
     return { ...c, realm: prev, layer: prevLayers - 1 };

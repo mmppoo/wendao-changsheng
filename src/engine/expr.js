@@ -10,9 +10,9 @@ const FUNCS = {
   count: (ctx, key) => Number(ctx.getCounter(key)) || 0,
   counter: (ctx, key) => Number(ctx.getCounter(key)) || 0,
   ach: (ctx, id) => Boolean(ctx.hasAchievement(id)),
-  sect: (ctx) => ctx.state.char.sectId || '',
-  root: (ctx) => ctx.state.char.rootId || '',
-  region: (ctx) => ctx.state.char.regionId || 'qingniu',
+  sect: (ctx, id) => (id !== undefined ? (ctx.state.char.sectId || '') === id : (ctx.state.char.sectId || '')),
+  root: (ctx, id) => (id !== undefined ? (ctx.state.char.rootId || '') === id : (ctx.state.char.rootId || '')),
+  region: (ctx, id) => (id !== undefined ? (ctx.state.char.regionId || 'qingniu') === id : (ctx.state.char.regionId || 'qingniu')),
   // v8 大历史：当前纪元年份；轮回手札是否记载；本世历史是否已被改写
   year: (ctx) => Math.max(1, Math.floor(((ctx.state.char.age || 192) - 192) / 12) + 1),
   // 轮回手札有记：必须是前几世记下的（本世刚亲历、刚写进手札的不算先知）

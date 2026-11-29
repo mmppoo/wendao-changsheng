@@ -1,7 +1,7 @@
 {
   "name": "wendao-changsheng",
-  "version": "8.5.0",
-  "description": "《问道长生》v8.5 网感全面觉醒版（九大金手指活态旁白、破境天地异象、五域风云踢榜、拍卖坑杀捡漏、映画斗法与十二大爽剧）。",
+  "version": "8.6.0",
+  "description": "《问道长生》v8.6 五域四大可挑战榜单（天骄踢榜守榜、逆伐越阶、神兵试剑、生死通缉黑榜）与全库P0/P1深度逻辑审计加固版。",
   "type": "module",
   "private": false,
   "scripts": {

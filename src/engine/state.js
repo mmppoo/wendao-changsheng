@@ -62,7 +62,7 @@ export function perceivedRealmLabel(char) {
   const layer = char.layer || 0;
   if (r === 0) {
     if (stealth || layer <= 3) return '炼气一层';
-    return '炼气一层';
+    return '炼气二层';
   }
   if (r === 1) return stealth ? '炼气一层' : '炼气三层';
   if (r === 2) return stealth ? '炼气中期' : '炼气圆满';
@@ -934,7 +934,7 @@ export function advanceMonths(state, months, rng) {
   if (perks.demon && months >= 6 && rng && rng.chance(0.35 * (1 - demonResist))) {
     const dGain = Math.max(1, Math.round(perks.demon * (months / 12)));
     char.demon = clamp(char.demon + dGain, 0, 100);
-    notes.push(`魔道血煞侵蚀神魂，心魔 +${dGain}`);
+    notes.push(`魔道血气侵蚀神魂，心魔 +${dGain}`);
   }
   const alignInfo = techAlignmentConflict(char);
   if (alignInfo.conflict && months >= 6) {

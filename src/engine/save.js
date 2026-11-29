@@ -1,10 +1,24 @@
 import { SAVE_VERSION } from './state.js';
 import { realmLabel } from '../data/realms.js';
+import { TALENT_BY_ID } from '../data/talents.js';
 
 /** 存档：localStorage 四个手动槽 + 自动槽；支持导入导出 JSON。 */
 const PREFIX = 'wendao.v3.';
 const META_KEY = `${PREFIX}meta`;
 const SLOT_KEY = (n) => `${PREFIX}slot.${n}`;
+
+function spentTalentKarma(levels = {}, talents = []) {
+  const map = { ...(levels || {}) };
+  for (const id of talents || []) if (!map[id]) map[id] = 1;
+  let spent = 0;
+  for (const [id, lv] of Object.entries(map)) {
+    const t = TALENT_BY_ID[id];
+    const n = Math.max(0, Number(lv) || 0);
+    if (!t || !n) continue;
+    spent += (t.cost * n * (n + 1)) / 2;
+  }
+  return spent;
+}
 
 export function mergeMeta(primary = {}, secondary = {}) {
   const a = primary || {};
@@ -16,6 +30,13 @@ export function mergeMeta(primary = {}, secondary = {}) {
   // v8：先整体保留两边的字段（新加的跨世字段不会在合并时丢失），再按规则合并已知字段
   const talentLevels = { ...(b.talentLevels || {}) };
   for (const [k, v] of Object.entries(a.talentLevels || {})) talentLevels[k] = Math.max(talentLevels[k] || 0, v || 0);
+  const talents = Array.from(new Set([...(b.talents || []), ...(a.talents || [])]));
+  for (const id of talents) if (!talentLevels[id]) talentLevels[id] = 1;
+  // 严谨守恒：按「历世累计获得轮回点 - 当前已点天赋总花费」结算余点，彻底杜绝读旧档复制轮回点
+  const earnedA = Math.max(a.karmaEarned || 0, (a.karmaPoints || 0) + spentTalentKarma(a.talentLevels, a.talents));
+  const earnedB = Math.max(b.karmaEarned || 0, (b.karmaPoints || 0) + spentTalentKarma(b.talentLevels, b.talents));
+  const karmaEarned = Math.max(earnedA, earnedB);
+  const karmaPoints = Math.max(0, karmaEarned - spentTalentKarma(talentLevels, talents));
   const handbook = { ...(b.handbook || {}), ...(a.handbook || {}) };
   return {
     ...b,
@@ -31,8 +52,9 @@ export function mergeMeta(primary = {}, secondary = {}) {
     totalKills: Math.max(a.totalKills || 0, b.totalKills || 0),
     maxRegions: Math.max(a.maxRegions || 0, b.maxRegions || 0),
     cycle: Math.max(a.cycle || 1, b.cycle || 1),
-    karmaPoints: Math.max(a.karmaPoints || 0, b.karmaPoints || 0),
-    talents: Array.from(new Set([...(b.talents || []), ...(a.talents || [])])),
+    karmaEarned,
+    karmaPoints,
+    talents,
     unlockedEndings: Array.from(new Set([...(b.unlockedEndings || []), ...(a.unlockedEndings || [])])),
     achievements,
     rootsSeen: Array.from(new Set([...(b.rootsSeen || []), ...(a.rootsSeen || [])])),

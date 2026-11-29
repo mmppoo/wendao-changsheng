@@ -1517,11 +1517,11 @@ test('v8.5 网感全面觉醒回归：12大爽剧全活跃、风云榜踢榜冷�
   const { hubAtmosphereLine, goldenFingerVoice, breakthroughSpectacle, formatCombatAttackLine } = await import('../src/engine/flavor.js');
   const { buildLadderNode, boardNameForRealm } = await import('../src/engine/ladder.js');
 
-  // 1. 12 大经典网文爽剧全部注册、无一误落入 LEGACY_EVENT_IDS、全部标记 once: true
-  assert.equal(WANGGAN_EVENTS.length, 12, '应有 12 条网感爽剧事件');
+  // 1. 12 大经典网文爽剧 + 1 拍卖伏击全部注册、无一误落入 LEGACY_EVENT_IDS
+  assert.equal(WANGGAN_EVENTS.length, 13, '应有 13 条网感事件（含拍卖伏击）');
   for (const ev of WANGGAN_EVENTS) {
     assert.equal(LEGACY_EVENT_IDS.has(ev.id), false, `${ev.id} 不应落入 LEGACY_EVENT_IDS`);
-    assert.equal(ev.once, true, `${ev.id} 应为 once: true 防止刷取`);
+    if (ev.id !== 'wg_auction_ambush') assert.equal(ev.once, true, `${ev.id} 应为 once: true 防止刷取`);
   }
 
   // 2. 九大金手指均有至少一个活态旁白触发；破境异象按道基/结丹品质与境界分层；主界氛围响应境界
@@ -1606,4 +1606,166 @@ test('v8.5 网感全面觉醒回归：12大爽剧全活跃、风云榜踢榜冷�
   assert.equal(round.salvage.taken, true, '流拍残件拍下后应标记 taken');
   assert.ok(g3.state.char.stones < stonesBefore, '捡漏应如实扣除灵石');
   assert.ok(g3.act_auctionSalvage()?.error, '每届仅一件流拍残件，不可重复捡漏');
+});
+
+test('v8.6 五域四大可挑战榜单与全库P0/P1审阅回归：越位踢榜守榜、逆伐越阶、神兵试剑、生死黑榜及全部核心漏洞封堵', async () => {
+  const { mergeMeta } = await import('../src/engine/save.js');
+  const { buyTalentLevel } = await import('../src/engine/meta.js');
+  const { ensureLadder, buildLadderNode } = await import('../src/engine/ladder.js');
+
+  // 1. 同境天骄榜：宿敌亡故后动态补位（绝无死人挂榜）、越位直挑榜首自动划过低位、夺魁守榜与榜首易主、非致死不计kills不碎护心符不伪造arena_win
+  const g1 = fresh({ seed: 8601 });
+  g1.state.char.realm = 1;
+  g1.state.flags['宿敌名'] = '楚傲';
+  recomputeDerived(g1.state.char);
+  ensureLadder(g1);
+  assert.equal(g1.state.ladder[1].rivals[0].name, '楚傲');
+  g1.state.flags['宿敌_了'] = true;
+  ensureLadder(g1);
+  assert.notEqual(g1.state.ladder[1].rivals[0].name, '楚傲', '宿敌亡故/了结后应动态替换榜首');
+
+  g1.state.char.inventory.push({ id: 'huxin_fu', qty: 1 });
+  g1.act_ladderChallenge({ params: { board: 'prodigy', rank: 1 } });
+  assert.equal(g1.state.combat.nonLethal, true, '天骄踢榜应为非致死点到为止');
+  // 模拟战败：护心符不应碎裂！
+  g1.state.char.hp = 1;
+  g1.state.combat.enemy.atk = 999999;
+  g1.act_combatAttack();
+  assert.equal(g1.state.char.inventory.find((i) => i.id === 'huxin_fu')?.qty, 1, '非致死踢榜战败绝不应消耗护心符');
+  assert.ok(g1.state.char.hp >= 1 && !g1.state.flags.finished, '非致死战败保留残血');
+
+  // 冷却后直接越位挑落榜首：下方 2~5 名全部 bypassed 不可回头刷奖，且不计 kills / arena_win
+  g1.state.char.age = g1.state.ladderCdUntil + 1;
+  g1.state.char.hp = g1.state.char.maxHp;
+  const killsBefore = g1.state.stats.kills;
+  const arenaBefore = g1.state.counters.arena_win || 0;
+  g1.act_ladderChallenge({ params: { board: 'prodigy', rank: 1 } });
+  g1.state.combat.hp = 1;
+  g1.act_combatAttack();
+  assert.equal(g1.state.stats.kills, killsBefore, '非致死踢榜获胜不应计入击杀 kills');
+  assert.equal(g1.state.counters.arena_win || 0, arenaBefore, '踢榜获胜不应伪造问道擂台胜场 arena_win');
+  assert.equal(g1.state.ladder[1].playerRank, 1, '越位直挑榜首应直接登顶第 1 名');
+  assert.ok(g1.state.ladder[1].rivals.slice(1).every((rv) => rv.bypassed), '越位后低席位应自动划过防回头刷奖');
+  g1.state.char.age = g1.state.ladderCdUntil + 1;
+  assert.ok(g1.act_ladderChallenge({ params: { board: 'prodigy', rank: 5 } })?.error, '已被越位甩开的低席不可回头刷奖');
+
+  // 夺魁守榜：守榜成功 +1、守榜失败榜首易主退回第 2
+  g1.act_ladderDefend();
+  assert.equal(g1.state.scene.id, 'combat', '登顶后可应战踢馆守榜');
+  const defWin = g1.state.combat.onWin;
+  g1.state.combat = null;
+  g1.resolveOutcome(defWin, []);
+  assert.equal(g1.state.ladder[1].defendWins, 1);
+  g1.state.char.age = g1.state.ladderDefendCdUntil + 1;
+  g1.act_ladderDefend();
+  const defLose = g1.state.combat.onLose;
+  g1.state.combat = null;
+  g1.resolveOutcome(defLose, []);
+  assert.equal(g1.state.ladder[1].playerRank, 2, '守榜失手应退居第 2，榜首易主');
+
+  // 2. 逆伐越阶榜（真 realm + 1）、神兵试剑榜（武器前置校验）、通缉黑榜（真生死非 nonLethal）
+  const g2 = fresh({ seed: 8602 });
+  g2.state.char.realm = 1;
+  recomputeDerived(g2.state.char);
+  g2.act_openTianji({ params: { board: 'upset' } });
+  const upNode = buildLadderNode(g2);
+  assert.ok(upNode.title.includes('逆伐越阶榜'));
+  g2.act_ladderChallenge({ params: { board: 'upset', tier: 1 } });
+  assert.equal(g2.state.combat.enemy.realm, 2, '筑基挑战越阶榜应实打实面对结丹（realm+1）对手');
+  g2.state.combat = null;
+
+  g2.state.char.age = g2.state.ladderCdUntil + 1;
+  g2.state.char.artifactLevel = 0;
+  g2.state.char.inventory = [];
+  assert.ok(g2.act_ladderChallenge({ params: { board: 'weapon', rank: 5 } })?.error, '无本命法宝且无佩兵时不可问剑器榜');
+  g2.state.char.artifactLevel = 1;
+  g2.act_ladderChallenge({ params: { board: 'weapon', rank: 5 } });
+  assert.equal(g2.state.scene.id, 'combat', '祭炼本命法宝后可挑战神兵试剑榜');
+  g2.state.combat = null;
+
+  g2.act_openTianji({ params: { board: 'bounty' } });
+  g2.act_ladderChallenge({ params: { board: 'bounty', idx: 0 } });
+  assert.equal(g2.state.combat.nonLethal, false, '五域通缉黑榜必须为真生死斗法');
+  assert.equal(g2.state.combat.onLose, null, '黑榜战败无擂台免死保护');
+  const bWin = g2.state.combat.onWin;
+  g2.state.combat = null;
+  g2.resolveOutcome(bWin, []);
+  assert.equal(g2.state.ladderBounty[1].targets[0].slain, true, '斩杀后黑榜目标应标记已伏诛');
+
+  // 3. P0-1：sect("...") / root("...") 不再误对所有人放行专属选项
+  const g3 = fresh({ seed: 8603, rootId: 'shuangling', goldenFingerId: 'gf_none' });
+  g3.state.char.sectId = 'sanxiu';
+  g3.openScene('wg_save_furnace');
+  const furnChoice = g3.choices().find((ch) => ch.label.includes('青崖宗'));
+  assert.equal(furnChoice.disabled, true, '非丹道门户/非绿瓶/非火灵根不可解锁丹道行家专属选项');
+  g3.openScene('wg_sword_cliff_resonance');
+  const swordChoice = g3.choices().find((ch) => ch.label.includes('剑修门户'));
+  assert.equal(swordChoice.disabled, true, '散修且非剑系机缘/出身不可解锁剑道专精选项');
+
+  // 4. P0-2：切磋冷却期内故意战败不再白给悟性/法则/好感
+  const g4 = fresh({ seed: 8604 });
+  g4.act_npcSpar({ params: { npcId: 'npc_yao' } });
+  const firstLose = g4.state.combat.onLose;
+  g4.state.combat = null;
+  g4.resolveOutcome(firstLose, []);
+  const wuxingAfter1 = g4.state.char.attrs.悟性;
+  const relAfter1 = g4.state.char.relations['徐娘'] || 0;
+  g4.act_npcSpar({ params: { npcId: 'npc_yao' } });
+  const secondLose = g4.state.combat.onLose;
+  g4.state.combat = null;
+  g4.resolveOutcome(secondLose, []);
+  assert.equal(g4.state.char.attrs.悟性, wuxingAfter1, '冷却期内切磋战败不得再刷悟性');
+  assert.equal(g4.state.char.relations['徐娘'] || 0, relAfter1, '冷却期内切磋战败不得再刷好感');
+
+  // 5. P0-3：买轮回天赋后读旧档合并不再复制轮回点
+  const oldSlotMeta = { karmaPoints: 5, talentLevels: {}, talents: [] };
+  const liveMeta = { karmaPoints: 5, talentLevels: {}, talents: [] };
+  assert.equal(buyTalentLevel(liveMeta, 't_suhui').ok, true);
+  assert.equal(liveMeta.karmaPoints, 3);
+  const merged = mergeMeta(oldSlotMeta, liveMeta);
+  assert.equal(merged.talentLevels.t_suhui, 1, '已购天赋等级保留');
+  assert.equal(merged.karmaPoints, 3, '读旧档合并不应把花掉的轮回点复制回来');
+
+  // 6. P0-5：逃离结丹天劫不保留九纹结丹、不虚增 tribulations；真仙渡劫身死不误解 a_xian
+  const g5 = fresh({ seed: 8605 });
+  g5.state.char.realm = 1;
+  g5.state.char.layer = 3;
+  g5.state.char.attrs.道心 = 99;
+  g5.state.char.attrs.悟性 = 99;
+  g5.state.char.attrs.神识 = 99;
+  g5.resolveBreakthrough(1);
+  assert.equal(g5.state.scene.id, 'tribulation');
+  assert.equal(g5.state.char.goldenCoreQuality, null, '天劫尚未扛过时不得提前挂上结丹品质');
+  assert.equal(g5.state.stats.tribulations, 0, '未渡过天劫不得提前计入渡劫次数');
+  g5.act_tribulationFlee();
+  assert.equal(g5.state.char.realm, 1);
+  assert.equal(g5.state.char.goldenCoreQuality, null, '逃劫跌回筑基后绝不得保留结丹品质');
+
+  const g6 = fresh({ seed: 8606 });
+  g6.state.char.realm = 8;
+  g6.state.char.layer = 3;
+  g6.resolveBreakthrough(1);
+  assert.equal(g6.state.scene.id, 'tribulation');
+  g6.state.char.hp = 1;
+  g6.act_tribulationStage({ params: { p: 0, mode: 'body' } });
+  assert.equal(g6.state.flags.finished, true);
+  assert.equal(Boolean(g6.state.meta.achievements.a_xian), false, '真仙渡劫身死绝不得误解锁「真仙」成就');
+
+  // 7. P0-6：五层秘境通关写入 secretsCleared 令 5/10 秘境成就可达
+  const g7 = fresh({ seed: 8607 });
+  g7.state.delve = { regionId: 'qingniu', name: '青石老窑', floor: 5, maxFloor: 5, haulStones: 50, haulExp: 50, haulLaw: 10, haulItems: [], log: [] };
+  g7.bankDelveHaul(1, true);
+  assert.ok(g7.state.char.secretsCleared.includes('delve:qingniu'), '五层秘境通关应计入 secretsCleared');
+
+  // 8. P1-9：负声望在拍卖设局失败时不得被重置为 0
+  const g8 = fresh({ seed: 8608 });
+  g8.state.char.reputation = -80;
+  g8.state.char.attrs.悟性 = 0;
+  g8.state.char.attrs.魅力 = 0;
+  g8.act_auction();
+  const rnd = g8.ensureAuctionRound();
+  rnd.lots[0].bids = 1;
+  g8.rng.chance = () => false;
+  g8.act_auctionBait({ params: { idx: 0 } });
+  assert.equal(g8.state.char.reputation, -95, '拍卖坑拍失败应实扣声望，不可把负声望重置为 0');
 });

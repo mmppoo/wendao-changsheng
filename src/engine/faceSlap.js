@@ -61,7 +61,6 @@ const TIER_REWARD_MULT = {
 
 /** 遇事与盛会共享属性额度：每个大境界至多 +8（各项合计），杜绝任何刷属性漏洞。 */
 export const FS_ATTR_BUDGET = 8;
-let blockedAttrs = new Set();
 
 export function bumpFaceSlapAttr(game, key, n) {
   const s = game.state;
@@ -71,7 +70,9 @@ export function bumpFaceSlapAttr(game, key, n) {
   s.faceSlapAttr = s.faceSlapAttr || {};
   const used = s.faceSlapAttr[c.realm] || 0;
   const give = Math.max(0, Math.min(n, FS_ATTR_BUDGET - used));
-  if (give < n) blockedAttrs.add(key);
+  if (give < n && s.faceSlap) {
+    s.faceSlap._blockedAttrs = Array.from(new Set([...(s.faceSlap._blockedAttrs || []), key]));
+  }
   if (!give) return 0;
   s.faceSlapAttr[c.realm] = used + give;
   c.attrs[key] = (c.attrs[key] || 0) + give;
@@ -99,22 +100,26 @@ const HOME_REGIONS = ['qingniu', 'luoxia'];
 const hasFamily = (c) => !['orphan', 'demon_child', 'royal'].includes(c.originId);
 const sectJunior = (c, maxRank) => Boolean(c.sectId && c.sectId !== 'sanxiu' && c.sectId !== 'player_sect' && (c.sectRank || 0) <= maxRank);
 const SCENARIO_GATES = {
+  fs_01_broken_betrothal: {
+    once: true,
+    ok: (c, s) => c.gender !== '女' && !s.flags?.['道侣'] && !c.spouseNpcId && !['orphan', 'fallen_clan'].includes(c.originId) && (c.realm || 0) <= 2,
+  },
   fs_02_clan_seize_field: { once: true, ok: (c) => hasFamily(c) && HOME_REGIONS.includes(c.regionId) },
   fs_04_heirloom_extortion: { once: true, ok: (c) => c.originId !== 'orphan' },
   fs_09_spirit_stone_mock: { ok: (c) => (c.realm || 0) <= 1 },
   fs_10_steward_dock_stipend: { ok: (c) => sectJunior(c, 1) },
   fs_11_arena_challenge_trap: { ok: (c) => sectJunior(c, 1) },
   fs_12_scripture_pavilion_block: { ok: (c) => sectJunior(c, 2) },
-  fs_29_hometown_ferry_scorn: { once: true, ok: (c) => HOME_REGIONS.includes(c.regionId) },
-  fs_30_former_bully_reunion: { once: true, ok: () => true },
-  fs_31_ancestral_hall_reckoning: { once: true, ok: (c) => hasFamily(c) && HOME_REGIONS.includes(c.regionId) },
+  fs_29_hometown_ferry_scorn: { once: true, ok: (c, s) => HOME_REGIONS.includes(c.regionId) && yearOf(s) <= 80 },
+  fs_30_former_bully_reunion: { once: true, ok: (_c, s) => yearOf(s) <= 80 },
+  fs_31_ancestral_hall_reckoning: { once: true, ok: (c, s) => hasFamily(c) && HOME_REGIONS.includes(c.regionId) && yearOf(s) <= 80 },
   fs_32_expelled_sect_return: { once: true, ok: (c) => (c.betrayCount || 0) > 0 || Object.keys(c.sectBlacklist || {}).length > 0 },
 };
 function scenarioAllowed(state, sc) {
   const gate = SCENARIO_GATES[sc.id];
   if (!gate) return true;
   if (gate.once && (state.faceSlapOnce || []).includes(sc.id)) return false;
-  return gate.ok(state.char);
+  return gate.ok(state.char, state);
 }
 
 /** 风波升级（护短长老现身）：有家底撑腰的更爱喊人，看不出深浅的毛头小子多半没人管。 */
@@ -328,12 +333,23 @@ function lianqiLayerOf(label) {
   return { 初期: 1, 中期: 4, 后期: 6, 圆满: 8 }[rest] ?? null;
 }
 
-/** 比较主角与任意目标境界的相对档位。 */
-export function compareRealmTier(char, targetRealm) {
+/** 比较主角与任意目标境界的相对档位（炼气期兼顾层数差）。 */
+export function compareRealmTier(char, targetRealm, targetLabel = null) {
   const diff = (char.realm || 0) - targetRealm;
   if (diff >= 2) return 'much_higher';
   if (diff === 1) return 'higher';
-  if (diff === 0) return 'equal';
+  if (diff === 0) {
+    if (targetRealm === 0 && targetLabel) {
+      if (targetLabel === '凡俗武夫') return 'much_higher';
+      const oppL = lianqiLayerOf(targetLabel);
+      if (oppL != null) {
+        const lGap = (char.layer || 0) - oppL;
+        if (lGap >= 4) return 'higher';
+        if (lGap <= -3) return 'lower';
+      }
+    }
+    return 'equal';
+  }
   return 'lower';
 }
 
@@ -346,10 +362,9 @@ export function startGrudgeRevenge(game, grudgeId, { returnTo = 'grudgeBook', no
   if (!g) return null;
   const backing = BACKING_FACTIONS.find((b) => b.id === g.backingId) || BACKING_FACTIONS[0];
   const sc = FACESLAP_SCENARIOS.find((x) => x.id === g.scenarioId) || FACESLAP_SCENARIOS[0];
-  const relTier = compareRealmTier(c, g.provokerRealm);
+  const relTier = compareRealmTier(c, g.provokerRealm, g.provokerRealmLabel);
   const elderRealm = Math.min(9, g.provokerRealm + 1);
   const elderRealmLabel = `${REALMS[elderRealm].name}${elderRealm === 9 ? '' : '中期'}`;
-  blockedAttrs = new Set();
 
   s.faceSlap = {
     scenarioId: sc.id,
@@ -471,7 +486,6 @@ export function startFaceSlapEncounter(game, {
   s.faceSlapRecent = [scenario.id, ...(s.faceSlapRecent || []).filter((id) => id !== scenario.id)].slice(0, 12);
   if (SCENARIO_GATES[scenario.id]?.once) s.faceSlapOnce = [...new Set([...(s.faceSlapOnce || []), scenario.id])];
   s.faceSlapHeat = { v: heatOf(s) + 1, at: c.age };
-  blockedAttrs = new Set();
 
   const { relTier, provokerRealm, provokerRealmLabel } = rollProvokerTier(c, rng, forceRelTier);
   const backing = pickBackingForRegion(region.id, rng);
@@ -570,6 +584,15 @@ function isSameSectBoss(state, backing) {
   return Boolean(backing?.sectId && c.sectId === backing.sectId && (c.sectRank || 0) >= 2);
 }
 
+function identityCloutLabel(game) {
+  const c = game.state.char;
+  if (c.playerSectName) return `${c.playerSectName}开山祖师`;
+  if (c.sectId && c.sectId !== 'sanxiu' && (c.sectRank || 0) >= 2) {
+    return `${game.currentSectName()}·${sectRankName(c.sectId, c.sectRank)}`;
+  }
+  return c.titles?.[c.titles.length - 1] || '名震五域之辈';
+}
+
 /** 构造动态遇事节点（包含阶段一挑衅者、旧怨清算 & 阶段二护短长老）。 */
 // 遇事选项的提示同样只写做法与考验，不写结果
 export function buildFaceSlapNode(game) {
@@ -592,7 +615,7 @@ function buildFaceSlapNodeRaw(game) {
   const gfCounter = c.goldenFingerId ? GF_COUNTERS[c.goldenFingerId] : null;
   const sameBoss = isSameSectBoss(s, backing);
   const dread = getFactionDread(s, backing.id);
-  const isHide = (c.auraStance || 'normal') === 'hide';
+  const isHide = (c.auraStance || 'normal') === 'hide' && !fs.revealedInStage1;
 
   // —— 阶段二：打了小的，老的护短出场 ——
   if (fs.stage === 'elder') {
@@ -823,11 +846,7 @@ function buildFaceSlapNodeRaw(game) {
   }
 
   if (hasIdentityClout(s) && !sameBoss) {
-    const idLabel = c.playerSectName
-      ? `${c.playerSectName}开山祖师`
-      : (c.sectId && c.sectId !== 'sanxiu' && (c.sectRank || 0) >= 2
-        ? `${game.currentSectName()}·${sectRankName(c.sectId, c.sectRank)}`
-        : (c.titles[c.titles.length - 1] || '名震五域'));
+    const idLabel = identityCloutLabel(game);
     choices.push({
       id: 'fs_clout',
       label: `亮出「${idLabel}」的身份压他`,
@@ -867,11 +886,12 @@ function buildFaceSlapNodeRaw(game) {
 function finalizeFaceSlap(game, { text, lines = [], fx = null, escalate = false, victory = false }) {
   const s = game.state;
   const fs = s.faceSlap;
-  if (blockedAttrs.size) {
-    const re = new RegExp(`[，、]?(${[...blockedAttrs].join('|')}) \\+\\d+`, 'g');
+  const blocked = fs?._blockedAttrs || [];
+  if (blocked.length) {
+    const re = new RegExp(`[，、]?(${blocked.join('|')}) \\+\\d+`, 'g');
     lines = lines.map((l) => l.replace(re, '').replace(/：，/g, '：').replace(/，。/g, '。').replace(/：。/g, '。'));
+    fs._blockedAttrs = [];
   }
-  blockedAttrs = new Set();
 
   if (victory && fs) {
     addFactionDread(s, fs.backingId, fs.stage === 'elder' ? 2 : 1);
@@ -949,13 +969,15 @@ function launchFaceSlapCombat(game, fs, sc, backing, isElder = false, introLines
   const winDaoxin = relTier === 'lower' ? Math.min(2, remainingAttrBudget(s)) : 0;
 
   const shownRealm = isElder ? fs.elderRealmLabel : fs.provokerRealmLabel;
+  const isMortal = shownRealm === '凡俗武夫';
   return game.startCombat({
-    enemy: baseEnemyId,
-    matchRealm: targetRealm,
-    realmLabel: shownRealm === '凡俗武夫' ? '凡人' : shownRealm,
-    mortal: shownRealm === '凡俗武夫',
-    scaleMult,
+    enemy: isMortal ? 'mortal_guard' : baseEnemyId,
+    matchRealm: isMortal ? 0 : targetRealm,
+    realmLabel: isMortal ? '凡人' : shownRealm,
+    mortal: isMortal,
+    scaleMult: isMortal ? 1.0 : scaleMult,
     displayName,
+    returnToOnFlee: fs.returnTo || 'hub',
     win: {
       text: winBody,
       effects: {
@@ -1256,6 +1278,7 @@ export function resolveFaceSlapChoice(game, tactic) {
 
   // 策略 2：显露修为 / 威压镇场
   if (tactic === 'show') {
+    fs.revealedInStage1 = true;
     if (rTier === 'much_higher') {
       const rew = rewardScale(game, fs, 1.05);
       c.stones += rew.stones;
@@ -1404,8 +1427,9 @@ export function resolveFaceSlapChoice(game, tactic) {
       s.counters.faceslap_wins = (s.counters.faceslap_wins || 0) + 1;
       s.counters.flex_wins = (s.counters.flex_wins || 0) + 1;
       lines.push(`【身份压场】对方听闻你的名号当场怂了：灵石 +${rew.stones.toLocaleString()}，声望 +${rew.rep}。`);
+      const idLabel = identityCloutLabel(game);
       return finalizeFaceSlap(game, {
-        text: `你神色不变，亮出「${vars.sect}·${vars.rank}」的身份信物。${fs.provokerName}原本还拿「${backing.name}」压人，看清令牌后双腿发软，方才跟着起哄的随从也齐齐退开两步，乖乖捧上赔礼灵石连声告罪。`,
+        text: `你神色不变，亮出「${idLabel}」的名号与信物。${fs.provokerName}原本还拿「${backing.name}」压人，听清后双腿发软，方才跟着起哄的随从也齐齐退开两步，乖乖捧上赔礼灵石连声告罪。`,
         lines,
         fx: 'breakthrough',
         victory: true,

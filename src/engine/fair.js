@@ -41,7 +41,7 @@ export function buildFairHubNode(game) {
   const cdSalon = cooldownLeftMonths(s, 'salon');
 
   const isAppraiser = c.originId === 'merchant' || c.originId === 'artifact_spirit' || c.goldenFingerId === 'gf_karma_mirror' || c.originId === 'outsider';
-  const isHide = (c.auraStance || 'normal') === 'hide';
+  const isHide = (c.auraStance || 'normal') === 'hide' && (c.realm > 0 || (c.layer || 0) > 0);
 
   const choices = [
     {
@@ -116,9 +116,9 @@ export function resolveFairPlay(game, params = {}) {
 
   c.stones -= cost;
   s.stats.goldSpent = (s.stats.goldSpent || 0) + cost;
+  const lines = advanceMonths(s, 1, rng);
   s.fairCooldowns = s.fairCooldowns || {};
   s.fairCooldowns[kind] = c.age + 12;
-  const lines = advanceMonths(s, 1, rng);
   const rival = rng.pick(PROVOKER_SURNAMES) + rng.pick(PROVOKER_GIVENS);
   const rarePool = region.veinYield?.items?.length ? region.veinYield.items : (region.exploreRewards || ['lingcao']);
   const commonPool = region.exploreRewards?.length ? region.exploreRewards : ['lingcao', 'yinqi_dan'];
@@ -258,12 +258,14 @@ export function resolveFairPlay(game, params = {}) {
     s.counters.faceslap_wins = (s.counters.faceslap_wins || 0) + 1;
     if (mode === 'underdog') s.counters.lowkey_wins = (s.counters.lowkey_wins || 0) + 1;
     else s.counters.flex_wins = (s.counters.flex_wins || 0) + 1;
-    bumpFaceSlapAttr(game, '道心', 2);
+    const daoxinGot = bumpFaceSlapAttr(game, '道心', 2);
     const lawLines = gainLawExp(s, 20 + c.realm * 6);
     const body = mode === 'underdog'
       ? `因你藏着修为，只显「${perceivedRealmLabel(c)}」，茶会执事随手将你排在门口末席。主座上的门阀子弟${rival}举杯嗤笑：「今年茶会门槛放得真低，什么小辈都放进来混茶喝。」\n\n论道过半，你搁下茶盏接了一句，直指他苦思三年的功法死结，顺势放出一缕${realmLabel(c)}道韵。满堂瓷盏齐声轻鸣，方才发笑的几人僵在座上，连执事都快步上前，躬身请你移步上座。`
       : `茶会高朋满座，门阀子弟${rival}仗着根基扎实，连辩数人未尝一败，正扬眉环顾四周。你起身接过话头，论道句句切中要害，周身法则气机更压得对方气脉滞涩。满席修士相继起身拱手敬茶，这回茶会头筹的灵石与名望，尽数落入你手。`;
-    lines.push(`【满座敬服】夺得天骄茶会头筹：灵石 +${prizeStones.toLocaleString()}，修为 +${expGain.toLocaleString()}，声望 +${40 + c.realm * 10}，道心 +2。`, ...lawLines);
+    const expStr = expGain > 0 ? `，修为 +${expGain.toLocaleString()}` : '';
+    const daoStr = daoxinGot > 0 ? `，道心 +${daoxinGot}` : '';
+    lines.push(`【满座敬服】夺得天骄茶会头筹：灵石 +${prizeStones.toLocaleString()}${expStr}，声望 +${40 + c.realm * 10}${daoStr}。`, ...lawLines);
     game.pushRumor(`【茶会风闻】「${c.name}」在${region.name}天骄茶会上${mode === 'underdog' ? '自末席一言镇住全场' : '力辩群修夺得头筹'}，一时传遍坊间。`);
     s.scene.result = {
       text: body,
@@ -273,7 +275,7 @@ export function resolveFairPlay(game, params = {}) {
     };
   } else {
     const expGain = gainExp(s, Math.round(monthlyExp(s) * 0.7));
-    lines.push(`茶会高手众多，你虽未夺魁，听诸修论道仍有所得：修为 +${expGain.toLocaleString()}。`);
+    lines.push(`茶会高手众多，你虽未夺魁，听诸修论道仍有所得${expGain > 0 ? `：修为 +${expGain.toLocaleString()}` : ''}。`);
     s.scene.result = {
       text: `席间藏龙卧虎，${rival}一手门阀秘传根基极稳，你交锋数合终究落了半步下风。好在听完诸家法门印证，对自身破境反倒添了几分体悟。`,
       lines,

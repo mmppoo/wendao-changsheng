@@ -14,7 +14,7 @@ import {
 } from './faceSlap.js';
 import { buildFairHubNode, resolveFairPlay } from './fair.js';
 import { goldenFingerVoice, breakthroughSpectacle, formatCombatAttackLine } from './flavor.js';
-import { buildLadderNode, startLadderChallenge, boardNameForRealm } from './ladder.js';
+import { buildLadderNode, startLadderChallenge, startLadderDefend, boardNameForRealm } from './ladder.js';
 import { applyEffects } from './effects.js';
 import {
   EVENTS, buildRegistry, buildHub, choiceAvailable, markChoiceTaken, pickEvent, innerEventRate,
@@ -53,7 +53,7 @@ const ARTIFACT_TIERS = [
   '地阶灵宝', '天阶灵宝', '后天仙宝', '先天至宝', '太古混沌仙剑', '太初问道仙兵',
 ];
 const CAVE_UPGRADE_COSTS = [0, 600, 2400, 9000, 32000, 110000, 360000, 1200000, 3800000];
-const REFINE_MATS_BY_PRICE = ['xuantie', 'chiyang_shi', 'leimu', 'xingchen_sha', 'longxue_jing', 'kunlun_shenmu', 'hundun_muqi'];
+const REFINE_MATS_BY_PRICE = ['chiyang_shi', 'xuantie', 'leimu', 'xingchen_sha', 'longxue_jing', 'kunlun_shenmu', 'hundun_muqi'];
 const NPC_EXCLUSIVE_TECH_IDS = new Set(NPCS.map((n) => n.teachTechId).filter(Boolean));
 const ROMANCEABLE_NPCS = new Set(['npc_su']); // v8：原典里可结侣的只有宋宜
 const TECH_GRADE_ORDER = { 凡: 0, 黄: 1, 玄: 2, 地: 3, 天: 4, 仙: 6 };
@@ -163,6 +163,14 @@ export class Game {
     if (!state.factionTributeAt || typeof state.factionTributeAt !== 'object') state.factionTributeAt = {};
     if (!state.fairCooldowns || typeof state.fairCooldowns !== 'object') state.fairCooldowns = {};
     if (!state.ladder || typeof state.ladder !== 'object') state.ladder = {};
+    if (!state.ladderUpset || typeof state.ladderUpset !== 'object') state.ladderUpset = {};
+    if (!state.ladderWeapon || typeof state.ladderWeapon !== 'object') state.ladderWeapon = {};
+    if (!state.ladderBounty || typeof state.ladderBounty !== 'object') state.ladderBounty = {};
+    if (!state.metNpcs || typeof state.metNpcs !== 'object') state.metNpcs = {};
+    if (!state.faceSlapAttr || typeof state.faceSlapAttr !== 'object') state.faceSlapAttr = {};
+    if (!Array.isArray(state.faceSlapOnce)) state.faceSlapOnce = [];
+    if (!Array.isArray(state.innerSeen)) state.innerSeen = [];
+    if (state.innerCycles == null) state.innerCycles = 0;
     if (!c.auraStance) c.auraStance = c.goldenFingerId === 'gf_stealth' ? 'hide' : 'normal';
     // 州府长官「顾衡」改名「裴衡」（和守将顾淮太像），旧存档的好感接过来
     if (c.relations && c.relations['顾衡'] != null && c.relations['裴衡'] == null) { c.relations['裴衡'] = c.relations['顾衡']; delete c.relations['顾衡']; }
@@ -338,6 +346,9 @@ export class Game {
       lines.push(ok ? '—— 成。' : '—— 败。');
     }
 
+    const months = cost.month || ch.months || 0;
+    if (months) lines.push(...advanceMonths(s, months, this.rng));
+
     const combatSpec = outcome?.combat || ch.combat;
     if (combatSpec) {
       if (isDead(s) || s.char.demon >= 100) {
@@ -345,11 +356,13 @@ export class Game {
         this.emit();
         return;
       }
-      return this.startCombat(this.fitEventEnemy(combatSpec), { lines });
+      const preLines = outcome?.text ? [formatText(outcome.text, s), ...lines] : lines;
+      const fit = this.fitEventEnemy(combatSpec);
+      const specObj = typeof fit === 'string' ? { enemy: fit } : { ...fit };
+      const curNode = this.registry.get(s.scene.id);
+      if (curNode?.pool === 'story' && /^nem_/.test(curNode.id)) specObj.storySceneId = curNode.id;
+      return this.startCombat(specObj, { lines: preLines });
     }
-
-    const months = cost.month || ch.months || 0;
-    if (months) lines.push(...advanceMonths(s, months, this.rng));
 
     const res = this.resolveOutcome(outcome, lines);
     this.afterAction();
@@ -389,20 +402,82 @@ export class Game {
     }
     if (outcome.ladderWin) {
       const lw = outcome.ladderWin;
-      const lad = s.ladder?.[lw.realm];
-      if (lad) {
-        const rv = lad.rivals.find((x) => x.rank === lw.rank);
-        if (rv) rv.defeated = true;
-        lad.playerRank = Math.min(lad.playerRank || 6, lw.rank);
-        if (lw.isCrown) lad.crowned = true;
-      }
       s.counters.ladder_wins = (s.counters.ladder_wins || 0) + 1;
-      lines.push(lw.isCrown
-        ? `【登顶魁首】你已力压「${lw.targetName}」，夺下「${lw.boardName}」第一人并获称号「${lw.crownTitle}」！`
-        : `【踢榜成功】跻身「${lw.boardName}」第 ${lw.rank} 名！`);
-      this.pushRumor(lw.isCrown
-        ? `【五域轰动】「${s.char.name}」当众击败「${lw.targetName}」，登顶「${lw.boardName}」第一人！`
-        : `【风云热议】黑马「${s.char.name}」公开踢榜击败「${lw.targetName}」，杀入「${lw.boardName}」第 ${lw.rank} 名！`);
+      if (lw.board === 'upset') {
+        const up = s.ladderUpset?.[lw.realm];
+        const st = up?.stages?.find((x) => x.tier === lw.tier);
+        if (st) st.cleared = true;
+        if (up && lw.isCrown) up.crowned = true;
+        lines.push(lw.isCrown
+          ? `【越阶三关全通】正面逆伐${lw.nextRealmName}名宿「${lw.targetName}」，赐称号「${lw.crownTitle}」！`
+          : `【逆伐成功】跨大境击败${lw.nextRealmName}名宿「${lw.targetName}」！`);
+        this.pushRumor(lw.isCrown
+          ? `【五域震动】「${s.char.name}」连破本境三关逆伐${lw.nextRealmName}，得号「${lw.crownTitle}」！`
+          : `【五域惊闻】「${s.char.name}」竟跨大境正面击败${lw.nextRealmName}守关名宿「${lw.targetName}」！`);
+      } else if (lw.board === 'weapon') {
+        const wb = s.ladderWeapon?.[lw.realm];
+        if (wb) {
+          for (const rv of wb.rivals) {
+            if (rv.rank === lw.rank) rv.defeated = true;
+            else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
+          }
+          wb.playerRank = Math.min(wb.playerRank || 6, lw.rank);
+          if (lw.isCrown) wb.crowned = true;
+        }
+        lines.push(lw.isCrown
+          ? `【器榜魁首】你以锋芒压服「${lw.weapon}」，登顶本境兵器谱第一，获称号「${lw.crownTitle}」！`
+          : `【问剑成功】跻身兵器谱第 ${lw.rank} 名${lw.isJump ? '（越位压下低席）' : ''}！`);
+        this.pushRumor(lw.isCrown
+          ? `【兵器谱异动】「${s.char.name}」连压器榜诸强，登顶本境神兵试剑榜第一！`
+          : `【器修热议】「${s.char.name}」试剑击败器榜第 ${lw.rank}「${lw.targetName}」，锋芒震动坊间！`);
+      } else if (lw.board === 'bounty') {
+        const bb = s.ladderBounty?.[lw.realm];
+        const tg = bb?.targets?.find((t) => t.idx === lw.idx);
+        if (tg) tg.slain = true;
+        s.counters.bounty_kills = (s.counters.bounty_kills || 0) + 1;
+        lines.push(`【黑榜销名】通缉恶修「${lw.targetName}」已伏诛，官府赏格落账！`);
+        this.pushRumor(`【州府捷报】通缉黑榜恶修「${lw.targetName}」已被「${s.char.name}」当场格杀！`);
+      } else if (lw.board === 'defend') {
+        const lad = s.ladder?.[lw.realm];
+        if (lad) lad.defendWins = (lad.defendWins || 0) + 1;
+        lines.push(`【卫冕成功】打退踢馆天骄「${lw.targetName}」，稳坐「${lw.boardName}」第一宝座（已卫冕 ${lad?.defendWins || 1}/3 次）！`);
+        this.pushRumor(`【风云热议】「${s.char.name}」当众打退踢馆天骄「${lw.targetName}」，稳守「${lw.boardName}」第一人！`);
+      } else {
+        const lad = s.ladder?.[lw.realm];
+        if (lad) {
+          for (const rv of lad.rivals) {
+            if (rv.rank === lw.rank) rv.defeated = true;
+            else if (rv.rank > lw.rank && !rv.defeated) rv.bypassed = true;
+          }
+          lad.playerRank = Math.min(lad.playerRank || 6, lw.rank);
+          if (lw.isCrown) lad.crowned = true;
+        }
+        lines.push(lw.isCrown
+          ? `【登顶魁首】你已力压「${lw.targetName}」，夺下「${lw.boardName}」第一人并获称号「${lw.crownTitle}」！`
+          : `【踢榜成功】跻身「${lw.boardName}」第 ${lw.rank} 名${lw.isJump ? '（越位直挑，低位已甩在身后）' : ''}！`);
+        this.pushRumor(lw.isCrown
+          ? `【五域轰动】「${s.char.name}」${lw.isJump ? '越位直挑一步登天，' : ''}当众击败「${lw.targetName}」，登顶「${lw.boardName}」第一人！`
+          : `【风云热议】黑马「${s.char.name}」公开踢榜击败「${lw.targetName}」，杀入「${lw.boardName}」第 ${lw.rank} 名！`);
+      }
+    }
+    if (outcome.ladderLoseDefend) {
+      const ld = outcome.ladderLoseDefend;
+      const lad = s.ladder?.[ld.realm];
+      if (lad) {
+        lad.playerRank = 2;
+        const top = lad.rivals.find((x) => x.rank === 1);
+        if (top && ld.challenger) {
+          top.name = ld.challenger.name;
+          top.sectName = ld.challenger.sectName;
+          top.style = ld.challenger.style;
+          top.isNemesis = false;
+          top.defeated = false;
+          top.bypassed = false;
+          top.boast = '「昔日魁首亦不过如此，这榜首宝座我便笑纳了！」';
+        }
+      }
+      lines.push(`【榜首易主】「${ld.challenger?.name || '踢馆者'}」夺走第一宝座，你暂居第二，待冷却结束可随时杀回去夺回！`);
+      this.pushRumor(`【五域哗然】新锐「${ld.challenger?.name || '天骄'}」踢馆得手，暂代「${lad?.boardName || '风云榜'}」第一！`);
     }
     if (outcome.delveAdvance && s.delve) {
       const da = outcome.delveAdvance;
@@ -481,7 +556,7 @@ export class Game {
     s.scene.result = null;
     if (goto) {
       this.openScene(goto);
-    } else if (returnTo && !(returnTo === 'cave' && canBreakthrough(s.char))) {
+    } else if (returnTo && !(returnTo === 'cave' && canBreakthrough(s.char) && bottleneckStatus(s).ok)) {
       s.scene = { id: returnTo, result: null, ...(extra || {}) };
     } else {
       s.scene = { id: 'hub', result: null };
@@ -742,7 +817,8 @@ export class Game {
       const tickNotes = advanceMonths(s, m, this.rng);
       for (const n of tickNotes) if (n.includes('灵气') || n.includes('相冲') || n.includes('心魔')) notes.push(n);
       if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
-      if (this.pendingStory()) { this.afterAction(); this.emit(); return; }
+      const pending = this.pendingStory();
+      if (pending) { this.openScene(pending); this.afterAction(); this.emit(); return; }
       const hist = tickHistory(s, this.registry);
       for (const n of hist.notes) { this.pushRumor(n); heard.push(n); }
       if (hist.open) { stopReason = `外面出了大事：${hist.open.title}`; break; }
@@ -1017,6 +1093,7 @@ export class Game {
     s.counters.teach = (s.counters.teach || 0) + inc;
     c.attrs.道心 += 1;
     c.reputation += 10 + c.realm * 6;
+    recomputeDerived(c);
     const lawLines = gainLawExp(s, 10 + c.realm * 4);
     lines.push(`开坛讲道三月，受众顿悟。讲道累计 +${inc}（总计 ${s.counters.teach}），道心 +1，声望 +${10 + c.realm * 6}。`, ...lawLines);
     s.scene.result = {
@@ -1286,6 +1363,8 @@ export class Game {
     const rewardPool = region.exploreRewards?.length ? region.exploreRewards : ['lingcao'];
 
     if (kind === 'fight' || kind === 'boss') {
+      const timeNotes = advanceMonths(s, 2, this.rng);
+      if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
       const enemies = region.enemies || ['wolf'];
       const eid = kind === 'boss'
         ? enemies[enemies.length - 1]
@@ -1310,10 +1389,11 @@ export class Game {
           effects: { injury: 1 },
           returnTo: 'regionHub',
         },
-      }, { lines: [`【${dv.name}·第${dv.floor}层】强敌现身拦路。`] });
+      }, { lines: [...timeNotes, `【${dv.name}·第${dv.floor}层】强敌现身拦路。`] });
     }
 
     if (kind === 'chest') {
+      const timeNotes = advanceMonths(s, 1, this.rng);
       const p = clamp(0.46 + c.attrs.神识 * 0.008 + c.attrs.气运 * 0.008 + (c.goldenFingerId === 'gf_karma_mirror' ? 0.12 : 0), 0.25, 0.92);
       if (this.rng.chance(p)) {
         const item = this.rng.pick(rewardPool);
@@ -1325,7 +1405,7 @@ export class Game {
         dv.log.push(`破禁得手。暂存灵石 +${stones.toLocaleString()}、${ITEM_BY_ID[item]?.name || item} ×1，踏入第 ${dv.floor} 层。`);
         s.scene.result = {
           text: `你神识如丝拆解了三道古禁，暗格弹开，露出灵光湛湛的「${ITEM_BY_ID[item]?.name || item}」与满匣灵石。`,
-          lines: [`暂存战利：灵石 +${stones.toLocaleString()}，${ITEM_BY_ID[item]?.name || item} ×1`, `已深入第 ${dv.floor}/${dv.maxFloor} 层`],
+          lines: [...timeNotes, `暂存战利：灵石 +${stones.toLocaleString()}，${ITEM_BY_ID[item]?.name || item} ×1`, `已深入第 ${dv.floor}/${dv.maxFloor} 层`],
           fx: 'alchemy',
           returnTo: 'delve',
         };
@@ -1337,7 +1417,7 @@ export class Game {
         dv.log.push(`禁制反噬。气血 -${dmg}，你咬牙冲过暗道进入第 ${dv.floor} 层。`);
         s.scene.result = {
           text: '古禁突生变故，数道赤色阵雷炸裂。你仓促护体受了皮外伤，顺势跃入下一层石廊。',
-          lines: [`气血 -${dmg}，伤势 +1`, `已深入第 ${dv.floor}/${dv.maxFloor} 层`],
+          lines: [...timeNotes, `气血 -${dmg}，伤势 +1`, `已深入第 ${dv.floor}/${dv.maxFloor} 层`],
           fx: 'combat_hit',
           returnTo: 'delve',
         };
@@ -1349,7 +1429,7 @@ export class Game {
 
     // kind === 'stele'
     // 审计修复：参悟原本不耗时，零风险刷修为。每层参悟耗时两个月（与闭关同口径对比，收益约 1.35 倍而非 2.8 倍）
-    advanceMonths(s, 2, this.rng);
+    const timeNotes = advanceMonths(s, 2, this.rng);
     const lawGain = 14 + dv.floor * 5 + region.danger * 3;
     dv.haulLaw += lawGain;
     dv.haulExp += Math.round(baseExp * 0.9);
@@ -1358,7 +1438,7 @@ export class Game {
     dv.log.push(`残碑悟道。暂存法则 +${lawGain}、修为 +${Math.round(baseExp * 0.9).toLocaleString()}，进入第 ${dv.floor} 层。`);
     s.scene.result = {
       text: '石壁残碑上留着前代大能的剑痕道韵。你驻足静观一炷香，受益匪浅，随后从容踏入更深处。',
-      lines: [`暂存战利：法则感悟 +${lawGain}，修为 +${Math.round(baseExp * 0.9).toLocaleString()}`, `已深入第 ${dv.floor}/${dv.maxFloor} 层`],
+      lines: [...timeNotes, `暂存战利：法则感悟 +${lawGain}，修为 +${Math.round(baseExp * 0.9).toLocaleString()}`, `已深入第 ${dv.floor}/${dv.maxFloor} 层`],
       returnTo: 'delve',
     };
     this.afterAction();
@@ -1386,6 +1466,9 @@ export class Game {
     if (clearedAll) {
       s.counters.delves = (s.counters.delves || 0) + 1;
       s.counters.secrets = (s.counters.secrets || 0) + 1;
+      c.secretsCleared = c.secretsCleared || [];
+      const delveKey = `delve:${dv.regionId}`;
+      if (!c.secretsCleared.includes(delveKey)) c.secretsCleared.push(delveKey);
       c.reputation += 25 + (REGION_BY_ID[dv.regionId]?.danger || 1) * 10;
       lines.push(`【五层秘境通关】累计通关 ${s.counters.delves} 次，声望大涨。`);
       this.pushRumor(`【秘境】「${c.name}」走完了「${dv.name}」五层。`);
@@ -1519,6 +1602,7 @@ export class Game {
       addItem(s, firstGift, 1);
       c.attrs.悟性 += 1;
       c.reputation += 10 + region.danger * 6;
+      recomputeDerived(c);
       lines.push(`【初到${region.name}】眼界大开。悟性 +1，声望 +${10 + region.danger * 6}，获特产「${ITEM_BY_ID[firstGift]?.name || firstGift}」×1。`);
     }
     lines.push(`跋涉${months}月，抵达「${region.name}」。`);
@@ -2014,6 +2098,9 @@ export class Game {
     const payCost = Math.round(trial.contribution * 0.5);
     return this.startCombat({
       enemy: trial.enemy,
+      isDemon: false,
+      nonLethal: true,
+      returnToOnFlee: 'sectHall',
       win: {
         text: `钟鸣三响。你胜过考官，正式升为「${this.currentSectName()} · ${sectRankName(c.sectId, trial.toRank)}」。`,
         promoteRank: trial.toRank,
@@ -2189,7 +2276,7 @@ export class Game {
         { id: 'city_techs', label: '书肆', hint: '用灵石买功法残卷', action: 'openTechShop' },
         { id: 'city_auction', label: '通远商会 · 拍卖', hint: aucHint, action: 'auction' },
         { id: 'city_arena', label: '问道擂台', hint: `一月 · 与同境界的人比试（已胜 ${s.counters.arena_win || 0} 场），赢声望与灵石`, action: 'openArena' },
-        { id: 'city_tianji', label: `${boardNameForRealm(c.realm)} · 踢榜`, hint: '看本境天骄排位、下战书踢榜夺魁，亦可接悬赏', action: 'openTianji', effect: 'primary' },
+        { id: 'city_tianji', label: `${boardNameForRealm(c.realm)} · 五域四榜`, hint: '同境天骄榜 / 逆伐越阶榜 / 神兵试剑榜 / 生死通缉黑榜', action: 'openTianji', effect: 'primary' },
         { id: 'back_hub', label: '离开', hint: '返回主界面', action: 'backHub' },
       ],
       subhub: true,
@@ -2228,6 +2315,9 @@ export class Game {
     return this.startCombat({
       enemy: enemyId || 'cultivator',
       matchRealm: c.realm,
+      isDemon: false,
+      nonLethal: true,
+      returnToOnFlee: 'arena',
       win: {
         text: '胜负已分。擂台执事高声报出你的名号，奉上彩头。',
         arenaWin: true,
@@ -2351,8 +2441,9 @@ export class Game {
     this.emit();
   }
 
-  act_openTianji() {
-    this.state.scene = { id: 'tianji', result: null };
+  act_openTianji(ch = {}) {
+    const board = ch?.params?.board || this.state.scene?.board || 'prodigy';
+    this.state.scene = { id: 'tianji', board, result: null };
     this.emit();
   }
 
@@ -2361,7 +2452,11 @@ export class Game {
   }
 
   act_ladderChallenge(ch = {}) {
-    return startLadderChallenge(this, ch.params?.rank);
+    return startLadderChallenge(this, ch.params || {});
+  }
+
+  act_ladderDefend() {
+    return startLadderDefend(this);
   }
 
   /* ---------------- 支柱五：十二红尘道友（全 12 人专属论道 / 按价赠礼 / 唯一传艺 / 多道友结侣） ---------------- */
@@ -2600,9 +2695,20 @@ export class Game {
     const onCooldown = (s.flags[cdKey] || 0) > c.age;
     const exhausted = (s.counters[cntKey] || 0) >= 12;
     const minRealm = npc.minRealm || 0;
-    if (onCooldown || exhausted || c.realm < minRealm) {
+    const alreadyAcquainted = Boolean(s.metNpcs?.[npc.id]);
+    if (onCooldown || exhausted || (c.realm < minRealm && !alreadyAcquainted)) {
       lines.push(exhausted ? '该说的话都已说尽，此番只是叙旧。' : (c.realm < minRealm ? '对方境界远在你之上，只当寻常晚辈招待。' : '一年之内已论过一回，此番只是叙旧。'));
       s.scene.result = { text: `${snap.name}与你闲谈片刻。\n\n${line}`, lines, returnTo: 'npcDetail', returnMeta: { npcId: npc.id } };
+      this.afterAction();
+      this.emit();
+      return;
+    }
+    if (c.realm < minRealm && alreadyAcquainted) {
+      s.flags[cdKey] = c.age + 12;
+      s.counters[cntKey] = (s.counters[cntKey] || 0) + 1;
+      const smallExp = gainExp(s, Math.round(monthlyExp(s) * 0.8));
+      lines.push(`${snap.name}念着旧识之情，顺手指点了几句浅显行气法门${smallExp > 0 ? `（修为 +${smallExp.toLocaleString()}）` : ''}。`);
+      s.scene.result = { text: `${snap.name}笑看你一眼，随口点拨了两句当下最用得上的基本功。\n\n${line}`, lines, returnTo: 'npcDetail', returnMeta: { npcId: npc.id } };
       this.afterAction();
       this.emit();
       return;
@@ -2682,6 +2788,7 @@ export class Game {
       default:
         break;
     }
+    recomputeDerived(c);
 
     s.scene.result = {
       text: `${snap.name}与你对坐，说起近来的事：\n\n${line}`,
@@ -2708,6 +2815,7 @@ export class Game {
     lines.push(`赠出 ${def?.name || itemId}（估价 ${def?.price || 0} 石），${snap.name}交情 +${gain}（当前 ${c.relations[npc.relationKey]}/100）。`);
     if (npc.id === 'npc_yao') {
       c.attrs.悟性 += 1;
+      recomputeDerived(c);
       lines.push(`${snap.name}收下礼，顺手指点了几句药理（悟性 +1）。`);
     }
     s.scene.result = {
@@ -2740,10 +2848,18 @@ export class Game {
     const winEffects = fresh
       ? { exp: expGain, attrs: { 根骨: 1 }, relation: { [npc.relationKey]: 8 }, lawExp: 25 + npc.minRealm * 6, lawId: sparLaw }
       : { exp: Math.round(expGain * 0.3), relation: { [npc.relationKey]: 2 } };
+    // 审计修复（P0-2）：战败分支同样受年度切磋冷却约束，彻底杜绝第一年故意认输刷悟性/法则/好感
+    const loseEffects = fresh
+      ? { hp: Math.max(10, Math.round(c.maxHp * 0.45)), exp: Math.round(expGain * 0.6), attrs: { 悟性: 1 }, relation: { [npc.relationKey]: 3 }, lawExp: 12, lawId: sparLaw }
+      : { hp: Math.max(10, Math.round(c.maxHp * 0.45)), exp: Math.round(expGain * 0.2) };
     return this.startCombat({
       enemy: sparEnemyId,
       matchRealm: targetRealm,
+      isDemon: false,
+      nonLethal: true,
       displayName: snap.name,
+      returnToOnFlee: 'npcDetail',
+      returnMetaOnFlee: { npcId: npc.id },
       win: {
         text: `收招罢手，${snap.name}抚掌笑道：「好俊的功夫，此战痛快。」${fresh ? '' : '（一年内再战，所得有限）'}`,
         effects: winEffects,
@@ -2752,8 +2868,8 @@ export class Game {
         log: `与${snap.name}切磋获胜`,
       },
       lose: {
-        text: `${snap.name}及时收招点到为止，将你扶起：「招式仍有破绽，回去再悟三日罢。」`,
-        effects: { hp: Math.max(10, Math.round(c.maxHp * 0.45)), exp: Math.round(expGain * 0.6), attrs: { 悟性: 1 }, relation: { [npc.relationKey]: 3 }, lawExp: 12, lawId: sparLaw },
+        text: `${snap.name}及时收招点到为止，将你扶起：「招式仍有破绽，回去再悟三日罢。」${fresh ? '' : '（一年内再战，所得有限）'}`,
+        effects: loseEffects,
         returnTo: 'npcDetail',
         returnMeta: { npcId: npc.id },
       },
@@ -2804,6 +2920,7 @@ export class Game {
     c.relations['道侣'] = Math.max(c.relations['道侣'] || 0, c.relations[npc.relationKey] || 40);
     c.attrs.道心 += 8;
     c.demon = Math.max(0, c.demon - 15);
+    recomputeDerived(c);
     this.pushRumor(`【风闻】「${c.name}」与「${npc.name}」结为道侣。`);
     s.scene.result = {
       text: `霞光漫天，清风拂袖。${npc.name}轻执你手，以神魂立下同心道誓：\n\n「此生无论身在人间抑或山巅，长生路远，我与你同行。」`,
@@ -2830,7 +2947,7 @@ export class Game {
     const got = gainExp(s, gain);
     s.counters.night_cultivate = (s.counters.night_cultivate || 0) + Math.max(1, Math.round(months / 3));
     const bonusTag = `${isDeep ? '（闭关苦修 +15%' : ''}${taiyinMult > 1 ? `${isDeep ? '、' : '（'}太阴月华 +30%` : ''}${isDeep || taiyinMult > 1 ? '）' : ''}`;
-    const lines = [`${isDeep ? '闭关苦修' : '修炼'}${months}个月${bonusTag}，修为 +${got.toLocaleString()}。`];
+    const lines = [`${isDeep ? '闭关苦修' : '修炼'}${months}个月${bonusTag}${got > 0 ? `，修为 +${got.toLocaleString()}` : '（已臻极境，吐纳静心）'}。`];
     if (!isDeep && months >= 6) {
       const healHp = Math.round(s.char.maxHp * 0.2);
       const healMp = Math.round(s.char.maxMp * 0.2);
@@ -3214,7 +3331,7 @@ export class Game {
       c.reputation += 45 + c.realm * 10;
       s.counters.auction_bait_wins = (s.counters.auction_bait_wins || 0) + 1;
       const gotDaoxin = s.counters.auction_bait_wins <= 4;
-      if (gotDaoxin) c.attrs.道心 += 1;
+      if (gotDaoxin) { c.attrs.道心 += 1; recomputeDerived(c); }
       s.counters.faceslap_wins = (s.counters.faceslap_wins || 0) + 1;
       s.counters.lowkey_wins = (s.counters.lowkey_wins || 0) + 1;
       this.pushRumor(`【拍场笑谈】「${c.name}」在通远商会故意抬价后撒手，坑得二楼天字包厢以 ${skyPrice.toLocaleString()} 灵石冤大头价接盘「${name}」！`);
@@ -3225,7 +3342,7 @@ export class Game {
         returnTo: 'auction',
       };
     } else {
-      c.reputation = Math.max(0, c.reputation - 15);
+      c.reputation -= 15;
       s.scene.result = {
         text: `你故意挑眉加价试探，二楼包厢里那位老江湖却眼光毒辣，哈哈一笑直接收回号牌：「既然道友如此钟爱，那便让给道友了。」\n\n你只得当众摆手悔拍，场中响起几声低笑，颜面微损。`,
         lines: ['二楼看穿了你的试探，设局未成，声望 -15。'],
@@ -3263,14 +3380,14 @@ export class Game {
       const gfNote = goldenFingerVoice(s, 'salvage', this.rng);
       s.scene.result = {
         text: `台上拍卖师刚要撤下这件无人出价的「${sv.name}」，你平静举牌买断。周围几个世家子弟低声嗤笑你捡破烂。\n\n你指尖灌注灵力朝锈壳轻轻一叩——灰皮寸寸剥落，一道清亮宝光冲天而起，竟藏着一件完好无损的「${gotName}」与一缕古修残韵！满场哄笑戛然而止，连二楼包厢都齐刷刷探出头来。${gfNote ? `\n\n${gfNote}` : ''}`,
-        lines: [`【拍场捡漏】耗 ${sv.price.toLocaleString()} 灵石，开出「${gotName}」×1，修为 +${gotExp.toLocaleString()}，声望 +${40 + c.realm * 8}`, ...lawLines],
+        lines: [`【拍场捡漏】耗 ${sv.price.toLocaleString()} 灵石，开出「${gotName}」×1${gotExp > 0 ? `，修为 +${gotExp.toLocaleString()}` : ''}，声望 +${40 + c.realm * 8}`, ...lawLines],
         fx: 'breakthrough',
         returnTo: 'auction',
       };
     } else {
       s.counters.salvage_fail_sense = (s.counters.salvage_fail_sense || 0) + 1;
       const gotSense = s.counters.salvage_fail_sense <= 4;
-      if (gotSense) c.attrs.神识 += 1;
+      if (gotSense) { c.attrs.神识 += 1; recomputeDerived(c); }
       s.scene.result = {
         text: `你拍下这件「${sv.name}」带回雅座细细拆解，里头果真只是块耗尽灵气的寻常旧铁。虽亏了 ${sv.price.toLocaleString()} 灵石，${gotSense ? '倒也磨砺了一分鉴物神识。' : '下次且再留神。'}`,
         lines: [`捡漏走眼（-${sv.price.toLocaleString()} 灵石）${gotSense ? '，神识 +1' : ''}`],
@@ -3311,11 +3428,11 @@ export class Game {
     addItem(s, lot.id, 1);
     const name = ITEM_BY_ID[lot.id]?.name || lot.id;
     this.pushRumor(`【通远商会】「${c.name}」以 ${price.toLocaleString()} 灵石拍得「${name}」。`);
-    if (ch.params.highValue && c.goldenFingerId !== 'gf_stealth' && c.goldenFingerId !== 'gf_karma_mirror' && this.rng.chance(0.35)) {
+    if (ch.params.highValue && this.rng.chance(0.32)) {
       s.scene.result = {
         text: `你一锤定音拍下【${name}】，满场哗然。刚出侧门，暗巷里已盯上来三道不善的气机。`,
         lines: [`拍得 ${name}（-${price.toLocaleString()} 灵石）`, '【财不露白】遭遇暗中尾随。'],
-        goto: 'wn_ambush_1',
+        goto: 'wg_auction_ambush',
         fx: 'alchemy',
       };
     } else {
@@ -3402,10 +3519,12 @@ export class Game {
     const lawAmt = 18 + Math.round(Math.min(c.attrs.悟性, 200) * 0.5) + c.realm * 8;
     const lawLines = gainLawExp(s, lawAmt);
     lines.push(gain || dao ? `参悟半年，悟性 +${gain}，道心 +${dao}，心魔 -2。` : '参悟半年，心境已到此境所能及，只在法则上有所进益。心魔 -2。', ...lawLines);
-    if (dao > 0 && this.rng.chance(0.25)) {
-      lines.push('灵光一闪，你豁然贯通一道滞涩多年的道纹（道心额外 +2）。');
-      c.attrs.道心 += 2;
+    const bonusDao = dao > 0 && this.rng.chance(0.25) ? Math.max(0, Math.min(2, attrCap - c.attrs.道心)) : 0;
+    if (bonusDao > 0) {
+      lines.push(`灵光一闪，你豁然贯通一道滞涩多年的道纹（道心额外 +${bonusDao}）。`);
+      c.attrs.道心 += bonusDao;
     }
+    recomputeDerived(c);
     // 这一境的内省奇遇已经轮过一遍的，之后少见得多
     if (this.rng.chance(0.24 * innerEventRate(s))) {
       const innerEv = pickEvent(s, this.rng, this, 'inner');
@@ -3703,16 +3822,18 @@ export class Game {
           const score = c.attrs.道心 + c.attrs.悟性 * 0.8 + c.attrs.神识 * 0.5 + qualityBonus - c.demon * 0.4 + (c.daoBaseQuality === 'tiandao' ? 18 : c.daoBaseQuality === 'shang' ? 8 : 0);
           let chosen = GOLDEN_CORE_QUALITIES[0];
           for (const q of GOLDEN_CORE_QUALITIES) if (score >= q.minScore) chosen = q;
-          c.goldenCoreQuality = chosen.id;
           chosenGoldCore = chosen;
-          extraMajor.push(`【结丹】结成「${chosen.name}」，此后战力长久提升。${chosen.desc}`);
+          // 审计修复（P0-5）：结丹品质须渡过天劫方成，若逃劫跌回筑基不可保留九纹结丹
+          if (!REALMS[c.realm]?.tribulation) {
+            c.goldenCoreQuality = chosen.id;
+            extraMajor.push(`【结丹】结成「${chosen.name}」，此后战力长久提升。${chosen.desc}`);
+          }
         }
         recomputeDerived(c);
         c.hp = c.maxHp;
         c.mp = c.maxMp;
         if (REALMS[c.realm]?.tribulation) {
-          s.stats.tribulations++;
-          return this.startTribulation([prefix, ...extraMajor].filter(Boolean).join('\n'));
+          return this.startTribulation([prefix, ...extraMajor].filter(Boolean).join('\n'), { pendingGoldCore: chosenGoldCore });
         }
         const spec = breakthroughSpectacle(s, { daoBase: chosenDaoBase, goldCore: chosenGoldCore });
         if (spec.rumor) this.pushRumor(spec.rumor);
@@ -3762,13 +3883,18 @@ export class Game {
     this.emit();
   }
 
-  startTribulation(prefix = '') {
+  startTribulation(prefix = '', opts = {}) {
     const s = this.state;
     s.scene = { id: 'tribulation', result: null };
     // v8：天劫随境界加重（结丹/元婴三重，化神起四重，大乘起五重）
     const r = s.char.realm || 0;
     const total = 3 + (r >= 4 ? 1 : 0) + (r >= 7 ? 1 : 0);
-    s.tribulation = { stage: 1, total, logs: [prefix].filter(Boolean) };
+    s.tribulation = {
+      stage: 1,
+      total,
+      logs: [prefix].filter(Boolean),
+      pendingGoldCore: opts.pendingGoldCore || null,
+    };
     this.emit();
   }
 
@@ -3870,7 +3996,12 @@ export class Game {
     const s = this.state;
     const failedCount = t.failedCount || 0;
     s.tribulation = null;
+    s.stats.tribulations = (s.stats.tribulations || 0) + 1;
     const extraTrib = [];
+    if (t.pendingGoldCore && s.char.realm === 2 && !s.char.goldenCoreQuality) {
+      s.char.goldenCoreQuality = t.pendingGoldCore.id;
+      extraTrib.push(`【结丹】丹成「${t.pendingGoldCore.name}」，此后战力长久提升。${t.pendingGoldCore.desc}`);
+    }
     if (failedCount === 0) {
       s.char.attrs.道心 += s.char.rootId === 'hundun' ? 10 : 5;
       const bodyTempered = !t.notBodyOnly;
@@ -4006,6 +4137,7 @@ export class Game {
     // 显示用的境界写法（如「炼气三层」「凡人」），不影响数值
     if (typeof spec === 'object' && spec.realmLabel) enemy.realmLabel = spec.realmLabel;
     if (typeof spec === 'object' && spec.mortal) enemy.mortal = true;
+    if (typeof spec === 'object' && spec.isDemon !== undefined) enemy.isDemon = Boolean(spec.isDemon);
     // 按境界标准表补齐境界成长（凡人不补）
     if (!enemy.mortal) {
       const eg = enemyGrowth(enemy.realm || 0);
@@ -4024,6 +4156,10 @@ export class Game {
       counterReady: false,
       domainTurns: 0,
       domainUsed: false,
+      nonLethal: typeof spec === 'object' ? Boolean(spec.nonLethal) : false,
+      returnToOnFlee: typeof spec === 'object' ? (spec.returnToOnFlee || null) : null,
+      returnMetaOnFlee: typeof spec === 'object' ? (spec.returnMetaOnFlee || null) : null,
+      storySceneId: typeof spec === 'object' ? (spec.storySceneId || null) : null,
       onWin: typeof spec === 'object' ? spec.win || null : null,
       onLose: typeof spec === 'object' ? spec.lose || null : null,
     };
@@ -4110,11 +4246,14 @@ export class Game {
       { label: '逃跑', hint: '成功率看气运；风灵根或身上有神行符必定逃掉（神行符会用掉一张）', action: 'combatFlee' },
     );
 
+    const recentLog = (cb.turn <= 1 && cb.introCount > 0)
+      ? cb.log.slice(-4)
+      : cb.log.slice(Math.max(cb.introCount || 0, cb.log.length - 4));
     return {
       id: 'combat',
       title: `斗法 · ${e.name}（${realmTag}）`,
-      // 敌手意图已在场景上方的战况条里显示，正文只留描述和最近四句交手
-      text: `${e.desc}${traitTag ? ` ${traitTag}` : ''}${statusTags.length ? `\n${statusTags.join(' ')}` : ''}\n\n${cb.log.slice(Math.max(cb.introCount || 0, cb.log.length - 4)).join('\n')}`,
+      // 敌手意图已在场景上方的战况条里显示，正文留描述与最近交手（首合保留开场交代）
+      text: `${e.desc}${traitTag ? ` ${traitTag}` : ''}${statusTags.length ? `\n${statusTags.join(' ')}` : ''}${recentLog.length ? `\n\n${recentLog.join('\n')}` : ''}`,
       choices,
     };
   }
@@ -4275,14 +4414,32 @@ export class Game {
         }
         log.push(c.rootId === 'feng' ? '风灵根御风而起，瞬息千里脱身。' : hasTalisman ? '神行符化作青风托身，你瞬息千里。' : '你寻隙抽身而退。');
         s.stats.escapes = (s.stats.escapes || 0) + 1;
+        const fleeStoryId = cb.storySceneId;
+        const fleeReturnTo = cb.returnToOnFlee;
+        const fleeReturnMeta = cb.returnMetaOnFlee;
+        if (fleeStoryId && s.flags[`story:${fleeStoryId}`]) {
+          // 审计修复（P1-2）：宿敌决战逃离后重置触发标记，避免永久锁死六大宿敌结局
+          delete s.flags[`story:${fleeStoryId}`];
+        }
         s.combat = null;
         s.faceSlap = null; // 逃出遇事斗法，这场风波就算了结
         if (s.delve) {
           const escapeLines = this.bankDelveHaul(0.5, false);
           s.scene = { id: 'regionHub', result: { text: '你催动遁术强行脱离秘境，保住性命并带出半数战利。', lines: [...log.slice(-1), ...escapeLines], returnTo: 'regionHub' } };
         } else {
-          s.scene = { id: 'hub', result: { text: '你成功脱身。留得青山在，来日再论高低。', lines: log.slice(-2) } };
+          s.scene = {
+            id: fleeReturnTo || 'hub',
+            result: {
+              text: fleeStoryId
+                ? '你暂避锋芒抽身离去。此番因果尚未了结，待修为精进、来日再作了断。'
+                : '你成功脱身。留得青山在，来日再论高低。',
+              lines: log.slice(-2),
+              returnTo: fleeReturnTo || null,
+              returnMeta: fleeReturnMeta || null,
+            },
+          };
         }
+        this.afterAction();
         this.emit();
         return;
       }
@@ -4384,11 +4541,16 @@ export class Game {
       log.push(`【血海法则】汲取气血 +${vamp.toLocaleString()}。`);
     }
 
-    if (cb.hp <= 0 && e.isRival) {
-      // 宿敌：多数段落里对方是败走而非伏诛，不计击杀、不发「力斩」传闻；斩不斩由剧情选项决定
+    if (cb.hp <= 0 && (e.isRival || cb.nonLethal)) {
+      // 宿敌或点到为止的比试（切磋/擂台/晋升/风云榜）：不计击杀、不摸尸、不发「斩杀」传闻、不触发吞天魔功吞尸
       const onWin = cb.onWin;
-      log.push(`${e.name}落败。`);
-      s.counters.rival_wins = (s.counters.rival_wins || 0) + 1;
+      const gap = (c.realm || 0) - (e.realm || 0);
+      log.push(e.isRival ? `${e.name}落败。` : `${e.name}拱手认负，胜负已分。`);
+      if (e.isRival) s.counters.rival_wins = (s.counters.rival_wins || 0) + 1;
+      if (gap < 0 || this.rng.chance(0.45)) {
+        const gfWin = goldenFingerVoice(s, gap < 0 ? 'combat_upset' : 'combat_win', this.rng);
+        if (gfWin && !gfWin.includes('储物袋')) log.push(gfWin);
+      }
       s.combat = null;
       s.scene = { id: 'hub', result: null };
       if (onWin) this.resolveOutcome(onWin, log);
@@ -4490,10 +4652,10 @@ export class Game {
       c.mp = Math.max(0, c.mp - drain);
       traitNote += '【噬灵】';
     }
-    if (e.trait === '血煞' && !interrupted) {
+    if ((e.trait === '血煞' || e.trait === '血海') && !interrupted) {
       const eHeal = Math.max(1, Math.round(edmg * 0.25));
       cb.hp = Math.min(cb.maxHp, cb.hp + eHeal);
-      traitNote += `【血煞回气 +${eHeal.toLocaleString()}】`;
+      traitNote += `【血海回气 +${eHeal.toLocaleString()}】`;
     }
     log.push(`${e.name}${traitNote}反击，你受了 ${edmg.toLocaleString()} 点伤。`);
     cb.turn++;
@@ -4501,7 +4663,8 @@ export class Game {
     cb.intent = this.rollEnemyIntent(e, cb.turn, cb.hp / Math.max(1, cb.maxHp));
 
     if (c.hp <= 0) {
-      if ((s.buffs.shield || 0) > 0 || hasItem(s, 'huxin_fu')) {
+      // 审计修复（P1-1）：点到为止的比试不会致死，绝不白白震碎玩家的护心符！
+      if (!cb.nonLethal && ((s.buffs.shield || 0) > 0 || hasItem(s, 'huxin_fu'))) {
         if ((s.buffs.shield || 0) > 0) s.buffs.shield--;
         else removeItem(s, 'huxin_fu', 1);
         c.hp = Math.max(1, Math.round(c.maxHp * 0.18));
@@ -4519,6 +4682,7 @@ export class Game {
         if (!onLose.ending) c.hp = Math.max(1, Math.round(c.maxHp * 0.12));
         this.resolveOutcome(onLose, log);
         if (!onLose.ending && c.hp <= 0) c.hp = 1;
+        this.afterAction();
       } else {
         const cause = { kind: 'combat', enemy: killer, scene: { title: `斗法 · ${killer}`, text: [...log.slice(-4), '你没能再站起来。'].join('\n\n') } };
         this.finishEnding(this.pickNaturalEnding(cause), cause);
@@ -4556,11 +4720,13 @@ export class Game {
     if (firstTime) s.meta.unlockedEndings.push(ending.id);
     s.meta.runs = (s.meta.runs || 0) + 1;
     s.meta.totalDeaths = (s.meta.totalDeaths || 0) + 1;
-    // v8：轮回点 = 保底 + 境界 + 首见结局（按品阶）× 劫数倍率
+    // v8：轮回点 = 保底 + 境界 + 首见结局（按品阶）× 劫数倍率；渡劫身死按实际已成之境折算
+    const settledRealm = (s.tribulation || s.flags['渡劫失败']) ? Math.max(0, (s.char.realm || 0) - 1) : (s.char.realm || 0);
     const karma = endingKarma({
-      ending, firstTime, realm: s.char.realm, jieshu: s.char.jieshu || 0, pureMortal: s.char.goldenFingerId === 'gf_none',
+      ending, firstTime, realm: settledRealm, jieshu: s.char.jieshu || 0, pureMortal: s.char.goldenFingerId === 'gf_none',
     });
     s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karma.total;
+    if (s.meta.karmaEarned != null) s.meta.karmaEarned += karma.total;
     recordLifeStats(s.meta, s);
     const unlocks = refreshUnlocks(s.meta);
     s.endingReport = { firstTime, karma, unlocks, review };
@@ -4645,7 +4811,11 @@ export class Game {
     if (s.flags.e1d_end && !(s.meta.era1Endings || []).includes(s.flags.e1d_end)) {
       s.meta.era1Endings = [...(s.meta.era1Endings || []), s.flags.e1d_end];
     }
-    const ctx = contextOf(s, this);
+    // 渡劫尚未通过或渡劫失败时，按实际已成之境判成就，防止渡劫陨落误解锁「真仙」成就
+    const achState = (s.tribulation || s.flags['渡劫失败'])
+      ? { ...s, char: { ...s.char, realm: Math.max(0, (s.char.realm || 0) - 1) } }
+      : s;
+    const ctx = contextOf(achState, this);
     const unlocked = [];
     for (const a of ACHIEVEMENTS) {
       if (s.meta.achievements[a.id] || s.achievements[a.id]) continue;

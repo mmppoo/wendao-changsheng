@@ -774,7 +774,7 @@ export const SECT_TREASURY = {
     { itemId: 'yinqi_dan', minRank: 0, cost: 25, note: '以掠来的气血炼成的引气丹' },
     { itemId: 'pozhang_dan', minRank: 0, cost: 580, note: '遗脉最爱用的强行破障丹' },
     { itemId: 'dahuan_dan', minRank: 1, cost: 1050, note: '以血精炼制的大还丹' },
-    { itemId: 'xuesha_jing', minRank: 1, cost: 1900, note: '残殿深处凝成的血煞之核' },
+    { itemId: 'xuesha_jing', minRank: 1, cost: 1900, note: '残殿深处凝成的赤血灵核' },
     { itemId: 'yuanying_dan', minRank: 2, cost: 5200, note: '从别人洞府里抢来的元婴丹' },
     { itemId: 'longxue_jing', minRank: 2, cost: 6400, note: '淬炼掠灵之体的兽血精' },
     { itemId: 'yujian_xuesha', minRank: 3, cost: 12500, note: '残殿中掘出的骨简' },

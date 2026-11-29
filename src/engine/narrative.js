@@ -157,10 +157,18 @@ export function seclusionChoice(state, extra = {}) {
   const bn = bottleneckStatus(state);
   const full = canBreakthrough(c);
   if (full && !bn.ok) {
+    const waitLingqi = (bn.missing || []).some((m) => String(m).includes('灵气'));
+    if (waitLingqi) {
+      return {
+        id: 'seclusion', label: '闭关等待时机',
+        hint: `修为已满，但${bn.missing[0] || '天地灵气尚不足'}；闭关到条件够了自动出关`,
+        action: 'seclusion', effect: 'quiet', ...extra,
+      };
+    }
     return {
-      id: 'seclusion', label: '闭关等待时机',
-      hint: `修为已满，但${bn.missing[0] || '冲关条件未到'}；闭关到条件够了自动出关`,
-      action: 'seclusion', effect: 'quiet', ...extra,
+      id: 'seclusion_fix_bn', label: '去洞府补齐冲关条件',
+      hint: `修为已满，但${bn.missing[0] || '瓶颈未解'}（光闭关不会涨道心或法则，请进洞府参悟或炼丹）`,
+      action: 'openCave', effect: 'primary', ...extra,
     };
   }
   if (c.realm >= REALMS.length - 1) {
