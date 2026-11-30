@@ -445,7 +445,7 @@ test('ink 织网扩展：昆仑残墟秘境与苏晚晴道侣链', () => {
   g.choose(0);
   g.proceed();
   assert.equal(g.state.scene.id, 'ink_kunlun_2');
-  assert.equal(g.state.flags['昆仑解铭'], true);
+  assert.equal(g.state.flags['寒墟解铭'], true);
   g.choose(0);
   g.proceed();
   assert.equal(g.state.scene.id, 'ink_kunlun_3');
@@ -750,6 +750,10 @@ test('v7.0 P0 回归：炼丹真成丹、非致死战败不暴毙、逆命天赋
   gSect.act_foundSect();
   assert.ok(sectPerks(gSect.state.char).speed > 0.15 && sectPerks(gSect.state.char).atk > 0.1);
   for (let i = 0; i < 10; i++) gSect.act_refine();
+  assert.equal(gSect.state.char.artifactLevel, 9, '凡境最高祭炼至 9 阶，成仙后开放 10~12 阶仙器重铸');
+  gSect.state.char.realm = 9;
+  gSect.state.char.stones = 999999999;
+  gSect.act_refine();
   assert.equal(gSect.state.char.artifactLevel, 10);
   assert.equal(gSect.state.counters.craft, 10);
 
@@ -979,7 +983,7 @@ test('v8 第一百年：无人干预落到剧本基准「临河失守」，判�
 });
 
 test('v8 存档：旧世界进行中的存档不载入；老玩家已开放的出身机缘不会被锁回去', async () => {
-  const { SaveStore } = await import('../src/engine/save.js');
+  const { SaveStore, mergeMeta } = await import('../src/engine/save.js');
   const { migrateMeta, originUnlocked, recordLifeStats } = await import('../src/engine/meta.js');
   const mem = new Map();
   const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
@@ -1405,7 +1409,7 @@ test('v8.4 严谨性专项回归：天劫记账与逃劫防刷、秘境封堵旧
   const { SECTS } = await import('../src/data/sects.js');
   const { SECT_MISSIONS } = await import('../src/data/sectContent.js');
   const { techAlignmentConflict, defaultLawFor } = await import('../src/engine/state.js');
-  const { SaveStore } = await import('../src/engine/save.js');
+  const { SaveStore, mergeMeta } = await import('../src/engine/save.js');
 
   // 1. 天劫未渡过不提前记入生平；逃劫不能反复刷修仙面板悟性；渡劫身死评定止于前一境圆满
   const g1 = fresh({ goldenFingerId: 'gf_panel' });
@@ -3374,7 +3378,7 @@ test('v9.5 真仙之后三仙境（金仙/太乙/大罗）、旧档100%无缝迁
   assert.equal(realmBoardScale(12).capacity, 1);
   const lad12 = ensureLadder(gImm);
   assert.equal(lad12.boardCapacity, 1);
-  assert.equal(lad12.rivals.length, 1);
+  assert.equal(lad12.rivals.length, 0, '大罗境万古独尊，不再刷出当世随机大罗散修天骄，引导战诸天万界榜');
 });
 
 test('v9.5 三子代理深度审计专项回归：属性别名/仙境结局/挚友护道/法宝不降级/天劫回退/试炼门禁/野怪隔离与大罗打脸榜单', async () => {
@@ -3645,12 +3649,12 @@ test('v9.5 扩展回归（一）：九大金手指品阶/法则共鸣、金仙�
 
   const gPan = fresh({ seed: 95212, goldenFingerId: 'gf_panel' });
   gPan.state.char.realm = 10;
-  gPan.state.char.age = 192 + 200 * 12;
-  assert.equal(panelMastery(gPan.state.char), 35, '未升华修仙面板熟练度上限 35');
+  gPan.state.char.age = 192 + 400 * 12;
+  assert.equal(panelMastery(gPan.state.char), 65, 'v9.7 未升华修仙面板熟练度上限提至 65');
   gPan.openScene('gf_fate_panel');
   gPan.choose(0);
-  assert.equal(panelMastery(gPan.state.char), 55, '升华问道玉碟后熟练度上限应提至 55');
-  assert.ok(goldenFingerVoice(gPan.state, 'cultivate', gPan.rng).includes('/55'));
+  assert.equal(panelMastery(gPan.state.char), 90, 'v9.7 升华问道玉碟后熟练度上限提至 90');
+  assert.ok(goldenFingerVoice(gPan.state, 'cultivate', gPan.rng).includes('/90'));
 
   // 4. 吞天魔功高心魔（>= 82）保护门禁 + 凡骨升华魅力 +10 + gainLawExp 满法则自动溢流
   const gDev = fresh({ seed: 95213, goldenFingerId: 'gf_devour' });
@@ -4166,4 +4170,138 @@ test('v9.6 联合全栈审计回归（二）：数据平衡漏洞封堵与三大
   const hitAfter = gTr.tribulationHit(1, gTr.state.tribulation.total, 'body');
   assert.ok(hitAfter <= Math.round(hitBefore * 0.75), `紫霄护道应使本重雷威直降 30%，前=${hitBefore} 后=${hitAfter}`);
   assert.ok(gTr.applyAdTribShield().error, '每世紫霄护道限 1 次');
+});
+
+test('v9.7 六路深度测评全栈回归：31个证道结局解锁/亡侣防诈尸/散功防老死/战斗猜拳反击过期/四大金手指重做/差额轮回点与RNG零漂移', async () => {
+  const { realmSuppression } = await import('../src/data/powerCurve.js');
+  const { applyEffects } = await import('../src/engine/effects.js');
+  const { liveNpcSnapshot, ensureNpcState } = await import('../src/engine/friends.js');
+  const { recordLifeStats } = await import('../src/engine/meta.js');
+  const { recomputeDerived, needExp } = await import('../src/engine/state.js');
+  const { SaveStore, mergeMeta } = await import('../src/engine/save.js');
+
+  // 1. 《证道篇》真仙~大罗结局在兵解与纪元终局下正常解锁（不再被 !flag("渡劫失败") 误归为 trib）
+  const gEnd = fresh({ seed: 97001, rootId: 'hundun', goldenFingerId: 'gf_none' });
+  gEnd.state.char.realm = 12;
+  gEnd.state.char.layer = 2;
+  gEnd.state.counters.history_rewrites = 5;
+  gEnd.state.flags.bingjie = true;
+  const endDaluo = gEnd.pickNaturalEnding({ kind: 'bingjie' });
+  assert.equal(endDaluo, 'e_daluo_world', '大罗改命者兵解应命中《一证永证·重定五域》证道结局');
+
+  const gZhen = fresh({ seed: 97002 });
+  gZhen.state.char.realm = 9;
+  gZhen.state.flags.bingjie = true;
+  const endZhen = gZhen.pickNaturalEnding({ kind: 'bingjie' });
+  const zhenDef = ENDINGS.find((e) => e.id === endZhen);
+  assert.ok((zhenDef?.priority || 0) >= 100, `真仙兵解应命中证道篇结局，实际命中 ${endZhen}`);
+
+  // 2. 道侣病逝（道侣已故=true）后彻底下线，绝不天劫护道诈尸
+  const gSp = fresh({ seed: 97003 });
+  gSp.state.char.spouseNpcId = 'npc_su';
+  const suSt = ensureNpcState(gSp.state, 'npc_su');
+  suSt.bond = 'spouse';
+  gSp.state.flags['道侣'] = true;
+  applyEffects(gSp.state, { flag: { 道侣已故: true } }, gSp.rng);
+  assert.equal(liveNpcSnapshot(gSp.state, 'npc_su').deceased, true, '道侣已故后快照必须标记 deceased');
+  gSp.state.char.realm = 5;
+  recomputeDerived(gSp.state.char);
+  gSp.startTribulation('');
+  assert.ok(!gSp.state.tribulation.protector, '已故道侣不得出现在天劫护道人中');
+
+  // 3. 残寿修士散功避劫绝不当场触发 old_age 暴毙，且渡劫中途不虚高刷新 meta.maxRealm
+  const gFlee = fresh({ seed: 97004 });
+  gFlee.state.char.realm = 1;
+  gFlee.state.char.layer = 3;
+  recomputeDerived(gFlee.state.char);
+  gFlee.state.char.age = gFlee.state.char.lifespan - 24; // 仅余 2 年寿元
+  gFlee.state.char.realm = 2; // 模拟进入结丹天劫
+  recomputeDerived(gFlee.state.char);
+  gFlee.startTribulation('');
+  const metaMid = JSON.parse(JSON.stringify(gFlee.state.meta));
+  recordLifeStats(metaMid, gFlee.state);
+  assert.equal(metaMid.maxRealm, 1, '天劫尚未渡过前不得将未成境界写入 meta.maxRealm');
+  gFlee.act_tribulationFlee();
+  assert.equal(gFlee.state.char.realm, 1);
+  assert.equal(gFlee.state.char.layer, 3, '散功避劫应保留原境圆满层数而非打回 0 层');
+  assert.ok(gFlee.state.char.lifespan - gFlee.state.char.age >= 12, '散功避劫必须保底留存余寿，不致下一秒老死');
+
+  // 4. 元婴跨大境界压制修复 + 护体灵盾封顶 3 层 + 聚灵阵符纳入抗药性上限
+  const sup3to4 = realmSuppression(3, 4);
+  assert.ok(sup3to4.dealt < 0.85 && sup3to4.taken > 1.15, `元婴越阶打化神必须存在显著境界压制：${JSON.stringify(sup3to4)}`);
+  const gCap = fresh({ seed: 97005 });
+  applyEffects(gCap.state, { buff: { shield: 10 } }, gCap.rng);
+  assert.ok(gCap.state.buffs.shield <= 3, '战前护盾叠加上限不超过 3 层');
+
+  // 5. 四大金手指重做交互（道碑拓印 / 面板推演 / 十载深度悟道）
+  const gStele = fresh({ seed: 97006, goldenFingerId: 'gf_signin' });
+  const rStele = gStele.act_steleRubbing();
+  assert.ok(!rStele?.error && (gStele.state.counters.stele_rubbings || 0) >= 1, '万界道碑应支持当前州域主动拓印');
+
+  const gPanel = fresh({ seed: 97007, goldenFingerId: 'gf_panel' });
+  gPanel.state.char.exp = needExp(gPanel.state.char);
+  const sumBefore = Object.values(gPanel.state.char.attrs).reduce((a, b) => a + b, 0);
+  const rPan = gPanel.act_panelConvert();
+  const sumAfter = Object.values(gPanel.state.char.attrs).reduce((a, b) => a + b, 0);
+  assert.ok(!rPan?.error && sumAfter >= sumBefore + 2, '修仙面板应支持消耗修为推演提升属性');
+
+  const gDeep = fresh({ seed: 97008 });
+  gDeep.state.char.realm = 9;
+  recomputeDerived(gDeep.state.char);
+  const rDeep = gDeep.act_comprehendDeep();
+  assert.ok(!rDeep?.error, '真仙期应开放十载深度悟道减负交互');
+
+  // 6. 手动槽位回档重修至高境正常补发差额轮回点 + RNG 无符号 32 位零漂移 + SaveStore 无痕内存兜底
+  const gKarma = fresh({ seed: 97009 });
+  const slotSnapshotMeta = JSON.parse(JSON.stringify(gKarma.state.meta));
+  gKarma.state.char.realm = 2;
+  gKarma.finishEnding('e_killed', { kind: 'combat', text: '不慎战死' }, { skipReviveOffer: true });
+  const earlyKarma = gKarma.state.meta.karmaPoints;
+  assert.ok(earlyKarma > 0);
+  // 模拟读取早期手动槽位（mergeMeta 合并 store.meta() 与旧槽 meta）并一路修到大罗
+  const reloadedMeta = mergeMeta(slotSnapshotMeta, gKarma.state.meta);
+  const gReload = fresh({ seed: 97009, meta: reloadedMeta });
+  gReload.state.runId = gKarma.state.runId;
+  gReload.state.char.realm = 12;
+  gReload.state.char.age = 5000 * 12;
+  gReload.state.flags.bingjie = true;
+  gReload.finishEnding('e_daluo_eternal', { kind: 'bingjie', text: '证道大罗' }, { skipReviveOffer: true });
+  assert.ok(gReload.state.meta.karmaPoints > earlyKarma + 40, `手动档重修至大罗应补发差额轮回点：early=${earlyKarma}, final=${gReload.state.meta.karmaPoints}`);
+
+  for (let i = 0; i < 10; i++) gReload.rng.next();
+  assert.equal(gReload.rng.getState().s, gReload.rng.getState().s >>> 0, 'RNG 内部状态必须严格保持 uint32 零漂移');
+
+  const brokenStore = new SaveStore(null);
+  assert.equal(brokenStore.ephemeral, true, '存储不可用时应自动启用内存兜底模式');
+  brokenStore.save(0, gZhen);
+  assert.equal(brokenStore.load(0)?.state?.char?.realm, 9);
+
+  // 7. 冷眼验收 4 项跨模块回归锁死校验（域外道碑置灰与地名 / 御兽金仙1.14x / 自建仙门 minLevel / 脏 meta 合并兜底）
+  const gExpStele = fresh({ seed: 97010, goldenFingerId: 'gf_signin' });
+  gExpStele.state.char.realm = 5;
+  gExpStele.act_steleRubbing({ params: { targetKey: 'exp:north_pass', placeName: '北疆寒关' } });
+  assert.equal(gExpStele.state.flags['道碑拓印:exp:north_pass'], true);
+  assert.ok(gExpStele.state.scene.result.lines[0].includes('北疆寒关'));
+
+  const gBeast = fresh({ seed: 97011, goldenFingerId: 'gf_beast' });
+  gBeast.state.char.realm = 10;
+  gBeast.openScene('gf_fate_beast');
+  gBeast.choose(0);
+  assert.equal(gBeast.gfCombatMult(), 1.14, '御兽灵契金仙升华后必须生效 1.14x 独立战力');
+
+  const gPS = fresh({ seed: 97012 });
+  gPS.state.char.realm = 4;
+  gPS.state.char.stones = 1000000;
+  gPS.act_foundSect();
+  gPS.state.char.contribution = 999999;
+  const libNode = gPS.buildSectLibraryNode();
+  const tier5Book = libNode.choices.find((x) => x.params?.manualId === 'wt_kaishi_hundun');
+  assert.equal(tier5Book?.disabled, true, '1 阶草创门户不得直接借阅 5 阶镇宗仙经');
+  assert.ok(gPS.act_buySectManual({ params: { manualId: 'wt_kaishi_hundun' } })?.error);
+
+  const safeMerged = mergeMeta(
+    { cycle: 2, karmaPoints: 20, talents: 'bad_str', unlockedEndings: { x: 1 }, purchasedOrigins: 999 },
+    { metaVersion: 99, runs: 0, purchasedOrigins: 888, doubledRuns: 'not_arr' },
+  );
+  assert.ok(Array.isArray(safeMerged.purchasedOrigins) && Array.isArray(safeMerged.talents), '脏非数组字段必须安全清洗不抛错');
 });

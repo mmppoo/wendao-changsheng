@@ -274,38 +274,38 @@ export const WEBNOVEL_EXPANSION = [
     ],
   },
 
-  /* ===================== 五、上界使者降临 · 荒古秘辛（后期史诗） ===================== */
+  /* ===================== 五、天外巡使降临 · 荒古秘辛（后期史诗） ===================== */
   {
-    id: 'wn_upper_envoy_1', title: '天变 · 上界巡查使者', pool: 'story', tier: 5, weight: 0, minRealm: 4,
+    id: 'wn_upper_envoy_1', title: '天变 · 天外征缴使', pool: 'story', tier: 5, weight: 0, minRealm: 4, maxRealm: 6,
     once: true,
-    text: '苍穹裂开百里金缝，三名身披白玉甲胄的「上界巡查使」踏云降临，威压笼罩九州。\n\n为首银甲使者俯视下界众宗，声音冷漠如宣旨：「下界灵脉衰减，即日起每百年收缴九成灵石与天骄骨血入仙库。{name}，你既已入化神，便替本使掌管征缴吧。」',
+    text: '苍穹裂开百里金缝，三名身披白玉甲胄的「天外巡猎使」踏云降临，威压笼罩五域。\n\n为首银甲使者俯视五域众宗，声音冷漠如宣旨：「此界灵脉衰减，即日起每百年收缴九成灵石与天骄骨血入星海秘库。{name}，你既已入化神，便替本使掌管征缴吧。」',
     choices: [
       {
-        label: '拔剑：「下界的灵脉，轮不到你们来抢！」', hint: '逆天伐仙 · 硬撼上界金甲使者，名震九州',
+        label: '拔剑：「五域的灵脉，轮不到你们来抢！」', hint: '斗法 · 有风险',
         combat: {
-          enemy: 'demon_king',
+          enemy: 'demon_king', matchRealm: 'player', displayName: '天外银甲巡猎使',
           win: {
-            text: '你一剑劈碎金甲使者的仙诏玉牌！漫天金血洒落九州，无数下界修士仰望苍穹，齐声高呼你的道号。\n\n裂缝合拢前，一道恐怖神念锁定了你：「好一个下界蝼蚁，飞升之日，天门等你！」',
-            effects: { reputation: 500, attrs: { 道心: 15, 根骨: 8, 悟性: 8 }, stones: 5000, items: ['tianjie_dan'], title: '斩使逆天', flag: { 斩上界使: true } },
-            log: '当众斩杀上界巡查使，震动九州',
+            text: '你一剑劈碎银甲使者的符诏玉牌！漫天金血洒落五域，无数修士仰望苍穹，齐声高呼你的道号。\n\n裂缝合拢前，一道恐怖神念锁定了你：「好一个偏域狂徒，待你踏足星海之日，本座必取你性命！」',
+            effects: { reputation: 500, attrs: { 道心: 15, 根骨: 8, 悟性: 8 }, stones: 5000, items: ['tianjie_dan'], title: '斩使逆天', flag: { 斩巡猎使: true } },
+            log: '当众斩退天外征缴使，震动五域',
           },
           lose: {
-            text: '上界仙器威能惊世，你浴血重伤退入云海。但这一剑已劈开了下界修士心里的枷锁。',
-            effects: { hp: -200, reputation: 200, attrs: { 道心: 10 }, flag: { 逆抗上界: true } },
+            text: '异域古宝威能惊世，你浴血重伤退入云海。但这一剑已劈开了五域修士心里的枷锁。',
+            effects: { hp: -200, reputation: 200, attrs: { 道心: 10 }, flag: { 逆抗巡使: true } },
           },
         },
       },
       {
-        label: '假装领旨，暗中私吞仙丹和古图', hint: '权谋隐忍 · 闷声发大财',
+        label: '假装领旨，暗中截留宝丹和古图', hint: '虚与委蛇 · 业力',
         outcome: {
-          text: '你俯身领过玉牌，面上恭敬无比，暗地里却把上界赏赐的九转仙丹与飞升密道图尽数收入囊中。',
-          effects: { stones: 3500, items: ['jiuzhuan_dan', 'pozhang_dan'], karma: -40, attrs: { 悟性: 6 }, flag: { 虚与委蛇: true } },
+          text: '你俯身领过玉牌，面上恭敬无比，暗地里却把使者赐下的九转宝丹与古界星图尽数扣入囊中。',
+          effects: { stones: 3500, items: ['jiuzhuan_dan', 'pozhang_dan'], karma: -40, demon: 6, attrs: { 悟性: 6 }, flag: { 虚与委蛇: true } },
         },
       },
     ],
   },
 
-  /* ===================== 六、诡秘道心劫 · 真假修仙界 ===================== */
+  /* ===================== 六、诡秘道心劫 · 真假修行界 ===================== */
   {
     id: 'wn_dao_heart_1', title: '异象 · 坐忘真假界', pool: 'inner', tier: 4, weight: 6, minRealm: 2,
     once: true,
@@ -337,16 +337,16 @@ export const WEBNOVEL_EXPANSION = [
 
   /* ===================== 七、财不露白 · 拍卖后劫杀 ===================== */
   {
-    id: 'wn_ambush_1', title: '截杀 · 财不露白', pool: 'world', tier: 3, weight: 6, minRealm: 1,
+    id: 'wn_ambush_1', title: '截杀 · 财不露白', pool: 'world', tier: 3, weight: 6, minRealm: 1, maxRealm: 3,
     require: 'stones >= 500',
     text: '刚出城门十里，三道黑影自古松跃下，摆开阵势堵住官道：「道友身上灵石不少，不如留下储物袋买条活路！」',
     choices: [
       {
-        label: '「正愁没处试剑，来得好！」', hint: '迎战劫修 · 反杀得财',
+        label: '「正愁没处试剑，来得好！」', hint: '斗法',
         combat: {
-          enemy: 'cultivator',
+          enemy: 'cultivator', matchRealm: 'player',
           win: {
-            text: '三名劫修尽数毙命，你从头领怀里摸出一袋灵石与一枚破障丹，吹着口哨继续赶路。',
+            text: '三名劫修尽数伏诛，你从头领怀里摸出一袋灵石与一枚破障丹，吹着口哨继续赶路。',
             effects: { stones: 380, items: ['pozhang_dan'], reputation: 35 },
           },
           lose: {
@@ -356,10 +356,10 @@ export const WEBNOVEL_EXPANSION = [
         },
       },
       {
-        label: '【龟息诀/天机镜】绕道引巡城卫兵过来', hint: '借势除害 · 无伤得赏赐与声望',
+        label: '【龟息诀/天机镜】绕道引巡城卫兵过来', hint: '借势引卫',
         require: 'flag("金手指_苟道") || flag("金手指_天机镜")', requireHint: '需龟息诀或天机镜',
         outcome: {
-          text: '你早已绕道引来落霞城执法巡卫，三名劫修当场束手就擒。巡卫统领拱手谢你示警有功，赏下百余灵石。',
+          text: '你早已绕道引来临河城巡防卫卒，三名劫修当场束手就擒。巡卫校尉拱手谢你示警有功，赏下百余灵石。',
           effects: { stones: 150, reputation: 45, attrs: { 悟性: 2 } },
         },
       },

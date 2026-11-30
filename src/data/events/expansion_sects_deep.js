@@ -11,7 +11,7 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── 1. 太玄剑宗（两段式） ───────────── */
   {
-    id: 'sd_taixuan_1', title: '太玄 · 剑冢古剑', pool: 'sect', tier: 4, weight: 7, minRealm: 1,
+    id: 'sd_taixuan_1', title: '玄衡 · 剑冢古剑', pool: 'sect', tier: 4, weight: 7, minRealm: 1,
     require: 'char.sectId === "taixuan"',
     once: true,
     text: '秋夜值守剑冢深处，万柄铁剑忽然齐声低鸣。荒草尽头，一柄半截没入青石的无鞘古剑轻颤不止，剑脊霜纹如呼吸般明灭。\n\n守冢石碑刻着旧训：「凡古剑自鸣者，三百年不出其一，择主则生，逆锋则折。」风卷落叶，一股冷冽剑意直逼你眉心而来。',
@@ -59,7 +59,7 @@ export const SECT_DEEP_EXPANSION = [
     ],
   },
   {
-    id: 'sd_taixuan_2', title: '太玄 · 问剑峰论剑', pool: 'branch', tier: 4, weight: 0,
+    id: 'sd_taixuan_2', title: '玄衡 · 问剑峰论剑', pool: 'branch', tier: 4, weight: 0,
     text: (s) => `长老提着一盏旧灯坐上断崖青石，灯火映出他鬓边如雪的白发。\n\n${s.flags['古剑认主'] ? '他扫了一眼你腰间新得的古剑，神色微松：「三百年了，它总算肯再出石。」' : '他望着沉寂的剑冢叹了口气：「锋芒太急，未必能走远。」'}\n\n「坐吧。今日不考招式，只问一桩——剑是器，还是道？」`,
     choices: [
       {
@@ -98,13 +98,13 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── 2. 青云门（两段式） ───────────── */
   {
-    id: 'sd_qingyun_1', title: '青云 · 七峰会武', pool: 'sect', tier: 3, weight: 7, minRealm: 1,
+    id: 'sd_qingyun_1', title: '观星台 · 七峰会武', pool: 'sect', tier: 3, weight: 7, minRealm: 1,
     require: 'char.sectId === "qingyun"',
     once: true,
-    text: '六十年一度的七峰会武于通天峰云海开台。七座主峰各出一名真传，白玉擂台悬在云雾之上，钟声传出百里。\n\n轮到你登台时，对面落霞峰的师兄已连胜三场，水蓝色剑幕如潮水铺开，台下长老正拭目以待。',
+    text: '六十年一度的七峰会武于通天峰云海开台。七座主峰各出一名真传，白玉擂台悬在云雾之上，钟声传出百里。\n\n轮到你登台时，对面栖云峰的师兄已连胜三场，水蓝色剑幕如潮水铺开，台下长老正拭目以待。',
     choices: [
       {
-        label: '硬冲进剑幕，用蛮力破他', hint: '战斗 · 落霞峰剑首',
+        label: '硬冲进剑幕，用蛮力破他', hint: '战斗 · 栖云峰剑首',
         cost: { month: 1 },
         combat: {
           enemy: 'jindan_elder',
@@ -126,12 +126,12 @@ export const SECT_DEEP_EXPANSION = [
         roll: {
           p: 0.55, attrs: { 悟性: 0.012, 神识: 0.01 },
           success: {
-            text: '你接他二十七剑不退半步，待其剑势将老，反手一指点散灵潮。台下长老抚须赞道：「深得青云静字诀。」掌门将禁层玉令交入你手。',
+            text: '你接他二十七剑不退半步，待其剑势将老，反手一指点散灵潮。台下长老抚须赞道：「深得观星台静字诀。」掌门将禁层玉令交入你手。',
             effects: { contribution: 320, reputation: 45, attrs: { 悟性: 4, 道心: 3 }, flag: { 七峰魁首: true }, counter: { arena_win: 1, sect_deep: 1 } },
             goto: 'sd_qingyun_2',
           },
           fail: {
-            text: '你算差半息，衣袖被剑气撕裂。虽惜败半招，落霞峰师兄却诚心拱手，邀你同赴藏经阁换书印证。',
+            text: '你算差半息，衣袖被剑气撕裂。虽惜败半招，栖云峰师兄却诚心拱手，邀你同赴藏经阁换书印证。',
             effects: { hp: -25, attrs: { 悟性: 2 }, contribution: 140, counter: { sect_deep: 1 } },
             goto: 'sd_qingyun_2',
           },
@@ -147,15 +147,15 @@ export const SECT_DEEP_EXPANSION = [
     ],
   },
   {
-    id: 'sd_qingyun_2', title: '青云 · 藏经阁禁层', pool: 'branch', tier: 4, weight: 0,
-    text: (s) => `藏经阁第七层终年不燃灯烛，唯有玉简自身泛着微冷青光。${s.flags['七峰魁首'] ? '守阁长老验过你的青玉令，退到门外合上了铜锁。' : '守阁长老只允你在外案停留一炷香，目光片刻未离。'}\n\n檀木暗格里静静摆着两卷秘典：一卷是青云历代掌门手批的《青云清心录》，另一卷却以黑绳缠了七道，隐隐透出凛冽杀伐之气。`,
+    id: 'sd_qingyun_2', title: '观星台 · 藏经阁禁层', pool: 'branch', tier: 4, weight: 0,
+    text: (s) => `藏经阁第七层终年不燃灯烛，唯有玉简自身泛着微冷青光。${s.flags['七峰魁首'] ? '守阁长老验过你的青玉令，退到门外合上了铜锁。' : '守阁长老只允你在外案停留一炷香，目光片刻未离。'}\n\n檀木暗格里静静摆着两卷秘典：一卷是观星台历代掌门手批的《观星台清心录》，另一卷却以黑绳缠了七道，隐隐透出凛冽杀伐之气。`,
     choices: [
       {
-        label: '读《青云清心录》', hint: '稳固根基 · 得功法与丹药',
+        label: '读《观星台清心录》', hint: '稳固根基 · 得功法与丹药',
         cost: { month: 2 },
         outcome: {
-          text: '你逐字读完三百年前祖师留在页眉的批注，方知青云门规「不可负友」背后藏着一段血泪旧案。合卷时，心境澄明如洗。',
-          effects: { items: ['changchun_gong', 'qingxin_dan'], attrs: { 道心: 6, 悟性: 4 }, demon: -12, contribution: 150, flag: { 青云禁层: true } },
+          text: '你逐字读完三百年前祖师留在页眉的批注，方知观星台规「不可负友」背后藏着一段血泪旧案。合卷时，心境澄明如洗。',
+          effects: { items: ['changchun_gong', 'qingxin_dan'], attrs: { 道心: 6, 悟性: 4 }, demon: -12, contribution: 150, flag: { 观星台禁层: true } },
         },
       },
       {
@@ -164,8 +164,8 @@ export const SECT_DEEP_EXPANSION = [
         roll: {
           p: 0.6, attrs: { 神识: 0.012, 道心: 0.008 },
           success: {
-            text: '原是昔年青云叛徒留下的逆脉杀诀，被祖师封存于此以作警示。你去其戾气，取其运灵巧思，修为大进。',
-            effects: { items: ['jiuzhuan_gong'], expPct: 0.4, attrs: { 悟性: 5, 神识: 4 }, demon: 8, flag: { 青云禁层: true } },
+            text: '原是昔年观星台叛徒留下的逆脉杀诀，被祖师封存于此以作警示。你去其戾气，取其运灵巧思，修为大进。',
+            effects: { items: ['jiuzhuan_gong'], expPct: 0.4, attrs: { 悟性: 5, 神识: 4 }, demon: 8, flag: { 观星台禁层: true } },
           },
           fail: {
             text: '黑绳甫断，卷中残存杀意直冲识海。你强咬舌尖退出暗格，冷汗湿透中衣，却也看清了几分正邪之界。',
@@ -176,7 +176,7 @@ export const SECT_DEEP_EXPANSION = [
       {
         label: '系好黑绳，把禁书的事报告掌门', hint: '恪守门规 · 声望与贡献',
         outcome: {
-          text: '掌门听罢沉默良久，亲自上七层补了三道封灵符，赏你一瓶结金灵丹，言道：「青云缺的从不是奇才，是肯守门的人。」',
+          text: '掌门听罢沉默良久，亲自上七层补了三道封灵符，赏你一瓶结金灵丹，言道：「观星台缺的从不是奇才，是肯守门的人。」',
           effects: { items: ['jiejin_dan'], contribution: 300, reputation: 40, karma: 20, attrs: { 道心: 4 } },
         },
       },
@@ -185,10 +185,10 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── 3. 丹霞谷（两段式） ───────────── */
   {
-    id: 'sd_danxia_1', title: '丹霞 · 九转炼丹大典', pool: 'sect', tier: 4, weight: 7, minRealm: 1,
+    id: 'sd_danxia_1', title: '青崖 · 九转炼丹大典', pool: 'sect', tier: 4, weight: 7, minRealm: 1,
     require: 'char.sectId === "danxia"',
     once: true,
-    text: '丹霞谷三十年一开地底赤炎，谷主亲自主持九转炼丹大典。百草园中九座铜炉齐鸣，药香凝成红云压在谷口。\n\n第七转火候将成之际，西侧地火脉骤然翻出墨绿毒烟，炉盖剧震——有人趁大典暗改了引火阵纹！',
+    text: '青崖宗三十年一开地底赤炎，谷主亲自主持九转炼丹大典。百草园中九座铜炉齐鸣，药香凝成红云压在谷口。\n\n第七转火候将成之际，西侧地火脉骤然翻出墨绿毒烟，炉盖剧震——有人趁大典暗改了引火阵纹！',
     choices: [
       {
         label: '用灵力稳住主炉火候', hint: '悟性检定 · 护住九转丹胚',
@@ -226,16 +226,16 @@ export const SECT_DEEP_EXPANSION = [
     ],
   },
   {
-    id: 'sd_danxia_2', title: '丹霞 · 丹魔夺炉', pool: 'branch', tier: 4, weight: 0,
-    text: (s) => `黑袍丹魔袖中垂出九条青铜药链，笑声嘶哑：「丹霞谷守着这口三百年的老炉，却只配炼些延寿的庸丹！」\n\n${s.flags['护稳丹炉'] ? '主炉金光正盛，九转成丹只在呼吸之间。' : '毒烟仍在谷中弥漫，炉火明灭不定。'}谷主正被另两名魔修牵制，丹台前唯有你一人挡路。`,
+    id: 'sd_danxia_2', title: '青崖 · 丹魔夺炉', pool: 'branch', tier: 4, weight: 0,
+    text: (s) => `黑袍丹魔袖中垂出九条青铜药链，笑声嘶哑：「青崖宗守着这口三百年的老炉，却只配炼些延寿的庸丹！」\n\n${s.flags['护稳丹炉'] ? '主炉金光正盛，九转成丹只在呼吸之间。' : '毒烟仍在谷中弥漫，炉火明灭不定。'}谷主正被另两名魔修牵制，丹台前唯有你一人挡路。`,
     choices: [
       {
         label: '守住丹台，和丹魔拼了', hint: '战斗 · 邪道丹魔',
         combat: {
           enemy: 'blood_cult',
           win: {
-            text: '药链寸断，丹魔吐血遁入山雾。炉盖轰然冲天，九枚赤金丹药落入玉盘。谷主大笑，当众赠你一枚九转续命丹与千年灵草。',
-            effects: { items: ['jiuzhuan_dan', 'qiannian_lingcao'], contribution: 400, reputation: 65, karma: 20, attrs: { 悟性: 4 }, flag: { 丹霞平魔: true } },
+            text: '药链寸断，丹魔吐血遁入山雾。炉盖轰然冲天，九枚赤金宝丹落入玉盘。谷主大笑，当众赠你一枚九转续命丹与千年灵草。',
+            effects: { items: ['jiuzhuan_dan', 'qiannian_lingcao'], contribution: 400, reputation: 65, karma: 20, attrs: { 悟性: 4 }, flag: { 青崖平魔: true } },
           },
           lose: {
             text: '毒雾封住你的喉舌，你被药链扫飞出石台。幸而执法长老及时赶到击退丹魔，只丢了半炉残丹。',
@@ -246,9 +246,10 @@ export const SECT_DEEP_EXPANSION = [
       {
         label: '往火里投寒草，用药性克住毒烟', hint: '需悟性 ≥ 20 或 识破毒阵',
         require: 'char.attrs.悟性 >= 20 || flag("识破毒阵")', requireHint: '药理懂得不够，怕弄巧成拙',
+        cost: { month: 1, hp: 35 },
         outcome: {
-          text: '你抓起案头三株寒髓草投入地火，墨绿毒烟遇寒反凝，竟被九转铜炉倒吸回去！丹魔大惊失色，反受毒烟反噬遁走。炉中竟凝成一枚罕见的阴阳大还丹。',
-          effects: { items: ['dahuan_dan', 'qiannian_lingcao'], expPct: 0.3, contribution: 380, reputation: 60, attrs: { 悟性: 6 }, flag: { 丹霞平魔: true } },
+          text: '你冒着灼肺毒雾抓起案头三株寒髓草投入地火，墨绿毒烟遇寒反凝，被九转铜炉倒吸回去！你虽被余毒呛出一口淤血，丹魔却反受毒烟反噬遁走，炉中凝成一枚阴阳大还丹。',
+          effects: { items: ['dahuan_dan', 'qiannian_lingcao'], expPct: 0.3, contribution: 380, reputation: 60, attrs: { 悟性: 6 }, flag: { 青崖平魔: true } },
         },
       },
       {
@@ -358,10 +359,10 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── 6. 寒山道观 ───────────── */
   {
-    id: 'sd_hanshan_1', title: '寒山 · 雪夜坐忘见古仙', pool: 'sect', tier: 5, weight: 6, minRealm: 2,
+    id: 'sd_hanshan_1', title: '雁门 · 雪夜坐忘见古仙', pool: 'sect', tier: 5, weight: 6, minRealm: 2,
     require: 'char.sectId === "hanshan"',
     once: true,
-    text: '大寒之夜，寒山大雪封门。无灯观中一如既往不燃烛火，唯窗外雪光照进幽暗大殿。\n\n你坐忘至三更，忽然察觉对面蒲团上不知何时多了一道瘦削雪影。那人眉眼模糊，声音却像积雪压断枯枝般清晰：「千年前我在这儿留过一盏灭掉的灯，你可看见黑暗里有什么？」',
+    text: '大寒之夜，雁门大雪封门。无灯观中一如既往不燃烛火，唯窗外雪光照进幽暗大殿。\n\n你坐忘至三更，忽然察觉对面蒲团上不知何时多了一道瘦削雪影。那人眉眼模糊，声音却像积雪压断枯枝般清晰：「千年前我在这儿留过一盏灭掉的灯，你可看见黑暗里有什么？」',
     choices: [
       {
         label: '「黑暗里什么都没有，只有我的念头」', hint: '道心检定 · 古仙点拨',
@@ -398,10 +399,10 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── 7. 万宝阁 ───────────── */
   {
-    id: 'sd_wanbao_1', title: '万宝 · 三十六号秘库鉴宝', pool: 'sect', tier: 4, weight: 7, minRealm: 1,
+    id: 'sd_wanbao_1', title: '通远商会 · 三十六号秘库鉴宝', pool: 'sect', tier: 4, weight: 7, minRealm: 1,
     require: 'char.sectId === "wanbao"',
     once: true,
-    text: '万宝阁三十六号地下秘库十年一开。今夜红绸案上摆着三件无主奇物：一尊封蜡青铜鼎、一块暗纹玄铁简、一匣沾着海盐的鲛人泪，皆未标价，只许暗标竞拍。\n\n席间坐着正魔两道数位金丹执事，空气里满是灵石与杀气混杂的味道。',
+    text: '通远商会三十六号地下秘库十年一开。今夜红绸案上摆着三件无主奇物：一尊封蜡青铜鼎、一块暗纹玄铁简、一匣沾着海盐的鲛人泪，皆未标价，只许暗标竞拍。\n\n席间坐着正魔两道数位结丹执事，空气里满是灵石与杀气混杂的味道。',
     choices: [
       {
         label: '用神识鉴定玄铁简，出价拍下', hint: '需灵石 600 · 神识与气运检定',
@@ -413,7 +414,7 @@ export const SECT_DEEP_EXPANSION = [
             effects: { items: ['xingchen_sha', 'faze_canpian'], contribution: 320, attrs: { 神识: 4, 悟性: 3 }, flag: { 秘库掌眼: true } },
           },
           fail: {
-            text: '铁简拆开，只余半段残缺炼器图与几块精铁。阁中掌柜笑着拍拍你的肩：「走眼一次，才算真正入了万宝门。」',
+            text: '铁简拆开，只余半段残缺炼器图与几块精铁。阁中掌柜笑着拍拍你的肩：「走眼一次，才算真正入了通远商会门。」',
             effects: { items: ['xuantie', 'jiejin_dan'], attrs: { 悟性: 2 }, contribution: 120 },
           },
         },
@@ -427,7 +428,7 @@ export const SECT_DEEP_EXPANSION = [
             effects: { stones: 1400, items: ['jiejin_dan'], contribution: 380, reputation: 50, attrs: { 魅力: 3, 神识: 3 }, flag: { 秘库掌眼: true } },
           },
           lose: {
-            text: '对方袖中飞出毒针，你肩头挂彩，好在万宝阁护卫及时出手将其镇压。掌柜赔了你一笔医药灵石。',
+            text: '对方袖中飞出毒针，你肩头挂彩，好在通远商会护卫及时出手将其镇压。掌柜赔了你一笔医药灵石。',
             effects: { hp: -45, stones: 300, contribution: 100 },
           },
         },
@@ -436,7 +437,7 @@ export const SECT_DEEP_EXPANSION = [
         label: '在正魔两家之间抬价，赚抽成', hint: '商道手腕 · 稳赚灵石与贡献',
         cost: { month: 1 },
         outcome: {
-          text: '你不动声色抬了两轮价码，让青云与血魔两家争得面红耳赤。待落槌散场，三十六号库账房悄悄给你划了厚厚一笔抽成。',
+          text: '你不动声色抬了两轮价码，让观星台与赤霞邪修两家争得面红耳赤。待落槌散场，三十六号库账房悄悄给你划了厚厚一笔抽成。',
           effects: { stones: 1100, contribution: 260, attrs: { 魅力: 4 }, reputation: 15 },
         },
       },
@@ -445,10 +446,10 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── 8. 万兽山 ───────────── */
   {
-    id: 'sd_wanshou_1', title: '万兽 · 万兽朝宗与妖皇遗血', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
+    id: 'sd_wanshou_1', title: '朔部 · 百兽朝宗与妖皇遗血', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
     require: 'char.sectId === "wanshou"',
     once: true,
-    text: '百兽谷深处百年沉寂的兽骨拱门忽然发出苍凉长鸣。漫山灵兽无论品阶，齐齐面向幽谷血潭伏地低吼，竟是万兽朝宗之象。\n\n潭心石莲上，缓缓浮出一滴灿金如火的妖皇遗血。一头通体雪白的古猿正守在潭畔，金瞳冷冷打量着你。',
+    text: '百兽谷深处百年沉寂的兽骨拱门忽然发出苍凉长鸣。漫山灵兽无论品阶，齐齐面向幽谷血潭伏地低吼，竟是百兽朝宗之象。\n\n潭心石莲上，缓缓浮出一滴灿金如火的妖皇遗血。一头通体雪白的古猿正守在潭畔，金瞳冷冷打量着你。',
     choices: [
       {
         label: '和古猿硬打，抢下遗血', hint: '战斗 · 镇谷古灵猿',
@@ -456,8 +457,8 @@ export const SECT_DEEP_EXPANSION = [
         combat: {
           enemy: 'spirit_ape',
           win: {
-            text: '古猿捶胸长啸，终究单膝伏地，让开血潭之路。你收下那滴滚烫的妖皇遗血，只觉四肢百骸皆如重铸，万兽皆对你俯首。',
-            effects: { items: ['longxue_jing', 'xisui_dan'], attrs: { 根骨: 7, 魅力: 3 }, lifespan: 30, contribution: 380, reputation: 60, flag: { 万兽朝宗: true } },
+            text: '古猿捶胸长啸，终究单膝伏地，让开血潭之路。你收下那滴滚烫的妖皇遗血，只觉四肢百骸皆如重铸，朔部皆对你俯首。',
+            effects: { items: ['longxue_jing', 'xisui_dan'], attrs: { 根骨: 7, 魅力: 3 }, lifespan: 30, contribution: 380, reputation: 60, flag: { 百兽朝宗: true } },
           },
           lose: {
             text: '古猿一拳震裂石岸，你跌入浅滩。它并未痛下杀手，只是抓起一把灵草抛到你怀里，转身隐入古林。',
@@ -466,13 +467,13 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '用《万兽契》，请古猿平分遗血', hint: '魅力/根骨检定 · 驯服百兽',
+        label: '用《朔部契》，请古猿平分遗血', hint: '魅力/根骨检定 · 驯服百兽',
         cost: { month: 2 },
         roll: {
           p: 0.55, attrs: { 魅力: 0.012, 根骨: 0.01 },
           success: {
-            text: '你收起兵刃，划破指尖以本命灵血为引。古猿嗅了嗅气息，竟将石莲推近半尺。你与它各炼半滴遗血，谷中万兽齐声长鸣。',
-            effects: { items: ['longxue_jing'], attrs: { 根骨: 5, 魅力: 5, 道心: 3 }, expPct: 0.3, contribution: 360, karma: 20, flag: { 万兽朝宗: true } },
+            text: '你收起兵刃，划破指尖以本命灵血为引。古猿嗅了嗅气息，竟将石莲推近半尺。你与它各炼半滴遗血，谷中朔部齐声长鸣。',
+            effects: { items: ['longxue_jing'], attrs: { 根骨: 5, 魅力: 5, 道心: 3 }, expPct: 0.3, contribution: 360, karma: 20, flag: { 百兽朝宗: true } },
           },
           fail: {
             text: '古猿嗤笑般喷出一口白气，一掌将你推回山道。虽未得遗血，观其吐纳兽息，你却悟出几分淬体门道。',
@@ -495,7 +496,7 @@ export const SECT_DEEP_EXPANSION = [
     id: 'sd_jiguan_1', title: '机关 · 第九层天工傀儡暴走', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
     require: 'char.sectId === "jiguan"',
     once: true,
-    text: '那座三百年不停挪动的机关城，今夜头一回在荒原上骤然停步。整座城池发出金属撕裂的闷响，第九层地心枢机红光冲天。\n\n一具三丈高的太古天工傀儡挣断玄铁锁链，胸口灵晶失控旋转，正一寸寸碾碎护城齿轮。三百年未露面的城主，此刻依旧杳无音讯。',
+    text: '那座三百年不停挪动的东岭炉坊，今夜头一回在荒原上骤然停步。整座城池发出金属撕裂的闷响，第九层地心枢机红光冲天。\n\n一具三丈高的太古天工傀儡挣断玄铁锁链，胸口灵晶失控旋转，正一寸寸碾碎护城齿轮。三百年未露面的城主，此刻依旧杳无音讯。',
     choices: [
       {
         label: '硬打傀儡，拆它胸口的灵核', hint: '战斗 · 暴走太古傀儡',
@@ -503,7 +504,7 @@ export const SECT_DEEP_EXPANSION = [
         combat: {
           enemy: 'ancient_puppet',
           win: {
-            text: '最后一击崩断傀儡枢轴，轰然巨响中，第九层红光渐熄。你在残骸深处拾得一枚刻满古篆的空间晶核，机关城缓缓重新迈开了脚步。',
+            text: '最后一击崩断傀儡枢轴，轰然巨响中，第九层红光渐熄。你在残骸深处拾得一枚刻满古篆的空间晶核，东岭炉坊缓缓重新迈开了脚步。',
             effects: { items: ['xukong_jing', 'xuantie'], expPct: 0.35, contribution: 420, reputation: 65, attrs: { 根骨: 4, 悟性: 4 }, flag: { 镇压九层: true } },
           },
           lose: {
@@ -540,10 +541,10 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── 10. 血魔宗（两段式：血池化魔 → 正道围剿正魔大战） ───────────── */
   {
-    id: 'sd_xuemo_1', title: '血魔 · 血池化魔', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
+    id: 'sd_xuemo_1', title: '赤霞邪修 · 血池化魔', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
     require: 'char.sectId === "xuemo"',
     once: true,
-    text: '北荒血池沸腾如煮，三百里内天色尽赤。十年一聚的「魔胎真血」自池底涌出，池畔白骨栈道上，七名真传彼此戒备，谁也不肯先下水。\n\n就在此刻，山门外骤然炸开九道青白剑虹——太玄剑宗与青云门的讨魔联军，偏偏挑在血池开池之夜兵临北荒！',
+    text: '北境血池沸腾如煮，三百里内天色尽赤。十年一聚的「魔胎真血」自池底涌出，池畔白骨栈道上，七名真传彼此戒备，谁也不肯先下水。\n\n就在此刻，山门外骤然炸开九道青白剑虹——玄衡宗与观星台的讨魔联军，偏偏挑在血池开池之夜兵临北境！',
     choices: [
       {
         label: '趁乱跳进血池，吞下真血', hint: '根骨检定 · 魔功大进，心魔暴涨',
@@ -556,17 +557,17 @@ export const SECT_DEEP_EXPANSION = [
             goto: 'sd_xuemo_2',
           },
           fail: {
-            text: '血池煞气反噬，你呕出一口黑血跌回栈道，只勉强凝出一缕血煞护体。山门外杀声已近在咫尺！',
+            text: '血池煞气反噬，你呕出一口黑血跌回栈道，只勉强凝出一缕赤血凶戾护体。山门外杀声已近在咫尺！',
             effects: { hp: -55, demon: 18, attrs: { 根骨: 2 }, counter: { sect_deep: 1 } },
             goto: 'sd_xuemo_2',
           },
         },
       },
       {
-        label: '不要真血，先去山门布阵', hint: '深得魔宗看重 · 增血煞老祖好感',
+        label: '不要真血，先去山门布阵', hint: '深得魔宗看重 · 增赤血老魔好感',
         outcome: {
-          text: '你头也不回跃上血骨城头，抢在联军合围前启开九幽血雾大阵。半空血云中，血煞老祖低沉的声音落下：「识大局，战后本座亲自赏你。」',
-          effects: { contribution: 240, relation: { 血煞老祖: 20 }, attrs: { 道心: 3 }, flag: { 血阵先登: true }, counter: { sect_deep: 1 } },
+          text: '你头也不回跃上血骨城头，抢在联军合围前启开九幽血雾大阵。半空血云中，赤血老魔低沉的声音落下：「识大局，战后本座亲自赏你。」',
+          effects: { contribution: 240, relation: { 赤血老魔: 20 }, attrs: { 道心: 3 }, flag: { 血阵先登: true }, counter: { sect_deep: 1 } },
           goto: 'sd_xuemo_2',
         },
       },
@@ -574,26 +575,26 @@ export const SECT_DEEP_EXPANSION = [
         label: '捞走池边的丹药，准备逃', hint: '魔道本色 · 实利优先',
         outcome: {
           text: '宗门早说过，活下来的才是弟子。你趁同门厮杀，悄悄卷走两瓶凝血灵丹，退至外山观望正魔交锋。',
-          effects: { items: ['huaying_dan', 'shenxing_fu'], stones: 400, karma: -15, relation: { 血煞老祖: -10 } },
+          effects: { items: ['huaying_dan', 'shenxing_fu'], stones: 400, karma: -15, relation: { 赤血老魔: -10 } },
         },
       },
     ],
   },
   {
-    id: 'sd_xuemo_2', title: '北荒 · 正魔血战', pool: 'branch', tier: 5, weight: 0,
-    text: (s) => `漫天剑雨与血浪撞在北荒上空，山石崩裂，尸骸枕藉。正道联军一名白发金丹长老斩开血雾，剑指血池中枢，朗声喝道：「魔崽受诛！」\n\n${s.flags['血池淬魔'] ? '你体内魔胎真血轰鸣不止，周身煞气凝如实质。' : '血雾大阵剧烈摇晃，眼看便要支撑不住。'}这一战，正邪皆无退路。`,
+    id: 'sd_xuemo_2', title: '北境 · 正魔血战', pool: 'branch', tier: 5, weight: 0,
+    text: (s) => `漫天剑雨与血浪撞在北境上空，山石崩裂，尸骸枕藉。正道联军一名白发结丹长老斩开血雾，剑指血池中枢，朗声喝道：「魔崽受诛！」\n\n${s.flags['血池淬魔'] ? '你体内魔胎真血轰鸣不止，周身煞气凝如实质。' : '血雾大阵剧烈摇晃，眼看便要支撑不住。'}这一战，正邪皆无退路。`,
     choices: [
       {
-        label: '上前迎战正道长老', hint: '死战 · 正道金丹长老',
+        label: '上前迎战正道长老', hint: '死战 · 正道结丹长老',
         combat: {
           enemy: 'jindan_elder',
           win: {
-            text: '刀光劈断长老拂尘，你浑身浴血立于残碑之上。联军阵脚一乱，血煞老祖趁势挥袖卷退正道三百里。此战之后，你的名号响彻北荒。',
-            effects: { expPct: 0.45, contribution: 550, reputation: 80, karma: -40, demon: 10, relation: { 血煞老祖: 30 }, items: ['longxue_jing'], title: '北荒血煞', flag: { 正魔大战: true } },
+            text: '刀光劈断长老拂尘，你浑身浴血立于残碑之上。联军阵脚一乱，赤血老魔趁势挥袖卷退正道三百里。此战之后，你的名号响彻北境。',
+            effects: { expPct: 0.45, contribution: 550, reputation: 80, karma: -40, demon: 10, relation: { 赤血老魔: 30 }, items: ['longxue_jing'], title: '北境赤血凶戾', flag: { 正魔大战: true } },
           },
           lose: {
-            text: '剑气洞穿你的肩胛，你跌落血沟。血煞老祖隔空一掌拍退正道长老，将你从尸堆里提了出来：「没死，就还算本座的弟子。」',
-            effects: { hp: -85, injury: 2, contribution: 150, relation: { 血煞老祖: 10 }, flag: { 正魔大战: true } },
+            text: '剑气洞穿你的肩胛，你跌落血沟。赤血老魔隔空一掌拍退正道长老，将你从尸堆里提了出来：「没死，就还算本座的弟子。」',
+            effects: { hp: -85, injury: 2, contribution: 150, relation: { 赤血老魔: 10 }, flag: { 正魔大战: true } },
           },
         },
       },
@@ -603,8 +604,8 @@ export const SECT_DEEP_EXPANSION = [
         roll: {
           p: 0.55, attrs: { 悟性: 0.012, 气运: 0.01 },
           success: {
-            text: '血浪冲霄百丈，逼得正道剑阵连退十里。你趁乱收拢百余名血魔宗精锐撤入北荒深处，保住了宗门半壁根基。',
-            effects: { contribution: 480, reputation: 50, attrs: { 悟性: 4, 道心: 3 }, relation: { 血煞老祖: 25 }, items: ['yuanying_dan'], flag: { 正魔大战: true } },
+            text: '血浪冲霄百丈，逼得正道剑阵连退十里。你趁乱收拢百余名赤霞遗脉精锐撤入北境深处，保住了宗门半壁根基。',
+            effects: { contribution: 480, reputation: 50, attrs: { 悟性: 4, 道心: 3 }, relation: { 赤血老魔: 25 }, items: ['yuanying_dan'], flag: { 正魔大战: true } },
           },
           fail: {
             text: '大阵反震险些将你吞没，虽阻住了追兵半个时辰，你也元气大伤，在暗窟养了整整半年。',
@@ -615,8 +616,8 @@ export const SECT_DEEP_EXPANSION = [
       {
         label: '趁乱去后山放走被关的凡人', hint: '逆行改命 · 业力大涨，激怒魔宗',
         outcome: {
-          text: '你趁战局混乱劈开后山血牢，放走百名即将投入血池的凡人。回望漫天血火，你知道自己在血魔宗的路，多半走到头了。',
-          effects: { karma: 60, demon: -20, attrs: { 道心: 7 }, contribution: -300, relation: { 血煞老祖: -40 }, reputation: 45, flag: { 血牢放人: true } },
+          text: '你趁战局混乱劈开后山血牢，放走百名即将投入血池的凡人。回望漫天血火，你知道自己在赤霞遗脉的路，多半走到头了。',
+          effects: { karma: 60, demon: -20, attrs: { 道心: 7 }, contribution: -300, relation: { 赤血老魔: -40 }, reputation: 45, flag: { 血牢放人: true } },
         },
       },
     ],
@@ -671,10 +672,10 @@ export const SECT_DEEP_EXPANSION = [
 
   /* ───────────── 12. 幽冥鬼道 ───────────── */
   {
-    id: 'sd_youming_1', title: '幽冥 · 黄泉渡阴司借道', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
+    id: 'sd_youming_1', title: '黑风寨 · 黄泉渡阴司借道', pool: 'sect', tier: 4, weight: 7, minRealm: 2,
     require: 'char.sectId === "youming"',
     once: true,
-    text: '鬼门关大开之夜，九幽黄泉水逆流三尺。一艘白骨渡船破雾停岸，船头提灯的阴司鬼王目光空洞，身后立着三百名不肯散去的古战残魂。\n\n鬼王声音像两块寒石相磨：「阳间路断，阴司欲借幽冥弟子一缕生魂为引，过关三日。借，还是不借？」',
+    text: '鬼门关大开之夜，九幽黄泉水逆流三尺。一艘白骨渡船破雾停岸，船头提灯的阴司鬼王目光空洞，身后立着三百名不肯散去的古战残魂。\n\n鬼王声音像两块寒石相磨：「阳间路断，阴司欲借黑风寨弟子一缕生魂为引，过关三日。借，还是不借？」',
     choices: [
       {
         label: '答应借魂，和鬼王立约', hint: '神识检定 · 阴司交易',
@@ -697,7 +698,7 @@ export const SECT_DEEP_EXPANSION = [
         combat: {
           enemy: 'ghost_king',
           win: {
-            text: '鬼火崩碎，白骨船沉回黄泉底。你拾起残存的阴司冥令，满渡口群鬼尽数俯首。宗中鬼老暗中颔首：「幽冥之主，原该如此。」',
+            text: '鬼火崩碎，白骨船沉回黄泉底。你拾起残存的阴司冥令，满渡口群鬼尽数俯首。宗中鬼老暗中颔首：「黑风寨之主，原该如此。」',
             effects: { expPct: 0.4, items: ['yuanying_dan', 'faze_canpian'], contribution: 450, reputation: 65, attrs: { 神识: 6, 根骨: 3 }, flag: { 阴司借道: true } },
           },
           lose: {
@@ -707,7 +708,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '念《幽冥渡魂经》，超度三百残魂', hint: '大功德 · 业力与道心暴涨',
+        label: '念《黑风寨渡魂经》，超度三百残魂', hint: '大功德 · 业力与道心暴涨',
         cost: { month: 2 },
         outcome: {
           text: '你立于渡口枯石之上诵经一夜。三百残魂卸去甲胄，向你躬身散作满江萤火。鬼王看了你很久，一声不响摇桨远去。',
@@ -1261,7 +1262,7 @@ export const SECT_DEEP_EXPANSION = [
   {
     id: 'sd_law_1', title: '化神悟法 · 剑雷双律', pool: 'inner', tier: 5, weight: 7, minRealm: 4,
     once: true,
-    text: '化神入定，你神魂离壳登临九霄罡风层。天地不再是山川草木，而化作万千交织的本源线条。\n\n前方两道最炽烈的法则正在云海翻涌：左侧是一线割裂苍穹的孤绝剑意，右侧是代天行罚的紫霄神雷。凡人看之即盲，化神方得窥其一角。',
+    text: '化神入定，你神魂离壳登临九天罡风层。天地不再是山川草木，而化作万千交织的本源线条。\n\n前方两道最炽烈的法则正在云海翻涌：左侧是一线割裂苍穹的孤绝剑意，右侧是代天行罚的紫霄神雷。凡人看之即盲，化神方得窥其一角。',
     choices: [
       {
         label: '专心参悟「剑之法则」', hint: '根骨/悟性检定 · 领悟剑道本源',
@@ -1307,7 +1308,7 @@ export const SECT_DEEP_EXPANSION = [
   {
     id: 'sd_law_2', title: '化神悟法 · 光阴与因果', pool: 'inner', tier: 5, weight: 7, minRealm: 4,
     once: true,
-    text: '静室枯坐十载，某日檐前一滴雨水忽地悬停在半空。你看见水滴里映出自己过去百年的每一步脚印，又看见无数细如蛛丝的因果金线，从你指尖延向九州四海。\n\n空间折痕、光阴长河、因果罗网——这世间最幽微的三重至理，此刻正朝你敞开一隙。',
+    text: '静室枯坐十载，某日檐前一滴雨水忽地悬停在半空。你看见水滴里映出自己过去百年的每一步脚印，又看见无数细如蛛丝的因果金线，从你指尖延向五域四方。\n\n空间折痕、光阴长河、因果罗网——这世间最幽微的三重至理，此刻正朝你敞开一隙。',
     choices: [
       {
         label: '参悟「光阴法则」，让时间倒流一瞬', hint: '耗寿元 30 年 · 悟性暴涨，得虚空奇晶',
@@ -1338,7 +1339,7 @@ export const SECT_DEEP_EXPANSION = [
         roll: {
           p: 0.6, attrs: { 神识: 0.012, 悟性: 0.01 },
           success: {
-            text: '你指尖微拢，竟将整座静室的方寸空间折进那滴水珠之中。万象归寂，道心自生青莲。',
+            text: '你指尖微拢，竟将整座静室的方寸空间折进那滴水珠之中。客卿堂归寂，道心自生寒玉莲。',
             effects: { items: ['tiandao_lotus'], attrs: { 神识: 8, 悟性: 6, 道心: 5 }, expPct: 0.35, flag: { 悟空间法: true }, counter: { laws: 1 } },
           },
           fail: {
@@ -1406,7 +1407,7 @@ export const SECT_DEEP_EXPANSION = [
   {
     id: 'sd_law_4', title: '合体证道 · 万法归身', pool: 'inner', tier: 6, weight: 6, minRealm: 6,
     once: true,
-    text: '合体之关，法与身合，身与道合。你盘坐洞府，周身浮现过往所修诸般神通与法则光环，彼此轰鸣排斥，几乎要将肉身撑裂。\n\n若不能将万法熔于一炉，便永生止步合体，再无望大乘飞升。',
+    text: '合体之关，法与身合，身与道合。你盘坐洞府，周身浮现过往所修诸般神通与法则光环，彼此轰鸣排斥，几乎要将肉身撑裂。\n\n若不能将万法熔于一炉，便永生止步合体，再无望大乘证道成仙。',
     choices: [
       {
         label: '硬把所有法则融成一体', hint: '根骨/道心检定 · 证万法归身',
@@ -1424,8 +1425,8 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '用道心或天道青莲压住，慢慢融合', hint: '需道心 ≥ 45 或 拥有天道青莲',
-        require: 'char.attrs.道心 >= 45 || has("tiandao_lotus")', requireHint: '道心未至四十五，且无天道青莲镇压',
+        label: '用道心或天道寒玉莲压住，慢慢融合', hint: '需道心 ≥ 45 或 拥有天道寒玉莲',
+        require: 'char.attrs.道心 >= 45 || has("tiandao_lotus")', requireHint: '道心未至四十五，且无天道寒玉莲镇压',
         cost: { month: 12 },
         outcome: {
           text: '清莲虚影在识海中徐徐绽放，狂暴的法则灵流如百川归海，再无半分滞涩。此关一过，大乘之路已在脚下铺开。',
@@ -1446,7 +1447,7 @@ export const SECT_DEEP_EXPANSION = [
   {
     id: 'sd_law_5', title: '大乘斩三尸 · 善恶二尸', pool: 'inner', tier: 6, weight: 8, minRealm: 7,
     once: true,
-    text: '大乘绝巅，飞升近在咫尺，你却感到冥冥中有三道无形枷锁拽住元神——正是古仙口中的「三尸」：善尸执于虚名伪慈，恶尸执于杀伐贪欲，执念尸藏于识海最深处。\n\n入定间，白衣善尸与玄衣恶尸同时步出识海，双双冷笑：「斩了我们，你便连人也不算了。」',
+    text: '大乘绝巅，证道成仙近在咫尺，你却感到冥冥中有三道无形枷锁拽住元神——正是古仙口中的「三尸」：善尸执于虚名伪慈，恶尸执于杀伐贪欲，执念尸藏于识海最深处。\n\n入定间，白衣善尸与玄衣恶尸同时步出识海，双双冷笑：「斩了我们，你便连人也不算了。」',
     choices: [
       {
         label: '先斩白衣「善尸」', hint: '道心检定 · 斩善尸，直面执念',
@@ -1495,15 +1496,15 @@ export const SECT_DEEP_EXPANSION = [
 
   {
     id: 'sd_law_6', title: '大乘斩三尸 · 执念尸', pool: 'branch', tier: 6, weight: 0,
-    text: '善恶既去，识海深处只剩最后一道身影——它穿着你初入仙途时的粗布旧衫，眼里亮着最初那点不甘平凡的孤火。\n\n它没有拔剑，只轻声问你：「{name}，若连你为何踏上仙途的执念也一并斩去，明日飞升九霄的那个无情神仙，还是你吗？」',
+    text: '善恶既去，识海深处只剩最后一道身影——它穿着你初入仙途时的粗布旧衫，眼里亮着最初那点不甘平凡的孤火。\n\n它没有拔剑，只轻声问你：「{name}，若连你为何踏上仙途的执念也一并斩去，明日证道成仙苍穹的那个无情神仙，还是你吗？」',
     choices: [
       {
-        label: '一剑斩了执念尸', hint: '死战 · 天道试炼 · 斩三尸圆满，飞升成算大增',
+        label: '一剑斩了执念尸', hint: '死战 · 天道试炼 · 斩三尸圆满，证道成仙成算大增',
         cost: { month: 12 },
         combat: {
           enemy: 'sky_arbiter',
           win: {
-            text: '剑落无声，旧衫身影含笑化作满天金雨。从此你与尘世再无半点拖曳，九霄之上天门隐现，似在静候你渡劫而来。',
+            text: '剑落无声，旧衫身影含笑化作满天金雨。从此你与尘世再无半点拖曳，苍穹之上仙劫古关隐现，似在静候你渡劫而来。',
             effects: { items: ['tianjie_dan', 'xianling_dan'], expPct: 0.6, attrs: { 道心: 15, 神识: 12, 悟性: 10 }, demon: -50, lifespan: 300, breakBonus: 25, title: '斩三尸尊者', flag: { 斩三尸圆满: true } },
           },
           lose: {
@@ -1513,7 +1514,7 @@ export const SECT_DEEP_EXPANSION = [
         },
       },
       {
-        label: '收剑：「我不斩你，带你一起飞升」', hint: '以红尘本心证道 · 三尸合一',
+        label: '收剑：「我不斩你，带你一起证道成仙」', hint: '以红尘本心证道 · 三尸合一',
         cost: { month: 12 },
         outcome: {
           text: '你走上前，伸手握住旧衫身影微凉的手。它微微一怔，随即化作一道温暖金光融入你的心口。\n\n原来真正能渡过九重天劫的，从不是无情木石，而是历经万年仍未冷透的本心。',

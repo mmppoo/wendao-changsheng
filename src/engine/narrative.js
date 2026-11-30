@@ -9,7 +9,7 @@ import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
 import {
   START_AGE_MONTHS, yearOf, canBreakthrough, needExp, bottleneckStatus, maxLawLevel, defaultLawFor,
   lifespanAlert, activeTechniques, maxTechSlots, techAlignmentConflict,
-  currentWorldEra, activeDaoGoal,
+  currentWorldEra, activeDaoGoal, effectiveAttr, fromStandard,
 } from './state.js';
 import { liveNpcSnapshot, friendBreakthroughHelpInfo } from './friends.js';
 import { expireGrudges } from './faceSlap.js';
@@ -59,10 +59,44 @@ export function formatText(text, state) {
     .replaceAll('{location}', c.location || '青石镇');
 }
 
+export const POOL_RECENT_LIMITS = { wild: 32, world: 28, sect: 16, inner: 24 };
+
+export function recordRecentEvent(state, ev) {
+  if (!state || !ev?.id) return;
+  state.recent = [ev.id, ...(state.recent || []).filter((id) => id !== ev.id)].slice(0, 20);
+  const kind = ev.pool;
+  if (kind && POOL_RECENT_LIMITS[kind]) {
+    state.recentByPool = state.recentByPool && typeof state.recentByPool === 'object'
+      ? state.recentByPool
+      : { wild: [], world: [], sect: [], inner: [] };
+    const prev = Array.isArray(state.recentByPool[kind]) ? state.recentByPool[kind] : [];
+    state.recentByPool[kind] = [ev.id, ...prev.filter((id) => id !== ev.id)].slice(0, POOL_RECENT_LIMITS[kind]);
+  }
+}
+
 export function contextOf(state, game) {
   return buildContext(state, {
     hasAchievement: (id) => (game ? game.hasAchievement(id) : Boolean(state.meta.achievements?.[id])),
+    getAttr: (k) => effectiveAttr(state.char, k),
   });
+}
+
+function scaleLeakedLowRealmRequire(reqSrc, state, node) {
+  if (typeof reqSrc !== 'string' || !node) return reqSrc;
+  if (!['wild', 'world', 'sect', 'inner'].includes(node.pool)) return reqSrc;
+  const realm = Number(state?.char?.realm) || 0;
+  const minR = Number(node.minRealm) || 0;
+  const gap = realm - minR;
+  if (gap < 2) return reqSrc;
+  return reqSrc.replace(
+    /((?:char\.attrs\.)?(?:悟性|根骨|神识|道心|气运|魅力)|attr\(\s*["'](?:悟性|根骨|神识|道心|气运|魅力)["']\s*\))\s*(>=|>)\s*(\d+)/g,
+    (full, lhs, op, numStr) => {
+      const n = Number(numStr);
+      if (!(n > 0 && n <= 45)) return full;
+      const floated = Math.round(n + gap * 10);
+      return `${lhs} ${op} ${floated}`;
+    },
+  );
 }
 
 export function choiceAvailable(state, node, choice, game) {
@@ -73,16 +107,20 @@ export function choiceAvailable(state, node, choice, game) {
   }
   if (choice.require) {
     let pass = false;
-    try { pass = compileCondition(choice.require)(ctx); } catch (e) { console.warn('条件错误', node.id, choice.require, e.message); }
+    const reqExpr = scaleLeakedLowRealmRequire(choice.require, state, node);
+    try { pass = compileCondition(reqExpr)(ctx); } catch (e) { console.warn('条件错误', node.id, choice.require, e.message); }
     if (!pass) return { ok: false, reason: choice.requireHint || '条件不足', locked: true };
   }
   if (choice.disabled) {
     return { ok: false, reason: choice.reason || '暂不可用', locked: true };
   }
   const cost = choice.cost || {};
-  if (cost.stones && state.char.stones < cost.stones) return { ok: false, reason: `需 ${cost.stones} 灵石`, locked: true };
-  if (cost.hp && state.char.hp <= cost.hp) return { ok: false, reason: '气血不足', locked: true };
-  if (cost.mp && state.char.mp < cost.mp) return { ok: false, reason: '灵力不足', locked: true };
+  const r = state.char.realm || 0;
+  if (cost.stones && state.char.stones < cost.stones) return { ok: false, reason: `需 ${cost.stones.toLocaleString()} 灵石`, locked: true };
+  const hpNeed = (cost.hp || 0) + (cost.hpStd ? Math.max(1, fromStandard(cost.hpStd, r, 'hp')) : 0);
+  if (hpNeed > 0 && state.char.hp <= hpNeed) return { ok: false, reason: `气血不足（需 >${hpNeed}）`, locked: true };
+  const mpNeed = (cost.mp || 0) + (cost.mpStd ? Math.max(1, fromStandard(cost.mpStd, r, 'mp')) : 0);
+  if (mpNeed > 0 && state.char.mp < mpNeed) return { ok: false, reason: `灵力不足（需 ${mpNeed}）`, locked: true };
   if (cost.item && !state.char.inventory.some((i) => i.id === cost.item && i.qty > 0)) {
     return { ok: false, reason: `需 ${ITEM_BY_ID[cost.item]?.name || cost.item}`, locked: true };
   }
@@ -120,8 +158,8 @@ export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
     return true;
   });
   if (!pool.length) return null;
-  const recent = state.recent || [];
-  let candidates = pool.filter((ev) => !recent.includes(ev.id));
+  const poolRecent = Array.isArray(state.recentByPool?.[kind]) ? state.recentByPool[kind] : (state.recent || []);
+  let candidates = pool.filter((ev) => !poolRecent.includes(ev.id));
   if (candidates.length < Math.min(6, pool.length)) candidates = pool;
   // 闭关里的内省奇遇：这一世没见过的先出，全见过一轮才会重复
   if (kind === 'inner') {
@@ -137,14 +175,14 @@ export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
     }
     candidates = fresh;
   }
-  const luck = 1 + state.char.attrs.气运 * 0.02;
+  const luck = 1 + effectiveAttr(state.char, '气运') * 0.02;
   const picked = rng.weighted(candidates, (ev) => {
     let w = (ev.weight || 1) * (ev.tier && ev.tier >= 4 ? luck : 1);
     if (ev.region && ev.region === curRegion) w *= 4.5;
     return w;
   });
   if (picked) {
-    state.recent = [picked.id, ...recent.filter((id) => id !== picked.id)].slice(0, 14);
+    recordRecentEvent(state, picked);
     if (kind === 'inner') state.innerSeen = [...(Array.isArray(state.innerSeen) ? state.innerSeen : []), picked.id];
   }
   return picked;
@@ -229,16 +267,16 @@ export function buildHub(game) {
     },
   );
   const lifeWarn = lifespanAlert(c);
-  if (lifeWarn.level === 'critical' && !state.flags?.adLifespanExtended && (!game?.isAdReady || game.isAdReady())) {
+  if ((lifeWarn.level === 'critical' || lifeWarn.level === 'warn') && !state.flags?.adLifespanExtended && (!game?.isAdReady || game.isAdReady())) {
     const remYrs = Math.max(0, Math.floor((c.lifespan - c.age) / 12));
     const extendYrs = Math.max(25, Math.min(300, Math.round((REALMS[c.realm]?.lifespan || 120) * 0.25)));
     choices.push({
       id: 'ad_lifespan_extend',
       label: `向天借寿 · 燃魂续命（+${extendYrs}年）`,
-      hint: `大限仅余约 ${remYrs} 年！看视频借天地残阳续命 ${extendYrs} 年并保底余寿（每世限 1 次）`,
+      hint: `当前余寿约 ${remYrs} 年 · 看视频借天地残阳续命 ${extendYrs} 年并获十载顿悟提速（每世限 1 次）`,
       action: 'adLifespanExtend',
-      effect: 'primary',
-      urgent: true,
+      effect: lifeWarn.level === 'critical' ? 'primary' : '',
+      urgent: lifeWarn.level === 'critical',
     });
   }
   choices.push(

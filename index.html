@@ -378,6 +378,17 @@
     </div>
   </div>
 
+  <!-- 激励视频拉起过渡浮层（满 5 秒露出主动取消按钮） -->
+  <div class="ad-loading-overlay" id="ad-loading-overlay" hidden aria-live="polite">
+    <div class="ad-loading-card px-frame">
+      <div class="ad-loading-row">
+        <span class="ad-loading-dot" aria-hidden="true"></span>
+        <span class="ad-loading-text" id="ad-loading-text">正在拉起激励视频…</span>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-ad-cancel" hidden>取消等待</button>
+    </div>
+  </div>
+
   <!-- 本地测试用激励视频模拟播放器（TapTap 正式打包自动禁用） -->
   <div class="overlay" id="ad-sim-overlay" hidden>
     <div class="modal modal-narrow px-frame ad-sim-box">

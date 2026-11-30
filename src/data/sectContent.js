@@ -677,6 +677,53 @@ export const SECT_LIBRARIES = {
       desc: '传说中散修独证大道的功法，不借宗门气运，只有残篇在坊间流传。',
     },
   ],
+  player_sect: [
+    {
+      id: 'wt_danxin_zaohua', name: '《紫府造化丹神录》', grade: '天', align: '正', minRank: 0, minLevel: 1, cost: 3200,
+      speed: 0.31, atk: 0.32, def: 0.3, lifespan: 165, lawId: 'pill', artName: '紫府仙火焚万厄',
+      desc: '一阶山门镇阁丹典，引紫府造化真火护持道基，寿元与攻守兼备。',
+    },
+    {
+      id: 'wt_zhuxian_zhen', name: '《四象诛魔古阵图》', grade: '天', align: '中', minRank: 0, minLevel: 1, cost: 3500,
+      speed: 0.3, atk: 0.42, def: 0.34, lifespan: 80, lawId: 'array', artName: '四象绝杀剑阵',
+      desc: '一阶山门护山阵典，一念立起四象杀阵，镇守灵峰万邪莫侵。',
+    },
+    {
+      id: 'wt_taixu_jie', name: '《太虚步界真经》', grade: '天', align: '中', minRank: 1, minLevel: 2, cost: 5600,
+      speed: 0.34, atk: 0.38, def: 0.3, lifespan: 95, lawId: 'space', artName: '太虚断界湮灭斩',
+      desc: '二阶仙门秘藏空间真经，踏空折界，进可断敌退可横渡万里。',
+    },
+    {
+      id: 'wt_hundun_dao', name: '《鸿蒙混元道经》', grade: '天', align: '中', minRank: 1, minLevel: 2, cost: 6200,
+      speed: 0.35, atk: 0.42, def: 0.36, lifespan: 135, lawId: 'chaos', artName: '鸿蒙一气镇乾坤',
+      desc: '二阶仙门总纲心法，包容诸般灵根与法则，浑厚无瑕。',
+    },
+    {
+      id: 'wt_zhuxian_jian', name: '《诛仙太初剑典》', grade: '仙', align: '正', minRank: 2, minLevel: 3, cost: 13500,
+      speed: 0.44, atk: 0.68, def: 0.32, lifespan: 200, lawId: 'sword', artName: '诛仙一剑斩天道',
+      desc: '三阶仙宗镇派杀伐剑典，太初剑气纵横五域，锋芒无匹。',
+    },
+    {
+      id: 'wt_jiuzhuan_xuandan', name: '《太乙九转还丹经》', grade: '仙', align: '正', minRank: 2, minLevel: 3, cost: 14000,
+      speed: 0.42, atk: 0.46, def: 0.44, lifespan: 420, lawId: 'pill', artName: '太乙兜率真火劫',
+      desc: '三阶仙宗长生丹道仙经，以身为炉九转凝金性，大增寿元。',
+    },
+    {
+      id: 'wt_suiyue_xian', name: '《岁月长河不朽仙经》', grade: '仙', align: '中', minRank: 3, minLevel: 4, cost: 21000,
+      speed: 0.45, atk: 0.52, def: 0.5, lifespan: 500, lawId: 'time', artName: '岁月倒流断光阴',
+      desc: '四阶仙宗不朽秘典，俯瞰纪元枯荣流转，寿元绵延五百载。',
+    },
+    {
+      id: 'wt_yinguo_tianshu', name: '《大因果轮回仙书》', grade: '仙', align: '正', minRank: 3, minLevel: 4, cost: 22000,
+      speed: 0.45, atk: 0.54, def: 0.5, lifespan: 280, lawId: 'karma', artName: '三生因果断宿命',
+      desc: '四阶仙宗因果天书，洞彻万古宿命丝线，攻守圆融。',
+    },
+    {
+      id: 'wt_kaishi_hundun', name: '《太初混沌开天仙经》', grade: '仙', align: '中', minRank: 4, minLevel: 5, cost: 32000,
+      speed: 0.5, atk: 0.64, def: 0.56, lifespan: 400, lawId: 'chaos', artName: '太初开天辟地印',
+      desc: '五阶无上仙宗至高镇山仙经，万法同源，直指太乙大罗大道绝巅。',
+    },
+  ],
 };
 
 export const SECT_TREASURY = {
@@ -889,6 +936,21 @@ export const SECT_TREASURY = {
     { itemId: 'jiejin_dan', minRank: 2, cost: 1500, note: '黑市里淘来的结丹丹药' },
     { itemId: 'juling_zhenfu', minRank: 3, cost: 850, note: '散修自制的聚灵阵符' },
     { itemId: 'faze_canpian', minRank: 4, cost: 12000, note: '旧战场遗落的残片' },
+  ],
+  player_sect: [
+    { itemId: 'huaying_dan', minRank: 0, minLevel: 1, cost: 2200, note: '一阶山门丹殿常备的破境化婴灵丹' },
+    { itemId: 'faze_canpian', minRank: 0, minLevel: 1, cost: 4200, note: '山门悟道堂供奉的古修道痕法则残片' },
+    { itemId: 'huashen_dan', minRank: 0, minLevel: 1, cost: 4800, note: '助门下真传与祖师冲击化神的秘炼灵丹' },
+    { itemId: 'xukong_jing', minRank: 1, minLevel: 2, cost: 7800, note: '二阶仙门护山大阵凝炼的太虚空间灵晶' },
+    { itemId: 'dao_fruit', minRank: 1, minLevel: 2, cost: 12000, note: '仙门洞天灵树三千年一熟的悟道圣果' },
+    { itemId: 'taiyi_hudaofu', minRank: 2, minLevel: 3, cost: 15000, note: '三阶仙宗镇库护道仙符，紫气护身避死劫' },
+    { itemId: 'tiandao_lotus', minRank: 2, minLevel: 3, cost: 18000, note: '宗门仙池温养的九品天道莲，涤魔延寿助大乘' },
+    { itemId: 'dujie_shengdan', minRank: 2, minLevel: 3, cost: 24000, note: '三阶仙宗秘炼渡劫玄黄丹，冲刺真仙重宝' },
+    { itemId: 'yuwaixinghe', minRank: 3, minLevel: 4, cost: 22000, note: '四阶仙宗自天外裂隙征缴的域外星核' },
+    { itemId: 'hundun_lingye', minRank: 3, minLevel: 4, cost: 26000, note: '洞天祖脉深处渗出的混沌初开灵液' },
+    { itemId: 'jiuzhuan_jinxian_dan', minRank: 3, minLevel: 4, cost: 42000, note: '四阶仙宗合全派底蕴九转炼成的不朽金仙圣丹' },
+    { itemId: 'taiyi_hunyuan_guo', minRank: 4, minLevel: 5, cost: 68000, note: '五阶仙宗万载气运所钟的太乙混元道果' },
+    { itemId: 'hongmeng_ziqi', minRank: 4, minLevel: 5, cost: 110000, note: '五阶无上仙宗压箱底的一缕鸿蒙成道本源' },
   ],
 };
 

@@ -78,6 +78,7 @@ export class SpiritCanvas {
       kind === 'combat_slash' ? 'rgba(236,188,98,0.85)' :
       kind === 'combat_hit' ? 'rgba(214,72,54,0.8)' :
       kind === 'heal' || kind === 'alchemy' ? 'rgba(136,196,148,0.8)' :
+      kind === 'event' ? 'rgba(242,208,126,0.88)' :
       'rgba(232,196,112,0.85)'
     );
     for (let i = 0; i < count; i++) {
@@ -145,21 +146,55 @@ export class SoundFX {
       this.enabled = saved === '1';
     } catch { /* ignore */ }
     this.ac = null;
+    this.muteReasons = new Set();
   }
 
   toggle() {
     this.enabled = !this.enabled;
     try { localStorage.setItem('wendao.v3.sound', this.enabled ? '1' : '0'); } catch { /* ignore */ }
-    if (this.enabled) this.play('chime');
+    if (this.enabled) {
+      this.play('chime');
+    } else if (this.ac && (this.ac.state === 'running' || this.ac.state === 'interrupted')) {
+      this.ac.suspend?.().catch(() => {});
+    }
     return this.enabled;
   }
 
+  suspend(reason = 'bg') {
+    this.muteReasons.add(reason || 'bg');
+    if (this.ac && (this.ac.state === 'running' || this.ac.state === 'interrupted')) {
+      this.ac.suspend?.().catch(() => {});
+    }
+  }
+
+  resume(reason = 'bg') {
+    this.muteReasons.delete(reason || 'bg');
+    if (
+      this.enabled
+      && this.muteReasons.size === 0
+      && !(typeof document !== 'undefined' && document.hidden)
+      && this.ac
+      && (this.ac.state === 'suspended' || this.ac.state === 'interrupted')
+    ) {
+      this.ac.resume?.().catch(() => {});
+    }
+  }
+
   ctx() {
-    if (!this.enabled || typeof window === 'undefined') return null;
+    if (
+      !this.enabled
+      || typeof window === 'undefined'
+      || this.muteReasons.size > 0
+      || (typeof document !== 'undefined' && document.hidden)
+    ) {
+      return null;
+    }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     if (!this.ac) this.ac = new AC();
-    if (this.ac.state === 'suspended') this.ac.resume().catch(() => {});
+    if (this.ac.state === 'suspended' || this.ac.state === 'interrupted') {
+      this.ac.resume().catch(() => {});
+    }
     return this.ac;
   }
 
@@ -186,6 +221,10 @@ export class SoundFX {
     } else if (kind === 'chime') {
       tone(523.25, 0.45, 'sine', 0.05);
       tone(659.25, 0.5, 'sine', 0.04, 0.06);
+    } else if (kind === 'event') {
+      tone(493.88, 0.26, 'sine', 0.045);
+      tone(659.25, 0.34, 'sine', 0.045, 0.065);
+      tone(783.99, 0.4, 'triangle', 0.035, 0.13);
     } else if (kind === 'breakthrough' || kind === 'root_reveal') {
       [293.66, 392.0, 440.0, 587.33].forEach((f, i) => tone(f, 0.7, 'sine', 0.055, i * 0.075));
     } else if (kind === 'tribulation_hit' || kind === 'tribulation_pass') {
@@ -216,6 +255,8 @@ export function triggerScreenFx(kind) {
     story?.classList.add('fx-shake');
   } else if (kind === 'breakthrough' || kind === 'root_reveal') {
     flash.classList.add('fx-gold');
+  } else if (kind === 'event') {
+    flash.classList.add('fx-event');
   } else if (kind === 'combat_slash') {
     flash.classList.add('fx-slash');
   } else if (kind === 'combat_spell') {

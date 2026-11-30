@@ -36,17 +36,40 @@ export const REALM_STANDARD = [
 });
 
 /** 自身养成所占的分量。1 = 完全看养成（旧算法），0 = 人人一样。 */
-export const BUILD_WEIGHT = 0.45;
+export const BUILD_WEIGHT = 0.54;
 
 export function standardOf(realm) {
   return REALM_STANDARD[Math.max(0, Math.min(REALM_STANDARD.length - 1, realm | 0))];
 }
 
-/** 把原始值收拢到本境界标准附近：标准^(1-w) × 原始^w（w=0.45）；原始值已含层数加成，标准值这里也乘上。 */
+/** 把原始值收拢到本境界标准附近：标准^(1-w) × 原始^w（w=0.54）；原始值已含层数加成，标准值这里也乘上。 */
 export function toStandard(raw, realm, layer, key) {
   const std = standardOf(realm)[key] * (1 + (layer || 0) * 0.1);
   if (!(raw > 0)) return Math.max(1, Math.round(std * 0.5));
   return Math.max(1, Math.round(std ** (1 - BUILD_WEIGHT) * raw ** BUILD_WEIGHT));
+}
+
+/**
+ * 将炼气基准血蓝值（或 0~1 标准比例）动态折算为当前境界标准消耗/变动量。
+ * 兼容：
+ * - val > 1（如 40）：视作炼气期基准点，按 standardOf(realm).hp / standardOf(0).hp 或 powerMult 折算
+ * - 0 < |val| <= 1（如 0.15）：视作当境标准比例，按 standardOf(realm) 折算
+ */
+export function fromStandard(val, realm, kind = 'hp') {
+  const v = Number(val) || 0;
+  if (v === 0) return 0;
+  const sign = v < 0 ? -1 : 1;
+  const abs = Math.abs(v);
+  const r = Math.max(0, Math.min(REALM_STANDARD.length - 1, realm | 0));
+  if (kind === 'mp') {
+    const pm = REALMS[r]?.powerMult || 1;
+    const scaled = abs <= 1 ? abs * 120 * pm : abs * pm;
+    return sign * Math.max(1, Math.round(scaled));
+  }
+  const stdHp = standardOf(r).hp;
+  const baseHp = Math.max(1, standardOf(0).hp);
+  const scaled = abs <= 1 ? abs * stdHp : abs * (stdHp / baseHp);
+  return sign * Math.max(1, Math.round(scaled));
 }
 
 /**
@@ -65,14 +88,14 @@ export function enemyGrowth(realm) {
 }
 
 /**
- * 境界压制：对手每高你一个大境界，你出手的伤害打折、他打你的伤害加重。
- * 前期压得重（炼气、筑基越阶很难），越往后越轻（中后期天骄越阶更常见）。
+ * 境界压制：随境界单调递增的天堑曲线（彻底消除元婴 0.0 塌陷洞），
+ * 并随大境界差距 gap 呈非线性指数加深压制（越 1 境尚可凭天骄底蕴搏杀，越 2 境以上如隔天堑）。
  */
-// 按「你」的境界取：炼气、筑基压得最重；结丹、元婴最轻（天骄辈出的年纪）；化神以后境界越深越难越阶，仙境更是天堑
-const SUPPRESS = [0.3, 0.18, 0.06, 0.0, 0.1, 0.25, 0.28, 0.45, 0.55, 0.55, 0.62, 0.70, 0.75];
+export const SUPPRESS = [0.20, 0.22, 0.25, 0.28, 0.32, 0.36, 0.41, 0.47, 0.54, 0.60, 0.66, 0.72, 0.78];
 export function realmSuppression(playerRealm, enemyRealm) {
   const gap = (enemyRealm | 0) - (playerRealm | 0);
   if (gap <= 0) return { dealt: 1, taken: 1 };
   const per = SUPPRESS[Math.max(0, Math.min(SUPPRESS.length - 1, playerRealm | 0))];
-  return { dealt: 1 / (1 + per * gap), taken: 1 + per * gap };
+  const factor = per * Math.pow(gap, 1.45);
+  return { dealt: 1 / (1 + factor), taken: 1 + factor };
 }

@@ -8,14 +8,24 @@ export function initTapTapHost() {
   const doc = typeof document !== 'undefined' ? document.documentElement : null;
   if (!doc) return { inTapTap: false };
 
-  const tap = globalThis.tap;
-  const inTapTap = Boolean(tap && (typeof tap.getSystemInfoSync === 'function' || typeof tap.createRewardedVideoAd === 'function'));
+  function detectTapHost() {
+    const tap = globalThis.tap || globalThis.TapTapH5 || null;
+    const inTapTap = Boolean(
+      tap && (
+        typeof tap.getSystemInfoSync === 'function'
+        || typeof tap.createRewardedVideoAd === 'function'
+        || typeof tap.getMenuButtonBoundingClientRect === 'function'
+      ),
+    );
+    return { tap, inTapTap };
+  }
 
   function syncViewportVars() {
     // 兼容老手机 WebView（<Chrome 105）不支持 100dvh：写入真实 innerHeight
     const vh = window.innerHeight || doc.clientHeight || 667;
     doc.style.setProperty('--app-vh', `${vh}px`);
 
+    const { tap, inTapTap } = detectTapHost();
     if (!inTapTap) return;
     doc.dataset.taptapH5 = '1';
     try {
@@ -43,7 +53,16 @@ export function initTapTapHost() {
   }
 
   syncViewportVars();
+  if (typeof document !== 'undefined' && document.readyState !== 'complete') {
+    window.addEventListener('load', syncViewportVars, { once: true, passive: true });
+  }
+  setTimeout(syncViewportVars, 300);
   window.addEventListener('resize', syncViewportVars, { passive: true });
   window.addEventListener('orientationchange', () => setTimeout(syncViewportVars, 180), { passive: true });
-  return { inTapTap };
+  return {
+    get inTapTap() {
+      return detectTapHost().inTapTap;
+    },
+    sync: syncViewportVars,
+  };
 }

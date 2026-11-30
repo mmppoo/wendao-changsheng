@@ -1,12 +1,12 @@
 /**
- * 终局事件池：九州风云、绝地尽头、识海深处。
+ * 终局事件池：五域风云、绝地尽头、识海深处。
  * 单节点，tier 4–5，minRealm 2–7。四十条，全是「已经走到这一步的人」才会遇见的事。
  */
 export const ENDGAME_EXPANSION = [
   // ───────────────────────── pool: world ─────────────────────────
   {
     id: 'ev_e_sect_war', title: '宗门大战', pool: 'world', tier: 5, weight: 5, minRealm: 4,
-    text: '太玄与万兽在云上撞了一夜。天亮时两座山门各少一角，云里的血落下来，落在凡人的屋顶上，像一场脏雨。\n\n掌门传话：三日之内，金丹以上者赴前线。你摸了摸自己的手，这双手昨天还在替人抄经，墨迹没洗净。',
+    text: '玄衡与朔部在关山上撞了一夜。天亮时两座大营各少一角，云里的血落下来，落在凡人的屋顶上，像一场脏雨。\n\n主事传话：三日之内，结丹以上者赴前线。你摸了摸自己的手，这双手昨天还在替人抄经，墨迹没洗净。',
     choices: [
       {
         label: '随军上云道', hint: '一月 · 守第七段',
@@ -81,30 +81,30 @@ export const ENDGAME_EXPANSION = [
   },
   {
     id: 'ev_e_buddha_dao', title: '佛道之争', pool: 'world', tier: 4, weight: 5, minRealm: 4,
-    text: '天音寺的钟敲了七天，青云门的剑阵也布了七天。两边都说自己是为了九州，两边都在等对方先退。\n\n山下的村子把门关死，谁也不站。村口的老槐树上挂着一口空钟，钟舌被人取走了。',
+    text: '梵雨古寺的钟敲了七天，紫霄剑阁的剑阵也布了七天。两边都说自己是为了五域，两边都在等对方先退。\n\n山下的村子把门关死，谁也不站。村口的老槐树上挂着一口空钟，钟舌被人取走了。',
     choices: [
       {
-        label: '站佛门那边', hint: '天音寺弟子 · 一月',
-        require: 'char.sectId == "tianyin"', requireHint: '钟不认外人',
+        label: '站佛门那边', hint: '梵雨古寺专属 · 一月',
+        require: 'char.sectId == "fanyu_chan"', requireHint: '钟不认外人',
         cost: { month: 1 },
-        outcome: { text: '你在钟下坐了七日，替寺里挡了三次剑气。第七日钟响，青云的剑阵退了三里。方丈把手按在你头顶，什么也没说，掌心的温度留了很久。', effects: { contribution: 400, attrs: { 道心: 6 }, relation: { 天音寺: 30 }, flag: { 佛道之争: true } } },
+        outcome: { text: '你在钟下坐了七日，替寺里挡了三次剑气。第七日钟响，剑阁的剑阵退了三里。方丈把手按在你头顶，什么也没说，掌心的温度留了很久。', effects: { contribution: 400, attrs: { 道心: 6 }, relation: { 梵雨古寺: 30 }, flag: { 佛道之争: true } } },
       },
       {
-        label: '站道门那边', hint: '青云门弟子 · 一月',
-        require: 'char.sectId == "qingyun"', requireHint: '阵不认外人',
+        label: '站剑门那边', hint: '紫霄剑阁专属 · 一月',
+        require: 'char.sectId == "zixiao_jian"', requireHint: '阵不认外人',
         cost: { month: 1 },
-        outcome: { text: '你在剑阵的第三门守了七日，替阵眼补了三次灵力。第七日钟停了，天音的僧人收拾经卷下山，走得很慢。掌门拍了拍你的肩，说：「记你一功。」', effects: { contribution: 400, attrs: { 悟性: 4 }, relation: { 青云门: 30 }, flag: { 佛道之争: true } } },
+        outcome: { text: '你在剑阵的第三门守了七日，替阵眼补了三次灵力。第七日钟停了，古寺的僧人收拾经卷下山，走得很慢。剑尊拍了拍你的肩，说：「记你一功。」', effects: { contribution: 400, attrs: { 悟性: 4 }, relation: { 紫霄剑阁: 30 }, flag: { 佛道之争: true } } },
       },
       {
         label: '迁走村民', hint: '两月 · 两边都会记你',
         cost: { month: 2 },
-        outcome: { text: '你一户一户敲门，把二百多口人迁到三十里外的废镇。第八天两派在山上打了一场，死了十一个。山下没有人死，也没有人知道你做过什么。', effects: { karma: 45, reputation: 10, attrs: { 道心: 4 }, relation: { 天音寺: -10, 青云门: -10 } } },
+        outcome: { text: '你一户一户敲门，把二百多口人迁到三十里外的废镇。第八天两派在山上打了一场，死了十一个。山下没有人死，也没有人知道你做过什么。', effects: { karma: 45, reputation: 10, attrs: { 道心: 4 }, relation: { 梵雨古寺: -10, 紫霄剑阁: -10 } } },
       },
     ],
   },
   {
-    id: 'ev_e_alliance_call', title: '仙盟征召', pool: 'world', tier: 5, weight: 4, minRealm: 6,
-    text: '仙盟的使者不带剑，带一册名册。名册翻到你的名字，他就把笔递过来，笔尖沾的不是墨，是朱砂。\n\n「签了，你的名字归九州。」他说，「不签，也归。」名册上已经有很多名字，有几个被划掉了。',
+    id: 'ev_e_alliance_call', title: '盟约征召', pool: 'world', tier: 5, weight: 4, minRealm: 6,
+    text: '五域会盟的使者不带剑，带一册名册。名册翻到你的名字，他就把笔递过来，笔尖沾的不是墨，是朱砂。\n\n「签了，你的名字归五域。」他说，「不签，也归。」名册上已经有很多名字，有几个被划掉了。',
     choices: [
       {
         label: '签名', hint: '从此有召必应',
@@ -297,42 +297,42 @@ export const ENDGAME_EXPANSION = [
       {
         label: '把「天下第一」凿掉', hint: '你不再需要它',
         cost: { month: 1 },
-        outcome: { text: '你凿了两天。石屑落在脚边，堆成一小堆。凿完最后一道横，石壁上只剩一块空白，比原来干净。你退后看了很久，觉得这面墙终于像一面墙。', effects: { attrs: { 道心: 8 }, expPct: 0.3, flag: { 飞升抉择: true, 凿去天下第一: true }, karma: 10 } },
+        outcome: { text: '你凿了两天。石屑落在脚边，堆成一小堆。凿完最后一道横，石壁上只剩一块空白，比原来干净。你退后看了很久，觉得这面墙终于像一面墙。', effects: { attrs: { 道心: 8 }, expPct: 0.3, flag: { 证道抉择: true, 凿去天下第一: true }, karma: 10 } },
       },
       {
         label: '等一个人来', hint: '三月 · 等不到',
         cost: { month: 3 },
-        outcome: { text: '你在剑冢守了三个月。来的只有风和一个找羊的孩子。孩子问你在这儿做什么，你说等人。他说：「人不会来的，我娘也不来。」你笑了一下。', effects: { attrs: { 道心: 5, 悟性: 2 }, lifespan: 3, flag: { 飞升抉择: true }, demon: -8 } },
+        outcome: { text: '你在剑冢守了三个月。来的只有风和一个找羊的孩子。孩子问你在这儿做什么，你说等人。他说：「人不会来的，我娘也不来。」你笑了一下。', effects: { attrs: { 道心: 5, 悟性: 2 }, lifespan: 3, flag: { 证道抉择: true }, demon: -8 } },
       },
       {
         label: '下山去问还有谁能打', hint: '一问之下',
         roll: {
           p: 0.35, attrs: { 悟性: 0.006 },
-          success: { text: '你走了九个州，问了十一个人。最后一个是个卖豆腐的老妇，她说：「你要问谁最能打？那没意思。你要问谁最不舍得死，我算一个。」你在她摊前站了很久。', effects: { attrs: { 悟性: 5, 道心: 4 }, expPct: 0.35, flag: { 飞升抉择: true } } },
-          fail: { text: '你走了九个州，没有一个人敢接你的话。他们低头让路，让得很熟练。你走到最后忽然明白：天下第一不是打赢的，是没人敢打的。这个明白让你很难受。', effects: { attrs: { 道心: -5 }, demon: 12, expPct: 0.2 } },
+          success: { text: '你走遍五域，问了十一个人。最后一个是个卖豆腐的老妇，她说：「你要问谁最能打？那没意思。你要问谁最不舍得死，我算一个。」你在她摊前站了很久。', effects: { attrs: { 悟性: 5, 道心: 4 }, expPct: 0.35, flag: { 证道抉择: true } } },
+          fail: { text: '你走遍五域，没有一个人敢接你的话。他们低头让路，让得很熟练。你走到最后忽然明白：天下第一不是打赢的，是没人敢打的。这个明白让你很难受。', effects: { attrs: { 道心: -5 }, demon: 12, expPct: 0.2 } },
         },
       },
     ],
   },
   {
-    id: 'ev_e_eve_ascension', require: 'flag("道侣")', title: '飞升前夜', pool: 'world', tier: 5, weight: 3, minRealm: 7,
-    text: '明天卯时，天门开一刻。该交代的都交代完了，该还的都还了。屋子里只剩一张桌子，两盏灯，一盏是你的，一盏不是。\n\n她坐在对面，没有说话，也没有走。灯芯爆了一下，她的影子晃了晃。',
+    id: 'ev_e_eve_ascension', require: 'flag("道侣") && !flag("道侣已故")', once: true, title: '渡仙前夜', pool: 'world', tier: 5, weight: 3, minRealm: 7, maxRealm: 8,
+    text: '明天卯时，九重仙劫就要压顶了。该交代的都交代完了，该还的因果都还了。屋子里只剩一张桌子，两盏灯，一盏是你的，一盏不是。\n\n她坐在对面，没有说话，也没有走。灯芯爆了一下，她的影子晃了晃。',
     choices: [
       {
-        label: '留下来', hint: '不走那一步',
-        outcome: { text: '你把灯吹了。黑暗里她问：「不后悔？」你说：「我算过了，天上没有你。」她没有再问。第二天卯时，天门开了一刻，山下的人说那天云很厚，什么也没看见。', effects: { flag: { 飞升抉择: true, 道侣: true, 留世: true }, relation: { 道侣: 60 }, attrs: { 道心: 6 }, lifespan: 30, karma: 20 } },
+        label: '压下气机，缓几十年再引劫', hint: '暂缓引劫',
+        outcome: { text: '你把灯吹了，散去冲关的锋芒。黑暗里她问：「不急着证那一步？」你说：「不急，人间的路还没陪你走完。」第二天卯时，山巅劫云散去，山下的人只说那天雾很厚，什么也没看见。', effects: { flag: { 渡仙抉择: true, 道侣: true, 留世: true }, relation: { 道侣: 60 }, attrs: { 道心: 6 }, lifespan: 30, karma: 20 } },
       },
       {
-        label: '一个人上天门', hint: '她不会拦',
-        outcome: { text: '你把那盏灯留给她，自己走到院子里站到天亮。卯时天门开，你踏上去，没有回头。走到一半你听见身后有灯灭的声音，很轻，也很清楚。', effects: { flag: { 飞升抉择: true, 独升: true }, attrs: { 道心: 8, 悟性: 4 }, expPct: 1.2, relation: { 道侣: -40 }, demon: 8 } },
+        label: '独赴绝顶迎劫', hint: '独自迎劫',
+        outcome: { text: '你把那盏灯留给她，自己走到峰顶站到天亮。卯时劫云压下，你提剑迎上去，没有回头。雷声落下的前一息，你听见山下屋里有灯灭的声音，很轻，也很清楚。', effects: { flag: { 渡仙抉择: true, 独升: true }, attrs: { 道心: 8, 悟性: 4 }, expPct: 1.2, relation: { 道侣: -40 }, demon: 8 } },
       },
       {
-        label: '带她一起走', hint: '要她答应 · 有风险',
-        require: 'flag("道侣")', requireHint: '没有可以带的人',
+        label: '携她同登雷台护道', hint: '道心检定 · 有风险',
+        require: 'flag("道侣") && !flag("道侣已故")', requireHint: '没有可以同行的人',
         roll: {
           p: 0.35, attrs: { 道心: 0.006, 气运: 0.008 },
-          success: { text: '她握住你的手，说：「我早想去了，只怕拖累你。」卯时你们一起踏上天门。她的脚在第一级台阶上顿了一下，第二级就稳了。云在下面合拢，像合上一本书。', effects: { flag: { 飞升抉择: true, 双升: true }, relation: { 道侣: 80 }, attrs: { 道心: 10 }, expPct: 1.5, lifespan: 50 } },
-          fail: { text: '天门只容一人。她上到第三级时被推了回来，退得很急。你伸手抓她，只抓到一角袖子。袖子在你手里，人已经落在云下了。', effects: { flag: { 飞升抉择: true, 独升: true }, relation: { 道侣: -60 }, demon: 30, attrs: { 道心: -6 }, expPct: 0.8 } },
+          success: { text: '她握住你的手，说：「我早备好替你分担阵眼了，只怕拖累你。」卯时你们并肩踏上雷台。第一道劫光劈落时她脚步顿了一下，第二道就稳了。云海在脚下合拢，像合上一本书。', effects: { flag: { 渡仙抉择: true, 双升: true }, relation: { 道侣: 80 }, attrs: { 道心: 10 }, expPct: 1.5, lifespan: 50 } },
+          fail: { text: '仙劫锁定的是你一人气机。她刚踏入阵眼三步便被罡风震退，退得很急。你伸手抓她，只抓到一角袖子。袖子在你手里，人已被阵灵送回云下了。', effects: { flag: { 渡仙抉择: true, 独升: true }, relation: { 道侣: -60 }, demon: 30, attrs: { 道心: -6 }, expPct: 0.8 } },
         },
       },
     ],
@@ -340,7 +340,7 @@ export const ENDGAME_EXPANSION = [
 
   // ───────────────────────── pool: wild ─────────────────────────
   {
-    id: 'ev_e_immortal_rift', title: '仙界裂缝', pool: 'wild', tier: 5, weight: 4, minRealm: 6,
+    id: 'ev_e_immortal_rift', title: '太虚裂缝', pool: 'wild', tier: 5, weight: 4, minRealm: 6,
     text: '天上有一道裂缝，不宽，一臂左右。缝里没有黑，是很干净的白，白得让人想走进去。\n\n裂缝下面生着一片草，草都朝着裂缝长，长到三尺就断了，断口很齐，像被谁用尺量过。你伸手比了一下，裂缝比你的臂展窄一点，也深得多。',
     choices: [
       {
@@ -483,13 +483,13 @@ export const ENDGAME_EXPANSION = [
   },
   {
     id: 'ev_e_star_road', title: '星路', pool: 'wild', tier: 5, weight: 3, minRealm: 7,
-    text: '星路只在没有月的夜里出现，从东山铺到天上，每一级都是一颗星的影子。走上去不响，也不冷。\n\n走到第十一级，你回头，看见九州在下面，像一枚落在水里的棋子。云在脚下慢慢地转，转得比你想的慢，像有人在下面推。',
+    text: '星路只在没有月的夜里出现，从东山铺到天上，每一级都是一颗星的影子。走上去不响，也不冷。\n\n走到第十一级，你回头，看见五域在下面，像一枚落在水里的棋子。云在脚下慢慢地转，转得比你想的慢，像有人在下面推。',
     choices: [
       {
         label: '继续往上走', hint: '走到哪算哪',
         roll: {
           p: 0.35, attrs: { 道心: 0.008, 悟性: 0.006 },
-          success: { text: '你走到第三十七级，脚下忽然没有了路，也没有了天。你在那里站了很久，什么也没发生。等你再低头，九州已经不见了，你脚下是一片新的地。', effects: { attrs: { 道心: 10, 悟性: 6 }, expPct: 1.0, flag: { 飞升抉择: true, 星路尽头: true }, lifespan: 40 } },
+          success: { text: '你走到第三十七级，脚下忽然没有了路，也没有了天。你在那里站了很久，什么也没发生。等你再低头，五域已经隐入云底，你脚下是一片苍茫星海。', effects: { attrs: { 道心: 10, 悟性: 6 }, expPct: 1.0, flag: { 证道抉择: true, 星路尽头: true }, lifespan: 40 } },
           fail: { text: '第二十级开始变软，像踩在湿泥上。你退回来时天已经亮了，星路散成一层薄雾。你数了数，这一夜过去了十一年。', effects: { lifespan: -11, demon: 12, attrs: { 道心: 3 } } },
         },
       },
@@ -784,7 +784,7 @@ export const ENDGAME_EXPANSION = [
       {
         label: '写一封没人收的信', hint: '写给谁',
         cost: { month: 1 },
-        outcome: { text: '你写了七张，都烧了。第八张只写了一句：我不怕。写完放在桌上，没有署名。四个月后有人收拾这间屋子，把这句念了一遍。', effects: { attrs: { 道心: 4 }, karma: 15, flag: { 飞升抉择: true }, demon: -8 } },
+        outcome: { text: '你写了七张，都烧了。第八张只写了一句：我不怕。写完放在桌上，没有署名。四个月后有人收拾这间屋子，把这句念了一遍。', effects: { attrs: { 道心: 4 }, karma: 15, flag: { 证道抉择: true }, demon: -8 } },
       },
     ],
   },
@@ -795,13 +795,13 @@ export const ENDGAME_EXPANSION = [
       {
         label: '承认这件事', hint: '一月 · 认了',
         cost: { month: 1 },
-        outcome: { text: '你在心里把这句话说了一遍：我不怕死。说完等了一会儿，没有回声。你起身烧水，水开得很慢，你一直看着，没有走神。', effects: { attrs: { 道心: 7 }, demon: -15, lifespan: 8, flag: { 飞升抉择: true } } },
+        outcome: { text: '你在心里把这句话说了一遍：我不怕死。说完等了一会儿，没有回声。你起身烧水，水开得很慢，你一直看着，没有走神。', effects: { attrs: { 道心: 7 }, demon: -15, lifespan: 8, flag: { 证道抉择: true } } },
       },
       {
         label: '去找一件怕的事', hint: '别把自己弄丢了',
         roll: {
           p: 0.45, attrs: { 道心: 0.006 },
-          success: { text: '你去找了。找到第七天，站在一处悬崖边上，风很大，你往下看，还是不怕。你蹲下来，忽然想起有个人还在等你回去，那一瞬心里紧了一下。', effects: { attrs: { 道心: 5, 悟性: 3 }, demon: -8, relation: { 道侣: 15 }, flag: { 飞升抉择: true } } },
+          success: { text: '你去找了。找到第七天，站在一处悬崖边上，风很大，你往下看，还是不怕。你蹲下来，忽然想起有个人还在等你回去，那一瞬心里紧了一下。', effects: { attrs: { 道心: 5, 悟性: 3 }, demon: -8, relation: { 道侣: 15 }, flag: { 证道抉择: true } } },
           fail: { text: '你越找越不怕。最后你站在雷里，雷落在肩上，你只闻到焦味。你从雷里走出来时，眼睛比进去时更干。', effects: { attrs: { 道心: -4 }, hp: -60, demon: 15 } },
         },
       },
@@ -920,24 +920,24 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_last_question', title: '飞升前的最后一问', pool: 'inner', tier: 5, weight: 3, minRealm: 7,
-    text: '天门开之前，会有人问你一句。问什么，从来没人说清过。\n\n你等了三天，没有人来。第四天早上，你在自己的声音里听见了那个问题：「你要去哪里？」很多年前也有人问过类似的话，那次你答得很快。',
+    id: 'ev_e_last_question', title: '渡仙前的最后一问', pool: 'inner', tier: 5, weight: 3, minRealm: 7, maxRealm: 8,
+    text: '九重仙劫落下之前，会有人问你一句。问什么，从来没人说清过。\n\n你等了三天，没有人来。第四天早上，你在自己的声音里听见了那个问题：「你要往哪条路走？」很多年前也有人问过类似的话，那次你答得很快。',
     choices: [
       {
-        label: '答「天上」', hint: '最省事的答案',
-        outcome: { text: '你说完，四周安静了很久。然后那个声音说：「好。」就再没有别的话。你站在原地，觉得这个「好」有点轻，轻得像打发。', effects: { attrs: { 道心: 4, 悟性: 3 }, flag: { 飞升抉择: true }, expPct: 0.6 } },
+        label: '答「大道绝巅」', hint: '最省事的答案',
+        outcome: { text: '你说完，四周安静了很久。然后那个声音说：「好。」就再没有别的话。你站在原地，觉得这个「好」有点轻，轻得像打发。', effects: { attrs: { 道心: 4, 悟性: 3 }, flag: { 证道抉择: true }, expPct: 0.6 } },
       },
       {
         label: '答「回去」', hint: '有个人在等',
-        require: 'flag("道侣")', requireHint: '没有可以回去的地方',
-        outcome: { text: '你说完，那个声音笑了一下：「回去做什么？」你说：「她一个人。」笑声停了。云散开一线，露出一条很窄的路，是往回走的。', effects: { flag: { 飞升抉择: true, 道侣: true }, relation: { 道侣: 60 }, attrs: { 道心: 8 }, lifespan: 30, karma: 25 } },
+        require: 'flag("道侣") && !flag("道侣已故")', requireHint: '没有可以回去的地方',
+        outcome: { text: '你说完，那个声音笑了一下：「回去做什么？」你说：「她一个人。」笑声停了。劫云散开一线，露出一条很窄的路，是往山下走的。', effects: { flag: { 证道抉择: true, 道侣: true }, relation: { 道侣: 60 }, attrs: { 道心: 8 }, lifespan: 30, karma: 25 } },
       },
       {
         label: '不答', hint: '它还会问',
         roll: {
           p: 0.35, attrs: { 道心: 0.008, 悟性: 0.006 },
-          success: { text: '你站着不说话。它问了七遍，一遍比一遍近。第八遍时你听出那是你自己的声音，你答：「我不知道。」它说：「那你留下来想。」天门就关了。', effects: { attrs: { 道心: 10, 悟性: 6 }, expPct: 0.8, flag: { 飞升抉择: true, 留在人间: true }, lifespan: 40 } },
-          fail: { text: '你不答，它也等。等到第三天，你听见自己的骨头在响。你终于开口，可声音不是你的，说的是「天上」。话出口你就后悔了，门已经开了。', effects: { flag: { 飞升抉择: true }, demon: 20, attrs: { 道心: -4 }, expPct: 0.5 } },
+          success: { text: '你站着不说话。它问了七遍，一遍比一遍近。第八遍时你听出那是你自己的声音，你答：「我不知道。」它说：「那你留在五域慢慢想。」劫云就散了。', effects: { attrs: { 道心: 10, 悟性: 6 }, expPct: 0.8, flag: { 证道抉择: true, 留在人间: true }, lifespan: 40 } },
+          fail: { text: '你不答，它也等。等到第三天，你听见自己的骨头在响。你终于开口，可声音不是你的，说的是「证仙」。话出口你就后悔了，劫雷已经落下来了。', effects: { flag: { 证道抉择: true }, demon: 20, attrs: { 道心: -4 }, expPct: 0.5 } },
         },
       },
     ],

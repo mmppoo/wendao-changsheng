@@ -433,36 +433,52 @@ function gradeBonusKarma(score = 0) {
 export function endingKarma({
   ending, firstTime, realm = 0, jieshu = 0, pureMortal = false, pureMortalAscended = false,
   lifeScore = 0, years = 0, rewrites = 0, meta = null,
-  earlyBingjie = false, repeatRun = false,
+  earlyBingjie = false, repeatRun = false, prevMaxBase = 0,
 }) {
   const items = [];
   const first = firstTime ? (ENDING_TIER_KARMA[ending?.tier] || 3) : 0;
 
-  if (repeatRun) {
-    if (first > 0) items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
-  } else if (earlyBingjie) {
-    // 入世不足 5 载且未筑基零斩敌即主动兵解：不发放轮回点，彻底杜绝 3 秒开局兵解刷分
-  } else {
+  let fullBase = 0;
+  const normalItems = [];
+  if (!earlyBingjie) {
     const baseKeep = 3;
-    items.push({ label: '历世保底', pts: baseKeep });
+    normalItems.push({ label: '历世保底', pts: baseKeep });
 
     const r = Math.max(0, realm | 0);
     const realmPts = r * 3;
-    if (realmPts > 0) items.push({ label: `止步${REALMS[r]?.name || '高境'}`, pts: realmPts });
+    if (realmPts > 0) normalItems.push({ label: `止步${REALMS[r]?.name || '高境'}`, pts: realmPts });
 
     const gb = gradeBonusKarma(lifeScore);
-    if (gb.pts > 0) items.push({ label: gb.label, pts: gb.pts });
+    if (gb.pts > 0) normalItems.push({ label: gb.label, pts: gb.pts });
 
     const yearPts = Math.min(12, Math.floor(Math.max(0, Number(years) || 0) / 50));
-    if (yearPts > 0) items.push({ label: `修道 ${Math.floor(years)} 载`, pts: yearPts });
+    if (yearPts > 0) normalItems.push({ label: `修道 ${Math.floor(years)} 载`, pts: yearPts });
 
     const rewritePts = Math.min(10, Math.max(0, rewrites | 0) * 2);
-    if (rewritePts > 0) items.push({ label: `改写史册 ×${rewrites}`, pts: rewritePts });
-
-    if (first > 0) items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
+    if (rewritePts > 0) normalItems.push({ label: `改写史册 ×${rewrites}`, pts: rewritePts });
 
     const mortalPts = pureMortal ? (pureMortalAscended ? 10 : 4) : 0;
-    if (mortalPts > 0) items.push({ label: pureMortalAscended ? '无垢道骨·赤手金仙' : '赤手凡骨挑战', pts: mortalPts });
+    if (mortalPts > 0) normalItems.push({ label: pureMortalAscended ? '无垢道骨·赤手金仙' : '赤手凡骨挑战', pts: mortalPts });
+
+    fullBase = normalItems.reduce((a, x) => a + x.pts, 0);
+  }
+
+  let effectiveRepeat = Boolean(repeatRun);
+  if (earlyBingjie) {
+    // 入世不足 5 载且未筑基零斩敌即主动兵解：不发放轮回点，彻底杜绝 3 秒开局兵解刷分
+  } else if (repeatRun) {
+    const prev = Math.max(0, Number(prevMaxBase) || 0);
+    const diffBase = Math.max(0, fullBase - prev);
+    if (diffBase > 0) {
+      effectiveRepeat = false;
+      items.push({ label: `破境续写差额（已结 ${prev}）`, pts: diffBase });
+      if (first > 0) items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
+    } else if (first > 0) {
+      items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
+    }
+  } else {
+    items.push(...normalItems);
+    if (first > 0) items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
   }
 
   const subtotal = items.reduce((a, x) => a + x.pts, 0);
@@ -471,13 +487,13 @@ export function endingKarma({
   const rateMult = karmaBonusMultOf(meta);
   const mult = +(jieshuMult * rateMult).toFixed(4);
   const total = subtotal <= 0 ? 0 : Math.max(1, Math.round(subtotal * mult));
-  return { base, first, subtotal, jieshuMult, rateMult, mult, total, items, earlyBingjie, repeatRun };
+  return { base, rawBase: fullBase, first, subtotal, jieshuMult, rateMult, mult, total, items, earlyBingjie, repeatRun: effectiveRepeat };
 }
 
 /** 一世终了时更新跨世统计（解锁条件读这些）。 */
 export function recordLifeStats(meta, state) {
   const c = state.char;
-  const attainedRealm = state.flags?.['渡劫失败'] ? Math.max(0, (c.realm || 0) - 1) : (c.realm || 0);
+  const attainedRealm = (state.tribulation || state.flags?.['渡劫失败']) ? Math.max(0, (c.realm || 0) - 1) : (c.realm || 0);
   meta.maxRealm = Math.max(meta.maxRealm || 0, attainedRealm);
   meta.maxAge = Math.max(meta.maxAge || 0, Math.floor((c.age || 0) / 12));
   meta.totalKills = (meta.totalKills || 0) + (state.stats?.kills || 0);
@@ -513,7 +529,8 @@ export function legacyOptions(state) {
     .filter((t) => !String(t.id).startsWith('gf_'))
     .sort((a, b) => (gradeRank[b.grade] || 0) - (gradeRank[a.grade] || 0));
   for (const t of techs.slice(0, 6)) {
-    opts.push({ kind: 'tech', id: t.id, label: `功法 ${t.name}`, payload: { ...t } });
+    const { sectId: _dropSect, ...cleanTech } = t;
+    opts.push({ kind: 'tech', id: t.id, label: `功法 ${t.name}`, payload: cleanTech });
   }
   const items = (c.inventory || [])
     .map((it) => ({ it, def: ITEM_BY_ID[it.id] }))
@@ -538,28 +555,51 @@ export function setLegacy(meta, picks) {
 /* ------------------------------ 旧存档迁移 ------------------------------ */
 
 export function migrateMeta(meta) {
-  if (!meta) return meta;
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return meta;
+  const ensureArr = (v) => (Array.isArray(v) ? v : []);
+  const ensureObj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  meta.talents = ensureArr(meta.talents);
+  meta.unlockedOrigins = ensureArr(meta.unlockedOrigins);
+  meta.purchasedOrigins = ensureArr(meta.purchasedOrigins);
+  meta.unlockedGF = ensureArr(meta.unlockedGF);
+  meta.purchasedGF = ensureArr(meta.purchasedGF);
+  meta.unlockedEndings = ensureArr(meta.unlockedEndings);
+  meta.settledRuns = ensureArr(meta.settledRuns);
+  meta.doubledRuns = ensureArr(meta.doubledRuns);
+  meta.pendingLegacy = ensureArr(meta.pendingLegacy);
+  meta.rootsSeen = ensureArr(meta.rootsSeen);
+  meta.sectsJoined = ensureArr(meta.sectsJoined);
+  meta.techniquesSeen = ensureArr(meta.techniquesSeen);
+  if (meta.pastLives != null) meta.pastLives = ensureArr(meta.pastLives);
+  meta.achievements = ensureObj(meta.achievements);
+  meta.handbook = ensureObj(meta.handbook);
+  meta.endingCounts = ensureObj(meta.endingCounts);
+  meta.settledRunKarma = ensureObj(meta.settledRunKarma);
+  if (!Number.isFinite(Number(meta.karmaPoints))) meta.karmaPoints = 0;
+  if (!Number.isFinite(Number(meta.runs))) meta.runs = 0;
+  if (!Number.isFinite(Number(meta.cycle))) meta.cycle = 1;
+
   const v = meta.metaVersion || 0;
   // 旧存档迁移（严格不计入 purchased*，保障 spentTotalKarma 绝对守恒）：
   // 1. v8 及之前已玩过至少一世的老玩家：保留全部 11 出身与 9 机缘，不收回
   if (legacyOpen(meta)) {
-    meta.unlockedOrigins = Array.from(new Set([...(meta.unlockedOrigins || []), ...ORIGINS.map((o) => o.id)]));
-    meta.unlockedGF = Array.from(new Set([...(meta.unlockedGF || []), ...GOLDEN_FINGERS.map((g) => g.id)]));
+    meta.unlockedOrigins = Array.from(new Set([...meta.unlockedOrigins, ...ORIGINS.map((o) => o.id)]));
+    meta.unlockedGF = Array.from(new Set([...meta.unlockedGF, ...GOLDEN_FINGERS.map((g) => g.id)]));
     meta.metaVersion = META_VERSION;
   } else if (v === 9 && (meta.runs || 0) >= 1) {
     // 2. v9 已开过局的老玩家：永久保留原 v9 初始免费开放的「掌天小绿瓶」等机缘，绝不收回
-    meta.unlockedGF = Array.from(new Set([...(meta.unlockedGF || []), 'gf_bottle', 'gf_sword_elder', 'gf_none']));
+    meta.unlockedGF = Array.from(new Set([...meta.unlockedGF, 'gf_bottle', 'gf_sword_elder', 'gf_none']));
     meta.metaVersion = META_VERSION;
   }
-  if (!meta.talentLevels) {
+  if (!meta.talentLevels || typeof meta.talentLevels !== 'object' || Array.isArray(meta.talentLevels)) {
     meta.talentLevels = {};
-    for (const id of meta.talents || []) meta.talentLevels[id] = 1;
+    for (const id of meta.talents) meta.talentLevels[id] = 1;
+  } else {
+    for (const id of meta.talents) if (!meta.talentLevels[id]) meta.talentLevels[id] = 1;
   }
-  if (!meta.metaUpgrades) meta.metaUpgrades = {};
-  if (!meta.purchasedOrigins) meta.purchasedOrigins = [];
-  if (!meta.purchasedGF) meta.purchasedGF = [];
-  if (meta.maxRealm == null) {
-    const tiers = (meta.unlockedEndings || []).map((id) => ENDING_BY_ID[id]?.tier);
+  meta.metaUpgrades = ensureObj(meta.metaUpgrades);
+  if (!Number.isFinite(Number(meta.maxRealm))) {
+    const tiers = meta.unlockedEndings.map((id) => ENDING_BY_ID[id]?.tier);
     meta.maxRealm = tiers.includes('仙') ? 9 : 0;
   }
   return meta;

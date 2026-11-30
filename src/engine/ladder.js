@@ -22,6 +22,7 @@ import { REALMS, realmLabel } from '../data/realms.js';
 import { SECTS, SECT_BY_ID } from '../data/sects.js';
 import { REGIONS } from '../data/regions.js';
 import { ITEM_BY_ID } from '../data/items.js';
+import { ENEMY_BY_ID } from '../data/enemies.js';
 import { PROVOKER_SURNAMES, PROVOKER_GIVENS } from '../data/faceSlapScenarios.js';
 import {
   MULTIVERSE_PRODIGIES, MULTIVERSE_BY_RANK, computeTheoreticalCeiling, diagnoseMultiverseGap,
@@ -775,6 +776,24 @@ export function ensureLadder(game) {
   const rivalAlive = Boolean(rivalName && !s.flags?.['宿敌_了']);
 
   const existing = s.ladder[r];
+  if (r >= REALMS.length - 1) {
+    if (existing && existing.v === 3 && existing.daluoSole === true) return existing;
+    s.ladder[r] = {
+      realm: r,
+      boardName: boardNameForRealm(r),
+      boardCapacity: scaleMeta.capacity,
+      population: scaleMeta.population,
+      popLabel: scaleMeta.popLabel,
+      playerRank: 1,
+      crowned: true,
+      daluoSole: true,
+      defendWins: existing?.defendWins || 0,
+      claimedRanks: [1],
+      v: 3,
+      rivals: [],
+    };
+    return s.ladder[r];
+  }
   if (
     existing
     && existing.v === 3
@@ -1344,19 +1363,19 @@ export function ensureUpsetBoard(game) {
           : [`新晋${nextRealmName}初期散修`, `${nextRealmName}中期${tier2Role}`, `${nextRealmName}后期${tier3Role}`];
   const defs = [
     {
-      tier: 1, label: stageLabels[0], enemyId: r + 1 >= 9 ? 'celestial_warden' : 'cultivator', scaleMult: 0.78,
+      tier: 1, label: stageLabels[0], enemyId: r + 1 >= 9 ? 'celestial_warden' : 'cultivator', scaleMult: 0.88,
       boast: isLegacyTier
         ? `「老夫乃上个灵盛纪元便已破入${nextRealmName}的旧代遗老，此世灵气稀薄，你一介${REALMS[r].name}后辈竟敢叩门？」`
         : `「刚破${nextRealmName}也是高你一整个大境，岂容下境小辈挑衅！」`,
     },
     {
-      tier: 2, label: stageLabels[1], enemyId: r + 1 >= 9 ? 'primordial_sword_immortal' : 'sword_rogue', scaleMult: 0.94,
+      tier: 2, label: stageLabels[1], enemyId: r + 1 >= 9 ? 'primordial_sword_immortal' : 'sword_rogue', scaleMult: 1.04,
       boast: isLegacyTier
         ? `「自封古洞数百年静候灵潮，没想到先等来个不怕死的${REALMS[r].name}小辈！」`
         : `「境界鸿沟如天堑，你真以为靠些奇遇就能跨过来？」`,
     },
     {
-      tier: 3, label: stageLabels[2], enemyId: r + 1 === 12 ? 'daluo_echo' : r + 1 >= 9 ? 'void_mofa_warden' : 'jindan_elder', scaleMult: 1.12,
+      tier: 3, label: stageLabels[2], enemyId: r + 1 === 12 ? 'daluo_echo' : r + 1 >= 9 ? 'void_mofa_warden' : 'jindan_elder', scaleMult: 1.22,
       boast: `「若能以${REALMS[r].name}之身正面胜过老夫，五域从此记你之名！」`,
     },
   ];
@@ -1662,12 +1681,22 @@ export function buildLadderNode(game) {
         params: { board: 'prodigy', rank: friendCand.rank, name: friendCand.name, rivalId: friendCand.rivalId },
       });
     }
+    if (r >= REALMS.length - 1) {
+      choices.unshift({
+        id: 'daluo_goto_multiverse',
+        label: '前往「诸天万界天骄榜」迎战跨界十二尊',
+        hint: '五域当世唯你一尊大罗，同世已无散修天骄可堪一战；请引动诸天星碑跨界争锋！',
+        action: 'openTianji',
+        params: { board: 'multiverse' },
+        effect: 'primary',
+      });
+    }
     const nextTarget = pickTargets[0] || null;
     const headRankText = lad.playerRank <= cap
       ? `当前名次：【${lad.boardName} · 第 ${lad.playerRank} 名 / 录 ${cap} 席】${lad.playerRank === 1 ? '（本境第一人）' : ''}`
       : `当前名次：未入前 ${cap} 席（${scaleMeta.popLabel}中，估位${estimateUnrankedStanding(c, scaleMeta)}）`;
     const tierRuleDesc = r >= 12
-      ? '大罗极境唯独一席，自太古岁月长河道影中争锋'
+      ? '五域当世唯你一尊大罗，无同世散修并列，唯可迎战岁月长河道影或转战诸天万界榜'
       : r >= 9
         ? '诸仙按仙道造诣分高下'
         : cap >= 36
@@ -1677,7 +1706,9 @@ export function buildLadderNode(game) {
             : '榜上诸尊皆为本境巅峰老怪，寸步必争';
     const taunt = nextTarget
       ? `\n\n【第 ${nextTarget.rank} 名 · ${nextTarget.name}（${nextTarget.subRealmLabel}${nextTarget.pedigree ? `·${nextTarget.pedigree}` : ''}）】${nextTarget.boast}`
-      : '\n\n五域茶肆与隐世道场皆传你稳坐本境第一，仍有无数强手暗中磨剑欲踩你上位。';
+      : r >= 12
+        ? '\n\n五域当世唯你一尊大罗，同世再无散修敌手；欲寻旗鼓相当之战，请切往「诸天万界天骄榜」迎战跨界十二尊！'
+        : '\n\n五域茶肆与隐世道场皆传你稳坐本境第一，仍有无数强手暗中磨剑欲踩你上位。';
     const repNote = lad.replacedNote ? `\n${lad.replacedNote}` : '';
     const worldCapNow = realmCapByLingqi(lingqiAt(yearOf(s)));
     const scopeNote = r > worldCapNow
@@ -2774,6 +2805,7 @@ export function startLadderChallenge(game, params = {}) {
 
     return game.startCombat({
       enemy: target.enemyId,
+      trait: target.trait || ENEMY_BY_ID[target.enemyId]?.trait,
       matchRealm: target.realm,
       realmLabel: target.realmTitle,
       ignoreJieshu: true,

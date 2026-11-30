@@ -691,7 +691,6 @@ function buildFaceSlapNodeRaw(game) {
         hint: '本门上官当面 · 护短长老反手拿人谢罪',
         action: 'faceSlapResolve',
         params: { tactic: 'elder_boss' },
-        effect: 'primary',
       });
     }
     choices.push({
@@ -712,7 +711,6 @@ function buildFaceSlapNodeRaw(game) {
             : '对方高你一境 · 硬亮修为未必压得住，小心翻脸',
       action: 'faceSlapResolve',
       params: { tactic: 'elder_show' },
-      effect: !sameBoss && (eTier === 'much_higher' || eTier === 'higher') ? 'primary' : '',
     });
     if (fs.evidenceHeld || c.attrs.悟性 >= 14) {
       choices.push({
@@ -730,7 +728,6 @@ function buildFaceSlapNodeRaw(game) {
         hint: eTier === 'lower' ? `以底牌应对${backing.elderTitle} · 有风险` : `亮出底牌应对${backing.elderTitle}`,
         action: 'faceSlapResolve',
         params: { tactic: 'elder_gf' },
-        effect: !sameBoss && eTier === 'lower' ? 'primary' : '',
       });
     }
     if (hasIdentityClout(s) && !sameBoss) {
@@ -828,7 +825,6 @@ function buildFaceSlapNodeRaw(game) {
       hint: '这蠢材竟拿你自家门户的招牌来压你 · 当场拿人问责',
       action: 'faceSlapResolve',
       params: { tactic: 'same_boss' },
-      effect: 'primary',
     });
   }
 
@@ -841,7 +837,6 @@ function buildFaceSlapNodeRaw(game) {
       hint: `「${backing.name}」对你已闻风丧胆（威慑 ${dread}）· 不战而屈`,
       action: 'faceSlapResolve',
       params: { tactic: 'dread_name' },
-      effect: !sameBoss ? 'primary' : '',
     });
   }
 
@@ -856,7 +851,6 @@ function buildFaceSlapNodeRaw(game) {
         : '隐匿锋芒 · 智谋检定，避实击虚',
       action: 'faceSlapResolve',
       params: { tactic: 'lowkey' },
-      effect: !sameBoss && !canDreadTribute && isHiddenTrick ? 'primary' : '',
     },
     {
       id: 'fs_show',
@@ -876,7 +870,6 @@ function buildFaceSlapNodeRaw(game) {
             : '修为低于对方 · 硬亮境界极易激怒对方开打，除非底蕴惊人',
       action: 'faceSlapResolve',
       params: { tactic: 'show' },
-      effect: !sameBoss && !canDreadTribute && !isHiddenTrick && (rTier === 'much_higher' || rTier === 'higher') ? 'primary' : '',
     },
   );
 
@@ -897,7 +890,6 @@ function buildFaceSlapNodeRaw(game) {
       hint: rTier === 'lower' ? `${gfCounter.hint} · 有风险` : gfCounter.hint,
       action: 'faceSlapResolve',
       params: { tactic: 'gf' },
-      effect: !sameBoss && rTier === 'lower' ? 'primary' : '',
     });
   }
 
@@ -1014,7 +1006,7 @@ function launchFaceSlapCombat(game, fs, sc, backing, isElder = false, introLines
   else if (relTier === 'much_higher') scaleMult = c.realm === 0 ? 0.55 : 0.72;
   else if (relTier === 'higher') scaleMult = 0.88;
   else if (relTier === 'equal') scaleMult = 1.02;
-  else if (relTier === 'lower') scaleMult = isElder ? 1.0 : 0.9;
+  else if (relTier === 'lower') scaleMult = isElder ? 1.15 : 1.02;
 
   const rew = rewardScale(game, fs, isElder ? 1.2 : 1.0);
   const shouldEscalate = !isElder && sc.canEscalate && !fs.isGrudge && escalateRoll(game, fs, 0.42);
@@ -1112,8 +1104,7 @@ export function resolveFaceSlapChoice(game, tactic) {
     }
 
     if (tactic === 'elder_leave') {
-      lines.push('你收起战利品从容离去，道心 +1。');
-      bumpFaceSlapAttr(game, '道心', 1);
+      lines.push('你收起战利品从容抽身离去。');
       return finalizeFaceSlap(game, {
         text: `你扫了眼气势汹汹的${backing.elderTitle}，拱手道：「小辈无礼，我已替贵方管教过，后会有期。」说罢御风离去，留下一地错愕看客。`,
         lines,
@@ -1265,12 +1256,12 @@ export function resolveFaceSlapChoice(game, tactic) {
   }
 
   if (tactic === 'walk') {
-    bumpFaceSlapAttr(game, '道心', 1);
     if (rTier === 'much_higher' || rTier === 'higher') {
       if (fs.isGrudge && fs.grudgeId) {
         const doneG = settleGrudge(s, fs.grudgeId);
-        lines.push(`你已高出对方一筹，一笑置之不再纠缠，道心 +1。${doneG ? `【旧怨了结】第${doneG.year}年的旧账就此一笔勾销。` : ''}`);
+        lines.push(`你已高出对方一筹，一笑置之不再纠缠。${doneG ? `【旧怨了结】第${doneG.year}年的旧账就此一笔勾销。` : ''}`);
       } else {
+        bumpFaceSlapAttr(game, '道心', 1);
         lines.push('你不屑与井蛙纠缠，拂袖而去，道心 +1。');
       }
       return finalizeFaceSlap(game, {
@@ -1279,12 +1270,13 @@ export function resolveFaceSlapChoice(game, tactic) {
       });
     }
     if (fs.isGrudge) {
-      lines.push('审时度势暂且退开，道心 +1。此笔旧账仍留在恩怨簿中，待破境后再算。');
+      lines.push('你审时度势暂且退开。此笔旧账仍留在恩怨簿中，待破境后再算。');
       return finalizeFaceSlap(game, {
         text: `你压下心头火气，退开半步转身离去。身后传来${fs.provokerName}的讥笑——恩怨簿上的旧账尚未了结，来日方长。`,
         lines,
       });
     }
+    bumpFaceSlapAttr(game, '道心', 1);
     const gEntry = recordGrudge(s, fs, '昔日暂避锋芒');
     lines.push(`审时度势暂避锋芒，道心 +1。${gEntry ? `已将「${fs.provokerName}」记入恩怨簿，来日可登门清算。` : ''}`);
     return finalizeFaceSlap(game, {

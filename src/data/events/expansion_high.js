@@ -1,4 +1,4 @@
-/** 高阶事件池：上古秘境、九州风云、识海深处。tier 3–5，minRealm 2–6。 */
+/** 高阶事件池：上古秘境、五域风云、识海深处。tier 3–5，minRealm 2–6。 */
 export const HIGH_EXPANSION = [
   {
     id: 'ev_h_ancient_cave', title: '上古洞府', pool: 'wild', tier: 5, weight: 5, minRealm: 5,
@@ -337,20 +337,20 @@ export const HIGH_EXPANSION = [
     ],
   },
   {
-    id: 'ev_h_gate_afterimage', title: '天门残影', pool: 'wild', tier: 5, weight: 4, minRealm: 6,
-    text: '云散开一线，天上悬着一道门的影子，没有实体，也不在任何一个方向。门框上有鳞，一片压一片，缓缓地动。\n\n那不是门。它在呼吸。你看了很久才明白，你看见的是它闭着的眼睛。',
+    id: 'ev_h_gate_afterimage', title: '太虚残影', pool: 'wild', tier: 5, weight: 4, minRealm: 6,
+    text: '云散开一线，天上悬着一道古门的影子，没有实体，也不在任何一个方向。门框上有鳞，一片压一片，缓缓地动。\n\n那不是门。它在呼吸。你看了很久才明白，你看见的是它闭着的眼睛。',
     choices: [
       {
         label: '直视它，不退',
         hint: '道心 ≥ 40 · 一月',
         require: 'char.attrs.道心 >= 40', requireHint: '道心不稳，看久了会散',
         cost: { month: 1 },
-        outcome: { text: '它睁开了。你看见的不是眼睛，是一条极长的、盘在云里的东西，头在门的另一边，尾巴在你脚下这片山河里。它看了你一眼，然后云合上了。', effects: { attrs: { 道心: 10, 神识: 8 }, expPct: 0.8, lifespan: 30, flag: { 见龙: true, 天门残影: true } } },
+        outcome: { text: '它睁开了。你看见的不是眼睛，是一条极长的、盘在云里的东西，头在界壁另一边，尾巴在你脚下这片山河里。它看了你一眼，然后云合上了。', effects: { attrs: { 道心: 10, 神识: 8 }, expPct: 0.8, lifespan: 30, flag: { 见龙: true, 太虚残影: true } } },
       },
       {
         label: '低头，退走',
         hint: '不看不问',
-        outcome: { text: '你低头走了三里，才敢再抬起来。天上什么也没有了。你没有遗憾，只是从那天起，看山的时候总会多看一眼山顶。', effects: { attrs: { 道心: 4 }, exp: 220, karma: 5, flag: { 避天门: true } } },
+        outcome: { text: '你低头走了三里，才敢再抬起来。天上什么也没有了。你没有遗憾，只是从那天起，看山的时候总会多看一眼山顶。', effects: { attrs: { 道心: 4 }, exp: 220, karma: 5, flag: { 避古影: true } } },
       },
       {
         label: '叫它的名字',
@@ -358,7 +358,7 @@ export const HIGH_EXPANSION = [
         roll: {
           p: 0.25, attrs: { 悟性: 0.012, 气运: 0.01 },
           success: { text: '你开口，说出的不是自己想说的字，是一个很老的音节。云里的东西动了一下，鳞片翻过去一片，露出底下的金。你活下来了，也看见过了。', effects: { attrs: { 悟性: 8, 神识: 6 }, lifespan: -30, flag: { 见龙: true }, expPct: 0.6 } },
-          fail: { text: '你叫错了。云里落下一线光，正正劈在你站的地方。你被掀出十几丈，醒来时嘴里的血是甜的，天上的门已经不见了。', effects: { demon: 20, hp: -80, lifespan: -10, injury: 1 } },
+          fail: { text: '你叫错了。云里落下一线光，正正劈在你站的地方。你被掀出十几丈，醒来时嘴里的血是甜的，天上的残影已经不见了。', effects: { demon: 20, hp: -80, lifespan: -10, injury: 1 } },
         },
       },
     ],
@@ -905,7 +905,7 @@ export const HIGH_EXPANSION = [
       },
       {
         label: '去问宗门里的老人',
-        hint: '一月 · 血魔宗才看得懂',
+        hint: '一月 · 赤霞遗脉专属',
         require: 'char.sectId == "xuemo"', requireHint: '这具身体的毛病，别家看不明白',
         cost: { month: 1 },
         outcome: { text: '老人只看了一眼，说：这是好事，也是债。他教了你一套收血的口诀，说练成之后血不再外流，只是会更渴。你练了，也确实更渴了。', effects: { attrs: { 根骨: 5, 道心: 2 }, items: ['xisui_dan'], demon: 8, flag: { 问异变: true } } },

@@ -266,7 +266,7 @@ export const WILD_EXPANSION = [
         label: '给他一半灵石', hint: '花费 100 灵石',
         require: 'stones >= 100', requireHint: '你也没有',
         cost: { stones: 100 },
-        outcome: { text: '他接过灵石，数了两遍，塞进怀里。走之前他说：往北三十里有血魔宗的人，你别去。\n\n你没问他是谁。', effects: { karma: 12, flag: { 散修情报: true }, attrs: { 道心: 2 } } },
+        outcome: { text: '他接过灵石，数了两遍，塞进怀里。走之前他说：往北三十里有赤霞遗脉的人，你别去。\n\n你没问他是谁。', effects: { karma: 12, flag: { 散修情报: true }, attrs: { 道心: 2 } } },
       },
       {
         label: '问他为什么', hint: '悟性',
@@ -371,7 +371,8 @@ export const WILD_EXPANSION = [
       },
       { label: '找找他数完之后去了哪', hint: '神识 ≥ 20',
         require: 'char.attrs.神识 >= 20', requireHint: '看不出后面还有什么',
-        outcome: { text: '字迹旁边有一片被手指磨出的凹痕，凹痕往里，是一个只容一人的石窝，窝里有人坐化的痕迹。\n\n他的膝盖朝着崖壁，不是朝着路。', effects: { attrs: { 神识: 3, 道心: 2 }, expPct: 0.12, flag: { 石窝: true } } } },
+        cost: { month: 1, mp: 30 },
+        outcome: { text: '你耗神寻觅多日，在字迹旁边摸到一片被手指磨出的凹痕，往里是一个只容一人的石窝，窝里有人枯坐而终的痕迹，残留执念令你心神微颤。\n\n他的膝盖朝着崖壁，不是朝着路。', effects: { demon: 4, attrs: { 神识: 3, 道心: 2 }, expPct: 0.12, flag: { 石窝: true } } } },
     ],
   },
   {

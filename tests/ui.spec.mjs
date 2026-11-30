@@ -376,7 +376,7 @@ async function main() {
       // 验证 hideIf 节点点击 ch.index 正确性
       await client.eval(`(() => {
         const g = window.__game;
-        g.state.flags['落霞暗尾夺玉'] = true;
+        g.state.flags['临河暗尾夺玉'] = true;
         g.openScene('wrl_lx_clan_4');
         window.__render();
       })()`);

@@ -106,7 +106,11 @@ export function claimDailyAdKarma(meta, date = todayKey()) {
   };
 }
 
-/** TapTap H5 官方激励视频播放封装：严格仅在 isEnded === true 时发奖。 */
+/** TapTap H5 官方激励视频播放封装：严格仅在 isEnded === true 时发奖；分离 load(12s) / show(8s) / close(150s) 三段超时。 */
+const AD_LOAD_TIMEOUT_MS = 12000;
+const AD_SHOW_TIMEOUT_MS = 8000;
+const AD_CLOSE_TIMEOUT_MS = 150000;
+
 export function playTapTapRewardedAd(tap, adUnitId, signal, orientation = 'portrait') {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -153,14 +157,18 @@ export function playTapTapRewardedAd(tap, adUnitId, signal, orientation = 'portr
       ad.onClose(onClose);
       ad.onError(onError);
       signal?.addEventListener('abort', onAbort, { once: true });
-      timeout = setTimeout(() => onError(new Error('TapTap rewarded video load timed out')), 15000);
+      timeout = setTimeout(() => onError(new Error('TapTap rewarded video load timed out')), AD_LOAD_TIMEOUT_MS);
       Promise.resolve(ad.load())
         .then(() => {
-          if (settled) return;
+          if (settled) return undefined;
           clearTimeout(timeout);
-          timeout = setTimeout(() => onError(new Error('TapTap rewarded video close timed out')), 180000);
           showing = true;
-          return ad.show();
+          timeout = setTimeout(() => onError(new Error('TapTap rewarded video show timed out')), AD_SHOW_TIMEOUT_MS);
+          return Promise.resolve(ad.show()).then(() => {
+            if (settled) return;
+            clearTimeout(timeout);
+            timeout = setTimeout(() => onError(new Error('TapTap rewarded video close timed out')), AD_CLOSE_TIMEOUT_MS);
+          });
         })
         .catch(onError);
     } catch (error) {
@@ -184,19 +192,29 @@ export function configuredLandscapeAdUnitId() {
   return readMetaTag('wendao-taptap-rewarded-ad-unit-landscape');
 }
 
-function resolveTapAdPlacement(tap) {
+function resolveTapAdPlacement(tap = globalThis.tap || globalThis.TapTapH5) {
   const portraitId = configuredAdUnitId();
   const landscapeId = configuredLandscapeAdUnitId();
   if (!portraitId && !landscapeId) return null;
-  let width = typeof globalThis.innerWidth === 'number' ? globalThis.innerWidth : 0;
-  let height = typeof globalThis.innerHeight === 'number' ? globalThis.innerHeight : 0;
-  if (!(width > 0 && height > 0)) {
-    const info = tap?.getSystemInfoSync?.() || {};
-    width = info.windowWidth > 0 ? info.windowWidth : (info.screenWidth || 0);
-    height = info.windowHeight > 0 ? info.windowHeight : (info.screenHeight || 0);
+  let info = null;
+  try { info = tap?.getSystemInfoSync?.() || null; } catch { info = null; }
+  const devOrient = typeof info?.deviceOrientation === 'string' ? info.deviceOrientation.trim().toLowerCase() : '';
+  let isLandscape;
+  if (devOrient === 'landscape' || devOrient.startsWith('landscape')) {
+    isLandscape = true;
+  } else if (devOrient === 'portrait' || devOrient.startsWith('portrait')) {
+    isLandscape = false;
+  } else {
+    let width = typeof globalThis.innerWidth === 'number' ? globalThis.innerWidth : 0;
+    let height = typeof globalThis.innerHeight === 'number' ? globalThis.innerHeight : 0;
+    if (!(width > 0 && height > 0) && info) {
+      width = info.windowWidth > 0 ? info.windowWidth : (info.screenWidth || 0);
+      height = info.windowHeight > 0 ? info.windowHeight : (info.screenHeight || 0);
+    }
+    isLandscape = width > 0 && height > 0 && width > height;
   }
-  const isLandscape = width > 0 && height > 0 && width > height;
   if (isLandscape && landscapeId) return { adUnitId: landscapeId, orientation: 'landscape' };
+  if (!isLandscape && portraitId) return { adUnitId: portraitId, orientation: 'portrait' };
   if (portraitId) return { adUnitId: portraitId, orientation: 'portrait' };
   return { adUnitId: landscapeId, orientation: 'landscape' };
 }
@@ -224,11 +242,34 @@ export function resolveAdProvider() {
   if (native?.isPluginAvailable?.('WendaoRewardedAds')) {
     return {
       kind: 'native',
-      show: () => native.Plugins.WendaoRewardedAds.show(),
+      show: (signal) => new Promise((resolve, reject) => {
+        if (signal?.aborted) { resolve({ rewarded: false }); return; }
+        let done = false;
+        const onAbort = () => {
+          if (done) return;
+          done = true;
+          resolve({ rewarded: false });
+        };
+        signal?.addEventListener('abort', onAbort, { once: true });
+        Promise.resolve(native.Plugins.WendaoRewardedAds.show()).then(
+          (res) => {
+            if (done) return;
+            done = true;
+            signal?.removeEventListener('abort', onAbort);
+            resolve(res);
+          },
+          (err) => {
+            if (done) return;
+            done = true;
+            signal?.removeEventListener('abort', onAbort);
+            reject(err);
+          },
+        );
+      }),
     };
   }
-  // 2. TapTap H5 正式容器（按窗口方向自动匹配竖屏/横屏激励位，须同时存在 adUnitId 与官方 tap.createRewardedVideoAd）
-  const tap = globalThis.tap;
+  // 2. TapTap H5 正式容器（按设备方向优先匹配竖屏/横屏激励位，须同时存在 adUnitId 与官方 createRewardedVideoAd）
+  const tap = globalThis.tap || globalThis.TapTapH5;
   const tapPlacement = resolveTapAdPlacement(tap);
   if (tapPlacement && typeof tap?.createRewardedVideoAd === 'function') {
     return {
@@ -253,20 +294,23 @@ export function isAdAvailable() {
   return Boolean(resolveAdProvider());
 }
 
-/** 统一的激励视频播放入口：自动静音回调、异常兜底，返回 { rewarded, providerKind, error }。 */
+/** 统一的激励视频播放入口：自动静音回调、异常兜底，返回 { rewarded, aborted, providerKind, error }。 */
 export async function watchRewardedAd(placementId, { onSuspendAudio, onResumeAudio, signal } = {}) {
   const provider = resolveAdProvider();
-  if (!provider) return { rewarded: false, providerKind: null, error: '当前环境暂未接入激励视频' };
+  if (!provider) return { rewarded: false, aborted: false, providerKind: null, error: '当前环境暂未接入激励视频' };
   const placement = AD_PLACEMENTS[placementId] || { id: placementId, title: '激励视频', rewardDesc: '' };
   const controller = signal ? null : new AbortController();
   const useSignal = signal || controller.signal;
   try {
     onSuspendAudio?.();
     const res = await provider.show(useSignal, placement);
-    return { rewarded: res?.rewarded === true, providerKind: provider.kind };
+    return { rewarded: res?.rewarded === true, aborted: Boolean(useSignal.aborted), providerKind: provider.kind };
   } catch (err) {
+    if (useSignal.aborted) {
+      return { rewarded: false, aborted: true, providerKind: provider.kind };
+    }
     console.warn('激励视频暂不可用', err?.errCode || err?.code || err?.message || 'AD_UNAVAILABLE');
-    return { rewarded: false, providerKind: provider.kind, error: '广告暂不可用，请稍后重试' };
+    return { rewarded: false, aborted: false, providerKind: provider.kind, error: '广告暂不可用，请稍后重试' };
   } finally {
     onResumeAudio?.();
   }

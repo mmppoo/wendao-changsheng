@@ -20,16 +20,16 @@ export function trackLife(state) {
   const c = state?.char;
   if (!c || state.flags?.finished) return;
   const year = yearOfAge(c.age);
-  if (!state.lifeTrack) {
-    // 旧存档没有记录：从现在开始记，之前的境界不编造年份
-    state.lifeTrack = { realmYears: {}, fromRealm: c.realm || 0, nodes: [], sect: c.sectId || null, titles: (c.titles || []).length, dao: Boolean(state.flags?.['道侣']), kaizong: Boolean(state.flags?.['开宗立派']), startYear: year };
-    if (year <= 1) state.lifeTrack.fromRealm = -1;
-  }
-  const t = state.lifeTrack;
   // 渡劫尚未扛过时，c.realm 已指向目标境以供天劫公式与渡劫结局判定，但尚未真正成就该境，不提前记入生平
   const settledRealm = (state.tribulation || state.flags?.['渡劫失败'])
     ? Math.max(0, (c.realm || 0) - 1)
     : (c.realm || 0);
+  if (!state.lifeTrack) {
+    // 旧存档没有记录：从现在开始记，之前的境界不编造年份
+    state.lifeTrack = { realmYears: {}, fromRealm: settledRealm, nodes: [], sect: c.sectId || null, titles: (c.titles || []).length, dao: Boolean(state.flags?.['道侣']), kaizong: Boolean(state.flags?.['开宗立派']), startYear: year };
+    if (year <= 1) state.lifeTrack.fromRealm = -1;
+  }
+  const t = state.lifeTrack;
   for (let r = 1; r <= settledRealm; r++) {
     if (t.realmYears[r] == null && r > t.fromRealm) {
       t.realmYears[r] = year;
@@ -82,8 +82,13 @@ export function trackLife(state) {
 }
 
 function spouseName(state) {
-  const c = state.char;
-  if (c.spouseNpcId && NPC_BY_ID[c.spouseNpcId]) return NPC_BY_ID[c.spouseNpcId].name;
+  const c = state.char || {};
+  if (c.spouseNpcId) {
+    if (NPC_BY_ID[c.spouseNpcId]?.name) return NPC_BY_ID[c.spouseNpcId].name;
+    if (state.dynamicFriends?.[c.spouseNpcId]?.name) return state.dynamicFriends[c.spouseNpcId].name;
+  }
+  const namedFlag = Object.keys(state.flags || {}).find((k) => k.startsWith('道侣名_') && state.flags[k]);
+  if (namedFlag) return namedFlag.slice('道侣名_'.length);
   if (state.flags?.['道侣'] && !state.flags?.['道侣_同船']) return NPC_BY_ID.npc_su?.name || '';
   return '';
 }

@@ -10,7 +10,7 @@ import {
 } from '../data/expeditions.js';
 import {
   advanceMonths, monthlyExp, gainExp, gainLawExp, addItem, needExp, fullLawCount,
-  recomputeDerived, isGoldenFingerAscended, isDead, techAlignmentConflict, yearOf, lingqiAt,
+  recomputeDerived, isGoldenFingerActive, isGoldenFingerAscended, isDead, techAlignmentConflict, yearOf, lingqiAt,
 } from './state.js';
 import { jieshuMods } from './meta.js';
 
@@ -40,6 +40,7 @@ export function ensureExpeditionState(state) {
   if (typeof ex.totalCampaigns !== 'number') ex.totalCampaigns = 0;
   if (!ex.zones || typeof ex.zones !== 'object') ex.zones = {};
   if (!Array.isArray(ex.clearedZones)) ex.clearedZones = [];
+  if (!Array.isArray(ex.recentPatrols)) ex.recentPatrols = [];
   for (const z of EXPEDITION_ZONES) {
     if (!ex.zones[z.id]) {
       ex.zones[z.id] = { progress: 0, clears: 0, lastResetAt: 0 };
@@ -135,6 +136,7 @@ export function buildExpeditionNode(game) {
         reason: alignConflict ? '正邪功法相冲，强行出征恐心魔噬体，请先到洞府卸下相冲功法' : '剩余寿元（含将至末法折寿）不足以支撑本次远征，请先延寿或破境',
         effect: 'primary',
       });
+      const heavyInjured = (c.injuries || 0) >= 2;
       choices.push({
         id: `exp_assault_${z.id}`,
         label: stIdx === 2
@@ -145,8 +147,12 @@ export function buildExpeditionNode(game) {
           : '斗法 · 高收益破阵！非致死，胜则战区掌控 +45%（最高推至 95%，须再克终极首领方算克复）、双倍军功与稀缺仙材',
         action: 'expeditionAction',
         params: { zoneId: z.id, mode: 'assault' },
-        disabled: alignConflict || !canAssLife,
-        reason: alignConflict ? '正邪功法相冲，请先到洞府卸下相冲功法' : '剩余寿元（含将至末法折寿）不足以支撑本次突袭',
+        disabled: alignConflict || !canAssLife || heavyInjured,
+        reason: alignConflict
+          ? '正邪功法相冲，请先到洞府卸下相冲功法'
+          : heavyInjured
+            ? '身负重伤未愈，请先静养或服疗伤丹'
+            : '剩余寿元不足以支撑本次突袭',
       });
     } else {
       const resetCd = Math.max(0, (zs.lastResetAt || 0) + 1200 - c.age);
@@ -172,6 +178,22 @@ export function buildExpeditionNode(game) {
       disabled: alignConflict || !canPatLife,
       reason: alignConflict ? '正邪功法相冲，请先到洞府卸下相冲功法' : '剩余寿元（含将至末法折寿）不足',
     });
+    if (isGoldenFingerActive(s, 'gf_signin')) {
+      const rubKey = `道碑拓印:exp:${z.id}`;
+      const rubbed = Boolean(s.flags?.[rubKey]);
+      const steleName = isGoldenFingerAscended(s, 'gf_signin') ? '星海行道碑' : '万界道碑';
+      choices.push({
+        id: `exp_stele_${z.id}`,
+        label: rubbed ? `【${steleName}】已拓印「${z.name}」道纹` : `【${steleName}】道碑拓印 · 铭刻「${z.name}」坐标`,
+        hint: rubbed
+          ? '已收录此战区空间古纹（永久战力 +2.5% 已生效）'
+          : '不耗月数 · 首拓获丰厚当境灵石、空间法则感悟、战区仙材与永久 +2.5% 战力道纹',
+        action: 'steleRubbing',
+        params: { targetKey: `exp:${z.id}`, placeName: z.name, label: z.name, minRealm: z.minRealm, returnTo: 'expedition', returnMeta: { expView: 'zone', zoneId: z.id } },
+        disabled: rubbed,
+        reason: '本战区道碑已拓印',
+      });
+    }
     choices.push({
       id: 'exp_open_shop',
       label: `前往军需阁兑换（当前军功 ${ex.merit.toLocaleString()}）`,
@@ -298,7 +320,11 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
     if (isDead(s) || c.demon >= 100) { game.afterAction(); game.emit(); return {}; }
     ex.totalCampaigns++;
     s.counters.expedition_runs = (s.counters.expedition_runs || 0) + 1;
-    const ev = rng.pick(EXPEDITION_PATROL_EVENTS);
+    const recent = Array.isArray(ex.recentPatrols) ? ex.recentPatrols : [];
+    const freshPool = EXPEDITION_PATROL_EVENTS.filter((p) => !recent.includes(p.id || p.title));
+    const ev = rng.pick(freshPool.length ? freshPool : EXPEDITION_PATROL_EVENTS);
+    const evKey = ev.id || ev.title;
+    ex.recentPatrols = [evKey, ...recent.filter((k) => k !== evKey)].slice(0, Math.min(5, Math.max(1, EXPEDITION_PATROL_EVENTS.length - 1)));
     const expGain = gainExp(s, Math.round(monthlyExp(s) * months * zone.expMonthMult * (ev.expMult || 1)));
     const meritGain = Math.round(zone.baseMerit * (ev.meritMult || 0.7) * mMult);
     ex.merit += meritGain;
@@ -356,7 +382,10 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
   // 模式 2：锋矢突袭（真实战术斗法！）
   if (mode === 'assault') {
     if (zs.progress >= 100) return { error: '本战区已克复，可点击「重燃烽烟」再开新局或进行战地巡查' };
+    if ((c.injuries || 0) >= 2) return { error: '身负重伤未愈，不可强行锋矢突袭，请先回洞府静养或服疗伤丹' };
+    const prevInjuries = c.injuries || 0;
     const preLines = advanceMonths(s, months, rng);
+    if (prevInjuries > 0) c.injuries = Math.max(c.injuries || 0, prevInjuries);
     if (isDead(s) || c.demon >= 100) { game.afterAction(); game.emit(); return {}; }
     ex.totalCampaigns++;
     s.counters.expedition_runs = (s.counters.expedition_runs || 0) + 1;
@@ -401,8 +430,8 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
         log: `域外突袭大捷·${zone.name}·${stName}`,
       },
       lose: {
-        text: `敌营阵势极险，你在重围之中杀出一条血路退回前哨大营，虽受轻伤未陨，却也在血战间淬炼了数分实战体悟。`,
-        effects: { hpPct: -0.05, injury: 1, exp: Math.round(winExp * 0.38), lawExp: Math.round(zone.baseLawExp * 0.45) },
+        text: `敌营阵势极险，你在重围之中杀出一条血路退回前哨大营，虽受创未陨，仍须休整伤势方可再行强突。`,
+        effects: { hpPct: -0.05, injury: 1, exp: Math.round(winExp * 0.15), lawExp: Math.round(zone.baseLawExp * 0.25) },
         returnTo: 'expedition',
         returnMeta: { expView: 'zone', zoneId: zone.id },
       },
@@ -436,6 +465,18 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
     if (zs.progress >= 95) {
       extra.push(`战线已逼近敌酋主营（95%），请点击「锋矢突袭 · 斩首「${zone.bossName}」」完成克复！`);
     }
+  }
+  if (isGoldenFingerActive(s, 'gf_devour')) {
+    const ascDevour = isGoldenFingerAscended(s, 'gf_devour');
+    const devExp = gainExp(s, Math.round(monthlyExp(s) * months * (ascDevour ? 0.45 : 0.25)));
+    c.demon = Math.min(100, (c.demon || 0) + (ascDevour ? 1 : 2));
+    let devAttrNote = '';
+    if (rng.chance(0.28)) {
+      const ak = rng.chance(0.5) ? '根骨' : '神识';
+      c.attrs[ak] = (c.attrs[ak] || 0) + 1;
+      devAttrNote = `，${ak} +1`;
+    }
+    extra.push(`【${ascDevour ? '血海极道' : '吞天魔功'}】吞炼前线敌酋精元：修为 +${devExp.toLocaleString()}${devAttrNote}，心魔 +${ascDevour ? 1 : 2}`);
   }
   recomputeDerived(c);
   s.scene.result = {
@@ -471,6 +512,20 @@ export function applyExpeditionCombatWin(game, { zoneId, addProgress = 45, maxPr
   const cap = Math.min(100, Math.max(0, maxProgress));
   zs.progress = wasCleared ? 100 : Math.min(cap, (zs.progress || 0) + addProgress);
   out.push(`「${zone.name}」战区掌控度升至 ${zs.progress}%`);
+  if (isGoldenFingerActive(s, 'gf_devour')) {
+    const c = s.char;
+    const ascDevour = isGoldenFingerAscended(s, 'gf_devour');
+    const devExp = gainExp(s, Math.round(monthlyExp(s) * (zone.assaultMonths || 24) * (ascDevour ? 0.55 : 0.30)));
+    c.demon = Math.min(100, (c.demon || 0) + (ascDevour ? 1 : 2));
+    let devAttrNote = '';
+    if (game.rng && game.rng.chance(0.35)) {
+      const ak = game.rng.chance(0.5) ? '根骨' : '神识';
+      c.attrs[ak] = (c.attrs[ak] || 0) + 1;
+      recomputeDerived(c);
+      devAttrNote = `，${ak} +1`;
+    }
+    out.push(`【${ascDevour ? '血海极道' : '吞天魔功'}】吞炼阵前强敌精血：修为 +${devExp.toLocaleString()}${devAttrNote}，心魔 +${ascDevour ? 1 : 2}`);
+  }
   if (!wasCleared && zs.progress >= 100) finalizeZoneClear(game, zone, zs, out);
   return out;
 }
