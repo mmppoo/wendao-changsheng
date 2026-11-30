@@ -1,6 +1,6 @@
 import { SAVE_VERSION } from './state.js';
 import { realmLabel } from '../data/realms.js';
-import { spentTotalKarma, migrateMeta } from './meta.js';
+import { spentTotalKarma, migrateMeta, META_VERSION } from './meta.js';
 
 /** 存档：localStorage 四个手动槽 + 自动槽；支持导入导出 JSON。 */
 const PREFIX = 'wendao.v3.';
@@ -10,8 +10,8 @@ const SLOT_KEY = (n) => `${PREFIX}slot.${n}`;
 export function mergeMeta(primary = {}, secondary = {}) {
   const a = primary ? { ...primary } : {};
   const b = secondary ? { ...secondary } : {};
-  if ((a.metaVersion || 0) < 9 && (a.runs || 0) >= 1) migrateMeta(a);
-  if ((b.metaVersion || 0) < 9 && (b.runs || 0) >= 1) migrateMeta(b);
+  if ((a.metaVersion || 0) < META_VERSION && (a.runs || 0) >= 1) migrateMeta(a);
+  if ((b.metaVersion || 0) < META_VERSION && (b.runs || 0) >= 1) migrateMeta(b);
   const achievements = { ...(b.achievements || {}), ...(a.achievements || {}) };
   for (const [k, v] of Object.entries(b.achievements || {})) {
     if (achievements[k] && v) achievements[k] = Math.min(Number(achievements[k]) || v, Number(v) || achievements[k]);

@@ -227,8 +227,9 @@ function applyNpcAgingOut(state, def, st, yr, silent = false) {
     st.name = st.generation <= 2 ? baseSuccName : `${baseSuccName}（第${st.generation - 1}代传人）`;
     st.title = def.successor.title;
     st.bornYear = yr - 26;
-    // 后人继承衣钵，境界从先辈低一境或炼气中期起步，重新开始长岁与修炼！
-    const nextRealm = st.realm >= 2 ? st.realm - 1 : Math.max(0, st.realm);
+    // 后人继承衣钵，凡人仍为凡人，修士则从先辈低一境或炼气中期起步，重新开始长岁与修炼！
+    const isMortal = (st.realm != null && st.realm < 0) || Boolean(def.mortal);
+    const nextRealm = isMortal ? -1 : (st.realm >= 2 ? st.realm - 1 : Math.max(0, st.realm));
     st.realm = nextRealm;
     st.layer = nextRealm === 0 ? 3 : 0;
     st.expPct = 15;

@@ -2781,3 +2781,12 @@ button { cursor: pointer; }
   .lb-acts { flex-direction: row; width: 100%; justify-content: flex-end; }
   .lb-btn { min-height: 32px; padding: 0.28rem 0.68rem; }
 }
+
+/* 激励视频加载/播放期间全局防误触锁定（保留模拟弹窗与提示可交互） */
+body.is-ad-loading > *:not(#ad-sim-overlay):not(#toast-stack) {
+  pointer-events: none;
+  user-select: none;
+}
+body.is-ad-loading #ad-sim-overlay {
+  pointer-events: auto;
+}

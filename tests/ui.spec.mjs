@@ -748,6 +748,125 @@ async function main() {
       return '390×844 & 375×667 固定单屏 + 3段像素条 + 像素图标 + 面包屑 + 零溢出';
     });
 
+    // ---------------- v9.6 专项验收：默认机缘、宣纸皮肤对比度、正文去重与三大自愿激励视频节点 ----------------
+    await setViewport(1440, 900, false);
+    await goto(`${url}/?adsim=1`);
+    await client.eval('localStorage.clear()');
+    await goto(`${url}/?adsim=1`);
+    await check('v9.6 宣纸皮肤对比度、正文不重复与三大自愿激励视频交互闭环', async () => {
+      await click('#btn-new');
+      await sleep(120);
+      const createCheck = await client.eval(`(() => ({
+        activeGf: document.querySelector('.gf-card.is-active')?.dataset?.gf,
+        bottleLocked: Boolean(document.querySelector('.gf-card[data-gf="gf_bottle"]')?.classList.contains('is-locked')),
+      }))()`);
+      if (createCheck.activeGf !== 'gf_sword_elder' || !createCheck.bottleLocked) {
+        throw new Error('新玩家默认金手指应为剑老且小绿瓶锁定: ' + JSON.stringify(createCheck));
+      }
+
+      // 轮回宝阁「天赋」栏也有每日赐福条
+      await click('#btn-create-shop');
+      await sleep(100);
+      await click('#shop-tabs .tab[data-stab="talents"]');
+      await sleep(100);
+      const talentAdCount = await client.eval('document.querySelectorAll("#shop-body .shop-ad-bar").length');
+      if (talentAdCount !== 1) throw new Error('天赋栏缺少每日赐福广告条: ' + talentAdCount);
+      await click('#shop-overlay [data-close]');
+      await sleep(80);
+
+      // 启动测试档检查宣纸皮肤（Style B）与 result.lines 不在正文区重复
+      await client.eval('window.__debugStart({ name: "林青", rootId: "siling", goldenFingerId: "gf_sword_elder" }); document.documentElement.dataset.ui = "b";');
+      await sleep(100);
+      const styleB = await client.eval(`(() => {
+        const rb = document.getElementById('rumor-bar');
+        const cs = getComputedStyle(rb);
+        return { bg: cs.backgroundColor, color: cs.color };
+      })()`);
+      if (styleB.bg === styleB.color) throw new Error('宣纸皮肤 rumor-bar 仍黑底黑字: ' + JSON.stringify(styleB));
+
+      await client.eval(`(() => {
+        window.__game.state.scene.result = { text: '唯一正文段', lines: ['测试明细仅在底条展示'] };
+        window.__render();
+      })()`);
+      const dupCheck = await client.eval(`(() => ({
+        text: document.getElementById('scene-text').textContent || '',
+        lines: document.getElementById('scene-lines').textContent || '',
+      }))()`);
+      if (dupCheck.text.includes('测试明细仅在底条展示') || !dupCheck.lines.includes('测试明细仅在底条展示')) {
+        throw new Error('result.lines 正文重复渲染未修复: ' + JSON.stringify(dupCheck));
+      }
+
+      // 1) 向天借寿（lifespan_extend）+ 全局 is-ad-loading 防误触锁
+      await client.eval(`(() => {
+        const g = window.__game;
+        g.state.scene = { id: 'hub', result: null };
+        g.state.char.age = g.state.char.lifespan - 48;
+        window.__render();
+      })()`);
+      await sleep(100);
+      const clickedLife = await client.eval(`(() => {
+        const btn = [...document.querySelectorAll('#choices .choice')].find((b) => b.textContent.includes('向天借寿'));
+        if (!btn) return false;
+        btn.click();
+        return true;
+      })()`);
+      if (!clickedLife) throw new Error('大限危急主界未展示「向天借寿」按钮');
+      await sleep(150);
+      const lockedDuringAd = await client.eval('document.body.classList.contains("is-ad-loading")');
+      if (!lockedDuringAd) throw new Error('播放激励视频期间未挂上全局 is-ad-loading 防误触锁');
+      await waitFor(() => client.eval('!document.getElementById("ad-sim-claim").disabled'), 5000);
+      await click('#ad-sim-claim');
+      await sleep(150);
+      const afterLife = await client.eval('({ flag: window.__game.state.flags.adLifespanExtended, loading: document.body.classList.contains("is-ad-loading") })');
+      if (!afterLife.flag || afterLife.loading) throw new Error('向天借寿结算失败: ' + JSON.stringify(afterLife));
+
+      // 2) 天机护道（breakthrough_bless，满足大境硬门槛 bn.ok 后展示）
+      await client.eval(`(() => {
+        const g = window.__game;
+        g.state.char.realm = 1; g.state.char.layer = 3; g.state.char.exp = 999999;
+        g.state.char.attrs.道心 = 60; g.state.char.laws = { sword: 1 };
+        g.state.char.caveLevel = 4;
+        g.state.scene = { id: 'breakthrough', result: null };
+        window.__render();
+      })()`);
+      await sleep(100);
+      const clickedBreak = await client.eval(`(() => {
+        const btn = [...document.querySelectorAll('#choices .choice')].find((b) => b.textContent.includes('天机护道'));
+        if (!btn) return false;
+        btn.click();
+        return true;
+      })()`);
+      if (!clickedBreak) throw new Error('大境叩关界面未展示「天机护道」按钮');
+      await waitFor(() => client.eval('!document.getElementById("ad-sim-claim").disabled'), 5000);
+      await click('#ad-sim-claim');
+      await sleep(150);
+      const hasBless = await client.eval('Boolean(window.__game.state.buffs.adBreakBless)');
+      if (!hasBless) throw new Error('天机护道未生效');
+
+      // 3) 紫霄护道（tribulation_shield）
+      await client.eval(`(() => {
+        const g = window.__game;
+        g.state.char.realm = 4; g.state.char.layer = 0;
+        g.startTribulation('');
+        g.state.char.hp = Math.round(g.state.char.maxHp * 0.35);
+        window.__render();
+      })()`);
+      await sleep(100);
+      const clickedTrib = await client.eval(`(() => {
+        const btn = [...document.querySelectorAll('#choices .choice')].find((b) => b.textContent.includes('紫霄护道'));
+        if (!btn) return false;
+        btn.click();
+        return true;
+      })()`);
+      if (!clickedTrib) throw new Error('残血天劫未展示「紫霄护道」按钮');
+      await waitFor(() => client.eval('!document.getElementById("ad-sim-claim").disabled'), 5000);
+      await click('#ad-sim-claim');
+      await sleep(150);
+      const tribOk = await client.eval('Boolean(window.__game.state.flags.adTribShieldUsed && window.__game.state.tribulation?.shieldNextStage)');
+      if (!tribOk) throw new Error('紫霄护道未生效');
+      return '默认机缘 + 宣纸对比度 + 正文去重 + 向天借寿/天机护道/紫霄护道 + 全局锁全闭环';
+    });
+
     // ---------------- 单文件离线版验证 ----------------
     await setViewport(1440, 900, false);
     await goto(`${url}/dist/wendao-changsheng.html`);

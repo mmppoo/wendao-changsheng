@@ -60,7 +60,7 @@ const BASE_ATTRS = { 悟性: 10, 根骨: 10, 神识: 10, 道心: 10, 气运: 5, 
 
 const ui = {
   originId: null,
-  goldenFingerId: 'gf_bottle',
+  goldenFingerId: 'gf_sword_elder',
   gender: '女',
   rolledRoot: null,
   rerollsSpent: 0,
@@ -85,8 +85,13 @@ function displayCharForHud(state) {
   if (!c) return c;
   if ((state.flags?.['渡劫失败'] || state.tribulation) && (c.realm || 0) > 0) {
     const prev = c.realm - 1;
-    const prevLayers = REALMS[prev]?.layers || 1;
-    return { ...c, realm: prev, layer: prevLayers - 1 };
+    const prevRealm = REALMS[prev];
+    const prevLayers = prevRealm?.layers || 1;
+    const prevLayer = prevLayers - 1;
+    const prevExp = prevRealm && Number.isFinite(prevRealm.exp)
+      ? Math.round(prevRealm.exp * Math.pow(prevRealm.growth, prevLayer))
+      : c.exp;
+    return { ...c, realm: prev, layer: prevLayer, exp: prevExp };
   }
   return c;
 }
@@ -187,9 +192,10 @@ function initAdSimulator() {
   }));
 }
 
-async function runRewardedAd(placementId, onRewarded, failMsg = '视频未看完或暂不可用，未发放奖励，可重试') {
+async function runRewardedAd(placementId, onRewarded, failMsg = '视频未看完或暂不可用，未发放奖励，可重试', ctxGuard = null) {
   if (ui.adBusy) return false;
   ui.adBusy = true;
+  document.body.classList.add('is-ad-loading');
   const prevSfx = sfx.enabled;
   try {
     const res = await watchRewardedAd(placementId, {
@@ -197,6 +203,10 @@ async function runRewardedAd(placementId, onRewarded, failMsg = '视频未看完
       onResumeAudio: () => { sfx.enabled = prevSfx; },
     });
     if (res.rewarded) {
+      if (ctxGuard?.expectRunId != null && game.state?.runId !== ctxGuard.expectRunId) return false;
+      if (ctxGuard?.expectSceneId != null && game.state?.scene?.id !== ctxGuard.expectSceneId) return false;
+      if (ctxGuard?.expectScreen && $(`${ctxGuard.expectScreen}-screen`)?.hidden) return false;
+      if (ctxGuard?.expectOverlay && $(ctxGuard.expectOverlay)?.hidden) return false;
       onRewarded?.();
       return true;
     }
@@ -204,6 +214,7 @@ async function runRewardedAd(placementId, onRewarded, failMsg = '视频未看完
     return false;
   } finally {
     ui.adBusy = false;
+    document.body.classList.remove('is-ad-loading');
   }
 }
 
@@ -292,7 +303,7 @@ function renderCreateChoices() {
   $('btn-roll').disabled = !ui.originId;
 
   const canPickGF = (id) => goldenFingerUnlocked(meta, id) || ui.trialGF.has(id);
-  if (!canPickGF(ui.goldenFingerId)) ui.goldenFingerId = 'gf_bottle';
+  if (!canPickGF(ui.goldenFingerId)) ui.goldenFingerId = GOLDEN_FINGERS.find((g) => canPickGF(g.id))?.id || 'gf_sword_elder';
   const gfGrid = $('gf-grid');
   gfGrid.innerHTML = '';
   GOLDEN_FINGERS.forEach((gf) => {
@@ -518,7 +529,7 @@ function initCreate() {
         renderCreateChoices();
         sfx.play('chime');
         toast(`已解锁本世免费试用：出身「${o?.name || id}」`, 'gold');
-      });
+      }, undefined, { expectScreen: 'create' });
       return;
     }
     const btn = e.target.closest('button[data-unlock-origin]');
@@ -536,7 +547,7 @@ function initCreate() {
         renderCreateChoices();
         sfx.play('chime');
         toast(`已解锁本世免费试用：机缘「${g?.name || id}」`, 'gold');
-      });
+      }, undefined, { expectScreen: 'create' });
       return;
     }
     const btn = e.target.closest('button[data-unlock-gf]');
@@ -566,6 +577,7 @@ function initCreate() {
   $('life-review')?.addEventListener('click', (e) => {
     const dblBtn = e.target.closest('button[data-ad-double]');
     if (dblBtn && game.state?.flags?.finished && game.canDoubleEndingKarma()) {
+      const snapRunId = game.state.runId;
       runRewardedAd('double_karma', () => {
         const r = game.doubleEndingKarmaAfterAd();
         if (!r.ok) { toast(r.reason); return; }
@@ -573,7 +585,7 @@ function initCreate() {
         sfx.play('breakthrough');
         triggerScreenFx('breakthrough');
         toast(`轮回积分翻倍成功！额外获得 +${r.bonus} 轮回点`, 'gold');
-      });
+      }, undefined, { expectRunId: snapRunId, expectSceneId: 'ending' });
       return;
     }
     const btn = e.target.closest('[data-open-shop]');
@@ -731,7 +743,7 @@ function openRoll() {
   spinRoll();
 }
 
-function spinRoll() {
+function spinRoll(opts = {}) {
   if (ui.rollTimer) clearInterval(ui.rollTimer);
   const resultEl = $('roll-result');
   let ticks = 0;
@@ -742,7 +754,7 @@ function spinRoll() {
     if (ticks > 14) {
       clearInterval(ui.rollTimer);
       ui.rollTimer = null;
-      settleRoll();
+      settleRoll(opts);
     }
   }, 65);
 }
@@ -783,26 +795,31 @@ function showRolledRoot(root, withFx = true) {
 
   const canReroll = rerollsLeft > 0;
   const adRem = Math.max(0, AD_REROLL_MAX_PER_CREATE - (ui.adRerollsUsed || 0));
-  const rerollBtnHtml = canReroll
+  const lowRoll = root.grade === '凡' || root.grade === '黄';
+  const showAdBlessBtn = isAdAvailable() && adRem > 0 && (!canReroll || lowRoll);
+  const normalRerollHtml = canReroll
     ? `<button class="btn btn-ghost" data-act="reroll">重测一次（余 ${rerollsLeft} 次）</button>`
-    : (isAdAvailable() && adRem > 0
-      ? `<button class="btn btn-primary-outline" data-act="adReroll">看视频 · 再测一次（余 ${adRem} 次）</button>`
-      : '<button class="btn btn-ghost" data-act="reroll" disabled>重测已用尽</button>');
+    : (!showAdBlessBtn ? '<button class="btn btn-ghost" data-act="reroll" disabled>重测已用尽</button>' : '');
+  const adRerollHtml = showAdBlessBtn
+    ? `<button class="btn btn-primary-outline" data-act="adReroll">看视频 · 天机吉测（必除凡品 · 余 ${adRem} 次）</button>`
+    : '';
   $('roll-actions').innerHTML = `
     <button class="btn btn-primary" data-act="accept">就此入世</button>
-    ${rerollBtnHtml}
+    ${normalRerollHtml}
+    ${adRerollHtml}
   `;
 }
 
-function settleRoll() {
+function settleRoll(opts = {}) {
   const meta = readCurrentMeta();
   const luckMult = rootLuckMultOf(meta);
-  const root = weightedRoot(luckMult);
+  const root = weightedRoot(luckMult, { adBlessed: Boolean(opts.adBlessed) });
   ui.rolledRoot = root;
   showRolledRoot(root, true);
 }
 
 function rerollRoot() {
+  if (ui.adBusy) return;
   const rerollsLeft = Math.max(0, rerollChargesOf(readCurrentMeta()) - (ui.rerollsSpent || 0));
   if (rerollsLeft <= 0) return;
   ui.rerollsSpent = (ui.rerollsSpent || 0) + 1;
@@ -825,24 +842,29 @@ function adRerollRoot() {
     $('roll-actions').innerHTML = '';
     $('roll-result').classList.add('spinning');
     $('roll-result').classList.remove('revealed');
-    $('roll-grade').textContent = '重测中';
+    $('roll-grade').textContent = '天机吉测中';
     $('roll-stats').innerHTML = '';
     $('bagua-stage').classList.add('is-spinning');
     sfx.play('click');
-    spinRoll();
-  });
+    spinRoll({ adBlessed: true });
+  }, undefined, { expectOverlay: 'roll-overlay' });
 }
 
-function weightedRoot(luckMult = 1) {
+function weightedRoot(luckMult = 1, { adBlessed = false } = {}) {
   const mult = Math.max(1, Number(luckMult) || 1);
-  const weightOf = (r) => (GRADE_ORDER[r.grade] >= 2 ? r.weight * mult : r.weight);
-  const total = ROOTS.reduce((a, r) => a + weightOf(r), 0);
+  const pool = adBlessed ? ROOTS.filter((r) => r.grade !== '凡') : ROOTS;
+  const weightOf = (r) => {
+    let w = GRADE_ORDER[r.grade] >= 2 ? r.weight * mult : r.weight;
+    if (adBlessed && GRADE_ORDER[r.grade] >= 3) w *= 1.5;
+    return w;
+  };
+  const total = pool.reduce((a, r) => a + weightOf(r), 0);
   let roll = Math.random() * total;
-  for (const r of ROOTS) {
+  for (const r of pool) {
     roll -= weightOf(r);
     if (roll <= 0) return r;
   }
-  return ROOTS[0];
+  return pool[0] || ROOTS[0];
 }
 
 function gradeColor(grade) {
@@ -864,6 +886,7 @@ function acceptRoot() {
 }
 
 function startRun(opts) {
+  if (ui.adBusy) return;
   const seed = (Math.random() * 0xffffffff) >>> 0;
   ui.rolledRoot = null;
   ui.rerollsSpent = 0;
@@ -888,7 +911,7 @@ function startRun(opts) {
 function continueGame() {
   const data = store.load(0);
   if (!data) return;
-  data.state.meta = mergeMeta(data.state.meta, store.meta());
+  data.state.meta = mergeMeta(store.meta(), data.state.meta);
   game.setState(data.state);
   ui.lastSnapshot = snapshotChar();
   ui.seenAchIds = new Set(Object.keys(game.state.meta.achievements || {}));
@@ -1041,10 +1064,10 @@ function renderMobileHud() {
   const c = game.state.char;
   const dc = displayCharForHud(game.state);
   const realm = REALMS[dc.realm];
-  const expNeed = Number.isFinite(realm.exp) ? Math.round(realm.exp * Math.pow(realm.growth, dc.layer)) : Infinity;
-  const expPct = expNeed === Infinity ? 100 : Math.min(100, Math.floor((c.exp / expNeed) * 100));
-  const hpPct = Math.max(0, Math.min(100, Math.round((c.hp / c.maxHp) * 100)));
-  const mpPct = Math.max(0, Math.min(100, Math.round((c.mp / c.maxMp) * 100)));
+  const expNeed = Number.isFinite(realm.exp) ? Math.max(1, Math.round(realm.exp * Math.pow(realm.growth, dc.layer))) : Infinity;
+  const expPct = expNeed === Infinity ? 100 : Math.min(100, Math.floor((dc.exp / expNeed) * 100));
+  const hpPct = Math.max(0, Math.min(100, Math.round((c.hp / Math.max(1, c.maxHp)) * 100)));
+  const mpPct = Math.max(0, Math.min(100, Math.round((c.mp / Math.max(1, c.maxMp)) * 100)));
   const remain = Math.max(0, Math.floor((c.lifespan - c.age) / 12));
   const life = lifespanAlert(c);
   const lifeCls = life.level === 'critical' ? 'c-critical' : life.level === 'warn' ? 'c-warn' : '';
@@ -1199,9 +1222,9 @@ function renderCharPanel() {
   const regionProg = Math.min(100, Math.round(c.regionProgress?.[region.id] || 0));
   const gf = c.goldenFingerId ? GOLDEN_FINGER_BY_ID[c.goldenFingerId] : null;
   const pet = c.petId ? PET_BY_ID[c.petId] : null;
-  const expNeed = Number.isFinite(realm.exp) ? Math.round(realm.exp * Math.pow(realm.growth, dc.layer)) : Infinity;
-  const expPct = expNeed === Infinity ? 100 : Math.min(100, Math.floor((c.exp / expNeed) * 100));
-  const lifePct = Math.min(100, Math.floor((c.age / c.lifespan) * 100));
+  const expNeed = Number.isFinite(realm.exp) ? Math.max(1, Math.round(realm.exp * Math.pow(realm.growth, dc.layer))) : Infinity;
+  const expPct = expNeed === Infinity ? 100 : Math.min(100, Math.floor((dc.exp / expNeed) * 100));
+  const lifePct = Math.min(100, Math.floor((c.age / Math.max(1, c.lifespan)) * 100));
 
   const attrs = Object.entries(c.attrs)
     .map(([k, v]) => `<div class="attr"><span>${k}</span><b>${Math.round(v)}</b></div>`)
@@ -1234,6 +1257,8 @@ function renderCharPanel() {
   }).join('');
   const buffs = [];
   if (game.state.buffs?.majorEpiphany) buffs.push(`<span class="tag gold">重大顿悟·${escapeHtml(game.state.buffs.majorEpiphany.title || '明心')}（破灵气+12%）</span>`);
+  if (game.state.buffs?.adBreakBless) buffs.push('<span class="tag gold">天机护道（冲关+15% · 底蕴+10）</span>');
+  if (game.state.buffs?.postReviveBless) buffs.push('<span class="tag gold">劫后余生（冲关+15% · 雷威-12%）</span>');
   if (game.state.buffs?.permBreakBonus) buffs.push(`<span class="tag gold">逆命破境 +${Math.round(game.state.buffs.permBreakBonus)}%</span>`);
   if (game.state.buffs?.breakBonus) buffs.push(`<span class="tag gold">破境 +${Math.round(game.state.buffs.breakBonus)}%</span>`);
   if (game.state.buffs?.shield) buffs.push(`<span class="tag jade">护心金光 ×${game.state.buffs.shield}</span>`);
@@ -1275,16 +1300,16 @@ function renderCharPanel() {
     </div>
 
     <div class="meter">
-      <div class="meter-top"><span>修为</span><b>${Number.isFinite(expNeed) ? `${formatNum(c.exp)} / ${formatNum(expNeed)}` : '已到极境'}</b></div>
+      <div class="meter-top"><span>修为</span><b>${Number.isFinite(expNeed) ? `${formatNum(dc.exp)} / ${formatNum(expNeed)}` : '已到极境'}</b></div>
       <div class="bar exp"><i style="width:${expPct}%"></i></div>
     </div>
     <div class="meter">
       <div class="meter-top"><span>气血</span><b>${formatNum(c.hp)} / ${formatNum(c.maxHp)}</b></div>
-      <div class="bar hp"><i style="width:${Math.max(0, (c.hp / c.maxHp) * 100)}%"></i></div>
+      <div class="bar hp"><i style="width:${Math.max(0, Math.min(100, (c.hp / Math.max(1, c.maxHp)) * 100))}%"></i></div>
     </div>
     <div class="meter">
       <div class="meter-top"><span>灵力</span><b>${formatNum(c.mp)} / ${formatNum(c.maxMp)}</b></div>
-      <div class="bar mp"><i style="width:${Math.max(0, (c.mp / c.maxMp) * 100)}%"></i></div>
+      <div class="bar mp"><i style="width:${Math.max(0, Math.min(100, (c.mp / Math.max(1, c.maxMp)) * 100))}%"></i></div>
     </div>
     ${c.demon > 0 ? `
     <div class="meter">
@@ -1391,7 +1416,7 @@ function originName(id) {
 }
 
 function renderStory(deltas = []) {
-  const text = game.currentText();
+  const text = game.currentBodyText();
   const node = game.currentNode();
   $('scene-title').textContent = node?.title || '';
   $('delta-strip').innerHTML = deltas
@@ -1432,11 +1457,16 @@ function renderStory(deltas = []) {
   renderChoices();
 }
 
+function safeParseJsonAttr(raw) {
+  try { return JSON.parse(raw || '{}'); } catch { return {}; }
+}
+
 /** v9.4 榜单一体化界面事件委托（顶部 Tab 切榜 + 行内挑战/守榜/结交/拜访）。 */
 function wireLadderBoard() {
   const box = $('ladder-board');
   if (!box) return;
   box.addEventListener('click', (e) => {
+    if (ui.adBusy || !game.state || game.state.flags?.finished || game.state.scene?.id !== 'tianji' || game.state.scene?.result) return;
     const tabBtn = e.target.closest('[data-lb-tab]');
     if (tabBtn) {
       const prev = snapshotChar();
@@ -1454,7 +1484,7 @@ function wireLadderBoard() {
     const chBtn = e.target.closest('[data-lb-challenge]');
     if (chBtn && !chBtn.disabled) {
       const prev = snapshotChar();
-      const params = JSON.parse(chBtn.dataset.lbChallenge || '{}');
+      const params = safeParseJsonAttr(chBtn.dataset.lbChallenge);
       const res = game.act_ladderChallenge({ params });
       handleResult(res, prev);
       return;
@@ -1462,7 +1492,7 @@ function wireLadderBoard() {
     const bfBtn = e.target.closest('[data-lb-befriend]');
     if (bfBtn && !bfBtn.disabled) {
       const prev = snapshotChar();
-      const params = JSON.parse(bfBtn.dataset.lbBefriend || '{}');
+      const params = safeParseJsonAttr(bfBtn.dataset.lbBefriend);
       const res = game.act_befriendRival({ params });
       handleResult(res, prev);
       return;
@@ -1633,6 +1663,34 @@ function renderLifeReview(node) {
       : kr.earlyBingjie
         ? '入世不足 5 载且未筑基即主动重来，此世不计轮回点'
         : '';
+    let nearGoalHint = '';
+    if (node.canDoubleKarma && isAdAvailable() && kr.total > 0) {
+      const mNow = readCurrentMeta();
+      const candidates = [];
+      for (const g of GOLDEN_FINGERS) {
+        if (!goldenFingerUnlocked(mNow, g.id) && GF_UNLOCKS[g.id]?.cost) {
+          candidates.push({ name: `金手指「${g.name}」`, cost: GF_UNLOCKS[g.id].cost });
+        }
+      }
+      for (const o of ORIGINS) {
+        if (!originUnlocked(mNow, o.id) && ORIGIN_UNLOCKS[o.id]?.cost) {
+          candidates.push({ name: `出身「${o.name}」`, cost: ORIGIN_UNLOCKS[o.id].cost });
+        }
+      }
+      for (const u of META_UPGRADES) {
+        const lv = metaUpgradeLevel(mNow, u.id);
+        if (lv < u.maxLevel) {
+          const cNext = metaUpgradeCost(u.id, lv + 1);
+          if (cNext > 0) candidates.push({ name: `特权「${u.name}」第${lv + 1}级`, cost: cNext });
+        }
+      }
+      const reachable = candidates
+        .filter((x) => curPts < x.cost && curPts + kr.total >= x.cost)
+        .sort((a, b) => b.cost - a.cost)[0];
+      if (reachable) {
+        nearGoalHint = `翻倍再领 +${kr.total} 点，即可直接永久解锁${reachable.name}（需 ${reachable.cost} 点）！`;
+      }
+    }
     const doubleBtn = node.canDoubleKarma && isAdAvailable()
       ? `<button type="button" class="btn btn-primary btn-sm" data-ad-double="1">看视频 · 积分 ×2（+${kr.total}）</button>`
       : (doubledBonus > 0 ? '<span class="shop-done">✓ 已翻倍</span>' : '');
@@ -1650,6 +1708,7 @@ function renderLifeReview(node) {
           </div>
         </div>
         ${chips.length ? `<div class="lr-karma-items">${chips.join('')}</div>` : ''}
+        ${nearGoalHint ? `<div class="lr-karma-unlocks">${escapeHtml(nearGoalHint)}</div>` : ''}
         ${note ? `<div class="lr-karma-note">${escapeHtml(note)}</div>` : ''}
         ${unlocks.length ? `<div class="lr-karma-unlocks">里程碑免费解锁：${escapeHtml(unlocks.join('、'))}</div>` : ''}
       </div>`;
@@ -1690,6 +1749,7 @@ function choiceIconFor(ch) {
     befriendRival: 'npc', npcSwearFriend: 'npc', npcHelpBreak: 'breakthrough', npcCoopExplore: 'region', npcMourn: 'fate',
     fate: 'fate',
     adRevive: 'breakthrough', declineRevive: 'fate',
+    adLifespanExtend: 'breakthrough', adBreakBless: 'breakthrough', adTribShield: 'guard',
     combatAttack: 'sword', combatSpell: 'spell', combatArt: 'art', combatGuard: 'guard', combatTalisman: 'spell', combatDomain: 'breakthrough', combatPill: 'pill', combatFlee: 'flee',
   };
   const key = map[ch.action];
@@ -1742,6 +1802,7 @@ function ageLabel(months) {
 // 这些操作之后，像素画面里的人物从左边走进画面
 const WALK_ACTIONS = new Set(['regionExplore', 'explore', 'travel', 'travelTo', 'cityEncounter', 'openCity', 'openRegion']);
 function pick(index) {
+  if (ui.adBusy) return;
   const prev = snapshotChar();
   const ch = game.choices().find((c) => c.index === index);
   const res = game.choose(index);
@@ -1753,6 +1814,9 @@ function handleResult(res, prev = null) {
   if (res?.error) { toast(res.error); return; }
   if (res?.reincarnate) { startReincarnation(res.meta); return; }
   if (res?.needAd === 'revive') { triggerAdRevive(prev); return; }
+  if (res?.needAd === 'lifespan_extend') { triggerAdLifespanExtend(prev); return; }
+  if (res?.needAd === 'breakthrough_bless') { triggerAdBreakBless(); return; }
+  if (res?.needAd === 'tribulation_shield') { triggerAdTribShield(); return; }
 
   const curr = snapshotChar();
   const deltas = computeDeltas(prev || ui.lastSnapshot, curr);
@@ -1810,6 +1874,7 @@ function announceNewAchievements() {
 }
 
 function triggerAdRevive(prev = null) {
+  const snapRunId = game.state?.runId;
   runRewardedAd('revive', () => {
     const r = game.applyAdRevive();
     if (r?.error) { toast(r.error); return; }
@@ -1822,7 +1887,55 @@ function triggerAdRevive(prev = null) {
     renderAll();
     scrollStory();
     toast('逆天改命成功！满血满蓝复原，保住本世修为与宝物', 'gold');
-  }, '视频未看完，未能触发逆天改命——可重试或选择顺应天命');
+  }, '视频未看完，未能触发逆天改命——可重试或选择顺应天命', { expectRunId: snapRunId, expectSceneId: 'reviveOffer' });
+}
+
+function triggerAdLifespanExtend(prev = null) {
+  const snapRunId = game.state?.runId;
+  const snapScene = game.state?.scene?.id;
+  runRewardedAd('lifespan_extend', () => {
+    const r = game.applyAdLifespanExtend();
+    if (r?.error) { toast(r.error); return; }
+    const curr = snapshotChar();
+    const deltas = computeDeltas(prev || ui.lastSnapshot, curr);
+    ui.lastSnapshot = curr;
+    triggerScreenFx('breakthrough');
+    fxCanvas.burst('breakthrough');
+    pixelStage.triggerFx('breakthrough');
+    sfx.play('breakthrough');
+    store.save(0, game);
+    renderAll(deltas);
+    scrollStory();
+    toast(`向天借寿成功！续命 +${r.extendYears} 年并回满状态`, 'gold');
+  }, '视频未看完，未能借寿——大限告急时仍可重试', { expectRunId: snapRunId, expectSceneId: snapScene });
+}
+
+function triggerAdBreakBless() {
+  const snapRunId = game.state?.runId;
+  runRewardedAd('breakthrough_bless', () => {
+    const r = game.applyAdBreakBless();
+    if (r?.error) { toast(r.error); return; }
+    triggerScreenFx('breakthrough');
+    fxCanvas.burst('breakthrough');
+    sfx.play('chime');
+    store.save(0, game);
+    renderAll();
+    toast('天机护道已启：本次叩关成算 +15% · 底蕴 +10 · 首两重劫雷 -15%', 'gold');
+  }, '视频未看完，未开启天机护道——仍可直接冲关或重试', { expectRunId: snapRunId, expectSceneId: 'breakthrough' });
+}
+
+function triggerAdTribShield() {
+  const snapRunId = game.state?.runId;
+  runRewardedAd('tribulation_shield', () => {
+    const r = game.applyAdTribShield();
+    if (r?.error) { toast(r.error); return; }
+    triggerScreenFx('heal');
+    fxCanvas.burst('heal');
+    sfx.play('heal');
+    store.save(0, game);
+    renderAll();
+    toast('紫霄护道已启：回血 45% + 回蓝 35%，本重雷威 -30%', 'gold');
+  }, '视频未看完，未开启紫霄护道——可重试或继续渡劫', { expectRunId: snapRunId, expectSceneId: 'tribulation' });
 }
 
 function startReincarnation(meta) {
@@ -1882,17 +1995,12 @@ function wireMobileNav() {
 
   $('subhub-bar')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-subhub-back]');
-    if (!btn || !game.state) return;
-    sfx.play('click');
+    if (!btn || !game.state || ui.adBusy) return;
+    const prev = snapshotChar();
     const dest = btn.dataset.subhubBack;
     if (dest === 'extract') {
-      const prev = snapshotChar();
-      game.act_delveExtract();
-      const curr = snapshotChar();
-      const deltas = computeDeltas(prev, curr);
-      ui.lastSnapshot = curr;
-      renderAll(deltas);
-      store.save(0, game);
+      const res = game.act_delveExtract();
+      handleResult(res, prev);
       return;
     }
     const routes = {
@@ -1905,8 +2013,8 @@ function wireMobileNav() {
       market: () => game.act_marketBack(),
       npcHub: () => game.act_openNpcHub(),
     };
-    (routes[dest] || routes.hub)();
-    renderAll();
+    const res = (routes[dest] || routes.hub)();
+    handleResult(res, prev);
   });
 
   $('log-tools-wrap')?.addEventListener('click', (e) => {
@@ -1932,21 +2040,21 @@ function wireMobileNav() {
 
   $('char-panel')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-cycle-stance]');
-    if (!btn || !game.state || game.state.flags.finished) return;
-    if (['faceSlap', 'combat', 'tribulation', 'ending'].includes(game.state.scene?.id)) {
+    if (!btn || !game.state || game.state.flags.finished || ui.adBusy) return;
+    if (['faceSlap', 'combat', 'tribulation', 'ending', 'reviveOffer'].includes(game.state.scene?.id)) {
       toast('此刻交锋或渡劫正紧，暂不可切换修为外露');
       return;
     }
     sfx.play('click');
     const info = game.act_cycleAuraStance({ params: { silent: true } });
     renderAll();
-    if (info) toast(`修为外露：${info.name}`, 'gold');
+    if (info && !info.error) toast(`修为外露：${info.name}`, 'gold');
     store.save(0, game);
   });
 
   $('right-bag-wrap').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-use-item]');
-    if (!btn || !game.state || game.state.flags.finished) return;
+    if (!btn || !game.state || game.state.flags.finished || ui.adBusy) return;
     const prev = snapshotChar();
     const res = game.useInventoryItem(btn.dataset.useItem);
     if (res?.error) { toast(res.error); return; }
@@ -2037,7 +2145,7 @@ function wireOverlays() {
     } else if (btn.dataset.act === 'load') {
       const data = store.load(slot);
       if (!data) return;
-      data.state.meta = mergeMeta(data.state.meta, store.meta());
+      data.state.meta = mergeMeta(store.meta(), data.state.meta);
       game.setState(data.state);
       $('save-overlay').hidden = true;
       showScreen('game');
@@ -2060,7 +2168,7 @@ function wireOverlays() {
     if (!file) return;
     try {
       const data = store.importFromText(await file.text());
-      data.state.meta = mergeMeta(data.state.meta, store.meta());
+      data.state.meta = mergeMeta(store.meta(), data.state.meta);
       game.setState(data.state);
       $('save-overlay').hidden = true;
       showScreen('game');
@@ -2126,6 +2234,7 @@ function wireOverlays() {
   });
 
   $('menu-restart').addEventListener('click', () => {
+    if (ui.adBusy) return;
     $('menu-overlay').hidden = true;
     if (confirm('重开一世？当前进度会自动存入自动存档槽。')) {
       if (game.state && !game.state.flags.finished) store.save(0, game);
@@ -2178,6 +2287,7 @@ function wireOverlays() {
 }
 
 function openSave(mode) {
+  if (ui.adBusy) return;
   if (!game.state && mode === 'save') return;
   if (mode === 'save' && game.state?.flags?.finished) {
     toast('此世已终，轮回积分与手札已自动保存，无需另存玉简');
@@ -2336,7 +2446,7 @@ function renderShop() {
       return a + x;
     }, 0);
     sum.textContent = `十二轮回天赋 · 每重均放大常驻属性与收益 · 已投入 ${spent}/${talentTotalCost()} 轮回点`;
-    body.innerHTML = `<div class="shop-grid">${TALENTS.map((t) => {
+    body.innerHTML = `${dailyAdBar}<div class="shop-grid">${TALENTS.map((t) => {
       const lv = talentLevel(meta, t.id);
       const maxed = lv >= TALENT_MAX_LEVEL;
       const cost = talentCost(t, lv + 1);
@@ -2462,6 +2572,7 @@ function renderCodex() {
 
 function wireKeyboard() {
   document.addEventListener('keydown', (e) => {
+    if (ui.adBusy) return;
     if (
       e.target instanceof HTMLInputElement
       || e.target instanceof HTMLTextAreaElement
@@ -2573,7 +2684,7 @@ function exposeDebug() {
     c.realm = realm;
     c.layer = layer;
     c.exp = 0;
-    c.lifespan = Math.max(c.lifespan, Math.round((80 + REALMS[realm].lifespan) * 12));
+    c.lifespan = Math.max(c.lifespan, Math.round(REALMS[realm].lifespan * 12));
     recomputeDerived(c);
     c.hp = c.maxHp;
     c.mp = c.maxMp;

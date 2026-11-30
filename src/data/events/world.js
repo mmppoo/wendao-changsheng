@@ -312,7 +312,7 @@ export const WORLD_EVENTS = [
         label: '跟她结为道侣，一起走',
         require: '!flag("道侣")', requireHint: '你已有道侣相伴',
         cost: { month: 6 },
-        outcome: { text: '她把枯梅袖口给你看，说这是她师门死绝那年绣的。\n\n你说，那以后我陪着你。\n\n她笑了笑，没说话，把手放进你手里。江风很冷，她的手更冷。', effects: { attrs: { 道心: 5 }, relation: { 道侣: 40 }, flag: { 道侣: true, 道侣_同船: true }, karma: 5 } },
+        outcome: { text: '她把枯梅袖口给你看，说这是她师门死绝那年绣的。\n\n你说，那以后我陪着你。\n\n她笑了笑，没说话，把手放进你手里。江风很冷，她的手更冷。', effects: { attrs: { 道心: 5 }, relation: { 道侣: 40 }, flag: { 同船: true, 道侣: true, 道侣_同船: true }, karma: 5 } },
       },
       {
         label: '闭眼歇着，各走各的',

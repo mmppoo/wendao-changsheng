@@ -108,6 +108,8 @@ function remember(state, ev, source) {
   meta.handbook = meta.handbook || {};
   const h = ev.history;
   const prev = meta.handbook[h.key];
+  const curCycle = meta.cycle || 1;
+  const seenPrevLife = Boolean(prev && Array.isArray(prev.lives) && prev.lives.some((l) => l < curCycle));
   meta.handbook[h.key] = {
     key: h.key,
     title: ev.title,
@@ -115,11 +117,11 @@ function remember(state, ev, source) {
     window: h.window,
     baseline: h.baseline || '',
     source: prev?.source === '亲历' ? '亲历' : source,
-    lives: Array.from(new Set([...(prev?.lives || []), meta.cycle || 1])),
+    lives: Array.from(new Set([...(prev?.lives || []), curCycle])),
     lastOutcome: state.history?.[h.key]?.outcome || prev?.lastOutcome || 'baseline',
     rewrites: prev?.rewrites || 0,
   };
-  return Boolean(prev);
+  return seenPrevLife;
 }
 
 /**

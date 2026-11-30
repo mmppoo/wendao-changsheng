@@ -20,19 +20,40 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   if (!effects) return out;
   state.stats = state.stats || {};
 
-  if (effects.exp) {
-    const gained = gainExp(state, effects.exp);
-    if (gained) out.push(`修为 +${gained}`);
-  }
-  if (effects.expPct) {
-    let pct = effects.expPct;
+  if (effects.exp || effects.expPct) {
+    let wantExp = Math.max(0, Math.round(effects.exp || 0));
     let diluted = false;
-    if (effects._effRealm != null && (c.realm || 0) > effects._effRealm) {
-      pct = pct / Math.pow(2.5, c.realm - effects._effRealm);
-      diluted = true;
+    if (effects.expPct) {
+      let pct = effects.expPct;
+      if (effects._effRealm != null && (c.realm || 0) > effects._effRealm) {
+        pct = pct / Math.pow(4.0, c.realm - effects._effRealm);
+        diluted = true;
+      }
+      wantExp += Math.max(1, Math.round(needExp(c) * pct));
     }
-    const gained = gainExp(state, Math.max(1, Math.round(needExp(c) * pct)));
-    if (gained) out.push(`修为 +${gained}${diluted ? '（丹药阶位偏低，药力对本境已大幅衰减）' : ''}`);
+    let pillCapped = false;
+    if (effects._fromPill && c.realm < REALMS.length - 1) {
+      const layerKey = `${c.realm}:${c.layer}`;
+      if (c._pillExpKey !== layerKey) {
+        c._pillExpKey = layerKey;
+        c._pillExpUsed = 0;
+      }
+      const cap = Math.max(50, Math.round(needExp(c) * 0.45));
+      const room = Math.max(0, cap - (c._pillExpUsed || 0));
+      if (wantExp > room) {
+        wantExp = room;
+        pillCapped = true;
+      }
+      c._pillExpUsed = (c._pillExpUsed || 0) + wantExp;
+    }
+    if (wantExp > 0) {
+      const gained = gainExp(state, wantExp);
+      if (gained) {
+        out.push(`修为 +${gained}${diluted ? '（丹药阶位偏低，药力大幅衰减）' : ''}${pillCapped ? '（本层丹毒渐满，余下须靠苦修或征战打磨）' : ''}`);
+      }
+    } else if (pillCapped) {
+      out.push('本小层服丹所得修为已至上限（45%），再服难以炼化，须靠闭关或征战打磨破层');
+    }
   }
   if (effects.stones) {
     if (effects.stones < 0) {
@@ -55,7 +76,13 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     if (raw) out.push(`灵力 ${raw > 0 ? '+' : ''}${raw}`);
   }
   if (effects.lawExp) {
-    out.push(...gainLawExp(state, effects.lawExp, effects.lawId || null));
+    const targetLaw = effects.lawId || null;
+    if (effects._lawMaxLevel != null && targetLaw && (c.laws?.[targetLaw] || 0) >= effects._lawMaxLevel) {
+      out.push('此符仅限入门启蒙，更高法则造诣须凭参悟、道碑或仙材精进');
+    } else {
+      const allowCascade = !(effects._fromItem && targetLaw);
+      out.push(...gainLawExp(state, effects.lawExp, targetLaw, { allowCascade }));
+    }
   }
   if (effects.attrs) {
     for (const [k, v] of Object.entries(effects.attrs)) {
@@ -65,14 +92,20 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     recomputeDerived(c);
   }
   if (effects.lifespan) {
+    let addYears = effects.lifespan;
+    let lifeDiluted = false;
+    if (addYears > 0 && effects._fromItem && effects._effRealm != null && (c.realm || 0) > effects._effRealm + 2) {
+      addYears = Math.max(1, Math.round(addYears * 0.45));
+      lifeDiluted = true;
+    }
     const before = c.lifespan;
-    c.bonusLifespan = (c.bonusLifespan || 0) + effects.lifespan * 12;
+    c.bonusLifespan = (c.bonusLifespan || 0) + addYears * 12;
     recomputeDerived(c);
     const actualYears = Math.round((c.lifespan - before) / 12);
-    if (effects.lifespan > 0 && actualYears < effects.lifespan) {
+    if (addYears > 0 && actualYears < addYears) {
       out.push(`寿元 +${Math.max(0, actualYears)} 年（已触及当前境界外延寿元上限）`);
     } else {
-      out.push(`寿元 ${effects.lifespan > 0 ? '+' : ''}${effects.lifespan} 年`);
+      out.push(`寿元 ${addYears > 0 ? '+' : ''}${addYears} 年${lifeDiluted ? '（低阶灵药对高境仙躯延寿减半）' : ''}`);
     }
   }
   if (effects.reputation) {

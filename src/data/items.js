@@ -127,17 +127,17 @@ export const ITEMS = [
   {
     id: 'juling_dan', name: '聚灵丹', type: '丹药', tier: '玄', price: 380,
     desc: '筑基与结丹修士常用的精进丹药，可省去数月苦修。',
-    use: { exp: 900, expPct: 0.18 }, stack: true,
+    use: { exp: 900, expPct: 0.18, effRealm: 1 }, stack: true,
   },
   {
     id: 'yuanying_dan', name: '元婴丹', type: '丹药', tier: '地', price: 14000,
     desc: '以千年药王精炼而成，药力雄浑，专供元婴及化神大修增进修为。',
-    use: { exp: 32000, expPct: 0.25 }, stack: true,
+    use: { exp: 32000, expPct: 0.25, effRealm: 3 }, stack: true,
   },
   {
-    id: 'xianling_dan', name: '仙灵丹', type: '丹药', tier: '仙', price: 180000,
+    id: 'xianling_dan', name: '仙灵丹', type: '丹药', tier: '仙', price: 480000,
     desc: '古籍残方，传说以真仙遗下的一点灵气入药，修为暴涨，可重塑生机、增寿五十年。',
-    use: { expPct: 0.35, hpPct: 0.8, mpPct: 0.8, lifespan: 50 }, stack: true,
+    use: { expPct: 0.28, effRealm: 8, hpPct: 0.8, mpPct: 0.8, lifespan: 50 }, stack: true,
   },
   {
     id: 'qiannian_lingcao', name: '千年灵草', type: '灵材', tier: '玄', price: 320,
@@ -184,7 +184,7 @@ export const ITEMS = [
   {
     id: 'zhuyan_dan', name: '冰肌驻颜丹', type: '丹药', tier: '玄', price: 1800,
     desc: '宁京内廷贵人最肯出价的定颜丹，可令容颜不老、气色生辉，并延寿二十五年。',
-    use: { attrs: { 魅力: 5 }, lifespan: 25 }, stack: true,
+    use: { attrs: { 魅力: 5 }, lifespan: 25, effRealm: 2 }, stack: true,
   },
   {
     id: 'bingxin_dan', name: '冰心雪莲丹', type: '丹药', tier: '地', price: 3200,
@@ -219,7 +219,7 @@ export const ITEMS = [
   {
     id: 'ningying_dan', name: '凝婴玉露丹', type: '丹药', tier: '地', price: 11000,
     desc: '以地心玉乳调和元婴灵药，温养元婴法身，省却数载苦修之功。',
-    use: { exp: 26000, expPct: 0.2, mpPct: 0.4 }, stack: true,
+    use: { exp: 26000, expPct: 0.2, effRealm: 3, mpPct: 0.4 }, stack: true,
   },
   {
     id: 'xinghui_dan', name: '周天星辉丹', type: '丹药', tier: '天', price: 24000,
@@ -234,12 +234,12 @@ export const ITEMS = [
   {
     id: 'lianxu_dan', name: '太虚炼神丹', type: '丹药', tier: '天', price: 68000,
     desc: '古籍残方，说是炼虚大修闭关所用，引神魂游历太虚，修为与法则齐进。方子只剩半页。',
-    use: { expPct: 0.28, lawExp: 45, mpPct: 0.5 }, stack: true,
+    use: { expPct: 0.28, effRealm: 5, lawExp: 45, mpPct: 0.5 }, stack: true,
   },
   {
     id: 'heti_dan', name: '混元合道丹', type: '丹药', tier: '天', price: 210000,
     desc: '古籍残方，调和肉身与元神的合体期圣丹，服之身法交融，周身气血奔涌。',
-    use: { expPct: 0.3, lawExp: 80, hpPct: 0.6 }, stack: true,
+    use: { expPct: 0.3, effRealm: 6, lawExp: 80, hpPct: 0.6 }, stack: true,
   },
   {
     id: 'hundun_lingye', name: '混沌初开灵液', type: '丹药', tier: '仙', price: 360000,
@@ -254,12 +254,12 @@ export const ITEMS = [
   {
     id: 'dacheng_dan', name: '大乘紫气丹', type: '丹药', tier: '仙', price: 560000,
     desc: '古籍残方，以东来紫气炼成，专助大乘巅峰的修士冲关。',
-    use: { expPct: 0.35, lawExp: 120, breakBonus: 20 }, stack: true,
+    use: { expPct: 0.32, effRealm: 7, lawExp: 120, breakBonus: 20 }, stack: true,
   },
   {
     id: 'dujie_shengdan', name: '渡劫玄黄丹', type: '丹药', tier: '仙', price: 1200000,
     desc: '古籍残方，玄黄母气与天劫雷火淬炼而成，传说是渡劫修士压箱底的保命丹。',
-    use: { expPct: 0.4, hpPct: 0.9, mpPct: 0.9, breakBonus: 30, demon: -20 }, stack: true,
+    use: { expPct: 0.35, effRealm: 8, hpPct: 0.9, mpPct: 0.9, breakBonus: 30, demon: -20 }, stack: true,
   },
 
   // ==================== 新增 20 件法器 / 法宝 / 灵宝 / 仙器 ====================
@@ -434,13 +434,13 @@ export const ITEMS = [
   },
   {
     id: 'zhangxin_leifu', name: '掌心五雷符', type: '符箓', tier: '玄', price: 360,
-    desc: '玄衡宗符堂封存一道正雷的玉符，既可破邪除煞，也可细细观摩其中雷纹的走向。',
-    use: { lawExp: 18, lawId: 'thunder', exp: 260 }, stack: true,
+    desc: '玄衡宗符堂封存一道正雷的玉符，既可破邪除煞，亦可供雷道初学观摩雷纹（仅限略有小成前启蒙）。',
+    use: { lawExp: 18, lawId: 'thunder', lawMaxLevel: 2, exp: 260 }, stack: true,
   },
   {
     id: 'jianqi_fu', name: '剑意封灵符', type: '符箓', tier: '玄', price: 420,
-    desc: '结丹剑修随手封入一缕剑意的剑符，启封观悟可壮筋骨、明剑道。',
-    use: { lawExp: 20, lawId: 'sword', attrs: { 根骨: 1 } }, stack: true,
+    desc: '结丹剑修随手封入一缕剑意的剑符，启封观悟可壮筋骨、明剑道（仅限略有小成前启蒙）。',
+    use: { lawExp: 20, lawId: 'sword', lawMaxLevel: 2, attrs: { 根骨: 1 } }, stack: true,
   },
   {
     id: 'poxie_fu', name: '镇魔破邪符', type: '符箓', tier: '玄', price: 480,
@@ -448,9 +448,9 @@ export const ITEMS = [
     use: { demon: -22, shield: 1 }, stack: true,
   },
   {
-    id: 'juling_zhenfu', name: '聚灵阵符', type: '符箓', tier: '地', price: 1200,
+    id: 'juling_zhenfu', name: '聚灵阵符', type: '符箓', tier: '地', price: 3600,
     desc: '将一座小型聚灵阵压缩于方寸符纸，祭出便可鲸吞方圆十里灵气入体。',
-    use: { expPct: 0.22, mpPct: 0.5 }, stack: true,
+    use: { expPct: 0.22, effRealm: 2, mpPct: 0.5 }, stack: true,
   },
   {
     id: 'suodi_fu', name: '缩地成寸符', type: '符箓', tier: '地', price: 1600,
@@ -529,17 +529,17 @@ export const ITEMS = [
   {
     id: 'jiuzhuan_jinxian_dan', name: '九转金仙丹', type: '丹药', tier: '仙', price: 2400000,
     desc: '以渡劫玄黄丹、法则残片与域外星核九转合炼的不朽仙丹。真仙圆满斩去三尸、冲击金仙果位时必须服之护道。',
-    use: { expPct: 0.45, hpPct: 1, mpPct: 1, breakBonus: 36, demon: -40, lifespan: 300 }, stack: true,
+    use: { expPct: 0.45, effRealm: 9, hpPct: 1, mpPct: 1, breakBonus: 36, demon: -40, lifespan: 300 }, stack: true,
   },
   {
     id: 'taiyi_hunyuan_guo', name: '太乙混元果', type: '丹药', tier: '仙', price: 4800000,
     desc: '汇集长生灵果、天道莲与双枚域外星核炼化而成的混元道果。金仙圆满超脱大末法、证就太乙果位时必备圣物。',
-    use: { expPct: 0.45, lawExp: 240, breakBonus: 38, lifespan: 800, attrs: { 道心: 6, 悟性: 5 } }, stack: true,
+    use: { expPct: 0.45, effRealm: 10, lawExp: 240, breakBonus: 38, lifespan: 800, attrs: { 道心: 6, 悟性: 5 } }, stack: true,
   },
   {
     id: 'hongmeng_ziqi', name: '鸿蒙紫气', type: '丹药', tier: '仙', price: 9600000,
     desc: '万载纪元终战或混沌造化合炼方现世的一缕鸿蒙本源。太乙圆满收束因果、叩击大罗极境时非此不可成道。',
-    use: { expPct: 0.5, lawExp: 360, breakBonus: 42, hpPct: 1, mpPct: 1, demon: -100, attrs: { 道心: 8, 悟性: 8, 根骨: 6, 神识: 6 } }, stack: true,
+    use: { expPct: 0.5, effRealm: 11, lawExp: 360, breakBonus: 42, hpPct: 1, mpPct: 1, demon: -100, attrs: { 道心: 8, 悟性: 8, 根骨: 6, 神识: 6 } }, stack: true,
   },
 ];
 
@@ -574,8 +574,8 @@ export const ALCHEMY_RECIPES = [
     tier: '玄',
     minRealm: 1,
     baseRate: 0.70,
-    ingredients: [{ id: 'lingcao', qty: 2 }],
-    desc: '两株灵草合炼聚灵丹纹，筑基与结丹修士精进修为的良药。',
+    ingredients: [{ id: 'lingcao', qty: 3 }, { id: 'yaoshou_neidan', qty: 1 }],
+    desc: '三株灵草佐妖兽内丹合炼聚灵丹纹，筑基与结丹修士精进修为的良药。',
   },
   {
     id: 'zhuji_dan',
@@ -594,8 +594,8 @@ export const ALCHEMY_RECIPES = [
     tier: '地',
     minRealm: 2,
     baseRate: 0.68,
-    ingredients: [{ id: 'qiannian_lingcao', qty: 1 }],
-    desc: '千年灵草入炉凝液，重创之际亦可顷刻复原大半气血法力。',
+    ingredients: [{ id: 'qiannian_lingcao', qty: 2 }, { id: 'yaoshou_neidan', qty: 2 }],
+    desc: '千年灵草配妖兽精元入炉凝液，重创之际亦可顷刻复原大半气血法力。',
   },
   {
     id: 'jiejin_dan',
@@ -604,8 +604,8 @@ export const ALCHEMY_RECIPES = [
     tier: '玄',
     minRealm: 1,
     baseRate: 0.58,
-    ingredients: [{ id: 'qiannian_lingcao', qty: 1 }, { id: 'yaoshou_neidan', qty: 1 }],
-    desc: '千年灵草与妖兽内丹相融，助筑基圆满凝液结丹、稳固丹基。',
+    ingredients: [{ id: 'qiannian_lingcao', qty: 2 }, { id: 'yaoshou_neidan', qty: 2 }],
+    desc: '千年灵草与双枚妖兽内丹相融，助筑基圆满凝液结丹、稳固丹基。',
   },
   {
     id: 'huaying_dan',
@@ -614,8 +614,8 @@ export const ALCHEMY_RECIPES = [
     tier: '地',
     minRealm: 2,
     baseRate: 0.54,
-    ingredients: [{ id: 'qiannian_lingcao', qty: 2 }, { id: 'biling_yu', qty: 1 }],
-    desc: '两株千年灵草配骨鳞蟒胆淬炼元神，碎丹成婴时护持道基并延寿。',
+    ingredients: [{ id: 'qiannian_lingcao', qty: 3 }, { id: 'biling_yu', qty: 2 }, { id: 'xingchen_sha', qty: 1 }],
+    desc: '三株千年灵草配双胆西陲磁砂淬炼元神，碎丹成婴时护持道基并延寿。',
   },
   {
     id: 'huashen_dan',

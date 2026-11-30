@@ -128,7 +128,7 @@ export function buildExpeditionNode(game) {
       choices.push({
         id: `exp_adv_${z.id}`,
         label: `稳扎稳打 · 推进「${stName}」（${Math.round(z.advanceMonths / 12)} 年）`,
-        hint: `低险推进 +35% 战区掌控 · 实战修为（优于纯闭关）+ 军功 +${Math.round(z.baseMerit * meritGainMult(s))} + 法则感悟`,
+        hint: `低险推进 +35% 战区掌控（最高推至 95%，须斩首终极首领克复）· 实战修为 + 军功 +${Math.round(z.baseMerit * meritGainMult(s))} + 法则感悟`,
         action: 'expeditionAction',
         params: { zoneId: z.id, mode: 'advance' },
         disabled: alignConflict || !canAdvLife,
@@ -309,7 +309,17 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
     if (ev.demon) c.demon = Math.max(0, Math.min(100, c.demon + ev.demon));
     if (ev.hpPctLoss) c.hp = Math.max(1, c.hp - Math.round(c.maxHp * ev.hpPctLoss));
     if (ev.attrs) {
-      for (const [k, v] of Object.entries(ev.attrs)) c.attrs[k] = (c.attrs[k] || 0) + v;
+      ex.patrolAttrsByRealm = ex.patrolAttrsByRealm || {};
+      const usedA = ex.patrolAttrsByRealm[c.realm] || 0;
+      let remA = Math.max(0, 6 - usedA);
+      for (const [k, v] of Object.entries(ev.attrs)) {
+        const add = Math.min(remA, v);
+        if (add > 0) {
+          c.attrs[k] = (c.attrs[k] || 0) + add;
+          ex.patrolAttrsByRealm[c.realm] = (ex.patrolAttrsByRealm[c.realm] || 0) + add;
+          remA -= add;
+        }
+      }
     }
     const lawLines = ev.lawMult ? gainLawExp(s, Math.round(zone.baseLawExp * ev.lawMult)) : [];
     const dropLines = [];
@@ -320,9 +330,9 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
         dropLines.push(`战地收获：「${ITEM_BY_ID[did].name}」×1`);
       }
     }
-    if (zs.progress < 100) {
-      zs.progress = Math.min(100, (zs.progress || 0) + 15);
-      if (zs.progress >= 100) finalizeZoneClear(game, zone, zs, dropLines);
+    if (zs.progress < 95) {
+      zs.progress = Math.min(95, (zs.progress || 0) + 15);
+      if (zs.progress >= 95) dropLines.push(`已肃清外围（95%），请用「锋矢突袭 · 斩首」击溃「${zone.bossName}」完成战区克复！`);
     }
     recomputeDerived(c);
     s.scene.result = {
@@ -421,8 +431,12 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
       extra.push(`战后缴获：「${ITEM_BY_ID[did].name}」×1`);
     }
   }
-  zs.progress = Math.min(100, (zs.progress || 0) + 35);
-  if (zs.progress >= 100) finalizeZoneClear(game, zone, zs, extra);
+  if (zs.progress < 95) {
+    zs.progress = Math.min(95, (zs.progress || 0) + 35);
+    if (zs.progress >= 95) {
+      extra.push(`战线已逼近敌酋主营（95%），请点击「锋矢突袭 · 斩首「${zone.bossName}」」完成克复！`);
+    }
+  }
   recomputeDerived(c);
   s.scene.result = {
     text: `你在「${zone.name}」稳扎稳打推进「${stName}」战线 ${Math.round(months / 12)} 载，步步立寨、以战养道，连拔敌军数座据点！战区掌控度提升至 ${zs.progress}%。`,
@@ -500,14 +514,14 @@ export function buyExpeditionShopItem(game, { shopId } = {}) {
     const cd = Math.max(0, (ex.temperCdUntil || 0) - c.age);
     if (cd > 0) return { error: `战意淬修冷却中，还需 ${Math.ceil(cd / 12)} 年` };
     ex.merit -= entry.cost;
-    ex.temperCdUntil = c.age + 120;
+    ex.temperCdUntil = c.age + 240;
     const out = [];
     if (c.realm >= REALMS.length - 1) {
       out.push(...gainLawExp(s, 180));
     } else {
-      const targetGain = Math.round(monthlyExp(s) * 180);
+      const targetGain = Math.round(monthlyExp(s) * 144);
       const got = gainExp(s, targetGain);
-      out.push(`杀伐战意化入丹田：修为 +${got.toLocaleString()}（相当于十五载沙场苦修！）`);
+      out.push(`杀伐战意化入丹田：修为 +${got.toLocaleString()}（相当于十二载沙场苦修！）`);
     }
     s.scene.result = {
       text: '你引动沙场百战凝聚的滚滚战意洗练经脉，积年尘埃一扫而空，对当前小境界的打磨骤然精进一大截！',

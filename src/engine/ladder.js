@@ -26,7 +26,7 @@ import { PROVOKER_SURNAMES, PROVOKER_GIVENS } from '../data/faceSlapScenarios.js
 import {
   MULTIVERSE_PRODIGIES, MULTIVERSE_BY_RANK, computeTheoreticalCeiling, diagnoseMultiverseGap,
 } from '../data/multiverse_board.js';
-import { advanceMonths, monthlyExp, realmCapByLingqi, yearOf, lingqiAt } from './state.js';
+import { advanceMonths, monthlyExp, realmCapByLingqi, yearOf, lingqiAt, isDead } from './state.js';
 import { liveNpcSnapshot, NPC_REALM_LIFESPAN } from './friends.js';
 
 const BOARD_NAMES = [
@@ -82,8 +82,8 @@ const SECT_STYLES = {
 /** 兵器谱按境界分三档，不再让真仙手执凡铁「玄铁重刀」温养「数十载」。 */
 const WEAPONS_BY_TIER = [
   ['玄铁重刀', '青霜法剑', '寒铁长戈', '碎玉双环', '墨竹判官笔', '流云折扇', '赤焰铁枪'],
-  ['紫霄灵剑', '赤焰龙枪', '紫雷古戟', '玄星宝印', '金乌宝轮', '青莲法戟', '碧玉降魔杵'],
-  ['太虚仙剑', '混元造化钟', '九霄雷神戟', '星河万象印', '诛仙残锋', '太初玄金刀', '乾坤定海轮'],
+  ['紫霄灵剑', '赤焰龙枪', '紫雷古戟', '玄星宝印', '金乌宝轮', '青荷法戟', '碧玉降魔杵'],
+  ['太虚仙剑', '混元造化钟', '紫极雷神戟', '星河周天印', '诛仙残锋', '太初玄金刀', '乾坤定海轮'],
 ];
 
 /** 通缉黑榜罪状按境界分三档：炼气不杀筑基护卫，真仙不劫商队伤州府巡差！ */
@@ -195,7 +195,7 @@ export const YOUTH_BRACKETS = [
     ],
   },
   {
-    id: 'b120', name: '两甲子青云百强榜', maxAge: 120, minAge: 51,
+    id: 'b120', name: '两甲子五域百强榜', maxAge: 120, minAge: 51,
     capacity: 100, population: 16500, popLabel: '约一万六千五百名百廿岁以内修士',
     ceilingRealm: 3, ceilingLayer: 0,
     crownTitle: '甲子无双', crownAttrs: { 道心: 3, 悟性: 2, 根骨: 2 },
@@ -1488,7 +1488,7 @@ export function ensureBountyBoard(game) {
   const bountyEnemies = r >= 9
     ? ['celestial_warden', 'primordial_sword_immortal', 'void_mofa_warden', 'celestial_warden', 'primordial_sword_immortal']
     : ['rogue', 'blade_rogue', 'crimson_sword', 'blood_elder', 'jindan_elder'];
-  const bountyMults = r === 0 ? [1.08, 1.30, 1.52, 1.72, 1.94] : [1.06, 1.18, 1.32, 1.46, 1.62];
+  const bountyMults = r === 0 ? [1.08, 1.30, 1.52, 1.72, 1.94] : [1.08, 1.24, 1.44, 1.65, 1.88];
   const bountyLayers = r === 0
     ? [2, 4, 6, 7, 8]
     : r === 8
@@ -2712,6 +2712,7 @@ export function startLadderChallenge(game, params = {}) {
     if (!tg) return { error: '该通缉要犯已伏诛' };
 
     const lines = advanceMonths(s, 2, game.rng);
+    if (isDead(s) || (c.demon || 0) >= 100) { game.afterAction(); game.emit(); return {}; }
     s.bountyCdUntil = c.age + 3;
     const evilPc = SECT_BY_ID[c.sectId]?.align === '邪';
     const rewardStones = Math.round((140 + tg.idx * 80) * Math.pow(pm, 0.62));
@@ -2726,6 +2727,7 @@ export function startLadderChallenge(game, params = {}) {
       scaleMult: tg.scaleMult,
       realmLabel: tg.subRealmLabel,
       isDemon: true,
+      fleePenalty: 0.20,
       displayName: `黑榜凶徒·${tg.epithet}${tg.name}`,
       desc: `窜扰${tg.regionName}的通缉恶修（${tg.subRealmLabel} · ${tg.crime}），见你揭榜而来，二话不说便下死手！`,
       returnToOnFlee: 'tianji',
@@ -2764,6 +2766,7 @@ export function startLadderChallenge(game, params = {}) {
     const improvesRank = rank < (mb.bestRank || 13);
     const ceil = computeTheoreticalCeiling(target.realm, target.layer, target.ceilingRatio);
     const lines = advanceMonths(s, 6, game.rng);
+    if (isDead(s) || (c.demon || 0) >= 100) { game.afterAction(); game.emit(); return {}; }
     s.ladderCdUntil = c.age + 6;
     const rewardItems = firstWin ? target.rewardItems.filter((id) => ITEM_BY_ID[id]) : [];
     const rewardStones = Math.round((firstWin ? 260000 : 40000) * Math.pow(REALMS[target.realm]?.powerMult || 10000, 0.22));

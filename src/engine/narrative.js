@@ -228,6 +228,19 @@ export function buildHub(game) {
       effect: 'quick',
     },
   );
+  const lifeWarn = lifespanAlert(c);
+  if (lifeWarn.level === 'critical' && !state.flags?.adLifespanExtended && (!game?.isAdReady || game.isAdReady())) {
+    const remYrs = Math.max(0, Math.floor((c.lifespan - c.age) / 12));
+    const extendYrs = Math.max(25, Math.min(300, Math.round((REALMS[c.realm]?.lifespan || 120) * 0.25)));
+    choices.push({
+      id: 'ad_lifespan_extend',
+      label: `向天借寿 · 燃魂续命（+${extendYrs}年）`,
+      hint: `大限仅余约 ${remYrs} 年！看视频借天地残阳续命 ${extendYrs} 年并保底余寿（每世限 1 次）`,
+      action: 'adLifespanExtend',
+      effect: 'primary',
+      urgent: true,
+    });
+  }
   choices.push(
     {
       id: 'open_cave',

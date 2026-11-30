@@ -148,10 +148,10 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
 
   if (gfId === 'gf_panel') {
     const asc = isGoldenFingerAscended(state, 'gf_panel');
-    const cap = asc ? 90 : 60;
+    const cap = asc ? 55 : 35;
     const panelName = asc ? '问道玉碟' : '修仙面板';
     const m = panelMastery(c);
-    const stage = m >= 75 ? '道极' : m >= 50 ? '化境' : m >= 35 ? '圆满' : m >= 20 ? '大成' : m >= 8 ? '小成' : '初窥';
+    const stage = m >= 45 ? '道极' : m >= 32 ? '化境' : m >= 24 ? '圆满' : m >= 16 ? '大成' : m >= 8 ? '小成' : '初窥';
     const map = {
       cultivate: [
         `【${panelName}】周天吐纳熟练度：${m}/${cap}（${stage} · 修炼增速 +${m}%），丹田灵气稳步落账。`,
