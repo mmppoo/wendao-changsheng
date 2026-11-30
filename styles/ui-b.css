@@ -66,3 +66,172 @@
 :root[data-ui="b"] .shop-done,
 :root[data-ui="b"] .lr-karma-unlocks,
 :root[data-ui="b"] .alloc-val small { color: #2b6e4a; }
+
+/* 宣纸主题 · 各境根基品质与五域榜单一体化界面高对比度适配 */
+:root[data-ui="b"] .q-tier-high { color: #8c580f; }
+:root[data-ui="b"] .q-tier-mid { color: #236846; }
+:root[data-ui="b"] .q-tier-low { color: #2a1e12; }
+
+:root[data-ui="b"] .lb-tab {
+  background: #dfd0ac;
+  border-color: #a99367;
+  color: #54422e;
+}
+:root[data-ui="b"] .lb-tab:hover {
+  border-color: #7d6442;
+  color: #2a1e12;
+  background: #eae0c4;
+}
+:root[data-ui="b"] .lb-tab.is-active {
+  background: linear-gradient(180deg, #f6ecd2, #eadab4);
+  border-color: #b23a26;
+  color: #8c2313;
+  box-shadow: inset 0 -2px 0 #b23a26;
+}
+:root[data-ui="b"] .lb-tab-badge {
+  background: rgba(35, 104, 70, 0.14);
+  border-color: rgba(35, 104, 70, 0.45);
+  color: #1f5c3d;
+}
+:root[data-ui="b"] .lb-tab-badge.is-danger {
+  background: rgba(178, 58, 38, 0.18);
+  border-color: #b23a26;
+  color: #8a1f12;
+}
+:root[data-ui="b"] .lb-head {
+  background: #efe3c5;
+  border-color: #b9a47a;
+  border-left-color: #b23a26;
+}
+:root[data-ui="b"] .lb-rank-now b { color: #8c2313; }
+:root[data-ui="b"] .lb-rank-now span { color: #5c4832; }
+:root[data-ui="b"] .lb-power { color: #6c5840; }
+:root[data-ui="b"] .lb-notice.is-legacy {
+  background: rgba(102, 62, 150, 0.1);
+  border-color: rgba(102, 62, 150, 0.36);
+  color: #4f2c7a;
+}
+:root[data-ui="b"] .lb-notice.is-alert {
+  background: rgba(178, 58, 38, 0.12);
+  border-color: rgba(178, 58, 38, 0.45);
+  color: #8a1f12;
+}
+:root[data-ui="b"] .lb-row {
+  background: #efe3c5;
+  border-color: #c2ae84;
+}
+:root[data-ui="b"] .lb-row:hover {
+  background: #f5ebd2;
+  border-color: #9e8558;
+}
+:root[data-ui="b"] .lb-row.is-player {
+  border-color: #2b6e4a;
+  background: linear-gradient(90deg, rgba(43, 110, 74, 0.15), #efe3c5);
+}
+:root[data-ui="b"] .lb-row.is-friend { border-color: rgba(43, 110, 74, 0.55); }
+:root[data-ui="b"] .lb-row.is-legacy { border-color: rgba(102, 62, 150, 0.45); }
+:root[data-ui="b"] .lb-rank {
+  color: #54422e;
+  background: #e1d2af;
+  border-color: #b49d70;
+}
+:root[data-ui="b"] .lb-rank.is-gold {
+  color: #8a560c;
+  border-color: #b57c1f;
+  background: rgba(196, 144, 42, 0.18);
+}
+:root[data-ui="b"] .lb-rank.is-silver {
+  color: #3a4a5e;
+  border-color: #7c8fa6;
+  background: rgba(110, 134, 162, 0.16);
+}
+:root[data-ui="b"] .lb-rank.is-player {
+  color: #1f5c3d;
+  border-color: #2b6e4a;
+  background: rgba(43, 110, 74, 0.18);
+}
+:root[data-ui="b"] .lb-rank.is-bounty {
+  color: #8a1f12;
+  border-color: #b23a26;
+  background: rgba(178, 58, 38, 0.16);
+}
+:root[data-ui="b"] .lb-name { color: #2a1e12; }
+:root[data-ui="b"] .lb-row.is-player .lb-name { color: #1d5939; }
+:root[data-ui="b"] .lb-sect { color: #6c5840; }
+:root[data-ui="b"] .lb-pill {
+  background: rgba(60, 42, 22, 0.07);
+  border-color: rgba(138, 115, 80, 0.36);
+  color: #4f3e2b;
+}
+:root[data-ui="b"] .lb-pill.is-realm {
+  color: #87540d;
+  border-color: rgba(164, 112, 26, 0.45);
+  background: rgba(188, 134, 34, 0.14);
+}
+:root[data-ui="b"] .lb-pill.is-legacy {
+  color: #532e80;
+  border-color: rgba(102, 62, 150, 0.45);
+  background: rgba(102, 62, 150, 0.12);
+}
+:root[data-ui="b"] .lb-pill.is-grow {
+  color: #8c2313;
+  border-color: rgba(178, 58, 38, 0.5);
+  background: rgba(178, 58, 38, 0.12);
+}
+:root[data-ui="b"] .lb-pill.is-friend {
+  color: #1f5c3d;
+  border-color: rgba(43, 110, 74, 0.5);
+  background: rgba(43, 110, 74, 0.14);
+}
+:root[data-ui="b"] .lb-pill.is-done {
+  color: #7c6950;
+  border-color: rgba(138, 115, 80, 0.32);
+}
+:root[data-ui="b"] .lb-pill.is-warn {
+  color: #8a1f12;
+  border-color: rgba(178, 58, 38, 0.48);
+  background: rgba(178, 58, 38, 0.12);
+}
+:root[data-ui="b"] .lb-extra { color: #54422e; }
+:root[data-ui="b"] .lb-fexp-lbl { color: #1f5c3d; }
+:root[data-ui="b"] .lb-fexp-bar {
+  background: #dfd0ac;
+  border-color: rgba(43, 110, 74, 0.45);
+}
+:root[data-ui="b"] .lb-btn {
+  border-color: #8a7350;
+  background: #e8dbb9;
+  color: #2a1e12;
+}
+:root[data-ui="b"] .lb-btn.is-gold {
+  background: linear-gradient(180deg, #b23a26, #8f2a19);
+  border-color: #7a2214;
+  color: #fbefd6;
+}
+:root[data-ui="b"] .lb-btn.is-danger {
+  background: linear-gradient(180deg, #9c2516, #72190e);
+  border-color: #5c130a;
+  color: #fff0e8;
+}
+:root[data-ui="b"] .lb-btn.is-jade {
+  background: linear-gradient(180deg, #2d744f, #21573b);
+  border-color: #19442d;
+  color: #eef9f2;
+}
+:root[data-ui="b"] .lb-btn.is-ghost-jade {
+  background: rgba(43, 110, 74, 0.12);
+  border-color: #2b6e4a;
+  color: #1f5c3d;
+}
+:root[data-ui="b"] .lb-quote {
+  color: #4f3e2b;
+  background: #e3d5b2;
+  border-left-color: #b23a26;
+}
+:root[data-ui="b"] .lb-sub-card {
+  background: #e6d8b6;
+  border-color: #b9a47a;
+  color: #4f3e2b;
+}
+:root[data-ui="b"] .lb-sub-title { color: #8c2313; }
+:root[data-ui="b"] .lb-empty { color: #6c5840; }

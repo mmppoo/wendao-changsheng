@@ -188,9 +188,10 @@ export function recordGrudge(state, fs, reason = '旧日受辱', extra = {}) {
     status: 'owe',
   };
   state.grudges.push(entry);
-  // 保持未清算条目不超过 12 条
+  // 保持未清算条目不超过 12 条（优先保留带「三年之约」dueYear 的重要伏笔）
   while (state.grudges.filter((g) => g.status === 'owe').length > 12) {
-    const idx = state.grudges.findIndex((g) => g.status === 'owe');
+    let idx = state.grudges.findIndex((g) => g.status === 'owe' && !g.dueYear);
+    if (idx < 0) idx = state.grudges.findIndex((g) => g.status === 'owe');
     if (idx >= 0) state.grudges.splice(idx, 1);
     else break;
   }
@@ -484,10 +485,11 @@ export function startFaceSlapEncounter(game, {
   const rng = game.rng;
   const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
 
-  // 若无指定场景/档位，在当地有超过 1 年的未报旧怨且你如今不弱于对方时，18% 概率自然触发「狭路相逢」
+  // 若无指定场景/档位，在当地有超过 1 年的未报旧怨且你如今不弱于对方时，18% 概率自然触发「狭路相逢」（带三年之约者须届期方遇）
   if (!forceRelTier && !forceScenarioId && Array.isArray(s.grudges)) {
     expireGrudges(s);
-    const due = s.grudges.filter((g) => g.status === 'owe' && g.regionId === region.id && c.age - (g.atAge || 0) >= 12 && c.realm >= g.provokerRealm);
+    const yrNow = yearOf(s);
+    const due = s.grudges.filter((g) => g.status === 'owe' && g.regionId === region.id && c.age - (g.atAge || 0) >= 12 && c.realm >= g.provokerRealm && (!g.dueYear || yrNow >= g.dueYear));
     if (due.length && rng.chance(0.18)) {
       const pickedG = rng.pick(due);
       return startGrudgeRevenge(game, pickedG.id, { returnTo, note });
@@ -525,7 +527,7 @@ export function startFaceSlapEncounter(game, {
   const seenRealm = perceivedRealmLabel(c);
   const stance = c.auraStance || 'normal';
 
-  const elderCap = ['heifeng_bandit', 'market_guild'].includes(backing.id) ? Math.min(4, provokerRealm + 1) : Math.min(8, provokerRealm + 1);
+  const elderCap = ['heifeng_band', 'linhe_guild'].includes(backing.id) ? Math.min(4, provokerRealm + 1) : Math.min(8, provokerRealm + 1);
   const elderRealm = Math.max(provokerRealm, elderCap);
   const elderRealmLabel = `${REALMS[elderRealm].name}${elderRealm === 9 ? '' : elderRealm === 8 ? '二劫' : '中期'}`;
   // 没敛息却被修为更低的人挑衅，必须有个说得通的缘由：要么境界差太远看不出深浅，要么家底厚有恃无恐
@@ -896,8 +898,12 @@ function buildFaceSlapNodeRaw(game) {
     },
     {
       id: 'fs_walk',
-      label: rTier === 'much_higher' || rTier === 'higher' ? '笑笑走开，不和他计较' : '先忍下，把他记进恩怨簿，日后再算账',
-      hint: rTier === 'much_higher' || rTier === 'higher' ? '不动干戈 · 稳固道心' : '记下此人姓名与靠山，来日破境登门清算',
+      label: rTier === 'much_higher' || rTier === 'higher'
+        ? (fs.isGrudge ? '一笑置之，旧怨就此了结' : '笑笑走开，不和他计较')
+        : (fs.isGrudge ? '暂且退开，改日再来清算' : '先忍下，把他记进恩怨簿，日后再算账'),
+      hint: rTier === 'much_higher' || rTier === 'higher'
+        ? (fs.isGrudge ? '不动干戈 · 稳固道心并了结此笔旧怨' : '不动干戈 · 稳固道心')
+        : (fs.isGrudge ? '暂避锋芒，恩怨簿上此账仍留着' : '记下此人姓名与靠山，来日破境登门清算'),
       action: 'faceSlapResolve',
       params: { tactic: 'walk' },
     },
@@ -1237,9 +1243,21 @@ export function resolveFaceSlapChoice(game, tactic) {
   if (tactic === 'walk') {
     bumpFaceSlapAttr(game, '道心', 1);
     if (rTier === 'much_higher' || rTier === 'higher') {
-      lines.push('你不屑与井蛙纠缠，拂袖而去，道心 +1。');
+      if (fs.isGrudge && fs.grudgeId) {
+        const doneG = settleGrudge(s, fs.grudgeId);
+        lines.push(`你已高出对方一筹，一笑置之不再纠缠，道心 +1。${doneG ? `【旧怨了结】第${doneG.year}年的旧账就此一笔勾销。` : ''}`);
+      } else {
+        lines.push('你不屑与井蛙纠缠，拂袖而去，道心 +1。');
+      }
       return finalizeFaceSlap(game, {
         text: `你瞥了${fs.provokerName}一眼，不置一词，转身拂袖而去。人群里有几位眼毒的老修士却神色微凛，暗暗记下了你方才不经意露出的深厚底气。`,
+        lines,
+      });
+    }
+    if (fs.isGrudge) {
+      lines.push('审时度势暂且退开，道心 +1。此笔旧账仍留在恩怨簿中，待破境后再算。');
+      return finalizeFaceSlap(game, {
+        text: `你压下心头火气，退开半步转身离去。身后传来${fs.provokerName}的讥笑——恩怨簿上的旧账尚未了结，来日方长。`,
         lines,
       });
     }
@@ -1393,6 +1411,20 @@ export function resolveFaceSlapChoice(game, tactic) {
     const baseP = rTier === 'much_higher' ? 0.98 : rTier === 'higher' ? 0.92 : rTier === 'equal' ? 0.72 : 0.52;
     const p = clamp(baseP + attrVal * 0.006 + dreadEdge, 0.4, 0.99);
     if (game.rng.chance(p)) {
+      if (c.originId === 'fallen_clan' && rTier === 'lower' && !fs.isGrudge) {
+        const dueYear = yearOf(s) + 3;
+        const gEntry = recordGrudge(s, fs, '签下三年之约', { dueYear });
+        bumpFaceSlapAttr(game, '道心', 2);
+        c.reputation += 18;
+        lines.push(`【立下三年之约】声望 +18，道心 +2。${gEntry ? `已将与「${fs.provokerName}」签下的三年之约（第 ${dueYear} 年到期）记入恩怨簿，届期可登门履约！` : ''}`);
+        return finalizeFaceSlap(game, {
+          text: `${interp(oc.successLines.lower, vars)}\n\n${interp(oc.crowdReact, vars)}`,
+          lines,
+          fx: 'breakthrough',
+          escalate: false,
+          victory: false,
+        });
+      }
       const rew = rewardScale(game, fs, oc.bonus?.stonesMult || 1.1);
       c.stones += rew.stones;
       c.reputation += rew.rep + (oc.bonus?.reputation || 12);
@@ -1403,11 +1435,6 @@ export function resolveFaceSlapChoice(game, tactic) {
       if (rTier === 'lower') s.counters.underdog_slaps = (s.counters.underdog_slaps || 0) + 1;
       const loot = maybeLootItem(game, fs, 0.42);
       const shouldEscalate = sc.canEscalate && !fs.isGrudge && escalateRoll(game, fs, 0.38);
-      if (c.originId === 'fallen_clan' && rTier === 'lower') {
-        const dueYear = yearOf(s) + 3;
-        const gEntry = recordGrudge(s, fs, '签下三年之约', { dueYear });
-        if (gEntry) lines.push(`已将与「${fs.provokerName}」签下的三年之约（第 ${dueYear} 年到期）记入恩怨簿，届期可登门履约！`);
-      }
       lines.push(`【出身破局】灵石 +${rew.stones.toLocaleString()}，声望 +${rew.rep + (oc.bonus?.reputation || 12)}，修为 +${gotExp.toLocaleString()}${loot ? `，另获「${loot}」×1` : ''}。`);
       return finalizeFaceSlap(game, {
         text: `${interp(oc.successLines[rTier] || oc.successLines.equal, vars)}\n\n${interp(oc.crowdReact, vars)}`,

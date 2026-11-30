@@ -7,14 +7,16 @@ import {
   equipTechnique, unequipTechnique, autoEquipBestTechniques, titleBonuses, petBonuses,
   lifespanAlert, sectPerks, currentWorldEra, activeDaoGoal, SAVE_VERSION, lingqiAt, lingqiWord,
   perceivedRealmLabel, CAVE_LINGQI_BONUS, breakthroughLingqiPlan, evaluateRealmQuality,
+  hasFutureLingqiRecovery,
 } from './state.js';
 import {
   liveNpcSnapshot, ensureNpcState, getAllFriendDefs, getFriendDef, tickFriends,
   befriendLadderRival, friendBreakthroughHelpInfo, executeFriendBreakthroughHelp, formatFriendRealm,
+  pushHistory, gainFriendExp,
 } from './friends.js';
 import {
   startFaceSlapEncounter, buildFaceSlapNode, resolveFaceSlapChoice, AURA_STANCES,
-  buildGrudgeBookNode, startGrudgeRevenge, addFactionDread, recordGrudge, settleGrudge,
+  buildGrudgeBookNode, startGrudgeRevenge, addFactionDread, recordGrudge, settleGrudge, expireGrudges,
 } from './faceSlap.js';
 import { buildFairHubNode, resolveFairPlay } from './fair.js';
 import { goldenFingerVoice, breakthroughSpectacle, formatCombatAttackLine } from './flavor.js';
@@ -199,7 +201,8 @@ export class Game {
     if (c.relations && c.relations['顾衡'] != null && c.relations['裴衡'] == null) { c.relations['裴衡'] = c.relations['顾衡']; delete c.relations['顾衡']; }
     if (!state.world) state.world = freshCentury1World();
     if (!state.history) state.history = {};
-    if (state.buffs && (state.meta?.talents || []).includes('t_niming') && !state.buffs.permBreakBonus) {
+    if (!state.buffs || typeof state.buffs !== 'object') state.buffs = {};
+    if ((state.meta?.talents || []).includes('t_niming') && !state.buffs.permBreakBonus) {
       state.buffs.permBreakBonus = 6 * talentScale(talentLevel(state.meta, 't_niming') || 1);
     }
     this.rng = new RNG(state.seed);
@@ -384,7 +387,7 @@ export class Game {
       const fit = this.fitEventEnemy(combatSpec);
       const specObj = typeof fit === 'string' ? { enemy: fit } : { ...fit };
       const curNode = this.registry.get(s.scene.id);
-      if (curNode?.pool === 'story' && /^nem_/.test(curNode.id)) specObj.storySceneId = curNode.id;
+      if (curNode?.pool === 'story' && /^(nem_|payoff_|cb_)/.test(curNode.id)) specObj.storySceneId = curNode.id;
       return this.startCombat(specObj, { lines: preLines });
     }
 
@@ -522,10 +525,14 @@ export class Game {
       if (lad && ld.challenger) {
         const newChamp = {
           rank: 1,
+          rivalId: ld.challenger.rivalId || `ld_${ld.realm}_${s.turn || 0}`,
           name: ld.challenger.name,
           sectId: ld.challenger.sectId || null,
           sectName: ld.challenger.sectName,
           style: ld.challenger.style,
+          realm: ld.challenger.realm ?? ld.realm,
+          age: ld.challenger.age ?? Math.max(22, 24 + (ld.realm || 0) * 44),
+          bornYear: ld.challenger.bornYear ?? (worldYear(s) - (ld.challenger.age ?? Math.max(22, 24 + (ld.realm || 0) * 44))),
           subRealmLabel: ld.challenger.subRealmLabel || '',
           pedigree: ld.challenger.pedigree || '',
           layer: ld.challenger.layer ?? 3,
@@ -727,7 +734,7 @@ export class Game {
         effect: 'primary',
       }] : []),
       { id: 'cultivate', label: '修炼半年', hint: '花半年攒修为，顺带回两成气血和灵力', action: 'cultivate', params: { months: 6, returnTo: 'cave' }, effect: 'quiet' },
-      seclusionChoice(s),
+      ...(seclusionChoice(s, { inCave: true }) ? [seclusionChoice(s, { inCave: true })] : []),
       { id: 'comprehend', label: `参悟${law?.name || '大道'}`, hint: `半年 · ${(c.attrs.悟性 >= 30 + c.realm * 15 && c.attrs.道心 >= 30 + c.realm * 15) ? '悟性、道心已到这一境的上限，只涨' : '悟性、道心各涨一两点，'}${law?.name || '大道'}感悟加深（现在：${LAW_STAGES[lawLvl]}），心魔 -2`, action: 'comprehend', params: { returnTo: 'cave' } },
       {
         id: 'tech_equip',
@@ -844,11 +851,16 @@ export class Game {
     const epiphanyLine = s.buffs?.majorEpiphany
       ? `\n【重大顿悟 · ${s.buffs.majorEpiphany.title}】神念直契太虚，下次冲关无视当世灵气不足且成算 +12%！`
       : '';
+    const onlyQiBlocked = canBreakthrough(c) && !caveBn.ok && (caveBn.missing || []).length > 0 && caveBn.missing.every((m) => String(m).includes('灵气'));
+    const canWaitQi = onlyQiBlocked && hasFutureLingqiRecovery(s, lp.nextRealm);
+    const arrayStepTip = lp.neededCaveLevel
+      ? `升级洞府聚灵阵至 ${lp.neededCaveLevel} 阶强聚灵机`
+      : '升至九阶聚灵阵并入高灵福地/宗门大阵';
     const lingqiGuideLine = (canBreakthrough(c) && !caveBn.ok && !lp.naturalEnough)
-      ? `\n\n【破局指引】当前修为已满，不必枯等数百年灵潮——你可以：① 升级洞府聚灵阵至 ${lp.neededCaveLevel || 9} 阶强聚灵机；② 在洞府多次「参悟」求得重大顿悟或将法则参悟至「${LAW_STAGES[lp.neededLawStage]}」以道强破；③ 出门结交好友、助故人破境、闯五域榜攒灵石与机缘！`
+      ? `\n\n【破局指引】当前修为已满，不必枯等数百年灵潮——你可以：① ${arrayStepTip}；② 在洞府多次「参悟」求得重大顿悟或将法则参悟至「${LAW_STAGES[lp.neededLawStage]}」以道强破；③ 出门结交好友、助故人破境、闯五域榜攒灵石与机缘！`
       : '';
-    // 当因灵气卡关时，在洞府里保留一个显式的「闭关静候灵潮」备用选项，同时让玩家自由选择参悟/升阵
-    if (canBreakthrough(c) && !caveBn.ok && !lp.naturalEnough) {
+    // 仅当仅缺天地灵气且本纪余年尚有灵潮回升时，才展示「闭关静候灵潮」
+    if (canWaitQi) {
       choices.splice(1, 0, {
         id: 'seclusion_wait_qi',
         label: '闭关静候灵潮',
@@ -890,7 +902,29 @@ export class Game {
       this.emit();
       return;
     }
+    const bnStart = bottleneckStatus(s);
     const waitingBottleneck = canBreakthrough(c);
+    if (waitingBottleneck && !bnStart.ok) {
+      const onlyQi = (bnStart.missing || []).length > 0 && bnStart.missing.every((m) => String(m).includes('灵气'));
+      if (!onlyQi) {
+        s.scene.result = {
+          text: `修为已经满了，但尚卡在「${bnStart.missing[0]}」。光枯坐闭关不会涨道心或法则，请先在洞府参悟或筹备丹药。`,
+          lines: [],
+          returnTo: s.scene.id === 'cave' ? 'cave' : 'hub',
+        };
+        this.emit();
+        return;
+      }
+      if (!hasFutureLingqiRecovery(s, bnStart.lingqiPlan?.nextRealm ?? (c.realm + 1))) {
+        s.scene.result = {
+          text: '修为已满，但此纪余年天地灵气已难再自行回升至冲关所需。唯有升级聚灵阵、参悟求「重大顿悟」或将法则修至极境以道强破！',
+          lines: [],
+          returnTo: s.scene.id === 'cave' ? 'cave' : 'hub',
+        };
+        this.emit();
+        return;
+      }
+    }
     const startYear = worldYear(s);
     const taiyinMult = c.rootId === 'taiyin' ? 1.3 : 1;
     let totalMonths = 0;
@@ -913,13 +947,28 @@ export class Game {
       for (const n of tickNotes) if (n.includes('灵气') || n.includes('相冲') || n.includes('心魔')) notes.push(n);
       if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
       const pending = this.pendingStory();
-      if (pending) { this.openScene(pending); this.afterAction(); this.emit(); return; }
+      if (pending) {
+        const durStr = totalMonths >= 12 ? `${(totalMonths / 12).toFixed(totalMonths % 12 ? 1 : 0)} 年` : `${totalMonths} 个月`;
+        this.openScene(pending);
+        const pref = `闭关 ${durStr}（第${startYear}年 → 第${worldYear(s)}年）之际，忽有要事登门——`;
+        s.scene.preface = s.scene.preface ? `${pref}\n\n${s.scene.preface}` : pref;
+        this.afterAction();
+        this.emit();
+        return;
+      }
       const hist = tickHistory(s, this.registry);
       for (const n of hist.notes) { this.pushRumor(n); heard.push(n); }
       if (hist.open) { stopReason = `外面出了大事：${hist.open.title}`; break; }
-      if (canBreakthrough(c) && bottleneckStatus(s).ok) {
-        stopReason = waitingBottleneck ? '冲关的条件够了，可以冲击境界' : '修为已满，可以冲击境界';
-        break;
+      if (canBreakthrough(c)) {
+        const bnNow = bottleneckStatus(s);
+        if (bnNow.ok) {
+          stopReason = waitingBottleneck ? '冲关的条件够了，可以冲击境界' : '修为已满，可以冲击境界';
+          break;
+        }
+        if (!waitingBottleneck) {
+          stopReason = `修为已满，但尚卡在瓶颈（${bnNow.missing[0] || '条件未足'}），先出关筹备`;
+          break;
+        }
       }
       if (c.demon >= 45) { stopReason = `心魔涨到 ${Math.round(c.demon)}，先出关压一压`; break; }
       if (lifespanAlert(c).level !== 'ok' && totalMonths >= 12) { stopReason = '寿元不多了，出关想办法破境或延寿'; break; }
@@ -2579,6 +2628,7 @@ export class Game {
     const aucHint = aucOpen
       ? '十年一次，四件拍品'
       : `下一次还需 ${Math.max(1, Math.ceil((nextAuc - c.age) / 12))} 年`;
+    expireGrudges(s);
     const pendingGrudges = (s.grudges || []).filter((g) => g.status === 'owe').length;
     return {
       id: 'cityHub',
@@ -2803,30 +2853,47 @@ export class Game {
   /** v9.2/v9.4：从五域任一榜单（天骄/骨龄/试剑/越阶）将NPC「结交为友」，收入活人好友名录持续演算年岁与修为！ */
   act_befriendRival(ch = {}) {
     const s = this.state;
-    const { board = 'prodigy', rank, tier, name } = ch.params || {};
+    const { board = 'prodigy', rank, tier, name, rivalId } = ch.params || {};
     let rival = null;
+    let upsetStageRef = null;
     let boardName = '五域榜单';
+    const matchRv = (list, keyField, keyVal) => {
+      if (rivalId) {
+        const byId = list.find((rv) => rv.rivalId === rivalId);
+        if (byId) return byId;
+      }
+      if (name) {
+        const byName = list.find((rv) => rv.name === name);
+        return byName || null;
+      }
+      return list.find((rv) => rv[keyField] === keyVal) || null;
+    };
     if (board === 'youth') {
       const { bracket, cur } = ensureYouthBoard(this);
       boardName = bracket.name;
-      rival = cur.rivals.find((rv) => (name && rv.name === name) || rv.rank === rank) || null;
+      rival = matchRv(cur.rivals, 'rank', rank);
     } else if (board === 'weapon') {
       const wb = ensureWeaponBoard(this);
       boardName = '神兵试剑榜';
-      rival = wb.rivals.find((rv) => (name && rv.name === name) || rv.rank === rank) || null;
+      rival = matchRv(wb.rivals, 'rank', rank);
     } else if (board === 'upset') {
       const up = ensureUpsetBoard(this);
       boardName = '逆伐越阶榜';
-      const st = up.stages.find((x) => (name && x.name === name) || x.tier === tier) || null;
-      if (st) rival = { ...st, realm: st.targetRealm, layer: Math.min(2, (st.tier || 1) - 1) };
+      const st = matchRv(up.stages, 'tier', tier);
+      if (st) {
+        upsetStageRef = st;
+        rival = { ...st, realm: st.targetRealm, layer: Math.min(2, (st.tier || 1) - 1) };
+      }
     } else {
       const lad = ensureLadder(this);
       boardName = lad.boardName || '同境天骄榜';
-      rival = lad.rivals.find((rv) => (name && rv.name === name) || rv.rank === rank) || null;
+      rival = matchRv(lad.rivals, 'rank', rank);
     }
     if (!rival) return { error: '此人已不在榜上，暂无从寻访' };
+    if (rival.isNemesis) return { error: '此乃与你结下死仇的宿敌，岂可轻易结交' };
     const res = befriendLadderRival(this, rival, boardName);
     if (res.error) return res;
+    if (upsetStageRef) upsetStageRef.friendId = res.id;
     const lines = advanceMonths(s, 1, this.rng);
     const snap = liveNpcSnapshot(s, res.id);
     lines.push(`已与「${snap.name}」（${snap.age}岁 · ${snap.realmStr} · ${snap.sectName}）互留传讯玉简，好感 22。`);
@@ -2891,7 +2958,7 @@ export class Game {
       });
     }
     for (const npc of localUnmet) {
-      const snap = liveNpcSnapshot(s, npc.id);
+      const snap = liveNpcSnapshot(s, npc.id, { persist: false });
       choices.push({
         id: `meet_${npc.id}`,
         label: `去结识 ${snap.name}（${snap.realmStr}）`,
@@ -2902,7 +2969,7 @@ export class Game {
       });
     }
     for (const npc of localLocked) {
-      const snap = liveNpcSnapshot(s, npc.id);
+      const snap = liveNpcSnapshot(s, npc.id, { persist: false });
       choices.push({
         id: `meet_lock_${npc.id}`,
         label: `${snap.name}（${snap.realmStr} · 本地名人）`,
@@ -2927,7 +2994,7 @@ export class Game {
       const byReg = new Map();
       for (const npc of remoteUnmet) {
         const rn = REGION_BY_ID[npc.region]?.name || '他域';
-        const snap = liveNpcSnapshot(s, npc.id);
+        const snap = liveNpcSnapshot(s, npc.id, { persist: false });
         if (!byReg.has(rn)) byReg.set(rn, []);
         byReg.get(rn).push(`${snap.name}（${snap.realmStr}·${snap.title}${npc.minRealm > c.realm ? `，需${REALMS[npc.minRealm]?.name}` : ''}）`);
       }
@@ -2956,8 +3023,7 @@ export class Game {
     s.metNpcs[npc.id] = { metYear: yr, note: `${REGION_BY_ID[npc.region]?.name || c.location}初识` };
     c.relations[npc.relationKey] = Math.max(c.relations[npc.relationKey] || 0, 5);
     const st = ensureNpcState(s, npc.id);
-    st.history = st.history || [];
-    st.history.unshift({ year: yr, text: `与你于${REGION_BY_ID[npc.region]?.name || c.location}初识` });
+    pushHistory(st, yr, `与你于${REGION_BY_ID[npc.region]?.name || c.location}初识`);
     lines.push(`已结识「${snap.name}」（${snap.age}岁 · ${snap.realmStr} · ${snap.title}），初始好感 5。`);
     const intro = snap.agedOut
       ? `你在${REGION_BY_ID[npc.region]?.name || c.location}寻访旧迹，得知${npc.name}早已故去多年，如今当家的是${snap.name}（${snap.title}）。一番寒暄后，彼此颇为投缘，就此结识。`
@@ -3182,8 +3248,8 @@ export class Game {
       const expGot = gainExp(s, Math.round(monthlyExp(s) * (1.2 + Math.min(3, Math.max(0, snap.realm - c.realm + 1)) * 0.35)));
       c.attrs.悟性 += 1;
       const st = snap.stateRef;
-      if (st && st.realm >= 0) st.expPct = Math.min(100, (st.expPct || 0) + 12);
-      lines.push(`【${talker}】与你拆解「${npc.style || '独门招式'}」玄妙，悟性 +1，修为 +${expGot.toLocaleString()}（对方亦有所得）。`, ...gainLawExp(s, 18, st?.lawId || 'sword'));
+      const fProg = gainFriendExp(s, npc.id, 12);
+      lines.push(`【${talker}】与你拆解「${npc.style || '独门招式'}」玄妙，悟性 +1，修为 +${expGot.toLocaleString()}（${fProg?.leveled ? `对方借机破入${fProg.realmStr}` : '对方亦有所得'}）。`, ...gainLawExp(s, 18, st?.lawId || 'sword'));
     } else {
       switch (npc.id) {
         case 'npc_su':
@@ -3257,8 +3323,9 @@ export class Game {
       }
     }
 
-    // 与高好感高修道友论道时，亦偶可触发「重大顿悟」助破灵气壁垒！
-    if (!s.buffs?.majorEpiphany && c.realm >= 2 && (rel >= 45 || snap.realm >= 3) && this.rng.chance(0.14)) {
+    // 与高好感高修道友论道时，亦偶可触发「重大顿悟」助破灵气壁垒（真仙极境不再触发）
+    const lpChat = breakthroughLingqiPlan(s);
+    if (!s.buffs?.majorEpiphany && c.realm < REALMS.length - 1 && (c.realm >= 2 || !lpChat.naturalEnough) && (rel >= 45 || snap.realm >= 3) && this.rng.chance(0.14)) {
       s.buffs.majorEpiphany = { title: `与${talker}论道顿悟`, year: worldYear(s) };
       lines.push(`【重大顿悟】听${talker}一言如醍醐灌顶！下次冲关可无视当世灵气不足强破，且成算 +12%！`);
     }
@@ -3279,18 +3346,24 @@ export class Game {
     const c = s.char;
     const npc = getFriendDef(s, ch.params?.npcId);
     const itemId = ch.params?.itemId;
-    if (!npc || !itemId || !removeItem(s, itemId, 1)) return { error: '储物袋中无此物' };
+    if (!npc || !itemId) return { error: '储物袋中无此物' };
     const snap = liveNpcSnapshot(s, npc.id);
-    if (snap.deceased) return { error: '故人已逝，无法赠礼' };
+    if (!snap || snap.deceased) return { error: '故人已逝，无法赠礼' };
+    if ((c.relations?.[npc.relationKey] || 0) >= 100) return { error: '好感已至生死之交（100）' };
+    if (!removeItem(s, itemId, 1)) return { error: '储物袋中无此物' };
     const def = ITEM_BY_ID[itemId];
     const gain = this.giftAffinityGain(def);
     const lines = advanceMonths(s, 1, this.rng);
     c.relations[npc.relationKey] = clamp((c.relations[npc.relationKey] || 0) + gain, -100, 100);
     lines.push(`赠出 ${def?.name || itemId}（估价 ${def?.price || 0} 石），${snap.name}交情 +${gain}（当前 ${c.relations[npc.relationKey]}/100）。`);
-    // 赠丹药/灵材也会切实帮助修士道友加速积累修为！
-    if (snap.stateRef && snap.stateRef.realm >= 0 && (def?.type === '丹药' || def?.type === '材料')) {
-      snap.stateRef.expPct = Math.min(100, (snap.stateRef.expPct || 0) + 18);
-      lines.push(`${snap.name}将此物用于修行，当前进境涨至 ${Math.round(snap.stateRef.expPct)}%。`);
+    // 赠丹药/灵材/奇珍也会切实帮助修士道友加速积累修为甚至破小层！
+    if (snap.stateRef && snap.stateRef.realm >= 0 && ['丹药', '灵材', '奇珍'].includes(def?.type)) {
+      const fProg = gainFriendExp(s, npc.id, 18);
+      if (fProg) {
+        lines.push(fProg.leveled
+          ? `${snap.name}将此物用于修行，一举破入【${fProg.realmStr}】！`
+          : `${snap.name}将此物用于修行，当前进境涨至 ${fProg.expPct}%。`);
+      }
     }
     if (npc.id === 'npc_yao' && (s.counters.yao_gift_wuxing || 0) < 4) {
       s.counters.yao_gift_wuxing = (s.counters.yao_gift_wuxing || 0) + 1;
@@ -3325,7 +3398,7 @@ export class Game {
     const sparEnemyId = npc.sparEnemy || 'cultivator';
     const cdKey = `切磋冷却:${npc.id}`;
     const fresh = (s.flags[cdKey] || 0) <= c.age;
-    s.flags[cdKey] = c.age + 12;
+    if (fresh) s.flags[cdKey] = c.age + 12;
     const winEffects = fresh
       ? { exp: expGain, attrs: { 根骨: 1 }, relation: { [npc.relationKey]: 8 }, lawExp: 25 + targetRealm * 6, lawId: sparLaw }
       : { exp: Math.round(expGain * 0.3), relation: { [npc.relationKey]: 2 } };
@@ -3367,6 +3440,8 @@ export class Game {
     if (!npc) return;
     const snap = liveNpcSnapshot(s, npc.id);
     if (snap.deceased) return { error: '故人已逝' };
+    if (snap.isSpouse) return { error: '你们早已结为道侣' };
+    if (snap.isSworn) return { error: '你们早已是莫逆挚友' };
     const rel = c.relations?.[npc.relationKey] || 0;
     if (rel < 45) return { error: `与${snap.name}交情需达 45 方可结为莫逆挚友` };
     const st = snap.stateRef;
@@ -3375,8 +3450,7 @@ export class Game {
     c.attrs.道心 += 3;
     c.demon = Math.max(0, c.demon - 6);
     c.relations[npc.relationKey] = clamp(rel + 10, -100, 100);
-    st.history = st.history || [];
-    st.history.unshift({ year: worldYear(s), text: '与你焚香对酌，正式结为莫逆挚友' });
+    pushHistory(st, worldYear(s), '与你焚香对酌，正式结为莫逆挚友');
     recomputeDerived(c);
     this.pushRumor(`【风闻】「${c.name}」与「${snap.name}」（${snap.realmStr}）义结金兰，成为五域莫逆之交。`);
     lines.push(`与${snap.name}结为莫逆挚友！道心 +3，心魔 -6，交情 +10。`);
@@ -3432,19 +3506,22 @@ export class Game {
     if (!npc) return;
     const snap = liveNpcSnapshot(s, npc.id);
     if (snap.deceased) return { error: '故人已逝' };
+    const rel = c.relations?.[npc.relationKey] || 0;
+    if (!snap.isSpouse && !snap.isSworn && rel < 25) return { error: '与对方交情尚不足 25，难邀并肩探秘' };
     const st = snap.stateRef;
     if (((st.lastCoopAge ?? -999) + 36) > c.age) return { error: '三年内已同游过一次，容对方先消化所得' };
     st.lastCoopAge = c.age;
 
     const lines = advanceMonths(s, 4, this.rng);
-    const effRealm = Math.max(c.realm, Math.max(0, snap.realm));
+    // 审计修复（P0-7）：并肩探秘收益按「不超过主角自身 +1 境」封顶，杜绝炼气新手抱元婴大腿刷数万灵石
+    const effRealm = Math.min(c.realm + 1, Math.max(c.realm, Math.max(0, snap.realm)));
     const pm = REALMS[effRealm]?.powerMult || 1;
     const stones = Math.round((160 + this.rng.int(40, 140)) * Math.pow(pm, 0.52));
-    const expGot = gainExp(s, Math.round(monthlyExp(s) * (2.6 + Math.max(0, snap.realm) * 0.25)));
+    const expGot = gainExp(s, Math.round(monthlyExp(s) * (2.6 + Math.min(c.realm + 1, Math.max(0, snap.realm)) * 0.25)));
     c.stones += stones;
     c.relations[npc.relationKey] = clamp((c.relations[npc.relationKey] || 0) + 10, -100, 100);
     const lawLines = gainLawExp(s, 22, st.lawId || 'sword');
-    if (st.realm >= 0) st.expPct = Math.min(100, (st.expPct || 0) + 22);
+    gainFriendExp(s, npc.id, 22);
 
     const regName = REGION_BY_ID[npc.region || c.regionId]?.name || '五域山脉';
     let bonusItemLine = '';
@@ -3457,8 +3534,7 @@ export class Game {
       bonusItemLine = `共同分得秘藏：「${ITEM_BY_ID[dropId]?.name || dropId}」×1`;
       lines.push(bonusItemLine);
     }
-    st.history = st.history || [];
-    st.history.unshift({ year: worldYear(s), text: `与你并肩深入${regName}古迹探秘，收获颇丰` });
+    pushHistory(st, worldYear(s), `与你并肩深入${regName}古迹探秘，收获颇丰`);
     lines.push(
       `与${snap.name}（${snap.realmStr}）并肩探秘四月：修为 +${expGot.toLocaleString()}，灵石 +${stones.toLocaleString()}，交情 +10。`,
       ...lawLines,
@@ -3484,6 +3560,7 @@ export class Game {
     const npc = getFriendDef(s, ch.params?.npcId);
     if (!npc) return;
     const snap = liveNpcSnapshot(s, npc.id);
+    if (!snap || !snap.deceased) return { error: '故人尚在人世，何须墓前祭奠' };
     const lines = advanceMonths(s, 1, this.rng);
     const firstTime = !s.flags[`mourned:${npc.id}`];
     if (firstTime) {
@@ -3547,6 +3624,8 @@ export class Game {
     if (!npc) return;
     const threshold = npc.id === 'npc_su' ? 40 : 60;
     if (!ROMANCEABLE_NPCS.has(npc.id)) return { error: '对方无意结为道侣' };
+    const snap = liveNpcSnapshot(s, npc.id);
+    if (!snap || snap.deceased || snap.agedOut) return { error: '故人已逝，无法结为道侣' };
     if ((c.relations?.[npc.relationKey] || 0) < threshold) return { error: `与${npc.name}好感需达 ${threshold} 方可结侣` };
     if (s.flags['道侣']) return { error: '此生已有道侣相伴' };
     s.flags['道侣'] = true;
@@ -3555,8 +3634,7 @@ export class Game {
     const st = ensureNpcState(s, npc.id);
     if (st) {
       st.bond = 'spouse';
-      st.history = st.history || [];
-      st.history.unshift({ year: worldYear(s), text: '与你立下同心道誓，正式结为道侣' });
+      pushHistory(st, worldYear(s), '与你立下同心道誓，正式结为道侣');
     }
     c.attrs.道心 += 8;
     c.demon = Math.max(0, c.demon - 15);
@@ -4189,24 +4267,26 @@ export class Game {
       lines.push(`灵光一闪，你豁然贯通一道滞涩多年的道纹（道心额外 +${bonusDao}）。`);
       c.attrs.道心 += bonusDao;
     }
-    // v9.3 重大顿悟机制（低灵气卡大境瓶颈时含保底机制，但须先修够本境道心门槛，且勤参悟约 9~11 次必得一次顿悟，有难度而不死锁）
+    // v9.3/v9.4.1 重大顿悟机制（真仙极境不再触发；低灵气卡大境瓶颈时含保底机制，含末法低境也可顿悟破局）
     let gotEpiphany = false;
-    if (!s.buffs?.majorEpiphany && c.realm >= 2) {
+    if (!s.buffs?.majorEpiphany && c.realm < REALMS.length - 1) {
       const lp = breakthroughLingqiPlan(s);
-      const bnNeedDaoxin = REALMS[c.realm]?.bottleneck?.minDaoxin || 0;
-      const daoxinReady = (c.attrs.道心 || 0) >= bnNeedDaoxin;
-      const blockedByQi = canBreakthrough(c) && daoxinReady && !lp.naturalEnough && !lp.canBypassLingqi;
-      if (daoxinReady) s.counters.epiphany_pity = (s.counters.epiphany_pity || 0) + (blockedByQi ? 1 : 0.4);
-      const baseChance = 0.05 + Math.min(0.12, c.attrs.悟性 * 0.0014 + c.attrs.道心 * 0.0009);
-      const chance = blockedByQi ? Math.min(1, baseChance + (s.counters.epiphany_pity || 0) * 0.09) : baseChance;
-      if (daoxinReady && this.rng.chance(chance)) {
-        const titles = ['太虚明心', '观天悟道', '一念通玄', '枯坐见真', '心灯破暗'];
-        const title = this.rng.pick(titles);
-        s.buffs.majorEpiphany = { title, year: worldYear(s) };
-        s.counters.epiphany_pity = 0;
-        gotEpiphany = true;
-        lines.push(`【重大顿悟 · ${title}】神念一瞬贯通天地玄机！下次冲击大境可无视当世灵气不足强行叩关，且破境成算 +12%！`);
-        this.pushRumor(`【悟道风闻】「${c.name}」静室枯坐忽生「${title}」重大顿悟，周身道韵自成小天地！`);
+      if (c.realm >= 2 || !lp.naturalEnough) {
+        const bnNeedDaoxin = REALMS[c.realm]?.bottleneck?.minDaoxin || 0;
+        const daoxinReady = (c.attrs.道心 || 0) >= bnNeedDaoxin;
+        const blockedByQi = canBreakthrough(c) && daoxinReady && !lp.naturalEnough && !lp.canBypassLingqi;
+        if (daoxinReady) s.counters.epiphany_pity = (s.counters.epiphany_pity || 0) + (blockedByQi ? 1 : 0.4);
+        const baseChance = 0.05 + Math.min(0.12, c.attrs.悟性 * 0.0014 + c.attrs.道心 * 0.0009);
+        const chance = blockedByQi ? Math.min(1, baseChance + (s.counters.epiphany_pity || 0) * 0.09) : baseChance;
+        if (daoxinReady && this.rng.chance(chance)) {
+          const titles = ['太虚明心', '观天悟道', '一念通玄', '枯坐见真', '心灯破暗'];
+          const title = this.rng.pick(titles);
+          s.buffs.majorEpiphany = { title, year: worldYear(s) };
+          s.counters.epiphany_pity = 0;
+          gotEpiphany = true;
+          lines.push(`【重大顿悟 · ${title}】神念一瞬贯通天地玄机！下次冲击大境可无视当世灵气不足强行叩关，且破境成算 +12%！`);
+          this.pushRumor(`【悟道风闻】「${c.name}」静室枯坐忽生「${title}」重大顿悟，周身道韵自成小天地！`);
+        }
       }
     }
     recomputeDerived(c);
@@ -4417,21 +4497,26 @@ export class Game {
         defyBanner = `【法则登极 · 以道引灵】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你的天地法则已至「${LAW_STAGES[maxLawLevel(c)]}」，可凭一己大道撕开灵气壁垒强行冲关（天劫威压略增）！`;
       }
     }
-    // v9.3 全九大境界品阶预览：让玩家清清楚楚看到自己离「天道筑基 / 九纹天道金丹 / 混沌元婴 / 太虚真神」还差多少底蕴！
+    // v9.3/v9.4.1 全九大境界品阶预览：清晰区分专丹与通用破障丹预估
     let qualityPreview = '';
     if (major && c.realm + 1 <= 9) {
       const targetR = c.realm + 1;
       const rawEval = evaluateRealmQuality(s, targetR, 0);
-      const pillBonus = hasSpecPill ? 28 : hasGenPill ? (c.realm === 0 && hasItem(s, 'zhuji_dan') ? 18 : 16) : 0;
-      const pillEval = pillBonus > 0 ? evaluateRealmQuality(s, targetR, pillBonus) : evaluateRealmQuality(s, targetR, 28);
+      const specEval = evaluateRealmQuality(s, targetR, 28);
+      const genPillName = (c.realm === 0 && hasItem(s, 'zhuji_dan')) ? '筑基丹' : '破障丹';
+      const genBonus = (c.realm === 0 && hasItem(s, 'zhuji_dan')) ? 18 : 16;
+      const genEval = hasGenPill ? evaluateRealmQuality(s, targetR, genBonus) : null;
       if (rawEval) {
         const tierChain = rawEval.table.map((q) => q.name).join(' → ');
-        const withPillPart = pillEval
-          ? (hasSpecPill
-            ? `；服「${needItemName}」冲关预计成【${pillEval.quality.name}】（底蕴 ${pillEval.score} 分）`
-            : `；若备齐「${needItemName || '破境专丹'}」预计可达【${pillEval.quality.name}】（${pillEval.score} 分）`)
-          : '';
-        const refEval = hasSpecPill ? pillEval : rawEval;
+        let withPillPart = '';
+        if (hasSpecPill && specEval) {
+          withPillPart = `；服「${needItemName}」冲关预计成【${specEval.quality.name}】（底蕴 ${specEval.score} 分）`;
+        } else if (hasGenPill && genEval) {
+          withPillPart = `；服「${genPillName}」预计成【${genEval.quality.name}】（${genEval.score} 分）${specEval ? `，备齐「${needItemName || '破境专丹'}」可达【${specEval.quality.name}】（${specEval.score} 分）` : ''}`;
+        } else if (specEval) {
+          withPillPart = `；若备齐「${needItemName || '破境专丹'}」预计可达【${specEval.quality.name}】（${specEval.score} 分）`;
+        }
+        const refEval = hasSpecPill ? specEval : (hasGenPill ? genEval : rawEval);
         const gapTip = refEval.gapToTop > 0
           ? `\n距最高品阶「${refEval.topQuality.name}」（需 ${refEval.topQuality.minScore} 分）尚差 ${refEval.gapToTop} 分：可继续打磨道心/根骨/悟性/神识、清除心魔伤势、祭炼法宝、升级洞府或参悟法则后再叩关！`
           : `\n你的底蕴已达此境极巅，有望冲击至高品阶【${refEval.topQuality.name}】！`;
@@ -4476,15 +4561,29 @@ export class Game {
     };
   }
 
-  act_breakAttempt(ch) { return this.resolveBreakthrough(ch.params.p, '', 0); }
+  act_breakAttempt(ch) {
+    const s = this.state;
+    const c = s.char;
+    if (!canBreakthrough(c)) return { error: '当前修为未满，尚不可冲关' };
+    const bn = bottleneckStatus(s);
+    if (!bn.ok) return { error: bn.missing[0] || '瓶颈未解，无法冲关' };
+    const major = isRealmMaxLayer(c);
+    const rawPenalty = major ? (c.realm >= 3 ? 0.34 : c.realm >= 1 ? 0.28 : 0.16) : 0;
+    const computedP = clamp(breakthroughChance(s) - rawPenalty, 0.05, 0.96);
+    const p = ch?.params?.p != null ? clamp(Number(ch.params.p), 0.05, 0.96) : computedP;
+    return this.resolveBreakthrough(p, '', 0);
+  }
 
   act_breakWithPill() {
     const s = this.state;
+    const c = s.char;
+    if (!canBreakthrough(c)) return { error: '当前修为未满，尚不可冲关' };
     const bn = bottleneckStatus(s);
+    if (!bn.ok) return { error: bn.missing[0] || '瓶颈未解，无法冲关' };
     const needItemId = bn.bottleneck?.needItem || null;
     let bonus = 0;
     let qualityBonus = 0;
-    let usedName = '灵丹';
+    let usedName = '';
     if (needItemId && hasItem(s, needItemId)) {
       removeItem(s, needItemId, 1);
       bonus = 0.28;
@@ -4495,11 +4594,13 @@ export class Game {
       bonus = 0.22;
       qualityBonus = 16;
       usedName = '破障丹';
-    } else if (hasItem(s, 'zhuji_dan')) {
+    } else if (c.realm === 0 && hasItem(s, 'zhuji_dan')) {
       removeItem(s, 'zhuji_dan', 1);
       bonus = 0.2;
       qualityBonus = 18;
       usedName = '筑基丹';
+    } else {
+      return { error: `储物袋中没有可用的破境丹药（需${needItemId ? (ITEM_BY_ID[needItemId]?.name || needItemId) : '破障丹'}）` };
     }
     s.stats.pills = (s.stats.pills || 0) + 1;
     s.buffs.breakBonus = (s.buffs.breakBonus || 0) + bonus * 100;
@@ -4512,12 +4613,12 @@ export class Game {
     const wasMajor = isRealmMaxLayer(c);
     const bnBefore = wasMajor ? bottleneckStatus(s) : null;
     const preQualityEval = wasMajor && c.realm + 1 <= 9 ? evaluateRealmQuality(s, c.realm + 1, qualityBonus) : null;
+    const consumedEpiphany = wasMajor && s.buffs?.majorEpiphany ? { ...s.buffs.majorEpiphany } : null;
     const ok = this.rng.chance(p);
     s.buffs.breakBonus = 0;
-    if (wasMajor && s.buffs?.majorEpiphany) {
-      s.buffs.majorEpiphany = null;
-    }
     if (ok) {
+      // 审计修复：仅在成功叩关时消耗「重大顿悟」，失败时予以保留免得十余次参悟心血白费
+      if (consumedEpiphany) s.buffs.majorEpiphany = null;
       s.stats.breakthroughs++;
       s.counters.streak_break = (s.counters.streak_break || 0) + 1;
       s.counters.streak_fail = 0;
@@ -4528,13 +4629,22 @@ export class Game {
         c.realm++;
         c.layer = 0;
         const extraMajor = [];
-        if (bnBefore?.forcedBy && bnBefore.lingqiPlan) {
+        const hasTrib = Boolean(REALMS[c.realm]?.tribulation);
+        const defyPlan = (bnBefore?.forcedBy && bnBefore.lingqiPlan)
+          ? {
+            mode: bnBefore.forcedBy,
+            worldLingqi: bnBefore.lingqiPlan.worldLingqi,
+            bypassLabel: bnBefore.lingqiPlan.bypassLabel,
+          }
+          : null;
+        // 审计修复（P0-2）：有天劫的大境须待渡劫成功后再发逆天破境奖励与五域风闻，并按境界幂等去重
+        if (defyPlan && !hasTrib && !s.flags[`逆天破境:${c.realm}`]) {
+          s.flags[`逆天破境:${c.realm}`] = true;
           s.counters.defy_lingqi_breaks = (s.counters.defy_lingqi_breaks || 0) + 1;
           c.reputation += 80;
           c.attrs.道心 += 3;
-          const defyText = `【逆天破境】当世天地灵气尚${lingqiWord(bnBefore.lingqiPlan.worldLingqi)}，你竟凭${bnBefore.lingqiPlan.bypassLabel}强行打破天地灵机桎梏！（声望 +80，道心 +3）`;
-          extraMajor.push(defyText);
-          this.pushRumor(`【五域惊变 · 逆天${REALMS[c.realm].name}】当世灵气尚${lingqiWord(bnBefore.lingqiPlan.worldLingqi)}，世人皆言高境无望，「${c.name}」竟凭${bnBefore.lingqiPlan.bypassLabel}强破【${REALMS[c.realm].name}】！连隐世古洞中的旧纪元遗老皆睁眼侧目！`);
+          extraMajor.push(`【逆天破境】当世天地灵气尚${lingqiWord(defyPlan.worldLingqi)}，你竟凭${defyPlan.bypassLabel}强行打破天地灵机桎梏！（声望 +80，道心 +3）`);
+          this.pushRumor(`【五域惊变 · 逆天${REALMS[c.realm].name}】当世灵气尚${lingqiWord(defyPlan.worldLingqi)}，世人皆言高境无望，「${c.name}」竟凭${defyPlan.bypassLabel}强破【${REALMS[c.realm].name}】！连隐世古洞中的旧纪元遗老皆睁眼侧目！`);
         }
         if (c.goldenFingerId === 'gf_panel' && !s.flags[`面板破境:${c.realm}`]) {
           s.flags[`面板破境:${c.realm}`] = true;
@@ -4558,7 +4668,7 @@ export class Game {
         let pendingQuality = null;
         c.realmQualities = c.realmQualities || {};
         if (preQualityEval && !c.realmQualities[c.realm]) {
-          if (REALMS[c.realm]?.tribulation) {
+          if (hasTrib) {
             // 审计修复（P0-5）：有天劫的大境品质须渡过天劫方成，且渡劫失稳会跌落品阶！
             pendingQuality = preQualityEval;
             if (c.realm === 2) chosenGoldCore = preQualityEval.quality;
@@ -4575,14 +4685,17 @@ export class Game {
         recomputeDerived(c);
         c.hp = c.maxHp;
         c.mp = c.maxMp;
-        if (REALMS[c.realm]?.tribulation) {
+        if (hasTrib) {
           return this.startTribulation([prefix, ...extraMajor].filter(Boolean).join('\n'), {
             pendingGoldCore: chosenGoldCore,
             pendingQuality,
-            forcedDefy: bnBefore?.forcedBy || null,
+            forcedDefy: defyPlan?.mode || null,
+            defyPlan,
+            consumedEpiphany,
           });
         }
-        const spec = breakthroughSpectacle(s, { daoBase: chosenDaoBase, goldCore: chosenGoldCore });
+        const curQDef = getRealmQualityDef(c.realm, c.realmQualities?.[c.realm]);
+        const spec = breakthroughSpectacle(s, { daoBase: chosenDaoBase, goldCore: chosenGoldCore, realmQuality: curQDef });
         if (spec.rumor) this.pushRumor(spec.rumor);
         const gfVoice = goldenFingerVoice(s, 'breakthrough', this.rng);
         s.scene = {
@@ -4647,6 +4760,9 @@ export class Game {
       pendingGoldCore: opts.pendingGoldCore || null,
       pendingQuality: opts.pendingQuality || null,
       forcedDefy: opts.forcedDefy || null,
+      defyPlan: opts.defyPlan || null,
+      consumedEpiphany: opts.consumedEpiphany || null,
+      lifespanLostMonths: 0,
     };
     this.emit();
   }
@@ -4710,6 +4826,7 @@ export class Game {
       s.char.injuries = (s.char.injuries || 0) + 2;
       s.char.demon = clamp(s.char.demon + 6, 0, 100);
       s.char.bonusLifespan = (s.char.bonusLifespan || 0) - 120;
+      t.lifespanLostMonths = (t.lifespanLostMonths || 0) + 120;
       recomputeDerived(s.char);
       t.logs.push(`第${t.stage}重紫雷劈落，你心神一乱没能化开，气血 -${dmg.toLocaleString()}，受创极重。`);
       s.scene.fx = 'tribulation_hit';
@@ -4753,8 +4870,17 @@ export class Game {
     s.tribulation = null;
     s.stats.tribulations = (s.stats.tribulations || 0) + 1;
     const extraTrib = [];
+    // 审计修复（P0-2）：天劫彻底渡过后，才正式授予逆天破境声望/道心与五域风闻（且每境至多一次）
+    if (t.defyPlan && !s.flags[`逆天破境:${s.char.realm}`]) {
+      s.flags[`逆天破境:${s.char.realm}`] = true;
+      s.counters.defy_lingqi_breaks = (s.counters.defy_lingqi_breaks || 0) + 1;
+      s.char.reputation += 80;
+      s.char.attrs.道心 += 3;
+      extraTrib.push(`【逆天破境】当世天地灵气尚${lingqiWord(t.defyPlan.worldLingqi)}，你竟凭${t.defyPlan.bypassLabel}硬扛天劫破开天地灵机桎梏！（声望 +80，道心 +3）`);
+      this.pushRumor(`【五域惊变 · 逆天${REALMS[s.char.realm].name}】当世灵气尚${lingqiWord(t.defyPlan.worldLingqi)}，世人皆言高境无望，「${s.char.name}」竟凭${t.defyPlan.bypassLabel}硬扛天劫强破【${REALMS[s.char.realm].name}】！连隐世古洞中的旧纪元遗老皆睁眼侧目！`);
+    }
     s.char.realmQualities = s.char.realmQualities || {};
-    const pq = t.pendingQuality;
+    const pq = t.pendingQuality || (!s.char.realmQualities[s.char.realm] && s.char.realm >= 2 && s.char.realm <= 9 ? evaluateRealmQuality(s, s.char.realm, 0) : null);
     if (pq && pq.targetRealm === s.char.realm && !s.char.realmQualities[s.char.realm]) {
       const table = REALM_QUALITIES[s.char.realm] || pq.table || [];
       const rawIdx = clamp(pq.idx ?? 0, 0, Math.max(0, table.length - 1));
@@ -4770,9 +4896,12 @@ export class Game {
         }
       }
     } else if (t.pendingGoldCore && s.char.realm === 2 && !s.char.goldenCoreQuality) {
-      s.char.goldenCoreQuality = t.pendingGoldCore.id;
-      s.char.realmQualities[2] = t.pendingGoldCore.id;
-      extraTrib.push(`【结丹】丹成「${t.pendingGoldCore.name}」，此后战力长久提升。${t.pendingGoldCore.desc}`);
+      const table = GOLDEN_CORE_QUALITIES;
+      const rawIdx = Math.max(0, table.findIndex((q) => q.id === t.pendingGoldCore.id));
+      const finalQ = table[Math.max(0, rawIdx - failedCount)] || t.pendingGoldCore;
+      s.char.goldenCoreQuality = finalQ.id;
+      s.char.realmQualities[2] = finalQ.id;
+      extraTrib.push(`【结丹】丹成「${finalQ.name}」，此后战力长久提升。${finalQ.desc}`);
     }
     if (failedCount === 0) {
       s.char.attrs.道心 += s.char.rootId === 'hundun' ? 10 : 5;
@@ -4798,7 +4927,8 @@ export class Game {
       extraTrib.push(`【${GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘'}】破境所得：灵石 +${bonusStones.toLocaleString()}，破障丹 ×1`);
     }
     const gc = GOLDEN_CORE_QUALITIES.find((q) => q.id === s.char.goldenCoreQuality) || null;
-    const spec = breakthroughSpectacle(s, { goldCore: gc });
+    const rqDef = getRealmQualityDef(s.char.realm, s.char.realmQualities?.[s.char.realm]);
+    const spec = breakthroughSpectacle(s, { goldCore: gc, realmQuality: rqDef });
     const gfVoice = failedCount === 0 ? goldenFingerVoice(s, 'breakthrough', this.rng) : null;
     this.pushRumor(failedCount === 0 && spec.rumor
       ? spec.rumor
@@ -4826,6 +4956,11 @@ export class Game {
     s.char.layer = 0;
     s.char.exp = 0;
     s.char.demon = clamp(s.char.demon + 20, 0, 100);
+    if (s.char.realmQualities) {
+      for (let r = s.char.realm + 1; r <= 9; r++) delete s.char.realmQualities[r];
+    }
+    if (s.char.realm < 2) s.char.goldenCoreQuality = null;
+    if (s.char.realm < 1) s.char.daoBaseQuality = null;
     recomputeDerived(s.char);
     s.scene = { id: 'hub', result: { text: '你散功避劫，劫云在头顶盘旋三匝后散去。境界跌落，心魔滋长，但你活了下来。', lines: ['境界跌落，心魔 +20'] } };
     this.afterAction();
@@ -4898,7 +5033,18 @@ export class Game {
       const from = REALMS[def.realm || 0]?.powerMult || 1;
       const to = REALMS[matchTo]?.powerMult || 1;
       const k = to / from;
-      enemy = { ...enemy, realm: matchTo, hp: Math.round(def.hp * k), atk: Math.round(def.atk * k), def: Math.round(def.def * k), exp: Math.round(def.exp * k), stones: Math.max(10, Math.round(def.stones * Math.pow(k, 0.55))) };
+      const isMidHigh = !def.mortal && !spec.mortal && matchTo >= 1;
+      const hpBoost = isMidHigh ? 1.12 : 1;
+      const atkBoost = isMidHigh ? 1.10 : 1;
+      enemy = {
+        ...enemy,
+        realm: matchTo,
+        hp: Math.round(def.hp * k * hpBoost),
+        atk: Math.round(def.atk * k * atkBoost),
+        def: Math.round(def.def * k * atkBoost),
+        exp: Math.round(def.exp * k),
+        stones: Math.max(10, Math.round(def.stones * Math.pow(k, 0.55))),
+      };
     }
     if (typeof spec === 'object' && spec.scaleMult != null && spec.scaleMult !== 1) {
       const sm = spec.scaleMult;
@@ -5196,9 +5342,10 @@ export class Game {
         const fleeReturnTo = cb.returnToOnFlee;
         const fleeReturnMeta = cb.returnMetaOnFlee;
         const fleeLoseDefend = cb.onFleeLoseDefend;
-        if (fleeStoryId && s.flags[`story:${fleeStoryId}`]) {
-          // 审计修复（P1-2）：宿敌决战逃离后重置触发标记，避免永久锁死六大宿敌结局
+        if (fleeStoryId) {
+          // 审计修复（P0-11）：宿敌/伏笔/归来决战逃离后重置 story 与 ev 标记，避免永久锁死后续剧情与结局
           delete s.flags[`story:${fleeStoryId}`];
+          delete s.flags[`ev:${fleeStoryId}`];
         }
         s.combat = null;
         s.faceSlap = null; // 逃出遇事斗法，这场风波就算了结
@@ -5557,6 +5704,21 @@ export class Game {
       c.layer = Math.max(0, (REALMS[c.realm]?.layers || 1) - 1);
       const fullExp = needExp(c);
       if (Number.isFinite(fullExp)) c.exp = fullExp;
+      if (c.realmQualities) {
+        for (let r = c.realm + 1; r <= 9; r++) delete c.realmQualities[r];
+      }
+      if (c.realm < 2) c.goldenCoreQuality = null;
+      if (c.realm < 1) c.daoBaseQuality = null;
+      // 审计修复（P0-1）：逆天改命归还本次渡劫失稳扣掉的寿元，并保全被消耗的重大顿悟
+      if (pd.tribLifespanLost) {
+        c.bonusLifespan = (c.bonusLifespan || 0) + pd.tribLifespanLost;
+        notes.push(`天劫所损寿元已如数追回（+${Math.round(pd.tribLifespanLost / 12)} 年）`);
+      }
+      if (pd.tribConsumedEpiphany && !s.buffs?.majorEpiphany) {
+        s.buffs = s.buffs || {};
+        s.buffs.majorEpiphany = pd.tribConsumedEpiphany;
+        notes.push('紫气护住识海，「重大顿悟」得以保全');
+      }
       notes.push(`天劫已散，安然保住${realmLabel(c)}修为，可整备后再冲关`);
     }
     if ((c.demon || 0) > 30) {
@@ -5565,6 +5727,14 @@ export class Game {
     }
     c.injuries = 0;
     recomputeDerived(c);
+    // 审计修复（P0-1）：退境或折寿后若寿元仍低于当前年岁，紫气兜底续命至少五载，杜绝点继续立刻老死
+    if (c.age >= c.lifespan) {
+      const deficit = (c.age - c.lifespan) + 60;
+      c.bonusLifespan = (c.bonusLifespan || 0) + Math.ceil(deficit / Math.max(0.4, c.mofaMult || 1));
+      recomputeDerived(c);
+      if (c.lifespan < c.age + 60) c.lifespan = c.age + 60;
+      notes.push('紫气续命，保住至少五载余寿以备重整道途');
+    }
     c.hp = c.maxHp;
     c.mp = c.maxMp;
     let returnTo = wasTrib || pd.cause?.kind === 'demon' || pd.cause?.kind === 'wound' ? 'cave' : 'hub';
@@ -5623,7 +5793,14 @@ export class Game {
       const lastScene = cause?.scene?.text
         ? { title: cause.scene.title || '', text: cause.scene.text }
         : (lastText ? { title: prevNode?.title || '', text: lastText } : null);
-      s.pendingDeath = { endingId: ending.id, cause, lastText, lastScene };
+      s.pendingDeath = {
+        endingId: ending.id,
+        cause,
+        lastText,
+        lastScene,
+        tribLifespanLost: s.tribulation?.lifespanLostMonths || 0,
+        tribConsumedEpiphany: s.tribulation?.consumedEpiphany || null,
+      };
       s.char.hp = Math.max(0, s.char.hp);
       s.scene = { id: 'reviveOffer', result: null };
       this.emit();
@@ -6053,7 +6230,8 @@ export class Game {
       const cause = s.char.hp <= 0 ? { kind: 'wound' } : { kind: 'old_age' };
       return this.finishEnding(this.pickNaturalEnding(cause), cause);
     }
-    this.checkAchievements();
+    // 审计修复（P0-10 & P1）：每步推进先清理过期恩怨、演算骨龄榜与活人道友，再统一检测成就（确保道友来信等收益即时触发成就）
+    expireGrudges(s);
     // v8.8：同代骨龄天骄随岁月动态成长、超龄换代与抢位施压
     tickYouthBoard(this);
     // v9.2：活人道友与榜单好友同步长岁、修炼、破境（严守灵气铁律）、暮年提醒与飞剑传书
@@ -6061,6 +6239,7 @@ export class Game {
     if (friendNotes.length && s.scene.result) {
       s.scene.result.lines = [...(s.scene.result.lines || []), ...friendNotes.slice(0, 2)];
     }
+    this.checkAchievements();
     // v8：第一纪元终局（第 10000 年）落定后，此世随纪元一同终结（无尽纪元尚未开放）
     if (s.flags.e1d_end && !s.scene.result && worldYear(s) >= 10000) {
       return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end' }), { kind: 'era_end' });

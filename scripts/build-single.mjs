@@ -22,7 +22,7 @@ function collect(filePath) {
   if (visited.has(abs)) return;
   visited.add(abs);
   const src = fs.readFileSync(abs, 'utf8');
-  const re = /^\s*import\s+(?:[\s\S]*?from\s+)?['"]([^'"]+)['"];?/gm;
+  const re = /^\s*(?:import|export)\s+(?:[\s\S]*?from\s+)?['"]([^'"]+)['"];?/gm;
   let m;
   while ((m = re.exec(src))) {
     if (m[1].startsWith('.')) collect(resolveImport(abs, m[1]));

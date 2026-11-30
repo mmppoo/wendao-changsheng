@@ -2394,6 +2394,10 @@ button { cursor: pointer; }
 /* ==========================================================================
    五域榜单 · 一体化 Tab + 排位名录 + 活人结交与成长面板 (v9.4)
    ========================================================================== */
+.q-tier-high { color: var(--gold); }
+.q-tier-mid { color: var(--jade); }
+.q-tier-low { color: var(--paper); }
+
 .story.is-ladder .scene-banner {
   flex: 0 0 auto !important;
   height: 52px !important;
@@ -2405,8 +2409,7 @@ button { cursor: pointer; }
 }
 .story.is-ladder .story-dock {
   flex: 0 0 auto !important;
-  padding: 0.3rem 0.65rem !important;
-  max-height: 58px !important;
+  padding: 0.34rem 0.65rem max(0.38rem, env(safe-area-inset-bottom, 0px), var(--tap-safe-bottom, 0px)) !important;
 }
 .story.is-ladder .story-dock .choice {
   min-height: 0 !important;
@@ -2757,10 +2760,10 @@ button { cursor: pointer; }
 
 @media (max-width: 640px) {
   .story.is-ladder .scene-banner { height: 42px !important; min-height: 42px !important; }
-  .lb-tab { font-size: 0.7rem; padding: 0.36rem 0.1rem; gap: 0.14rem; }
-  .lb-tab-badge { font-size: 0.58rem; padding: 0 0.18rem; }
+  .lb-tab { font-size: 0.7rem; padding: 0.42rem 0.08rem; gap: 0.1rem; }
+  .lb-tab-badge { position: absolute; top: 1px; right: 2px; font-size: 0.54rem; padding: 0 0.16rem; pointer-events: none; }
   .lb-row { flex-wrap: wrap; align-items: flex-start; gap: 0.42rem; padding: 0.44rem 0.48rem; }
   .lb-rank { flex: 0 0 auto; padding: 0.16rem 0.4rem; }
   .lb-acts { flex-direction: row; width: 100%; justify-content: flex-end; }
-  .lb-btn { padding: 0.28rem 0.68rem; }
+  .lb-btn { min-height: 32px; padding: 0.28rem 0.68rem; }
 }

@@ -135,6 +135,24 @@ const TITLE_OVERRIDES = {
   cb_artifact_spirit: '茶肆鉴剑',
   cb_outsider: '故人一揖',
   cb_late: '物是人非',
+  payoff_three_year_oath: '玄衡三年约',
+  payoff_fallen_clan_alt: '河洛试探',
+  payoff_farmer_sword: '槐下报恩',
+  payoff_farmer_bag: '旧袋暗记',
+  payoff_farmer_mislead: '槐下指路',
+  payoff_royal_assassin: '大内影卫',
+  payoff_royal_envoy: '东宫秘使',
+  payoff_merchant_shop: '药铺断货',
+  payoff_orphan_slip: '兽皮玉简',
+  payoff_scholar_elder: '雨渡白衣',
+  payoff_hunter_spring: '三冬灵泉',
+  payoff_hunter_wolf: '雪崖狼踪',
+  payoff_wanderer_letter: '荐书试剑',
+  payoff_wanderer_swordsman: '酒肆剑约',
+  payoff_demon_scroll: '赤霞暗影',
+  payoff_demon_mark: '神识寻踪',
+  payoff_artifact_sword: '残剑初醒',
+  payoff_outsider_pendant: '青玉旧主',
   e1b_b028_dl_xincheng: '碎石滩新城',
   e1b_b028_nz_lanzhuang: '街下渡口',
   e1b_b040_xc_yishe: '沙下驿舍',
@@ -179,7 +197,11 @@ const TITLE_BY_TEXT = {
 // 要动手的选项一律标「斗法」，其余提示只留花费、耗时、检定
 const cleanChoices = (chs) => (Array.isArray(chs) ? chs : []).forEach((ch) => {
   if (typeof ch.hint === 'string') ch.hint = cleanHint(ch.hint);
-  if ((ch.combat || ch.outcome?.combat) && !/斗法/.test(ch.hint || '')) ch.hint = ['斗法', ch.hint].filter(Boolean).join(' · ');
+  if ((ch.combat || ch.outcome?.combat || ch.roll?.success?.combat) && !/斗法/.test(ch.hint || '')) {
+    ch.hint = ['斗法', ch.hint].filter(Boolean).join(' · ');
+  } else if (ch.roll?.fail?.combat && !/斗法/.test(ch.hint || '')) {
+    ch.hint = [ch.hint, '失手斗法'].filter(Boolean).join(' · ');
+  }
 });
 // 事件里写死的气血、灵力增减（如受伤 -50）是按炼气写的：改成「按当前境界的分量」结算，
 // 元婴挨的一刀和炼气挨的一刀都按各自境界的标准折算，根基厚的人占比自然就小
@@ -219,7 +241,7 @@ export const LEGACY_EVENT_IDS = new Set([...ALL_EVENTS.filter((ev) => {
   return LEGACY_TERMS.some((t) => txt.includes(t));
 }).map((ev) => ev.id), ...LEGACY_EXTRA_IDS]);
 
-export const ALL_STORY_TRIGGERS = [...STORY_TRIGGERS, ...WEBNOVEL_TRIGGERS, ...ORIGIN_PAYOFF_TRIGGERS, ...NEMESIS_TRIGGERS, ...ORIGIN_COMEBACK_TRIGGERS].filter((t) => !LEGACY_EVENT_IDS.has(t.id));
+export const ALL_STORY_TRIGGERS = [...ORIGIN_PAYOFF_TRIGGERS, ...STORY_TRIGGERS, ...WEBNOVEL_TRIGGERS, ...NEMESIS_TRIGGERS, ...ORIGIN_COMEBACK_TRIGGERS].filter((t) => !LEGACY_EVENT_IDS.has(t.id));
 export { ALL_STORY_TRIGGERS as STORY_TRIGGERS };
 
 export const POOL_COUNTS = ALL_EVENTS.reduce((acc, ev) => {

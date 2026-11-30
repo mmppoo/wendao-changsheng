@@ -234,7 +234,7 @@ export const ACHIEVEMENTS = [
   // —— 道基与结丹品阶 ——
   { id: 'a3_daobase_shang', name: '上品道基', desc: '铸就上品以上道基。', check: 'char.daoBaseQuality == "shang" || char.daoBaseQuality == "tiandao"' },
   { id: 'a3_daobase_tiandao', name: '天道筑基', desc: '铸就无瑕天道道基。', check: 'char.daoBaseQuality == "tiandao"', tier: '地' },
-  { id: 'a3_core_shang', name: '六纹丹', desc: '结成上品以上之丹。', check: 'char.goldenCoreQuality == "shang" || char.goldenCoreQuality == "jiuwen"' },
+  { id: 'a3_core_shang', name: '六纹丹', desc: '结成六纹地丹及以上品阶之丹。', check: 'char.goldenCoreQuality == "liouwen" || char.goldenCoreQuality == "shang" || char.goldenCoreQuality == "jiuwen"' },
   { id: 'a3_core_jiuwen', name: '九纹丹', desc: '结成万中无一的九纹极品之丹。', check: 'char.goldenCoreQuality == "jiuwen"', tier: '天' },
   { id: 'a3_perfect_base_core', name: '无瑕道途', desc: '同一世同时成就天道筑基与九纹结丹。', check: 'char.daoBaseQuality == "tiandao" && char.goldenCoreQuality == "jiuwen"', tier: '仙', hidden: true },
   { id: 'a3_fan_to_huashen', name: '凡基化神', desc: '以凡品道基修至化神。', check: 'char.daoBaseQuality == "fan" && realm >= 4', hidden: true },
@@ -353,7 +353,7 @@ export const ACHIEVEMENTS = [
   { id: 'a4_onehit_100', name: '一招定生死', desc: '一世一招毙敌一百次。', check: 'count("one_hit_kills") >= 100', tier: '天', karmaReward: 2 },
   // —— 宿敌 ——
   { id: 'a4_nemesis_yuejie', name: '越阶胜宿敌', desc: '越阶击败宿敌。', check: 'flag("宿敌_越阶") || flag("宿敌_越阶二")' },
-  { id: 'a4_nemesis_win5', name: '五胜宿敌', desc: '一世之中五次胜过宿敌。', check: 'count("宿敌胜") >= 5', tier: '地' },
+  { id: 'a4_nemesis_win5', name: '四胜宿敌', desc: '一世之中四次胜过宿敌。', check: 'count("宿敌胜") >= 4', tier: '地' },
   { id: 'a4_nemesis_spare', name: '恕', desc: '终局一战后放过了宿敌。', check: 'flag("宿敌_恕")', hidden: true },
   { id: 'a4_nemesis_slay', name: '了断', desc: '终局一战后斩了宿敌。', check: 'flag("宿敌_斩")', hidden: true },
   // —— 劫数 ——

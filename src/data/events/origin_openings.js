@@ -62,7 +62,7 @@ export const ORIGIN_OPENINGS = [
         label: '等追兵来了，给他们指错方向', hint: '',
         outcome: {
           text: '两个蒙面人追到村口时，你装作吓坏了的庄稼娃，指着反方向的山谷胡乱大喊。两人信以为真，一头扎进黑林。槐树下的修士侥幸脱身，临行抛来两株灵草，只留了一句话：「进了修行界，活下来比什么都紧要。」',
-          effects: { items: ['lingcao', 'lingcao'], attrs: { 悟性: 3, 道心: 2 }, expPct: 0.25, reputation: 10 },
+          effects: { items: ['lingcao', 'lingcao'], attrs: { 悟性: 3, 道心: 2 }, expPct: 0.25, reputation: 10, flag: { 开局_指错路: true } },
         },
       },
     ]),
@@ -118,8 +118,8 @@ export const ORIGIN_OPENINGS = [
       {
         label: '摸块石头，伏在洞口暗处', hint: '',
         outcome: {
-          text: '两个地痞皆是凡夫俗子，摸黑钻进洞里两眼一抹黑。你已引气入体，出手快过他们几倍：领头的刚探进半个身子，脑门便结结实实挨了一块青石，另一个腿一软跪地讨饶。你摸走他们兜里的九十块碎灵石，只撂下一句：「往后见着我，绕道走。」',
-          effects: { stones: 90, attrs: { 根骨: 4, 道心: 3 }, expPct: 0.25, karma: -4 },
+          text: '两个地痞皆是凡夫俗子，摸黑钻进洞里两眼一抹黑。你已引气入体，出手快过他们几倍：领头的刚探进半个身子，脑门便结结实实挨了一块青石，另一个腿一软跪地讨饶。你摸走他们兜里的九十块碎灵石，揣好玉简只撂下一句：「往后见着我，绕道走。」',
+          effects: { stones: 90, attrs: { 根骨: 4, 道心: 3 }, expPct: 0.25, karma: -4, flag: { 开局_狼窝玉简: true, 开局_伏击地痞: true } },
         },
       },
     ]),
@@ -131,7 +131,7 @@ export const ORIGIN_OPENINGS = [
         label: '借来纸笔，当场写一首词', hint: '',
         outcome: {
           text: '你向跑堂借来纸笔，落墨十余字，笔尖竟引动一缕清越灵气。案上那世家子弟刚端起的瓷杯「啪」地裂成两半，茶水泼了满襟，满楼登时哑了声。角落里的白衣老者朗声大笑，起身留下一卷无名竹简，步下木梯去了。',
-          effects: { attrs: { 悟性: 4, 神识: 3 }, reputation: 35, expPct: 0.4, flag: { 开局_白衣人: true } },
+          effects: { attrs: { 悟性: 4, 神识: 3 }, reputation: 35, expPct: 0.4, flag: { 开局_白衣人: true, 开局_茶楼题词: true } },
         },
       },
       {
@@ -153,11 +153,11 @@ export const ORIGIN_OPENINGS = [
           displayName: '额嵌灵晶的青背狼',
           win: {
             text: '一箭封死退路，你趁它扑空，沉腰一拳捣在狼颈上。两年山野打熬的筋骨劲，裹着刚引入体的一口灵气，当场震断了它的喉骨。\n\n你扛着狼尸下山，把那块灵晶卖给镇上药铺，换回九十块灵石与两枚引气丹。先前爱说闲话的那几个子弟撞见了，个个闷着头不敢搭腔。',
-            effects: { items: ['yinqi_dan', 'yinqi_dan'], stones: 90, attrs: { 根骨: 4 }, reputation: 25 },
+            effects: { items: ['yinqi_dan', 'yinqi_dan'], stones: 90, attrs: { 根骨: 4 }, reputation: 25, flag: { 开局_雪崖斩狼: true } },
           },
           lose: {
             text: '青狼一扑把你扫落雪坡，亏得半山一棵老松拦了一下，才没摔碎骨头。你缩在崖缝里喘气，手往雪底一按，竟摸出一株冻得发硬的灵草。',
-            effects: { hp: -25, attrs: { 根骨: 3, 道心: 3 }, items: ['lingcao'] },
+            effects: { hp: -25, attrs: { 根骨: 3, 道心: 3 }, items: ['lingcao'], flag: { 开局_雪崖惊狼: true } },
           },
         },
       },
@@ -180,11 +180,11 @@ export const ORIGIN_OPENINGS = [
           displayName: '剑馆旧师兄',
           win: {
             text: '师兄不过是个练过几年外家剑的凡人，你如今却已引气入体。剑鞘点腕、反拍肩井，他连酒碗都没端稳便翻下长凳，两个随从面面相觑，谁也不敢靠前。\n\n邻桌一名腰悬宗门令牌的过路修士搁下酒碗，笑道：「好快的剑。困在凡俗剑馆里，白白糟蹋了。」',
-            effects: { stones: 130, attrs: { 根骨: 3, 悟性: 2 }, expPct: 0.35, reputation: 30 },
+            effects: { stones: 130, attrs: { 根骨: 3, 悟性: 2 }, expPct: 0.35, reputation: 30, flag: { 开局_酒肆败师兄: true } },
           },
           lose: {
             text: '经脉才续上不久，灵力一催便断。三人一拥而上，将你逼到墙角。邻桌那名腰悬令牌的修士弹指震飞师兄手里的刀，朝你笑道：「剑路倒干净，只差一口真气。想学真正的剑么？」',
-            effects: { hp: -20, attrs: { 道心: 4, 悟性: 2 }, expPct: 0.25 },
+            effects: { hp: -20, attrs: { 道心: 4, 悟性: 2 }, expPct: 0.25, flag: { 开局_剑客赏识: true } },
           },
         },
       },
@@ -211,7 +211,7 @@ export const ORIGIN_OPENINGS = [
         label: '缩在墙角，装作吓傻了', hint: '',
         outcome: {
           text: '你缩在墙角装作发抖，丢出一块不值钱的红石打发了事。两人得意扬长而去，没察觉衣角上已落了你一缕神识印记，仓促间还丢下一只钱袋。重活一世，账慢慢算就是。',
-          effects: { attrs: { 道心: 5, 气运: 2 }, stones: 80, demon: -4 },
+          effects: { attrs: { 道心: 5, 气运: 2 }, stones: 80, demon: -4, flag: { 开局_神识暗记: true } },
         },
       },
     ]),
@@ -230,7 +230,7 @@ export const ORIGIN_OPENINGS = [
         label: '不吭声，掏钱买下那柄断剑', hint: '',
         outcome: {
           text: '你懒得搭腔，掏出攒下的几十枚铜钱，向东家买走墙角那柄不起眼的断剑。夜里闩上房门，掌心合拢剑柄的那一刻，尘封三千年的剑意顺着臂脉贯入丹田，淤塞的经脉冲开了一大截。',
-          effects: { attrs: { 神识: 3, 根骨: 3 }, expPct: 0.45, flag: { 开局_剑鸣: true } },
+          effects: { attrs: { 神识: 3, 根骨: 3 }, expPct: 0.45, flag: { 开局_剑鸣: true, 开局_买断剑: true } },
         },
       },
     ]),

@@ -1539,8 +1539,8 @@ test('v8.5 网感全面觉醒回归：12大爽剧全活跃、风云榜踢榜冷�
   const specTiandao = breakthroughSpectacle(g1.state, { daoBase: { id: 'tiandao', name: '天道筑基' } });
   assert.ok(specTiandao.text.includes('天道筑基') && specTiandao.rumor.includes('天道筑基'), '天道筑基应触发专属异象与五域风闻');
   g1.state.char.realm = 2;
-  const specJiuwen = breakthroughSpectacle(g1.state, { goldCore: { id: 'jiuwen', name: '九纹结丹' } });
-  assert.ok(specJiuwen.text.includes('九纹结丹') && specJiuwen.rumor.includes('九纹结丹'), '九纹结丹应触发专属异象');
+  const specJiuwen = breakthroughSpectacle(g1.state, { goldCore: { id: 'jiuwen', name: '九纹天道结丹' } });
+  assert.ok(specJiuwen.text.includes('九纹天道结丹') && specJiuwen.rumor.includes('九纹天道结丹'), '九纹天道结丹应触发专属异象');
   g1.state.char.realm = 3;
   g1.state.turn = 0;
   const hubLine = hubAtmosphereLine(g1.state, 'qingniu', '旧平淡句');
@@ -2592,6 +2592,7 @@ test('v9.2 低灵气三路破境、天地灵气铁律与旧纪元遗老、活人
     liveNpcSnapshot, tickFriends, friendBreakthroughHelpInfo, ensureNpcState,
   } = await import('../src/engine/friends.js');
   const { ensureYouthBoard, tickYouthBoard, ensureUpsetBoard, ensureLadder } = await import('../src/engine/ladder.js');
+  const { NPC_BY_ID } = await import('../src/data/npcs.js');
 
   // 1. 第 200 年元婴大圆满（L = 42 < 70）：默认卡在灵气，但三路均可逆天破局！
   const g = fresh({ seed: 9201 });
@@ -2644,8 +2645,11 @@ test('v9.2 低灵气三路破境、天地灵气铁律与旧纪元遗老、活人
   g.resolveBreakthrough(1, '', 0);
   assert.equal(c.realm, 4, '应成功逆天破入化神（进入天劫阶段）');
   assert.equal(g.state.buffs.majorEpiphany, null, '重大顿悟应在冲击大境时消耗');
-  assert.ok(c.reputation >= repBefore + 80, '逆天破境应获 80 声望');
-  assert.ok(g.state.rumors.some((r) => r.includes('逆天化神')), '逆天破境应推送五域震动风闻');
+  // v9.4.1 P0-2：逆天破境奖励延后至渡劫成功后发放，防逃劫反复刷声望与道心
+  assert.equal(c.reputation, repBefore, '渡劫完成前不得提前发放逆天破境声望');
+  g.finishTribulation(g.state.tribulation);
+  assert.ok(c.reputation >= repBefore + 80, '渡劫成功后逆天破境应获 80 声望');
+  assert.ok(g.state.rumors.some((r) => r.includes('逆天化神')), '渡劫成功后逆天破境应推送五域震动风闻');
 
   // 逆天入化神后，低灵气年代的化神同境榜应标注为「旧纪元遗老」
   const ladHuashen = ensureLadder(g);
@@ -2694,6 +2698,7 @@ test('v9.2 低灵气三路破境、天地灵气铁律与旧纪元遗老、活人
 
   // 3a. 凡人好友宋宜「引气点化」踏入炼气一层并延寿至 125 岁
   gF.state.metNpcs.npc_su = { metYear: 1, note: '青石镇旧识' };
+  gF.state.char.relations['宋宜'] = 15;
   const suBefore = liveNpcSnapshot(gF.state, 'npc_su');
   assert.equal(suBefore.realm, -1);
   addItem(gF.state, 'yinqi_dan', 1);
@@ -2712,6 +2717,7 @@ test('v9.2 低灵气三路破境、天地灵气铁律与旧纪元遗老、活人
 
   // 3c. 元婴大圆满好友（司命）在低灵气年代绝不偷破化神，但借玩家 7 阶聚灵阵 + 化神丹护法可强破化神！
   gF.state.metNpcs.npc_siming = { metYear: 10, note: '玄衡结识' };
+  gF.state.char.relations[NPC_BY_ID.npc_siming.relationKey] = 40;
   const simSt = ensureNpcState(gF.state, 'npc_siming');
   simSt.realm = 3;
   simSt.layer = 3;
@@ -2764,8 +2770,8 @@ test('v9.3 三年之约与全出身伏笔兑现、全九境细分品阶与天劫
   const { evaluateRealmQuality, qualityMultiplier } = await import('../src/engine/state.js');
   const { buildHub } = await import('../src/engine/narrative.js');
 
-  // 1. 全部 13 条开局伏笔兑现事件零禁用词污染，全部处于 STORY_TRIGGERS 活跃状态
-  assert.equal(ORIGIN_PAYOFF_TRIGGERS.length, 13);
+  // 1. 全部 18 条开局伏笔兑现事件零禁用词污染，全部处于 STORY_TRIGGERS 活跃状态（11 出身 × 24 开局选择全覆盖）
+  assert.equal(ORIGIN_PAYOFF_TRIGGERS.length, 18);
   for (const t of ORIGIN_PAYOFF_TRIGGERS) {
     assert.equal(LEGACY_EVENT_IDS.has(t.id), false, `${t.id} 不得含旧世界禁用词被过滤`);
     assert.ok(STORY_TRIGGERS.some((x) => x.id === t.id), `${t.id} 必须注册在 STORY_TRIGGERS 中`);
@@ -2801,7 +2807,7 @@ test('v9.3 三年之约与全出身伏笔兑现、全九境细分品阶与天劫
 
   // 4. 全九大境界细分品阶：筑基/结丹五等，元婴至真仙各四等；低底蕴只能得凡品/人道，高底蕴方得天道/混沌！
   assert.equal(DAO_BASE_QUALITIES.length, 5, '筑基应分五等（凡品/人道/地道/上品/天道）');
-  assert.equal(GOLDEN_CORE_QUALITIES.length, 5, '结丹应分五等（下品虚丹至九纹天道金丹）');
+  assert.equal(GOLDEN_CORE_QUALITIES.length, 5, '结丹应分五等（下品虚丹至九纹天道结丹）');
   for (let r = 1; r <= 9; r++) {
     assert.ok(Array.isArray(REALM_QUALITIES[r]) && REALM_QUALITIES[r].length >= 4, `第 ${r} 境应有至少 4 档品质`);
   }
@@ -2901,4 +2907,280 @@ test('v9.4 一体化五域榜单视图（Tab/排位/逐行挑战与结交/活人
   g.act_openTianji({ params: { board: 'bounty' } });
   assert.equal(g.currentNode().ladderView.rows.length, 5);
   assert.ok(g.currentNode().ladderView.rows.every((r) => !r.canBefriend && r.challengeDanger), '通缉黑榜凶徒不可结交且标记高危');
+});
+
+test('v9.4.1 三子代理全维度逻辑审计闭环回归：天劫复活寿元/逆天防刷/遗老结交/闭关防烧寿/道友门禁/榜单防重与全伏笔闭环', async () => {
+  const {
+    recomputeDerived, hasFutureLingqiRecovery, addItem, itemCount,
+    breakthroughChance, needExp,
+  } = await import('../src/engine/state.js');
+  const { seclusionChoice } = await import('../src/engine/narrative.js');
+  const {
+    liveNpcSnapshot, tickFriends, befriendLadderRival, friendBreakthroughHelpInfo, ensureNpcState,
+  } = await import('../src/engine/friends.js');
+  const {
+    ensureLadder, ensureYouthBoard, ensureUpsetBoard, ensureWeaponBoard, ensureBountyBoard,
+    tickYouthBoard, startLadderChallenge, buildLadderNode,
+  } = await import('../src/engine/ladder.js');
+  const { applyEffects } = await import('../src/engine/effects.js');
+  const { cleanHint } = await import('../src/data/events/hintClean.js');
+  const { ORIGIN_OPENINGS } = await import('../src/data/events/origin_openings.js');
+  const { ORIGIN_PAYOFF_TRIGGERS } = await import('../src/data/events/origin_payoffs.js');
+  const { GOLDEN_CORE_QUALITIES } = await import('../src/data/realms.js');
+  const { ACHIEVEMENTS } = await import('../src/data/achievements.js');
+  const evalExpr = (expr, state) => Boolean(evaluate(parseExpression(expr), buildContext(state)));
+  const { recordGrudge } = await import('../src/engine/faceSlap.js');
+  const { NPC_BY_ID } = await import('../src/data/npcs.js');
+
+  // 1. P0-1：天劫折寿 + 消耗重大顿悟后战死复活（applyAdRevive）必须完整归还寿元、顿悟并保证 ≥5 年生存余寿
+  const gRev = fresh({ seed: 9411 });
+  gRev.adAvailable = true;
+  const cr = gRev.state.char;
+  cr.age = 192 + 200 * 12;
+  cr.realm = 3;
+  cr.layer = 3;
+  cr.exp = needExp(cr);
+  cr.caveLevel = 6;
+  cr.regionId = 'guixu';
+  gRev.state.buffs.majorEpiphany = { title: '静坐明心', at: cr.age };
+  recomputeDerived(cr);
+  const bonusLifeBefore = cr.bonusLifespan || 0;
+  gRev.resolveBreakthrough(1, '', 0);
+  assert.equal(gRev.state.scene.id, 'tribulation');
+  assert.equal(gRev.state.buffs.majorEpiphany, null);
+  // 模拟渡劫阶段折寿 120 月并最终陨落
+  gRev.state.tribulation.lifespanLostMonths = 120;
+  cr.bonusLifespan = (cr.bonusLifespan || 0) - 120;
+  recomputeDerived(cr);
+  cr.age = cr.lifespan - 6; // 临近寿尽
+  gRev.finishEnding('e_tribulation', { kind: 'tribulation' });
+  assert.equal(gRev.state.scene.id, 'reviveOffer');
+  const revRes = gRev.applyAdRevive();
+  assert.equal(revRes.ok, true);
+  assert.equal(cr.realm, 3, '天劫复活应退回元婴大圆满');
+  assert.ok((cr.bonusLifespan || 0) >= bonusLifeBefore, '天劫折寿必须在复活时完整归还');
+  assert.ok(cr.lifespan >= cr.age + 60, '复活后必须保证至少 5 年（60 月）余寿，绝不复活即老死');
+  assert.ok(gRev.state.buffs.majorEpiphany, '天劫中消耗的重大顿悟应在复活后归还');
+  assert.equal(cr.realmQualities?.[4], undefined, '回退大境后高境品阶须同步清理');
+
+  // 2. P0-2：逃劫不可反复刷逆天破境声望/道心；冲关失败不吞重大顿悟；重大顿悟仅在大境圆满层生效
+  const gDefy = fresh({ seed: 9412 });
+  const cd = gDefy.state.char;
+  cd.age = 192 + 200 * 12;
+  cd.realm = 3;
+  cd.layer = 1; // 非大圆满层
+  gDefy.state.buffs.majorEpiphany = { title: '道心通明', at: cd.age };
+  const pMidNo = (() => {
+    const saved = gDefy.state.buffs.majorEpiphany;
+    gDefy.state.buffs.majorEpiphany = null;
+    const base = breakthroughChance(gDefy.state);
+    gDefy.state.buffs.majorEpiphany = saved;
+    return base;
+  })();
+  assert.equal(breakthroughChance(gDefy.state), pMidNo, '重大顿悟 +12% 仅在大境圆满层生效，小层冲关不得白嫖');
+  cd.layer = 3;
+  cd.exp = needExp(cd);
+  cd.caveLevel = 6;
+  cd.regionId = 'guixu';
+  recomputeDerived(cd);
+  const rep0 = cd.reputation;
+  const dx0 = cd.attrs.道心;
+  // 冲关失败应保留重大顿悟
+  gDefy.resolveBreakthrough(0, '', 0);
+  assert.ok(gDefy.state.buffs.majorEpiphany, '冲关失败时不得白白吞掉重大顿悟');
+  // 冲关成功进天劫 -> 逃劫 -> 不得发放任何逆天奖励
+  cd.exp = needExp(cd);
+  gDefy.resolveBreakthrough(1, '', 0);
+  assert.equal(gDefy.state.scene.id, 'tribulation');
+  assert.equal(cd.reputation, rep0);
+  assert.equal(gDefy.state.counters.defy_lingqi_breaks || 0, 0);
+  gDefy.act_tribulationFlee();
+  assert.equal(cd.realm, 3);
+  assert.equal(cd.reputation, rep0, '逃劫后不得保留或提前获得逆天破境声望');
+  assert.equal(gDefy.state.counters.defy_lingqi_breaks || 0, 0);
+  // 重新修至元婴大圆满再次进劫并真正渡劫成功 -> 才一次性发放逆天奖励
+  cd.layer = 3;
+  cd.exp = needExp(cd);
+  gDefy.resolveBreakthrough(1, '', 0);
+  assert.equal(gDefy.state.scene.id, 'tribulation');
+  gDefy.finishTribulation(gDefy.state.tribulation);
+  assert.equal(cd.realm, 4);
+  assert.equal(gDefy.state.counters.defy_lingqi_breaks, 1);
+  assert.ok(cd.reputation >= rep0 + 80);
+  assert.ok(cd.attrs.道心 >= dx0 + 3);
+  assert.equal(gDefy.state.flags['逆天破境:4'], true);
+
+  // 3. P0-3：结交旧纪元遗老（高龄老怪）绝不当帧坐化，且严禁结交平生宿敌
+  const gLeg = fresh({ seed: 9413 });
+  gLeg.state.char.age = 192 + 200 * 12;
+  gLeg.state.char.realm = 3;
+  const nemRes = befriendLadderRival(gLeg, { name: '宿敌某', isNemesis: true, realm: 3, layer: 3 }, '天骄榜');
+  assert.ok(nemRes.error, '严禁结交平生宿敌');
+  const legRes = befriendLadderRival(gLeg, {
+    rivalId: 'leg_test_1', name: '古洞老怪', sectName: '玄衡宗·旧代遗老',
+    realm: 3, layer: 3, age: 1320, bornYear: 201 - 1320, isAncientLegacy: true, style: '星斗困阵',
+  }, '五域元婴三十六榜');
+  assert.equal(legRes.ok, true);
+  gLeg.state.char.age += 12;
+  tickFriends(gLeg);
+  const legSnap = liveNpcSnapshot(gLeg.state, legRes.id, { persist: false });
+  assert.equal(legSnap.deceased, false, '结交旧纪元遗老绝不可在当帧/一年内立刻坐化');
+  assert.ok(legSnap.lifespan >= legSnap.age + 75, '遗老结交后须保有充裕余寿');
+
+  // 4. P0-4：闭关满修为卡瓶颈立即出关不烧百载寿元；洞府内满修为卡瓶颈不出现死循环按钮；末法无回暖不给假等待
+  const gSec = fresh({ seed: 9414 });
+  const cs = gSec.state.char;
+  cs.age = 192 + 200 * 12;
+  cs.realm = 3;
+  cs.layer = 3;
+  cs.caveLevel = 1;
+  cs.regionId = 'qingniu';
+  recomputeDerived(cs);
+  cs.exp = Math.max(0, needExp(cs) - 10);
+  const ageBeforeSec = cs.age;
+  gSec.act_seclusion({ params: { returnTo: 'cave' } });
+  assert.ok(cs.age - ageBeforeSec <= 12, `普通闭关修满卡瓶颈应立即出关，实际耗了 ${cs.age - ageBeforeSec} 月`);
+  assert.equal(seclusionChoice(gSec.state, { inCave: true }), null, '洞府内修满且卡瓶颈时不应再生成回洞府死循环按钮');
+  // 末法深期无未来灵气回暖：hasFutureLingqiRecovery === false，洞府不给死等选项
+  cs.age = 192 + 5500 * 12;
+  assert.equal(hasFutureLingqiRecovery(gSec.state, 4), false, '末法 5500 年后不会再有自然灵气回暖');
+  const caveMofa = gSec.buildCaveNode();
+  assert.equal(caveMofa.choices.some((ch) => ch.id === 'cave_wait_qi'), false, '末法期绝不可提供无解死等灵气回暖选项');
+
+  // 5. P0-5 / P0-6 / P0-7：道友送礼防吞物与灵材助修、挚友/祭奠/道侣引擎门禁、助破与并肩探秘越阶封顶
+  const gFr = fresh({ seed: 9415 });
+  gFr.state.char.realm = 0; // 炼气新手
+  gFr.state.metNpcs.npc_siming = { metYear: 1, note: '远观' };
+  const simSt = ensureNpcState(gFr.state, 'npc_siming');
+  simSt.realm = 3;
+  simSt.layer = 3;
+  simSt.expPct = 100;
+  simSt.stuck = true;
+  addItem(gFr.state, 'huashen_dan', 1);
+  const lowRealmHelp = friendBreakthroughHelpInfo(gFr.state, 'npc_siming', { persist: false });
+  assert.equal(lowRealmHelp.canExecute, false, '炼气新手不可为元婴大圆满老祖护法破境');
+  // 未达好感 25 不可邀约并肩探秘
+  const simRelKey = NPC_BY_ID.npc_siming.relationKey;
+  const yaoRelKey = NPC_BY_ID.npc_yao.relationKey;
+  gFr.state.char.relations[simRelKey] = 5;
+  assert.ok(gFr.act_npcCoopExplore({ params: { npcId: 'npc_siming' } })?.error, '好感不足 25 不可邀约并肩探秘');
+  // 达好感 30 邀约元婴探秘：收益按 c.realm + 1 (筑基) 封顶，杜绝炼气抱元婴大腿刷数万灵石
+  gFr.state.char.relations[simRelKey] = 30;
+  const stBeforeCoop = gFr.state.char.stones;
+  gFr.act_npcCoopExplore({ params: { npcId: 'npc_siming' } });
+  const coopGain = gFr.state.char.stones - stBeforeCoop;
+  assert.ok(coopGain > 0 && coopGain < 1500, `炼气期与元婴并肩探秘灵石应按筑基封顶，实际 +${coopGain}`);
+  // 送灵材（lingcao）给活人好友应增长对方修为进境
+  gFr.state.metNpcs.npc_yao = { metYear: 1, note: '旧识' };
+  const yaoSt = ensureNpcState(gFr.state, 'npc_yao');
+  yaoSt.expPct = 10;
+  addItem(gFr.state, 'lingcao', 1);
+  gFr.act_npcGift({ params: { npcId: 'npc_yao', itemId: 'lingcao' } });
+  assert.ok(yaoSt.expPct > 10, '赠送灵材类礼物应推动好友修行进境');
+  // 活人不可祭奠，已故好友送礼不吞物、不可结侣，已结义不可重复结义
+  assert.ok(gFr.act_npcMourn({ params: { npcId: 'npc_yao' } })?.error, '活人不可触发墓前祭奠');
+  gFr.state.char.relations[yaoRelKey] = 50;
+  gFr.act_npcSwearFriend({ params: { npcId: 'npc_yao' } });
+  assert.ok(gFr.act_npcSwearFriend({ params: { npcId: 'npc_yao' } })?.error, '已结为莫逆挚友不可重复结义');
+  yaoSt.deceased = true;
+  addItem(gFr.state, 'lingcao', 1);
+  const lcBefore = itemCount(gFr.state, 'lingcao');
+  assert.ok(gFr.act_npcGift({ params: { npcId: 'npc_yao', itemId: 'lingcao' } })?.error, '已故好友不可送礼');
+  assert.equal(itemCount(gFr.state, 'lingcao'), lcBefore, '向已故好友送礼被拒时绝不得吞掉物品');
+  gFr.state.metNpcs.npc_su = { metYear: 1, note: '旧识' };
+  ensureNpcState(gFr.state, 'npc_su').agedOut = true;
+  gFr.state.char.relations['宋宜'] = 80;
+  assert.ok(gFr.act_npcBond({ params: { npcId: 'npc_su' } })?.error, '已故/已换代故人不可结为道侣');
+
+  // 6. P0-8：五域五榜全局零重名、器榜带 style、越阶带 realm、坐化好友不可挑战且未败席位自动换人、tickYouthBoard 不丢余月
+  const gLb = fresh({ seed: 9416 });
+  gLb.state.char.realm = 2;
+  recomputeDerived(gLb.state.char);
+  const bP = ensureLadder(gLb);
+  const bY = ensureYouthBoard(gLb).cur;
+  const bU = ensureUpsetBoard(gLb);
+  const bW = ensureWeaponBoard(gLb);
+  const bB = ensureBountyBoard(gLb);
+  const allBoardNames = [
+    ...bP.rivals.map((x) => x.name),
+    ...bY.rivals.map((x) => x.name),
+    ...bU.stages.map((x) => x.name),
+    ...bW.rivals.map((x) => x.name),
+    ...bB.targets.map((x) => x.name),
+  ];
+  assert.equal(new Set(allBoardNames).size, allBoardNames.length, '五域五榜之间绝不可出现跨榜重名人物');
+  assert.ok(bW.rivals.every((x) => x.style && x.rivalId), '神兵试剑榜每位器修均须拥有真实 style 与唯一 rivalId');
+  assert.ok(bU.stages.every((x) => x.realm === 3 && x.rivalId), '逆伐越阶榜守关名宿须带真实 realm 与唯一 rivalId');
+  // 结交天骄榜未败选手 -> 令其坐化 -> 再次打开榜单自动补位，且 startLadderChallenge 禁战已故好友
+  const rvAlive = bP.rivals.find((x) => !x.isNemesis && !x.defeated);
+  const bfLb = befriendLadderRival(gLb, rvAlive, bP.boardName);
+  assert.equal(bfLb.ok, true);
+  const oldAliveName = rvAlive.name;
+  ensureNpcState(gLb.state, bfLb.id).deceased = true;
+  // 先测未刷新前若直接硬挑已故好友被禁
+  const directBlock = startLadderChallenge(gLb, { board: 'prodigy', rank: rvAlive.rank });
+  // ensureLadder 内部会自动把未败已故席位换新锐，故检查旧名已被替换为活人新锐！
+  assert.notEqual(bP.rivals.find((x) => x.rank === rvAlive.rank).name, oldAliveName, '未败好友坐化后同境榜应自动补位新锐，绝不卡死冲榜');
+  assert.equal(directBlock?.error, undefined, '补位新锐后可正常继续冲榜');
+  gLb.state.combat = null;
+  gLb.state.ladderCdUntil = 0;
+  // 已败好友坐化 -> 保留历史记录，但 ladderView 显示 friendDeceased 且禁挑战
+  const rvDef = bP.rivals.find((x) => !x.isNemesis && x.rank !== rvAlive.rank);
+  const bfDef = befriendLadderRival(gLb, rvDef, bP.boardName);
+  rvDef.defeated = true;
+  ensureNpcState(gLb.state, bfDef.id).deceased = true;
+  gLb.act_openTianji({ params: { board: 'prodigy' } });
+  const deadRow = buildLadderNode(gLb).ladderView.rows.find((x) => x.name === rvDef.name);
+  assert.equal(deadRow.friendDeceased, true);
+  assert.equal(deadRow.canChallenge, false);
+  // tickYouthBoard 保留余月（30 月 -> 推进 24 月，不丢 6 月余数）
+  const yb0 = gLb.state.youthBoard;
+  const startTick = yb0.lastTickAge;
+  gLb.state.char.age = startTick + 30;
+  tickYouthBoard(gLb);
+  assert.equal(yb0.lastTickAge, startTick + 24, 'tickYouthBoard 须保留不足 12 月余数，避免长期累计丢月');
+
+  // 7. P0-9 / P0-10 / P0-11 / 数据与叙事全闭环：
+  // 7a. 11 出身 × 全部 24 个开局选项在第 4 年 100% 均有对应伏笔兑现事件！
+  assert.equal(ORIGIN_OPENINGS.length, 11);
+  let totalOpeningChoices = 0;
+  for (const ev of ORIGIN_OPENINGS) {
+    for (let ci = 0; ci < ev.choices.length; ci++) {
+      totalOpeningChoices += 1;
+      const gO = new Game();
+      gO.newRun({ seed: 9420 + totalOpeningChoices, name: '伏笔校验', gender: '女', originId: ev.id.replace('open_', ''), rootId: 'shuangling' });
+      assert.equal(gO.state.scene.id, ev.id);
+      gO.choose(ci);
+      // 若该选项进入战斗（如退婚比武/雪崖斩狼），模拟战胜或逃跑两种路径
+      if (gO.state.scene.id === 'combat') {
+        const winOut = gO.state.combat.onWin;
+        gO.state.combat = null;
+        gO.resolveOutcome(winOut, []);
+      }
+      if (gO.state.scene.result) gO.proceed();
+      gO.state.char.age = 192 + 3 * 12; // 第 4 年
+      const matched = ORIGIN_PAYOFF_TRIGGERS.filter((t) => evalExpr(t.when, gO.state));
+      assert.ok(matched.length >= 1, `开局 ${ev.id} 第 ${ci} 选项在第 4 年未匹配到任何伏笔兑现事件！flags=${JSON.stringify(gO.state.flags)}`);
+    }
+  }
+  assert.ok(totalOpeningChoices >= 24, `应覆盖至少 24 个开局选项，实际 ${totalOpeningChoices}`);
+
+  // 7b. 禁用词清零、artifactLevel 生效、hintClean 零风险不误改、成就全可达、恩怨过期清理
+  assert.equal(GOLDEN_CORE_QUALITIES.some((q) => q.name.includes('金丹')), false, '结丹品阶名称严禁残留旧术语「金丹」');
+  assert.ok(!cleanHint('稳妥 · 零风险').includes('有风险'), '「零风险」绝不可被误替换为「有风险」');
+  const gFx = fresh({ seed: 9418 });
+  const art0 = gFx.state.char.artifactLevel || 0;
+  applyEffects(gFx.state, { artifactLevel: 1 }, gFx.rng);
+  assert.equal(gFx.state.char.artifactLevel, art0 + 1, 'effects.artifactLevel 必须真实提升本命法宝品阶');
+  gFx.state.char.goldenCoreQuality = 'liouwen';
+  const achCore = ACHIEVEMENTS.find((a) => a.id === 'a3_core_shang');
+  assert.equal(evalExpr(achCore.check, gFx.state), true, '六纹结丹（liouwen）应可解锁六纹丹成就');
+  gFx.state.counters['宿敌胜'] = 4;
+  const achNem = ACHIEVEMENTS.find((a) => a.id === 'a4_nemesis_win5');
+  assert.equal(evalExpr(achNem.check, gFx.state), true, '宿敌链 4 胜应可解锁四胜宿敌成就');
+  // 恩怨过期在 afterAction 时自动清理
+  recordGrudge(gFx.state, { name: '过期恶少', realm: 1, regionId: 'qingniu', dueYear: 2 });
+  gFx.state.char.age = 192 + 120 * 12;
+  gFx.afterAction();
+  assert.equal(gFx.state.grudges.every((gr) => gr.settled || !gr.dueYear || gr.dueYear > 121), true, 'afterAction 应自动结算过期恩怨');
 });

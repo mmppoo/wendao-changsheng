@@ -25,8 +25,8 @@ export const REALMS = [
       needItem: 'jiejin_dan',
       minDaoxin: 24,
       minLawLevel: 0,
-      trialDesc: '压缩气海灵液为丹胎，丹成五等（虚丹至九纹天道金丹），雷劫失稳会跌落品阶！',
-      qualityNames: ['下品虚丹', '三纹凡丹', '六纹地丹', '八纹上品丹', '九纹天道金丹'],
+      trialDesc: '压缩气海灵液为丹胎，丹成五等（虚丹至九纹天道结丹），雷劫失稳会跌落品阶！',
+      qualityNames: ['下品虚丹', '三纹凡丹', '六纹地丹', '八纹上品丹', '九纹天道结丹'],
     },
   },
   {
@@ -201,7 +201,7 @@ export const GOLDEN_CORE_QUALITIES = [
   { id: 'sanwen', name: '三纹凡丹', mult: 1.05, minScore: 68, tier: 2, heritage: 5, desc: '丹成三纹，灵气凝实，足以立足五域结丹宗师之列。' },
   { id: 'liouwen', name: '六纹地丹', mult: 1.15, minScore: 94, tier: 3, heritage: 10, desc: '丹蕴六纹，丹火精纯，威压寻常同阶结丹。' },
   { id: 'shang', name: '八纹上品丹', mult: 1.26, minScore: 118, tier: 4, heritage: 16, desc: '丹成八纹几近圆满，法力雄浑如渊，各大宗门争相礼聘。' },
-  { id: 'jiuwen', name: '九纹天道金丹', mult: 1.42, minScore: 146, tier: 5, heritage: 24, desc: '万中无一的九纹无瑕神丹！丹成之日百里灵气朝拜，渡劫圆满方能保住九纹不损。' },
+  { id: 'jiuwen', name: '九纹天道结丹', mult: 1.42, minScore: 146, tier: 5, heritage: 24, desc: '万中无一的九纹无瑕神丹！丹成之日百里灵气朝拜，渡劫圆满方能保住九纹不损。' },
 ];
 
 export const REALM_QUALITIES = {

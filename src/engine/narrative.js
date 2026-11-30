@@ -12,6 +12,7 @@ import {
   currentWorldEra, activeDaoGoal,
 } from './state.js';
 import { liveNpcSnapshot, friendBreakthroughHelpInfo } from './friends.js';
+import { expireGrudges } from './faceSlap.js';
 import { hubAtmosphereLine } from './flavor.js';
 
 export const EVENTS = [];
@@ -153,11 +154,12 @@ export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
  * 「闭关到修为满」按钮：主界和洞府共用同一个。
  * 修为没满：一直修到满；修为已满但瓶颈未解：闭关等到条件够了再出关。
  */
-export function seclusionChoice(state, extra = {}) {
+export function seclusionChoice(state, { inCave = false, ...extra } = {}) {
   const c = state.char;
   const bn = bottleneckStatus(state);
   const full = canBreakthrough(c);
   if (full && !bn.ok) {
+    if (inCave) return null;
     const missing = bn.missing || [];
     const waitLingqi = missing.length > 0 && missing.every((m) => String(m).includes('灵气'));
     if (waitLingqi) {
@@ -275,14 +277,14 @@ export function buildHub(game) {
       id: 'open_npc',
       label: '人脉交游',
       hint: (() => {
-        const metIds = Object.keys(state.metNpcs || {});
+        const metIds = Array.from(new Set([...Object.keys(state.metNpcs || {}), ...(c.spouseNpcId ? [c.spouseNpcId] : [])]));
         if (!metIds.length) return '寻访本域人物 · 结交同道';
         let urgent = 0;
         for (const nid of metIds) {
-          const sn = liveNpcSnapshot(state, nid);
+          const sn = liveNpcSnapshot(state, nid, { persist: false });
           if (!sn || sn.deceased) continue;
-          const help = friendBreakthroughHelpInfo(state, nid);
-          if ((!sn.isSpouse && sn.age >= sn.lifespan * 0.84) || (help.available && help.kind === 'assist')) urgent++;
+          const help = friendBreakthroughHelpInfo(state, nid, { persist: false });
+          if ((!sn.isSpouse && sn.age >= sn.lifespan * 0.84) || (help.available && help.kind === 'assist' && help.canExecute)) urgent++;
         }
         return urgent > 0
           ? `已识 ${metIds.length} 人 · ${urgent} 位故人待你照应/护法`
@@ -329,15 +331,16 @@ export function buildHub(game) {
       if (state.flags?.['开局_三年之约'] && !state.flags?.['三年之约_了'] && yrNow < 4) {
         notes.push(`【三年之约】距玄衡山下三年之期尚余 ${4 - yrNow} 年！对手乃玄衡内门炼气八层巅峰天骄，务必抓紧修行、备好功法与丹药。`);
       }
+      expireGrudges(state);
       const dueOath = (state.grudges || []).find((g) => g.status === 'owe' && g.dueYear && yrNow >= g.dueYear);
       if (dueOath) {
         notes.push(`【三年之约到期】昔年与「${dueOath.provokerName}」（${dueOath.provokerRealmLabel}）签下的三年之约已届期，可前往「市集坊间 → 恩怨簿」登门履约清算！`);
       }
       if (c.playerSectName) notes.push(`你的门户「${c.playerSectName}」门下 ${c.playerSectDisciples || 0} 人。`);
       // 故人实时关切：若有至交大限将至或卡关待护法，在主界轻声提醒一句
-      const metIds = Object.keys(state.metNpcs || {});
+      const metIds = Array.from(new Set([...Object.keys(state.metNpcs || {}), ...(c.spouseNpcId ? [c.spouseNpcId] : [])]));
       for (const nid of metIds) {
-        const sn = liveNpcSnapshot(state, nid);
+        const sn = liveNpcSnapshot(state, nid, { persist: false });
         if (!sn || sn.deceased) continue;
         const rel = c.relations?.[sn.def?.relationKey] || 0;
         if (!sn.isSpouse && !sn.isSworn && rel < 20) continue;
@@ -345,8 +348,8 @@ export function buildHub(game) {
           notes.push(`【故人暮年】${sn.name}（${sn.age}/${sn.lifespan}岁 · ${sn.realmStr}）大限将近，可赴「人脉交游」${sn.realm < 0 ? '引气点化' : '赠丹护法'}延寿。`);
           break;
         }
-        const hInfo = friendBreakthroughHelpInfo(state, nid);
-        if (hInfo.available && hInfo.kind === 'assist') {
+        const hInfo = friendBreakthroughHelpInfo(state, nid, { persist: false });
+        if (hInfo.available && hInfo.kind === 'assist' && hInfo.canExecute) {
           notes.push(`【故人卡关】${sn.name}（${sn.realmStr}）已触及瓶颈，可赴「人脉交游」赠丹护法助其破境。`);
           break;
         }

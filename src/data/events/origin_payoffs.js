@@ -1,10 +1,11 @@
 /**
- * 开局伏笔兑现与「三年之约」主线事件包（v9.3 · 宁朝五域）：
+ * 开局伏笔兑现与「三年之约」主线事件包（v9.4.1 · 宁朝五域）：
  *
- * 解决全部 11 大出身开局留下的伏笔（尤其「没落仙族 · 三年之约」在第 4 年准时赴约玄衡山下），
- * 让每一个开局抉择在入世 3~5 年内必有真实回响、硬核挑战与后续牵连。
+ * 完整覆盖全部 11 大出身 × 24 条开局抉择分支（含战斗脱逃兜底），
+ * 确保每一个开局伏笔在第 4~45 年内必有真实回响、硬核挑战与严密逻辑闭环。
  * 严守宁朝五域专名，不含任何旧世界禁用词。
  */
+import { realmLabel } from '../realms.js';
 
 export const ORIGIN_PAYOFF_EVENTS = [
   /* ===================== 1A. 退婚流 · 玄衡山下三年之约 ===================== */
@@ -19,15 +20,21 @@ export const ORIGIN_PAYOFF_EVENTS = [
     text: (s) => {
       const c = s.char;
       const other = c.gender === '女' ? '河洛公子' : '河洛小姐';
-      const strong = (c.realm || 0) >= 1 || (c.layer || 0) >= 7;
-      return `三年之期，今日已到。\n\n秋风卷过玄衡山门外的问道石坪，四周早已围满看热闹的玄衡外门弟子与河洛门阀随从。石坪正中，当年退婚的${other}负手而立，一身青白内门法衣无风自动——不过十九岁，已然修至「炼气八层巅峰」，半只脚踏在筑基门槛外。\n\n「三年前你撕了婚书，扬言今日要到玄衡山下讨回体面。」${other}淡淡扫你一眼，${strong ? '眼神微不可察地一凝，似没料到你短短三载竟已重修至这般火候。' : '唇角勾起一丝冷意：「我当是什么惊才绝艳之辈，三年苦修，竟也只得如此？」'}\n\n石坪四周议论嗡然。今日这一步，进或退，全看你这三年的筹备。`;
+      const aboveLianqi = (c.realm || 0) >= 1;
+      const strong = aboveLianqi || (c.layer || 0) >= 7;
+      const react = aboveLianqi
+        ? `眸光骤然一缩，连身旁观战的玄衡执事都忍不住倒吸一口凉气——谁也没料到，三年前被判作经脉废尽的你，短短三载竟已踏入「${realmLabel(c)}」！`
+        : strong
+          ? '眼神微不可察地一凝，似没料到你短短三载竟已重修至这般火候。'
+          : '唇角勾起一丝冷意：「我当是什么惊才绝艳之辈，三年苦修，竟也只得如此？」';
+      return `三年之期，今日已到。\n\n秋风卷过玄衡山门外的问道石坪，四周早已围满看热闹的玄衡外门弟子与河洛门阀随从。石坪正中，当年退婚的${other}负手而立，一身青白内门法衣无风自动——不过十九岁，已然修至「炼气八层巅峰」，半只脚踏在筑基门槛外。\n\n「三年前你撕了婚书，扬言今日要到玄衡山下讨回体面。」${other}淡淡扫你一眼，${react}\n\n石坪四周议论嗡然。今日这一步，进或退，全看你这三年的筹备。`;
     },
     choices: [
       {
-        label: '踏上问道石坪，当众赴约死战',
+        label: '踏上问道石坪，当众赴约一战',
         hint: '斗法 · 对手乃炼气八层巅峰内门天骄，极有难度',
         combat: {
-          enemy: 'blade_rogue',
+          enemy: 'cultivator',
           matchRealm: 0,
           realmLabel: '炼气八层巅峰',
           scaleMult: 1.55,
@@ -48,7 +55,7 @@ export const ORIGIN_PAYOFF_EVENTS = [
             log: '玄衡山下正面击败河洛天骄，了结三年之约',
           },
           lose: {
-            text: '玄衡内门绝学果然凌厉，对手凭炼气八层巅峰的雄浑灵力与高阶法器，十余合后终究震开你的防势，剑尖停在你咽喉半寸。\n\n四周哄笑四起，河洛管事冷哼：「三年也不过如此！」\n\n你抹去唇边血渍，反而笑出声来：「我跌落尘泥两年、白手重修三载，已能逼你动用压箱底的杀招。今日之败我认，待我筑基之日，再算后账！」说罢转身下山，竟无人敢拦。',
+            text: '玄衡内门绝学果然凌厉，对手凭炼气八层巅峰的雄浑灵力与高阶法器，十余合后终究震开你的防势，剑尖停在你咽喉半寸。\n\n四周哄笑四起，河洛管事冷哼：「三年也不过如此！」\n\n你抹去唇边血渍，反而笑出声来：「我跌落尘泥两年、白手重修三载，已能逼你动用压箱底的杀招。今日之败我认，来日更进一境，再算后账！」说罢转身下山，竟无人敢拦。',
             effects: {
               hp: -25,
               reputation: 35,
@@ -82,7 +89,7 @@ export const ORIGIN_PAYOFF_EVENTS = [
           fail: {
             text: '对方神识一扫便看破你气机尚虚，冷笑一声：「拿虚张声势来糊弄玄衡山门？先接我一剑再说话！」话音未落，剑光已逼至眉睫！',
             combat: {
-              enemy: 'blade_rogue',
+              enemy: 'cultivator',
               matchRealm: 0,
               realmLabel: '炼气八层巅峰',
               scaleMult: 1.55,
@@ -102,7 +109,7 @@ export const ORIGIN_PAYOFF_EVENTS = [
                 log: '三年之约绝境反杀，名动玄衡山下',
               },
               lose: {
-                text: '仓促迎战终究落了下风，你被剑气震下石坪。你撑地起身，死死记住对手每一式剑路：「今日之辱，筑基后再讨！」',
+                text: '仓促迎战终究落了下风，你被剑气震下石坪。你撑地起身，死死记住对手每一式剑路：「今日之辱，来日破境后再讨！」',
                 effects: {
                   hp: -30,
                   reputation: 20,
@@ -110,7 +117,7 @@ export const ORIGIN_PAYOFF_EVENTS = [
                   demon: 6,
                   flag: { 三年之约_败: true, 三年之约_了: true },
                 },
-                log: '三年之约不敌退走，誓待筑基清算',
+                log: '三年之约不敌退走，誓待破境清算',
               },
             },
           },
@@ -119,6 +126,7 @@ export const ORIGIN_PAYOFF_EVENTS = [
       {
         label: '自知火候未足，隐于人群观其剑路，待筑基再算',
         hint: '隐忍蓄势 · 失几分颜面，换悟性与后续清算之机',
+        hideIf: 'realm >= 1',
         outcome: {
           text: '你立在石坪外围松林阴影里，静静看那玄衡内门弟子演完三式迎客剑，把对方灵力换气的两处死穴暗暗刻进脑海。\n\n日暮人群散去，传言笑你怯战失约，声望一时受损；但你心里雪亮——性命与道途比一时意气重百倍，这笔账，留到筑基之后加倍讨回便是。',
           effects: {
@@ -252,27 +260,69 @@ export const ORIGIN_PAYOFF_EVENTS = [
     ],
   },
 
-  /* ===================== 3. 落魄皇族 · 宁京密旨与东宫耳目 ===================== */
+  /* ===================== 2C. 凡人流（指错方向）· 黑林故讯 ===================== */
   {
-    id: 'payoff_royal_palace',
-    title: '宁京密旨 · 东宫耳目',
+    id: 'payoff_farmer_mislead',
+    title: '槐下指路 · 黑林故讯',
+    pool: 'story',
+    once: true,
+    tier: 2,
+    weight: 0,
+    minRealm: 0,
+    text: '三年前你在老槐树下故意给黑刀追兵指错方向，放跑了受伤的年轻剑修。今夜山村后林忽然传来一声轻哨——那名当年被你一句假话救下的剑修隐在树影里，低声道：「那伙追兵记恨当年被耍，派了个探子摸进青石山坳查底细。今夜我替你拦住后路，咱们合手端了他，还是你先避避风头？」',
+    choices: [
+      {
+        label: '与剑修里应外合，当场拿下恶修探子',
+        hint: '斗法 · 斩草除根，收获剑道心得与战利品',
+        combat: {
+          enemy: 'blade_rogue',
+          matchRealm: 0,
+          realmLabel: '炼气六层',
+          scaleMult: 1.25,
+          displayName: '黑刀恶修暗哨',
+          win: {
+            text: '剑修一剑封死退路，你顺势近身震碎对方护身灵符，干净利落将这名暗哨拿下！那剑修抚掌而笑：「当年你机敏过人，如今手里也有了真本事。」临走把探子身上的灵石与一卷入门剑诀全留给了你。',
+            effects: { stones: 280, items: ['juling_dan', 'peiyuan_dan'], lawExp: 28, lawId: 'sword', attrs: { 悟性: 3, 道心: 2 }, karma: 8, flag: { 槐下指路_了: true } },
+            log: '与当年脱险剑修联手剪除恶修暗哨，获赠剑诀与灵丹',
+          },
+          lose: {
+            text: '恶修探子拼命炸开毒烟遁走，幸得剑修及时掩护才未伤筋动骨。剑修塞给你两枚灵药，嘱你早日修成筑基防身。',
+            effects: { hp: -22, items: ['liaoshang_dan', 'peiyuan_dan'], attrs: { 悟性: 2, 道心: 2 }, flag: { 槐下指路_了: true } },
+          },
+        },
+      },
+      {
+        label: '按兵不动，请剑修暗中将探子引离山村',
+        hint: '稳妥 · 护住村里乡邻，零风险收获谢礼',
+        outcome: {
+          text: '你牢记当年剑修说的「活下来最紧要」，请他把探子一路引去十里外荒坡解决。次日清晨，自家门槛上静静放着一袋灵石、一瓶聚灵丹与半页敛息口诀，村里连鸡犬都未惊动一声。',
+          effects: { stones: 220, items: ['juling_dan'], expPct: 0.28, attrs: { 悟性: 3, 神识: 2, 道心: 2 }, flag: { 槐下指路_了: true } },
+          log: '借剑修之手悄然化解恶修追查，护住山村安宁',
+        },
+      },
+    ],
+  },
+
+  /* ===================== 3A. 落魄皇族（装疯出宫）· 大内影卫夜袭 ===================== */
+  {
+    id: 'payoff_royal_assassin',
+    title: '宁京密令 · 大内影卫',
     pool: 'story',
     once: true,
     tier: 3,
     weight: 0,
     minRealm: 0,
-    text: (s) => (s.flags?.['开局_太子人情']
-      ? '三年前你在宁京点破东宫毒酒，换得封口费离京。今日一名身着素袍的东宫秘使悄悄寻至南泽，呈上一匣灵石与密信：「太子殿下感念七殿下三年守口如瓶。朝局将变，殿下托我捎话：只要七殿下专注仙途、不涉储位，东宫愿岁岁暗助丹药。」'
-      : '三年前你装疯打翻毒酒连夜离京，本以为东宫就此放手。这夜月黑风高，一名蒙面大内影卫悄无声息翻进院墙，寒光直指你眉心：「有人听闻七殿下在南泽竟修出了灵气——殿下还是永远做个痴儿比较稳妥。」'),
+    text: (s) => `三年前你装作手抖打翻毒酒连夜离京，本以为东宫就此放手。这夜月黑风高，一名蒙面大内影卫悄无声息翻进院墙，寒光直指你眉心：「有人听闻七殿下在南泽竟修出了灵气——殿下还是永远做个痴儿比较稳妥。」`,
     choices: [
       {
-        label: '来者不善，正面交手立威（或试探秘使诚意）',
-        hint: '斗法 · 击退东宫影卫，从此斩断宫闱掣肘',
+        label: '不再藏拙，正面击退大内影卫立威',
+        hint: '斗法 · 击败东宫影卫，从此斩断宫闱掣肘',
         combat: {
           enemy: 'bandit',
           matchRealm: 0,
           realmLabel: '炼气七层',
           scaleMult: 1.38,
+          nonLethal: true,
           displayName: '东宫大内影卫',
           win: {
             text: '一战落定，那大内影卫捂胸跪地，难以置信地望着你：「你……这两年果真一直在藏锋！」你收走其腰间密令与丹囊：「回京告诉东宫，这身凡尘皇姓我早已不要，但谁敢伸手到我仙途上来，我便连宫墙一并掀了。」',
@@ -286,12 +336,56 @@ export const ORIGIN_PAYOFF_EVENTS = [
         },
       },
       {
-        label: '借皇族身份与秘使定下互不侵犯之约',
-        hint: '魅力/道心博弈 · 收下灵石丹药，换取清净修行',
+        label: '亮出宫禁旧牌，冷言与影卫立下互不侵犯之约',
+        hint: '魅力/道心博弈 · 不动干戈，逼东宫收手',
         outcome: {
-          text: '你神色淡然地取出一枚宫禁旧牌搁在石桌上，语气不疾不徐：「我对那把龙椅毫无兴致。你回去禀报一声——井水不犯河水，对大家都好。」对方凝视你良久，终究躬身留下四百灵石与一瓶培元丹，转身没入夜色。',
+          text: '你神色淡然地将乳母塞来的宫禁玉牌搁在石桌上，语气不疾不徐：「我对那把龙椅毫无兴致。你若今日动了手，宁京御史台明早便会收到我藏在三处驿站的密信。井水不犯河水，对大家都好。」影卫凝视你良久，终究收刀躬身，留下四百灵石与一瓶培元丹没入夜色。',
           effects: { stones: 400, items: ['peiyuan_dan'], attrs: { 魅力: 3, 道心: 3 }, reputation: 40, flag: { 东宫密事_了: true } },
-          log: '与宁京东宫秘使定下互不侵犯默契',
+          log: '以宫禁旧牌与智计慑退大内影卫，换得清净修行',
+        },
+      },
+    ],
+  },
+
+  /* ===================== 3B. 落魄皇族（点破毒酒）· 东宫秘使登门 ===================== */
+  {
+    id: 'payoff_royal_envoy',
+    title: '宁京密旨 · 东宫秘使',
+    pool: 'story',
+    once: true,
+    tier: 3,
+    weight: 0,
+    minRealm: 0,
+    text: '三年前你在宁京点破东宫安神散，换得封口费离京。今日一名身着素袍的东宫秘使悄悄寻至南泽，身旁跟着一名佩剑随行护卫，呈上一匣灵石与密信：「太子殿下感念七殿下三年守口如瓶。朝局将变，殿下托我捎话：只要七殿下专注仙途、不涉储位，东宫愿岁岁暗助丹药。」',
+    choices: [
+      {
+        label: '收下灵石与密信，立下井水不犯河水之约',
+        hint: '稳妥 · 拿稳东宫供奉，安心修行',
+        outcome: {
+          text: '你打开木匣验过灵石成色，含笑点头：「替我谢过皇兄美意。仙途浩渺，凡俗储位我本就无意染指——只要东宫守规矩，当年那盏酒便永远烂在肚子里。」秘使大喜躬身告退，留下四百灵石与聚灵丹。',
+          effects: { stones: 420, items: ['juling_dan', 'peiyuan_dan'], attrs: { 魅力: 3, 道心: 3 }, reputation: 45, flag: { 东宫密事_了: true } },
+          log: '与宁京东宫秘使重定默契，再获一笔修行供奉',
+        },
+      },
+      {
+        label: '笑请秘使身旁护卫切磋几招，给东宫递个下马威',
+        hint: '斗法 · 以实力震慑东宫耳目，免得对方轻视',
+        combat: {
+          enemy: 'cultivator',
+          matchRealm: 0,
+          realmLabel: '炼气七层',
+          scaleMult: 1.35,
+          nonLethal: true,
+          displayName: '东宫秘使随行护卫',
+          win: {
+            text: '十余合间你便将东宫护卫震退三步，收手拱笑：「请回禀皇兄，我在南泽修行一切安好，往后不必再劳烦秘使频频探望了。」秘使脸色微变，连连躬身奉上加码的灵石与护心符，匆匆北返。',
+            effects: { stones: 460, items: ['juling_dan', 'huxin_fu'], reputation: 75, attrs: { 道心: 4, 根骨: 2 }, flag: { 东宫密事_了: true } },
+            log: '试手压服东宫秘使护卫，令宁京再不敢轻慢',
+          },
+          lose: {
+            text: '那护卫果然是东宫重金延请的高手，三十合后你棋差一招。秘使见你已能与内廷好手周旋如此之久，态度反倒愈发恭敬，依旧照单奉上灵石与培元丹。',
+            effects: { stones: 300, items: ['peiyuan_dan'], attrs: { 道心: 3, 悟性: 2 }, flag: { 东宫密事_了: true } },
+          },
         },
       },
     ],
@@ -306,7 +400,9 @@ export const ORIGIN_PAYOFF_EVENTS = [
     tier: 2,
     weight: 0,
     minRealm: 0,
-    text: '三年前你当众戳破染色假灵芝、夺回药铺印信，二叔表面服软，暗地里却串通临河药行买断了青石镇周边的灵草渠道，今早竟带着打手堵在药铺门口，要逼你低价盘出祖业。',
+    text: (s) => (s.flags?.['开局_商道老辣']
+      ? '三年前你反手逼二叔签十倍保契、迫他乖乖交还账本，二叔表面服软，暗地里却串通临河药行买断了青石镇周边的灵草渠道，今早竟带着打手堵在药铺门口，要逼你低价盘出祖业。'
+      : '三年前你当众戳破染色假灵芝、夺回药铺印信，二叔表面服软，暗地里却串通临河药行买断了青石镇周边的灵草渠道，今早竟带着打手堵在药铺门口，要逼你低价盘出祖业。'),
     choices: [
       {
         label: '甩出暗中备好的东岭采药契书，当场反将一军',
@@ -350,13 +446,13 @@ export const ORIGIN_PAYOFF_EVENTS = [
     tier: 3,
     weight: 0,
     minRealm: 0,
-    text: '三年前你在避雨山洞石缝里摸出的那截兽皮玉简，今夜在月光下忽然泛起淡青微芒。随你这三年灵力渐厚，玉简表层的封禁终于咔嚓裂开——里头竟藏着一位散修前辈临终所绘的藏宝秘窟图，就埋在青石老窑深处！',
+    text: (s) => `三年前你在避雨山洞石缝里摸出${s.flags?.['开局_伏击地痞'] ? '、又凭一块青石护住的' : '的'}那截兽皮玉简，今夜在月光下忽然泛起淡青微芒。随你这三年灵力渐厚，玉简表层的封禁终于咔嚓裂开——里头竟藏着一位散修前辈临终所绘的藏宝秘窟图，就埋在青石老窑深处！`,
     choices: [
       {
         label: '连夜按图索骥，破开秘窟残阵',
         hint: '斗法 · 秘窟深处尚有一具守宝残傀',
         combat: {
-          enemy: 'creek_spirit',
+          enemy: 'stone_golem',
           matchRealm: 0,
           realmLabel: '炼气七层',
           scaleMult: 1.32,
@@ -393,7 +489,9 @@ export const ORIGIN_PAYOFF_EVENTS = [
     tier: 3,
     weight: 0,
     minRealm: 0,
-    text: '细雨濛濛，你在临河渡口屋檐下避雨，忽听身旁有人轻笑：「当年书院茶楼一别，小友这三年，可还记得『圣贤书立身，大道求长生』那句话？」\n\n回首看去，正是三年前留给你无名竹简的白衣老者！老者气机深不可测，抬手指向江面风雨，要考较你这三年的悟性与道心。',
+    text: (s) => (s.flags?.['开局_茶楼题词']
+      ? '细雨濛濛，你在临河渡口屋檐下避雨，忽听身旁有人轻笑：「当年书院茶楼一首词震裂瓷盏，小友这三年，可还记得那卷无名竹简里的字句？」\n\n回首看去，正是三年前留给你竹简的白衣老者！老者气机深不可测，抬手指向江面风雨，要考较你这三年的悟性与道心。'
+      : '细雨濛濛，你在临河渡口屋檐下避雨，忽听身旁有人轻笑：「当年书院茶楼一别，小友这三年，可还记得『圣贤书立身，大道求长生』那句话？」\n\n回首看去，正是三年前在茶楼点拨过你的白衣老者！老者气机深不可测，抬手指向江面风雨，要考较你这三年的悟性与道心。'),
     choices: [
       {
         label: '以这三年修行感悟作答，请教法则门径',
@@ -408,7 +506,7 @@ export const ORIGIN_PAYOFF_EVENTS = [
         label: '直言卡在修行资粮，恳求赐下破境助力',
         hint: '务实 · 获赠筑基丹与灵石',
         outcome: {
-          text: '老者笑而不嗔：「修道本就财侣法地缺一不可，能直言不讳倒也坦荡。」他抛来一只白玉药瓶与二百灵石：「好生打磨根基，莫负了当年茶楼那一首诗的气象。」',
+          text: '老者笑而不嗔：「修道本就财侣法地缺一不可，能直言不讳倒也坦荡。」他抛来一只白玉药瓶与二百余灵石：「好生打磨根基，莫负了当年茶楼那份定力与气象。」',
           effects: { stones: 240, items: ['zhuji_dan'], attrs: { 道心: 3, 气运: 2 }, flag: { 白衣重逢_了: true } },
           log: '重逢白衣老者，获赐筑基丹与资粮',
         },
@@ -416,7 +514,7 @@ export const ORIGIN_PAYOFF_EVENTS = [
     ],
   },
 
-  /* ===================== 7. 山野猎户 · 三冬灵泉与雪崖青狼 ===================== */
+  /* ===================== 7A. 山野猎户（尾随青狼）· 三冬灵泉 ===================== */
   {
     id: 'payoff_hunter_spring',
     title: '三冬灵泉 · 雪崖争锋',
@@ -459,7 +557,52 @@ export const ORIGIN_PAYOFF_EVENTS = [
     ],
   },
 
-  /* ===================== 8. 江湖游侠 · 青衫书生荐书兑现 ===================== */
+  /* ===================== 7B. 山野猎户（迎战青狼）· 雪崖狼踪 ===================== */
+  {
+    id: 'payoff_hunter_wolf',
+    title: '雪崖狼踪 · 岩洞异晶',
+    pool: 'story',
+    once: true,
+    tier: 3,
+    weight: 0,
+    minRealm: 0,
+    text: (s) => (s.flags?.['开局_雪崖斩狼']
+      ? '三年前你在雪崖一拳震杀那头额嵌灵晶的青背狼，声震镇口。今冬进山巡套时，一头体格更大、周身缠绕寒煞的老狼王循着旧血气堵住了你的下山路——它身后石窟里，正隐隐透出寒晶矿脉的冷芒！'
+      : '三年前雪崖与青背狼交手未竟，你一直记着那头异兽额上的寒晶。今冬你筋骨已成、重登雪崖，果然在崖背石窟里撞见它守着几块灵晶寒髓，绿油油的双眼死死盯住你。'),
+    choices: [
+      {
+        label: '正面硬撼雪崖狼王，夺下寒晶灵窟',
+        hint: '斗法 · 力斩雪崖狼王，尽收寒晶灵草',
+        combat: {
+          enemy: 'wolf',
+          matchRealm: 0,
+          realmLabel: '炼气七层',
+          scaleMult: 1.36,
+          displayName: '雪崖青背老狼王',
+          win: {
+            text: '山风呼啸，你硬扛一爪反手锁住狼王脖颈，凝实真元轰然炸开，震碎它一身寒煞！拨开狼窟枯骨，里头不仅堆着三百灵石折值的寒晶，竟还有一株百年寒灵草与前人遗落的筑基丹瓶。',
+            effects: { stones: 280, items: ['zhuji_dan', 'lingcao'], attrs: { 根骨: 5, 道心: 3 }, reputation: 50, flag: { 雪崖狼踪_了: true } },
+            log: '力斩雪崖青背老狼王，尽收寒晶灵窟宝藏',
+          },
+          lose: {
+            text: '老狼王寒煞凌厉，你在雪地里翻滚卸力，顺手抓走窟口一株灵草借崖松脱身，筋骨反而在苦战中熬得更硬。',
+            effects: { hp: -26, items: ['lingcao'], attrs: { 根骨: 4, 道心: 2 }, flag: { 雪崖狼踪_了: true } },
+          },
+        },
+      },
+      {
+        label: '借风向设下猎户陷坑，智取寒髓脱身',
+        hint: '稳妥 · 不硬拼，凭山野手艺稳获灵草与根骨打磨',
+        outcome: {
+          text: '猎户进山从不硬啃最硬的骨头。你借上风点起干松烟熏走狼群，绕进侧窟迅速凿下两块寒晶与灵草，反手拆掉雪桥扬长而去。',
+          effects: { stones: 220, items: ['peiyuan_dan', 'lingcao'], expPct: 0.28, attrs: { 根骨: 3, 神识: 3 }, flag: { 雪崖狼踪_了: true } },
+          log: '巧设烟障智取雪崖寒晶，全身而退',
+        },
+      },
+    ],
+  },
+
+  /* ===================== 8A. 江湖游侠（书生荐书）· 试剑登门 ===================== */
   {
     id: 'payoff_wanderer_letter',
     title: '一纸荐书 · 试剑登门',
@@ -474,14 +617,14 @@ export const ORIGIN_PAYOFF_EVENTS = [
         label: '拔剑赴约，与外门剑侍痛快过招',
         hint: '斗法 · 胜则赢下剑道秘录与丰厚灵石',
         combat: {
-          enemy: 'blade_rogue',
+          enemy: 'cultivator',
           matchRealm: 0,
           realmLabel: '炼气七层',
           scaleMult: 1.32,
           nonLethal: true,
           displayName: '门户试剑外门剑侍',
           win: {
-            text: '剑影交错十余合，你反手一记贴鞘点腕震开对方长剑！那剑侍收剑抚掌大笑：「好一把快剑！书生果然没夸大其词。」当场奉上执事备好的剑道手札、筑基丹引与三百灵石。',
+            text: '剑影交错十余合，你反手一记贴鞘点腕震开对方长剑！那剑侍收剑抚掌大笑：「好一把快剑！书生果然没夸大其词。」当场奉上执事备好的剑道手札、聚灵丹、剑气符与三百余灵石。',
             effects: { stones: 320, items: ['juling_dan', 'jianqi_fu'], lawExp: 35, lawId: 'sword', reputation: 65, attrs: { 悟性: 3, 根骨: 2 }, flag: { 荐书试剑_了: true } },
             log: '凭借书生荐书试剑折服门户剑侍，名声大噪',
           },
@@ -503,7 +646,53 @@ export const ORIGIN_PAYOFF_EVENTS = [
     ],
   },
 
-  /* ===================== 9. 魔道遗孤 · 母亲遗卷与赤霞暗影 ===================== */
+  /* ===================== 8B. 江湖游侠（酒肆迎战师兄）· 过路剑修旧约 ===================== */
+  {
+    id: 'payoff_wanderer_swordsman',
+    title: '酒肆剑约 · 过路高人',
+    pool: 'story',
+    once: true,
+    tier: 3,
+    weight: 0,
+    minRealm: 0,
+    text: (s) => (s.flags?.['开局_酒肆败师兄']
+      ? '三年前你在镇上酒肆以剑鞘翻倒旧师兄时，邻桌那名腰悬宗门令牌的过路剑修曾叹你「困在凡俗剑馆白白糟蹋了」。今日黄昏，他在青石镇外桥头负剑而立，朝你微笑扬眉：「三年不见，我倒要看看，你这口快剑如今磨出了几分仙家火候？」'
+      : '三年前你在镇上酒肆遭旧师兄围攻，邻桌那名腰悬令牌的过路剑修替你震飞刀锋、问你「想不想学真正的剑」。三年后他在桥头重逢于你，抬剑相邀：「如今你经脉已稳，可敢接我三式练剑？」'),
+    choices: [
+      {
+        label: '欣然拔剑，请过路剑修赐教',
+        hint: '斗法 · 切磋印证剑道，无论胜负皆有剑道进益',
+        combat: {
+          enemy: 'cultivator',
+          matchRealm: 0,
+          realmLabel: '炼气七层',
+          scaleMult: 1.35,
+          nonLethal: true,
+          displayName: '腰悬令牌的过路剑修',
+          win: {
+            text: '剑鸣清越，你以出其不意的一记斜挑逼退剑修半步！对方哈哈大笑收剑入鞘：「三年便有这般锋芒，五域剑坛早晚有你的名字！」当场赠你一枚筑基丹引路的剑修心得、聚灵丹与剑气符。',
+            effects: { stones: 300, items: ['zhuji_dan', 'jianqi_fu'], lawExp: 45, lawId: 'sword', reputation: 70, attrs: { 悟性: 4, 根骨: 2 }, flag: { 酒肆剑约_了: true } },
+            log: '桥头切磋折服昔年酒肆过路剑修，获赠剑道秘传与筑基丹',
+          },
+          lose: {
+            text: '三式未尽你便被对方精纯剑气震麻手腕，却也借此看清了仙家剑诀的运劲关窍。剑修赞许颔首，留下一瓶培元丹与剑道札记飘然而去。',
+            effects: { items: ['peiyuan_dan', 'jianqi_fu'], lawExp: 28, lawId: 'sword', attrs: { 悟性: 3, 道心: 2 }, expPct: 0.25, flag: { 酒肆剑约_了: true } },
+          },
+        },
+      },
+      {
+        label: '斟酒桥头，只请教凡俗剑理入道之法',
+        hint: '稳妥 · 零风险收获剑道感悟与灵石',
+        outcome: {
+          text: '你提来两坛老酒与剑修席地而坐。对方见你不争一时胜负，索性把剑意凝气的三处关窍倾囊相授，临行还留下一袋灵石与两张剑气符。',
+          effects: { stones: 200, items: ['jianqi_fu', 'peiyuan_dan'], lawExp: 32, lawId: 'sword', attrs: { 悟性: 3, 道心: 3 }, expPct: 0.22, flag: { 酒肆剑约_了: true } },
+          log: '桥头把酒论剑，得过路剑修亲授剑道关窍',
+        },
+      },
+    ],
+  },
+
+  /* ===================== 9A. 魔道遗孤（放出神识）· 母亲遗卷 ===================== */
   {
     id: 'payoff_demon_scroll',
     title: '庙底残卷 · 赤霞暗影',
@@ -524,7 +713,7 @@ export const ORIGIN_PAYOFF_EVENTS = [
           scaleMult: 1.38,
           displayName: '赤霞遗脉暗探',
           win: {
-            text: '暗探惊恐欲绝地倒在血泊里，临死吐出半句秘辛：「西陲……血池……你娘当年的东西还在……」你收起他身上的灵丹与血晶，血玉上的温度久久未散——待踏入筑基，西陲非去不可！',
+            text: '暗探惊恐欲绝地倒在血泊里，临死吐出半句秘辛：「西陲……血池……你娘当年的东西还在……」你收起他身上的灵丹与灵石，血玉上的温度久久未散——待踏入筑基，西陲非去不可！',
             effects: { stones: 300, items: ['juling_dan', 'jiexin_dan'], lawExp: 35, lawId: 'blood', attrs: { 神识: 4, 道心: 3 }, demon: 4, flag: { 母亲遗卷_了: true } },
             log: '反杀赤霞遗脉暗探，窥得西陲血池秘辛',
           },
@@ -546,6 +735,49 @@ export const ORIGIN_PAYOFF_EVENTS = [
     ],
   },
 
+  /* ===================== 9B. 魔道遗孤（装傻留印记）· 神识寻踪 ===================== */
+  {
+    id: 'payoff_demon_mark',
+    title: '神识暗记 · 荒庙旧账',
+    pool: 'story',
+    once: true,
+    tier: 3,
+    weight: 0,
+    minRealm: 0,
+    text: '三年前那晚你装作吓傻，悄悄在踹门邪修的衣角上打下一缕前世神识印记。今夜那枚印记忽然在青石镇北十里外的废弃山神庙亮起微弱共鸣——当年搜刮你家与母亲旧物的小头目，正躲在庙后暗窖分赃！',
+    choices: [
+      {
+        label: '趁夜直闯荒庙，亲手连本带利讨回旧账',
+        hint: '斗法 · 镇压邪修头目，夺回母亲遗卷与私藏灵石',
+        combat: {
+          enemy: 'rogue',
+          matchRealm: 0,
+          realmLabel: '炼气七层',
+          scaleMult: 1.35,
+          displayName: '荒庙邪修小头目',
+          win: {
+            text: '神识先发制人震懵对方，你三招将那邪修头目彻底放倒。从暗窖箱底翻出母亲遗留的残卷半页、解心丹与三百余灵石，你拂袖离庙——重活一世，债果然要一笔笔算清。',
+            effects: { stones: 320, items: ['juling_dan', 'jiexin_dan'], lawExp: 32, lawId: 'blood', attrs: { 神识: 4, 道心: 3 }, demon: 2, flag: { 母亲遗卷_了: true } },
+            log: '循三年前神识暗记端掉荒庙邪修，夺回母亲残卷',
+          },
+          lose: {
+            text: '暗窖藏有机关毒雾，你抢走外箱一瓶丹药与几块灵石果断抽身，却也把这伙邪修的底细摸了个透。',
+            effects: { hp: -26, stones: 150, items: ['peiyuan_dan'], attrs: { 神识: 3, 道心: 2 }, flag: { 母亲遗卷_了: true } },
+          },
+        },
+      },
+      {
+        label: '按兵不动，趁他们离庙饮酒时悄悄搬空暗窖',
+        hint: '稳妥 · 零风险顺走暗窖资粮与残卷，不沾杀劫',
+        outcome: {
+          text: '前世杀伐过重才落得兵解下场，这一世你更懂借巧劲。等两拨邪修离庙去镇上吃酒，你悄无声息撬开暗窖，卷走母亲旧札与灵石袋后顺手抹去脚印，只留一地空箱气得他们狗咬狗。',
+          effects: { stones: 260, items: ['peiyuan_dan', 'qingxin_dan'], expPct: 0.3, attrs: { 神识: 4, 道心: 3 }, demon: -5, flag: { 母亲遗卷_了: true } },
+          log: '循神识暗记悄然搬空邪修暗窖，稳收母亲旧札',
+        },
+      },
+    ],
+  },
+
   /* ===================== 10. 古剑器灵 · 残剑初醒试锋 ===================== */
   {
     id: 'payoff_artifact_sword',
@@ -555,22 +787,24 @@ export const ORIGIN_PAYOFF_EVENTS = [
     tier: 3,
     weight: 0,
     minRealm: 0,
-    text: '三年前老铁匠塞进你怀里的那柄断剑，今夜在床头轰然清鸣！剑身锈壳大片剥落，一缕三千年前残留的古剑锋芒化作虚影悬在静室之中，直指你的眉心——它要考验这具重铸凡躯，还配不配执掌昔日神锋！',
+    text: (s) => (s.flags?.['开局_买断剑']
+      ? '三年前你掏光铜钱从铁匠铺买下的那柄断剑，今夜在床头轰然清鸣！剑身锈壳大片剥落，一缕三千年前残留的古剑锋芒化作虚影悬在静室之中，直指你的眉心——它要考验这具重铸凡躯，还配不配执掌昔日神锋！'
+      : '三年前老铁匠塞进你怀里的那柄断剑，今夜在床头轰然清鸣！剑身锈壳大片剥落，一缕三千年前残留的古剑锋芒化作虚影悬在静室之中，直指你的眉心——它要考验这具重铸凡躯，还配不配执掌昔日神锋！'),
     choices: [
       {
         label: '以神识入剑境，正面镇压昔日剑意虚影',
         hint: '斗法 · 驯服古剑锋芒，本命法宝直涨一阶',
         combat: {
-          enemy: 'blade_rogue',
+          enemy: 'cultivator',
           matchRealm: 0,
           realmLabel: '炼气七层',
           scaleMult: 1.36,
           nonLethal: true,
           displayName: '三千年残剑虚影',
           win: {
-            text: '剑意虚影轰然溃散，化作万点金辉倒灌入你的本命剑胎！原本凡铁般的剑胚骤然通灵，剑道法则亦在你识海中刻下深印。',
-            effects: { lawExp: 50, lawId: 'sword', attrs: { 悟性: 3, 神识: 3, 根骨: 2 }, items: ['xuantie', 'jianqi_fu'], expPct: 0.3, flag: { 残剑初醒_了: true } },
-            log: '镇压三千年断剑虚影，剑道底蕴大涨',
+            text: '剑意虚影轰然溃散，化作万点金辉倒灌入你的本命剑胎！原本凡铁般的剑胚骤然通灵、阶位直跃一重，剑道法则亦在你识海中刻下深印。',
+            effects: { artifactLevel: 1, lawExp: 50, lawId: 'sword', attrs: { 悟性: 3, 神识: 3, 根骨: 2 }, items: ['xuantie', 'jianqi_fu'], expPct: 0.3, flag: { 残剑初醒_了: true } },
+            log: '镇压三千年断剑虚影，本命法宝破阶、剑道底蕴大涨',
           },
           lose: {
             text: '昔年锋芒实在凌厉，你神识微震退回肉身。但经此一战，断剑似乎认可了你的骨气，留下一缕温顺剑气融入经脉。',
@@ -601,13 +835,13 @@ export const ORIGIN_PAYOFF_EVENTS = [
     minRealm: 0,
     text: (s) => (s.flags?.['开局_穿书善缘']
       ? '三年前你在城外破庙替一名落魄少年保住了旧青玉佩。今日在坊市街头，一名器宇轩昂、已然炼气九层的青衣青年大步迎上前来，一揖到底：「恩公！当年若非你仗义相助并嘱我藏好玉佩，我早丢了机缘！这三年玉佩里真醒了一位前辈残魂指点我修行——今日重逢，这点灵丹灵石万望恩公收下！」'
-      : '三年前你在破庙花灵石买下那名落魄少年的旧青玉佩，却只开出一张灵草图。今日重逢，那少年竟不知从哪儿又另得了机缘，短短三载已修至炼气八层！他认出你来，目光复杂地抱拳：「当年那块青玉本是我家传之物，道友既已拿去，今日可否切磋一场，权作了却旧日因果？」'),
+      : '三年前你在破庙花灵石买下那名落魄少年的旧青玉佩，却只开出一张灵草图。今日重逢，那少年竟不知从哪儿又另得了机缘，短短三载已修至炼气八层！他认出你来，目光复杂地抱拳：「当年那块青玉本是我家传之物，道友既已出价收走，今日可否切磋一场，权作了却旧日因果？」'),
     choices: [
       {
-        label: '痛快结交 / 欣然应战切磋',
+        label: '欣然应约，与青玉少年切磋印证大道',
         hint: '斗法 · 与「气运之子」一较高下，印证大道',
         combat: {
-          enemy: 'blade_rogue',
+          enemy: 'cultivator',
           matchRealm: 0,
           realmLabel: '炼气八层',
           scaleMult: 1.42,
@@ -638,17 +872,22 @@ export const ORIGIN_PAYOFF_EVENTS = [
 ];
 
 export const ORIGIN_PAYOFF_TRIGGERS = [
-  { id: 'payoff_three_year_oath', when: 'flag("开局_三年之约") && year() >= 4 && !flag("story:payoff_three_year_oath")' },
-  { id: 'payoff_fallen_clan_alt', when: 'origin == "fallen_clan" && !flag("开局_三年之约") && year() >= 4 && !flag("story:payoff_fallen_clan_alt")' },
-  { id: 'payoff_farmer_sword', when: 'flag("开局_救剑修") && year() >= 4 && !flag("story:payoff_farmer_sword")' },
-  { id: 'payoff_farmer_bag', when: 'flag("开局_财不露白") && year() >= 4 && !flag("story:payoff_farmer_bag")' },
-  { id: 'payoff_royal_palace', when: '(flag("开局_出宫") || flag("开局_太子人情")) && year() >= 4 && !flag("story:payoff_royal_palace")' },
-  { id: 'payoff_merchant_shop', when: '(flag("开局_识假药") || flag("开局_商道老辣")) && year() >= 4 && !flag("story:payoff_merchant_shop")' },
-  { id: 'payoff_orphan_slip', when: 'flag("开局_狼窝玉简") && year() >= 4 && !flag("story:payoff_orphan_slip")' },
-  { id: 'payoff_scholar_elder', when: 'flag("开局_白衣人") && year() >= 4 && !flag("story:payoff_scholar_elder")' },
-  { id: 'payoff_hunter_spring', when: 'flag("开局_灵泉") && year() >= 4 && !flag("story:payoff_hunter_spring")' },
-  { id: 'payoff_wanderer_letter', when: 'flag("开局_书生荐书") && year() >= 4 && !flag("story:payoff_wanderer_letter")' },
-  { id: 'payoff_demon_scroll', when: 'flag("开局_母亲遗卷") && year() >= 4 && !flag("story:payoff_demon_scroll")' },
-  { id: 'payoff_artifact_sword', when: 'flag("开局_剑鸣") && year() >= 4 && !flag("story:payoff_artifact_sword")' },
-  { id: 'payoff_outsider_pendant', when: '(flag("开局_穿书善缘") || flag("开局_剧本会变")) && year() >= 4 && !flag("story:payoff_outsider_pendant")' },
+  { id: 'payoff_three_year_oath', when: 'flag("开局_三年之约") && year() >= 4 && year() <= 45 && !flag("story:payoff_three_year_oath")' },
+  { id: 'payoff_fallen_clan_alt', when: 'origin == "fallen_clan" && !flag("开局_三年之约") && year() >= 4 && year() <= 45 && !flag("story:payoff_fallen_clan_alt")' },
+  { id: 'payoff_farmer_sword', when: 'flag("开局_救剑修") && year() >= 4 && year() <= 45 && !flag("story:payoff_farmer_sword")' },
+  { id: 'payoff_farmer_bag', when: 'flag("开局_财不露白") && year() >= 4 && year() <= 45 && !flag("story:payoff_farmer_bag")' },
+  { id: 'payoff_farmer_mislead', when: 'flag("开局_指错路") && year() >= 4 && year() <= 45 && !flag("story:payoff_farmer_mislead")' },
+  { id: 'payoff_royal_assassin', when: 'flag("开局_出宫") && year() >= 4 && year() <= 45 && !flag("story:payoff_royal_assassin") && !flag("story:payoff_royal_palace")' },
+  { id: 'payoff_royal_envoy', when: 'flag("开局_太子人情") && year() >= 4 && year() <= 45 && !flag("story:payoff_royal_envoy") && !flag("story:payoff_royal_palace")' },
+  { id: 'payoff_merchant_shop', when: '(flag("开局_识假药") || flag("开局_商道老辣")) && year() >= 4 && year() <= 45 && !flag("story:payoff_merchant_shop")' },
+  { id: 'payoff_orphan_slip', when: '(flag("开局_狼窝玉简") || origin == "orphan") && year() >= 4 && year() <= 45 && !flag("story:payoff_orphan_slip")' },
+  { id: 'payoff_scholar_elder', when: 'flag("开局_白衣人") && year() >= 4 && year() <= 45 && !flag("story:payoff_scholar_elder")' },
+  { id: 'payoff_hunter_spring', when: 'flag("开局_灵泉") && year() >= 4 && year() <= 45 && !flag("story:payoff_hunter_spring")' },
+  { id: 'payoff_hunter_wolf', when: 'origin == "hunter" && !flag("开局_灵泉") && year() >= 4 && year() <= 45 && !flag("story:payoff_hunter_wolf")' },
+  { id: 'payoff_wanderer_letter', when: 'flag("开局_书生荐书") && year() >= 4 && year() <= 45 && !flag("story:payoff_wanderer_letter")' },
+  { id: 'payoff_wanderer_swordsman', when: 'origin == "wanderer" && !flag("开局_书生荐书") && year() >= 4 && year() <= 45 && !flag("story:payoff_wanderer_swordsman")' },
+  { id: 'payoff_demon_scroll', when: 'flag("开局_母亲遗卷") && year() >= 4 && year() <= 45 && !flag("story:payoff_demon_scroll")' },
+  { id: 'payoff_demon_mark', when: 'origin == "demon_child" && !flag("开局_母亲遗卷") && year() >= 4 && year() <= 45 && !flag("story:payoff_demon_mark")' },
+  { id: 'payoff_artifact_sword', when: 'flag("开局_剑鸣") && year() >= 4 && year() <= 45 && !flag("story:payoff_artifact_sword")' },
+  { id: 'payoff_outsider_pendant', when: '(flag("开局_穿书善缘") || flag("开局_剧本会变")) && year() >= 4 && year() <= 45 && !flag("story:payoff_outsider_pendant")' },
 ];

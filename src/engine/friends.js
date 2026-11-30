@@ -21,7 +21,7 @@ import { ITEM_BY_ID } from '../data/items.js';
 import { clamp } from './rng.js';
 import {
   yearOf, lingqiAt, lingqiWord, realmCapByLingqi,
-  breakthroughLingqiPlan, hasItem, removeItem, addItem, gainLawExp,
+  breakthroughLingqiPlan, hasItem, removeItem, addItem, gainLawExp, recomputeDerived,
 } from './state.js';
 
 /** 12 位原典道友的初始修为档案（realm=-1 代表凡人/武人，经玩家「引气点化」可踏入炼气仙途）。 */
@@ -43,15 +43,18 @@ export const CANON_NPC_CULT = {
 /** 各境界基础寿元（年），道友破入新大境后真实延寿！ */
 export const NPC_REALM_LIFESPAN = [125, 235, 480, 960, 2100, 4200, 7200, 12000, 20000, 99999];
 
-/** 助友破境所需的对应丹药（优先级从专丹到通用破障丹）。 */
+/** 助友破境所需的对应丹药（覆盖凡人至渡劫全十境，化神以上严禁以廉价破障丹充数）。 */
 export const FRIEND_BREAK_PILLS = {
-  '-1': ['yinqi_dan', 'juling_dan', 'peiyuan_dan'],          // 凡人引气点化 -> 炼气一层
-  '0':  ['zhuji_dan', 'pozhang_dan'],                        // 炼气大圆满 -> 筑基初期
-  '1':  ['jiejin_dan', 'pozhang_dan'],                       // 筑基大圆满 -> 结丹初期
-  '2':  ['huaying_dan', 'pozhang_dan'],                      // 结丹大圆满 -> 元婴初期
-  '3':  ['huashen_dan', 'pozhang_dan'],                      // 元婴大圆满 -> 化神初期
-  '4':  ['tianjie_dan', 'dujie_shengdan', 'pozhang_dan'],    // 化神大圆满 -> 炼虚初期
-  '5':  ['dujie_shengdan', 'tianjie_dan', 'pozhang_dan'],
+  '-1': ['yinqi_dan', 'juling_dan', 'peiyuan_dan'],   // 凡人引气点化 -> 炼气一层
+  '0':  ['zhuji_dan', 'pozhang_dan'],                 // 炼气大圆满 -> 筑基初期
+  '1':  ['jiejin_dan', 'pozhang_dan'],                // 筑基大圆满 -> 结丹初期
+  '2':  ['huaying_dan', 'pozhang_dan'],               // 结丹大圆满 -> 元婴初期
+  '3':  ['huashen_dan', 'pozhang_dan'],               // 元婴大圆满 -> 化神初期
+  '4':  ['xukong_jing', 'lianxu_dan'],                // 化神大圆满 -> 炼虚初期
+  '5':  ['dao_fruit', 'heti_dan'],                    // 炼虚大圆满 -> 合体初期
+  '6':  ['tiandao_lotus', 'dacheng_dan'],             // 合体大圆满 -> 大乘初期
+  '7':  ['tianjie_dan', 'dacheng_dan'],               // 大乘大圆满 -> 渡劫一劫
+  '8':  ['dujie_shengdan', 'tianjie_dan'],            // 渡劫三劫圆满 -> 真仙
 };
 
 const FRIEND_LETTERS = [
@@ -109,20 +112,42 @@ export function isSpouseNpc(state, id) {
   return c.spouseNpcId === id || (id === 'npc_su' && state.flags?.['道侣'] && !c.spouseNpcId && !state.flags?.['道侣_同船']);
 }
 
-function pushHistory(st, year, text) {
+export function pushHistory(st, year, text) {
   st.history = Array.isArray(st.history) ? st.history : [];
   st.history.unshift({ year, text });
   if (st.history.length > 10) st.history.length = 10;
 }
 
-/** 确保指定道友/好友拥有完整动态成长档案（兼容所有旧存档无缝升级）。 */
-export function ensureNpcState(state, id) {
-  state.npcStates = state.npcStates || {};
-  const existing = state.npcStates[id];
-  if (existing && existing.v >= 1) return existing;
+/** 玩家互动（论道/赠礼/并肩探秘）推动修士好友真实进境，满 100% 时自动晋升本境小层直至触及大境瓶颈。 */
+export function gainFriendExp(state, id, deltaPct) {
+  const st = ensureNpcState(state, id);
+  if (!st || st.deceased || st.realm < 0 || st.realm >= REALMS.length - 1) return null;
+  const maxL = friendMaxLayer(st.realm);
+  const raw = (st.expPct || 0) + Math.max(0, Number(deltaPct) || 0);
+  let leveled = false;
+  if (raw >= 100 && st.layer < maxL) {
+    const steps = Math.min(maxL - st.layer, Math.max(1, Math.floor(raw / 100)));
+    st.layer += steps;
+    st.expPct = st.layer >= maxL ? Math.min(100, raw - steps * 100) : clamp(raw - steps * 100, 0, 95);
+    st.stuck = st.layer >= maxL;
+    leveled = true;
+    const realmStr = formatFriendRealm(st.realm, st.layer, st.mortalTitle);
+    st.activity = st.stuck
+      ? `得你助益修至【${realmStr}】，已触及下一大境瓶颈`
+      : `得你助益突破至【${realmStr}】，道心愈发稳固`;
+    pushHistory(st, yearOf(state), `与你互动大有所得，修为进至【${realmStr}】`);
+  } else {
+    st.expPct = Math.min(100, raw);
+    if (st.layer >= maxL && st.expPct >= 100) st.stuck = true;
+  }
+  return {
+    leveled,
+    realmStr: formatFriendRealm(st.realm, st.layer, st.mortalTitle),
+    expPct: Math.round(st.expPct || 0),
+  };
+}
 
-  const def = getFriendDef(state, id);
-  if (!def) return null;
+function buildInitialNpcState(state, def, id) {
   const yr = yearOf(state);
   const cult = CANON_NPC_CULT[id] || {
     realm: def.initRealm ?? 0,
@@ -135,9 +160,10 @@ export function ensureNpcState(state, id) {
   const initRealm = cult.realm;
   const initLayer = cult.layer;
   const bornYear = def.bornYear ?? (yr - (def.initAge || 28));
+  const initBonus = def.initBonusLifespan || 0;
   const lifespanYears = Math.max(
     def.lifespanYears || 85,
-    friendLifespanFor(initRealm, 0, cult.baseLifespan || 85),
+    friendLifespanFor(initRealm, initBonus, cult.baseLifespan || 85),
   );
   const st = {
     v: 1,
@@ -151,8 +177,10 @@ export function ensureNpcState(state, id) {
     talent: cult.talent || 1.0,
     mortalTitle: cult.mortalTitle || '凡人',
     lawId: cult.lawId || 'sword',
-    bonusLifespan: 0,
+    bonusLifespan: initBonus,
     lifespanYears,
+    generation: 1,
+    spouseAwakenYears: 0,
     bond: isSpouseNpc(state, id) ? 'spouse' : 'acquaintance',
     stuck: initRealm >= 0 && initLayer >= friendMaxLayer(initRealm),
     stuckReason: '',
@@ -171,15 +199,29 @@ export function ensureNpcState(state, id) {
   if (!isSpouseNpc(state, id) && initAge > lifespanYears) {
     applyNpcAgingOut(state, def, st, yr, true);
   }
+  return st;
+}
+
+/** 确保指定道友/好友拥有完整动态成长档案（兼容所有旧存档无缝升级）。 */
+export function ensureNpcState(state, id) {
+  state.npcStates = state.npcStates || {};
+  const existing = state.npcStates[id];
+  if (existing && existing.v >= 1) return existing;
+
+  const def = getFriendDef(state, id);
+  if (!def) return null;
+  const st = buildInitialNpcState(state, def, id);
   state.npcStates[id] = st;
   return st;
 }
 
 function applyNpcAgingOut(state, def, st, yr, silent = false) {
+  st.generation = (st.generation || 1) + 1;
   if (def.successor) {
     const oldName = st.name;
     st.agedOut = true;
-    st.name = def.successor.name;
+    const baseSuccName = def.successor.name;
+    st.name = st.generation <= 2 ? baseSuccName : `${baseSuccName}（第${st.generation - 1}代传人）`;
     st.title = def.successor.title;
     st.bornYear = yr - 26;
     // 后人继承衣钵，境界从先辈低一境或炼气中期起步，重新开始长岁与修炼！
@@ -209,14 +251,16 @@ function applyNpcAgingOut(state, def, st, yr, silent = false) {
   return null;
 }
 
-/** 获取道友/好友此刻的完整动态快照（合并原典设定与实时年岁、修为、寿元、动向、生平）。 */
-export function liveNpcSnapshot(state, id) {
+/** 获取道友/好友此刻的完整动态快照（合并原典设定与实时年岁、修为、寿元、动向、生平；persist=false 时纯只读预览）。 */
+export function liveNpcSnapshot(state, id, { persist = true } = {}) {
   const def = getFriendDef(state, id);
   if (!def) return null;
-  const st = ensureNpcState(state, id);
+  const st = persist
+    ? ensureNpcState(state, id)
+    : (state?.npcStates?.[id]?.v >= 1 ? state.npcStates[id] : buildInitialNpcState(state, def, id));
   const yr = yearOf(state);
   const sp = isSpouseNpc(state, id);
-  if (sp && st.bond !== 'spouse') st.bond = 'spouse';
+  if (persist && sp && st.bond !== 'spouse') st.bond = 'spouse';
   const age = Math.max(16, yr - st.bornYear);
   const lifespan = Math.max(st.lifespanYears || 85, friendLifespanFor(st.realm, st.bonusLifespan, 85));
   const remainYears = Math.max(0, lifespan - age);
@@ -274,21 +318,30 @@ export function liveNpcSnapshot(state, id) {
 export function befriendLadderRival(game, rival, boardName = '五域榜单') {
   const s = game.state;
   const c = s.char;
+  if (!rival || rival.isNemesis) return { error: '此乃与你结下死仇的宿敌，岂可轻易结交' };
   s.dynamicFriends = s.dynamicFriends || {};
-  const existing = Object.values(s.dynamicFriends).find((f) => f.name === rival.name);
-  if (existing) return { error: `你早已与「${rival.name}」结交为友，可在「故人」里随时拜访` };
+  const existing = Object.values(s.dynamicFriends).find((f) => (rival.rivalId && f.rivalId && f.rivalId === rival.rivalId) || f.name === rival.name);
+  if (existing) return { error: `你早已与「${rival.name}」结交为友，可在「人脉交游」里随时拜访` };
   const activeCount = Object.values(s.dynamicFriends).filter((f) => !s.npcStates?.[f.id]?.deceased).length;
   if (activeCount >= 8) return { error: '榜单结交的活人道友已满 8 位（精力有限，难以照应更多）' };
 
   const yr = yearOf(s);
-  const id = `dyn_${rival.name}_${yr}`;
+  const seq = Object.keys(s.dynamicFriends).length + 1;
+  const id = `dyn_${rival.rivalId || rival.name}_${yr}_${seq}`;
   const initRealm = clamp(Number(rival.realm ?? c.realm ?? 0), 0, REALMS.length - 1);
   const initLayer = clamp(Number(rival.layer ?? 0), 0, friendMaxLayer(initRealm));
-  const initAge = rival.age || Math.max(20, Math.round(22 + initRealm * 38 + initLayer * 5));
-  const bornYear = yr - initAge;
+  const initAge = rival.bornYear != null
+    ? Math.max(16, yr - rival.bornYear)
+    : (rival.age || Math.max(20, Math.round(22 + initRealm * 38 + initLayer * 5)));
+  const bornYear = rival.bornYear != null ? rival.bornYear : (yr - initAge);
+  const baseLife = friendLifespanFor(initRealm, 0, 120);
+  // 关键审计修复（P0-3）：旧纪元遗老结交时保证余寿充裕（至少 +80 年），杜绝当帧坐化白领法则残片
+  const minLifespan = Math.max(friendLifespanFor(initRealm, rival.isAncientLegacy ? 260 : 0, 120), initAge + 80);
+  const initBonusLifespan = Math.max(rival.isAncientLegacy ? 260 : 0, minLifespan - baseLife);
   const regionId = c.regionId || 'qingniu';
   const def = {
     id,
+    rivalId: rival.rivalId || null,
     name: rival.name,
     title: `${rival.sectName || '五域'}天骄`,
     align: '中',
@@ -299,8 +352,9 @@ export function befriendLadderRival(game, rival, boardName = '五域榜单') {
     initAge,
     initRealm,
     initLayer,
+    initBonusLifespan,
     talent: rival.isAncientLegacy ? 1.1 : clamp(1.12 + initRealm * 0.08, 1.1, 1.55),
-    lifespanYears: friendLifespanFor(initRealm, rival.isAncientLegacy ? 260 : 0, 120),
+    lifespanYears: minLifespan,
     likeItems: initRealm >= 3
       ? ['faze_canpian', 'huaying_dan', 'dao_fruit', 'xingchen_sha']
       : ['juling_dan', 'zhuji_dan', 'xuantie', 'pozhang_dan'],
@@ -319,6 +373,7 @@ export function befriendLadderRival(game, rival, boardName = '五域榜单') {
     perkDesc: '榜单结交的活人天骄好友：会与你同步长岁、修炼、破境；论道可互印招式得修为与法则感悟，也可切磋、赠丹助破或邀约并肩探秘。',
   };
   s.dynamicFriends[id] = def;
+  if (typeof rival === 'object') rival.friendId = id;
   s.metNpcs = s.metNpcs || {};
   s.metNpcs[id] = { metYear: yr, note: `${boardName}不打不相识` };
   c.relations[def.relationKey] = Math.max(c.relations[def.relationKey] || 0, 22);
@@ -351,7 +406,11 @@ export function tickFriends(game) {
     notes.push(msg);
   }
 
-  const metIds = Object.keys(s.metNpcs || {});
+  const metIds = Array.from(new Set([
+    ...Object.keys(s.metNpcs || {}),
+    ...Object.keys(s.dynamicFriends || {}),
+    ...NPCS.filter((n) => (c.relations?.[n.relationKey] || 0) !== 0 || c.spouseNpcId === n.id).map((n) => n.id),
+  ]));
   if (!metIds.length) return notes;
 
   for (const id of metIds) {
@@ -405,18 +464,23 @@ export function tickFriends(game) {
         if (notes.length < 3) notes.push(warn);
       }
 
-      // 2. 修为自然推进（凡人未获点化不涨仙道修为；道侣若仍是凡人则受你双修滋养缓慢踏入炼气）
+      // 2. 修为自然推进（凡人未获点化不涨仙道修为；道侣若仍是凡人则受你双修滋养累计满两年踏入炼气）
       if (st.realm < 0) {
-        if (sp && stepYears >= 2) {
-          st.realm = 0;
-          st.layer = 0;
-          st.expPct = 20;
-          st.lifespanYears = friendLifespanFor(0, st.bonusLifespan, 85);
-          st.activity = '与你结侣同修后初感灵气，正式踏入炼气一层';
-          pushHistory(st, simYr, '与你日夕同修，引气入体踏入【炼气一层】');
-          const msg = `【道侣入道】道侣「${st.name}」受你长年灵气滋养，终于引气入体踏入【炼气一层】，寿元增至 ${st.lifespanYears} 岁！`;
-          game.pushRumor(msg);
-          if (notes.length < 3) notes.push(msg);
+        if (sp) {
+          st.spouseAwakenYears = (st.spouseAwakenYears || 0) + stepYears;
+          if (st.spouseAwakenYears >= 2) {
+            st.realm = 0;
+            st.layer = 0;
+            st.expPct = 20;
+            st.lifespanYears = friendLifespanFor(0, st.bonusLifespan, 85);
+            st.activity = '与你结侣同修后初感灵气，正式踏入炼气一层';
+            pushHistory(st, simYr, '与你日夕同修，引气入体踏入【炼气一层】');
+            const msg = `【道侣入道】道侣「${st.name}」受你长年灵气滋养，终于引气入体踏入【炼气一层】，寿元增至 ${st.lifespanYears} 岁！`;
+            game.pushRumor(msg);
+            if (notes.length < 3) notes.push(msg);
+          } else {
+            st.activity = '与你日夕同修，经脉已渐通灵气';
+          }
         } else {
           st.activity = age >= lifespan * 0.7
             ? '虽步入暮年，仍守着旧业安稳度日'
@@ -507,6 +571,7 @@ export function tickFriends(game) {
         extra = `（阅信触动：${lawOut[0] || `法则感悟 +${tpl.lawExp}`}）`;
       } else if (tpl.daoxin) {
         c.attrs.道心 += tpl.daoxin;
+        recomputeDerived(c);
         extra = `（阅信明心：道心 +${tpl.daoxin}）`;
       }
       const msg = `【飞剑传书 · ${st.name}】「${tpl.text}」${extra}`;
@@ -520,8 +585,8 @@ export function tickFriends(game) {
 }
 
 /** 计算玩家当前能帮该好友提供的破境方案（引气点化 / 赠丹助破 / 借高阶聚灵阵强破化神）。 */
-export function friendBreakthroughHelpInfo(state, id) {
-  const snap = liveNpcSnapshot(state, id);
+export function friendBreakthroughHelpInfo(state, id, { persist = true } = {}) {
+  const snap = liveNpcSnapshot(state, id, { persist });
   if (!snap || snap.deceased) return { available: false, reason: '故人已逝' };
   const st = snap.stateRef;
   if (st.realm >= REALMS.length - 1) return { available: false, reason: '对方已达此世绝巅' };
@@ -529,11 +594,25 @@ export function friendBreakthroughHelpInfo(state, id) {
   const yr = yearOf(state);
   const worldCapRealm = realmCapByLingqi(lingqiAt(yr));
   const nextRealm = st.realm + 1;
+  const rel = state.char?.relations?.[snap.def?.relationKey] || 0;
+  const closeBond = snap.isSpouse || snap.isSworn;
 
   // 情形 A：凡人好友 -> 引气点化踏入炼气一层！
   if (st.realm < 0) {
     const pills = FRIEND_BREAK_PILLS['-1'];
     const ownedPill = pills.find((pid) => hasItem(state, pid)) || null;
+    if (!closeBond && rel < 10) {
+      return {
+        available: true,
+        kind: 'awaken',
+        label: '引气点化（交情尚浅）',
+        hint: '需先与对方交情达到 10，并备「引气丹 / 聚灵丹 / 培元丹」任一，方可引其踏入仙途',
+        pillId: ownedPill,
+        canExecute: false,
+        reason: '需好感达到 10',
+        nextRealm: 0,
+      };
+    }
     return {
       available: true,
       kind: 'awaken',
@@ -558,20 +637,50 @@ export function friendBreakthroughHelpInfo(state, id) {
   const needArrayHelp = nextRealm > worldCapRealm;
   const plan = breakthroughLingqiPlan({ ...state, char: { ...state.char, realm: st.realm } });
   const canBorrowArray = !needArrayHelp || plan.arrayEnough;
-  const pills = FRIEND_BREAK_PILLS[String(st.realm)] || ['pozhang_dan'];
+  const pills = FRIEND_BREAK_PILLS[String(st.realm)] || ['dujie_shengdan'];
   const ownedPill = pills.find((pid) => hasItem(state, pid)) || null;
   const pillNames = pills.map((pid) => ITEM_BY_ID[pid]?.name || pid).join(' / ');
   const nextName = REALMS[nextRealm]?.name || '下一境';
+
+  // 审计修复（P0-7）：护法须自身境界足够且交情深厚（杜绝炼气新手跨境白嫖高阶老祖道心与法则）
+  const needPlayerRealm = needArrayHelp ? st.realm : Math.max(0, st.realm - 1);
+  if ((state.char?.realm || 0) < needPlayerRealm) {
+    return {
+      available: true,
+      kind: 'assist',
+      label: `护法助破${nextName}（自身境界不足）`,
+      hint: `需你自身修至${REALMS[needPlayerRealm]?.name}境，方有余力为${snap.realmStr}故人坐镇护法`,
+      pillId: ownedPill,
+      canExecute: false,
+      reason: `需自身达${REALMS[needPlayerRealm]?.name}境`,
+      nextRealm,
+      borrowedArray: needArrayHelp,
+    };
+  }
+  const needRel = needArrayHelp ? 35 : 25;
+  if (!closeBond && rel < needRel) {
+    return {
+      available: true,
+      kind: 'assist',
+      label: `护法助破${nextName}（交情未足）`,
+      hint: `破境护法关乎生死，需与对方好感达 ${needRel}（或结为莫逆挚友/道侣）方可托付后背`,
+      pillId: ownedPill,
+      canExecute: false,
+      reason: `需好感达到 ${needRel}`,
+      nextRealm,
+      borrowedArray: needArrayHelp,
+    };
+  }
 
   if (needArrayHelp && !canBorrowArray) {
     return {
       available: true,
       kind: 'assist',
       label: `护法助破${nextName}（需更高聚灵阵）`,
-      hint: `当世灵气尚不足${nextName}，需你将洞府聚灵阵升至 ${plan.neededCaveLevel || 6} 阶以上方可借阵替其护法强冲`,
+      hint: `当世灵气尚不足${nextName}，需你将洞府聚灵阵升至 ${plan.neededCaveLevel || 9} 阶以上方可借阵替其护法强冲`,
       pillId: ownedPill,
       canExecute: false,
-      reason: `灵气不足且洞府聚灵阵阶位不够（需 ${plan.neededCaveLevel || 6} 阶）`,
+      reason: `灵气不足且洞府聚灵阵阶位不够（需 ${plan.neededCaveLevel || 9} 阶）`,
       nextRealm,
       borrowedArray: true,
     };

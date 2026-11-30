@@ -1190,8 +1190,8 @@ function renderCharPanel() {
     const qid = r === 1 ? (c.daoBaseQuality || c.realmQualities?.[1]) : r === 2 ? (c.goldenCoreQuality || c.realmQualities?.[2]) : c.realmQualities?.[r];
     const qDef = getRealmQualityDef(r, qid);
     if (qDef) {
-      const color = qDef.tier >= 4 ? 'var(--gold)' : qDef.tier >= 3 ? 'var(--jade)' : 'var(--ink)';
-      realmQualityLines.push(`<div class="stat-line"><span>${REALM_QUALITY_LABELS[r]}</span><b style="color:${color}">${escapeHtml(qDef.name)}（×${qDef.mult.toFixed(2)}）</b></div>`);
+      const qCls = qDef.tier >= 4 ? 'q-tier-high' : qDef.tier >= 3 ? 'q-tier-mid' : 'q-tier-low';
+      realmQualityLines.push(`<div class="stat-line"><span>${REALM_QUALITY_LABELS[r]}</span><b class="${qCls}">${escapeHtml(qDef.name)}（×${qDef.mult.toFixed(2)}）</b></div>`);
     }
   }
   const qMultTotal = qualityMultiplier(c);
@@ -1220,16 +1220,23 @@ function renderCharPanel() {
   const era = currentWorldEra(game.state);
 
   const friendByRelKey = new Map();
-  for (const def of getAllFriendDefs(game.state)) {
+  // 原典人物优先占用 relationKey，防止榜单好友偶发覆盖原典称谓
+  for (const def of NPCS) {
     if (def?.relationKey) friendByRelKey.set(def.relationKey, def);
   }
+  for (const def of getAllFriendDefs(game.state)) {
+    if (def?.relationKey && !friendByRelKey.has(def.relationKey)) friendByRelKey.set(def.relationKey, def);
+  }
+  const spouseDef = c.spouseNpcId ? NPCS.find((n) => n.id === c.spouseNpcId) : null;
+  const spouseHasOwnRel = Boolean(spouseDef && (c.relations?.[spouseDef.relationKey] || 0) !== 0);
   const rels = Object.entries(c.relations || {})
-    .filter(([, v]) => v !== 0)
+    .filter(([k, v]) => v !== 0 && !(k === '道侣' && spouseHasOwnRel))
     .map(([k, v]) => {
-      const fDef = friendByRelKey.get(k);
-      const snap = fDef ? liveNpcSnapshot(game.state, fDef.id) : null;
+      const fDef = (k === '道侣' && spouseDef) ? spouseDef : friendByRelKey.get(k);
+      const snap = fDef ? liveNpcSnapshot(game.state, fDef.id, { persist: false }) : null;
+      const spouseTag = snap?.isSpouse ? ' · 道侣' : '';
       const label = snap
-        ? `${snap.name}（${snap.deceased ? '已故' : `${snap.age}岁·${snap.realmStr}`}）`
+        ? `${snap.name}${spouseTag}（${snap.deceased ? '已故' : `${snap.age}岁·${snap.realmStr}`}）`
         : k;
       return `<div class="stat-line"><span>${escapeHtml(label)}</span><b>${v > 0 ? `+${v}` : v}</b></div>`;
     })
@@ -1510,9 +1517,13 @@ function renderLadderBoard(node) {
           actions.push(`<button type="button" class="lb-btn${row.challengeDanger ? ' is-danger' : ' is-gold'}" data-lb-challenge="${escapeHtml(JSON.stringify(row.challengeParams))}" ${row.challengeDisabled ? 'disabled' : ''} title="${escapeHtml(row.challengeHint || '')}">${escapeHtml(row.challengeLabel)}</button>`);
         }
         if (row.isFriend && row.friendId) {
-          actions.push(`<button type="button" class="lb-btn is-jade" data-lb-visit="${escapeHtml(row.friendId)}" title="前往故人页面拜访、论道、助破或并肩探秘">拜访</button>`);
+          if (row.friendDeceased) {
+            actions.push(`<button type="button" class="lb-btn is-ghost-jade" data-lb-visit="${escapeHtml(row.friendId)}" title="前往墓前祭奠故人、启阅绝笔遗物">祭奠</button>`);
+          } else {
+            actions.push(`<button type="button" class="lb-btn is-jade" data-lb-visit="${escapeHtml(row.friendId)}" title="前往故人页面拜访、论道、助破或并肩探秘">拜访</button>`);
+          }
         } else if (row.canBefriend) {
-          actions.push(`<button type="button" class="lb-btn is-ghost-jade" data-lb-befriend="${escapeHtml(JSON.stringify(row.befriendParams))}" title="一月 · 互留玉简收入「故人」，持续演算年岁与修为成长">结交</button>`);
+          actions.push(`<button type="button" class="lb-btn is-ghost-jade" data-lb-befriend="${escapeHtml(JSON.stringify(row.befriendParams))}" ${row.befriendDisabled ? 'disabled' : ''} title="${escapeHtml(row.befriendHint || '一月 · 互留玉简收入「故人」，持续演算年岁与修为成长')}">${escapeHtml(row.befriendDisabled ? '已满8人' : '结交')}</button>`);
         }
       }
 
@@ -1546,7 +1557,7 @@ function renderLadderBoard(node) {
     <div class="lb-head">
       <div class="lb-head-main">
         <div class="lb-rank-now"><b>${escapeHtml(lv.summary.myRankText)}</b><span>${escapeHtml(lv.summary.subtitle)}</span></div>
-        <div class="lb-power">${escapeHtml(lv.summary.powerText)}</div>
+        <div class="lb-power">${escapeHtml(lv.summary.powerText)}${lv.summary.friendSlotText ? ` · ${escapeHtml(lv.summary.friendSlotText)}` : ''}</div>
       </div>
       ${defendHtml ? `<div class="lb-head-act">${defendHtml}</div>` : ''}
     </div>
@@ -2427,13 +2438,26 @@ function renderCodex() {
 
 function wireKeyboard() {
   document.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement) return;
+    if (
+      e.target instanceof HTMLInputElement
+      || e.target instanceof HTMLTextAreaElement
+      || e.target instanceof HTMLSelectElement
+    ) return;
+    const isLadderOpen = Boolean(document.querySelector('.story.is-ladder'));
     if (e.key === 'Escape') {
-      document.querySelectorAll('.overlay').forEach((ov) => {
-        if (ov.id === 'ad-sim-overlay') return;
-        if (ov.id === 'roll-overlay' && ui.rollTimer) return;
-        ov.hidden = true;
-      });
+      const openOvs = [...document.querySelectorAll('.overlay:not([hidden])')];
+      if (openOvs.length) {
+        openOvs.forEach((ov) => {
+          if (ov.id === 'ad-sim-overlay') return;
+          if (ov.id === 'roll-overlay' && ui.rollTimer) return;
+          ov.hidden = true;
+        });
+        return;
+      }
+      if (!$('game-screen').hidden && isLadderOpen) {
+        const leaveBtn = document.querySelector('#choices .choice:not(:disabled)');
+        if (leaveBtn) { e.preventDefault(); leaveBtn.click(); }
+      }
       return;
     }
     if ($('game-screen').hidden) return;
@@ -2444,10 +2468,18 @@ function wireKeyboard() {
     if (e.key === 'c' || e.key === 'C') { e.preventDefault(); openCodex(); return; }
     if (e.key >= '1' && e.key <= '9') {
       const idx = Number(e.key) - 1;
+      if (isLadderOpen) {
+        const tabBtns = [...document.querySelectorAll('#ladder-board [data-lb-tab]')];
+        const tabBtn = tabBtns[idx];
+        if (tabBtn) { e.preventDefault(); tabBtn.click(); }
+        return;
+      }
       const btns = [...document.querySelectorAll('#choices .choice')];
       const btn = btns[idx];
       if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
     } else if (e.key === ' ' || e.key === 'Enter') {
+      if (e.target instanceof HTMLButtonElement || e.target?.closest?.('[role="tab"], button, a')) return;
+      if (isLadderOpen) return;
       const btns = [...document.querySelectorAll('#choices .choice:not(:disabled)')];
       if (btns.length === 1) { e.preventDefault(); btns[0].click(); }
     }

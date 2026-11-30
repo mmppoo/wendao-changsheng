@@ -122,8 +122,8 @@ export function breakthroughLingqiPlan(state) {
   // 末法绝灵（L <= 10）时单靠聚灵阵极难凭空生灵，仍允许 9 阶阵+宗门/福地或顿悟/法则破境
   const arrayEnough = !naturalEnough && effectiveLingqi >= needLingqi && (worldLingqi > 10 || caveLvl >= 9);
   const hasEpiphany = Boolean(state?.buffs?.majorEpiphany);
-  const neededLawStage = nextRealm <= 4 ? 4 : 5; // v9.3 提升难度：以道强破化神需「登峰造极(4)」，强破炼虚及以上需「法则圆满(5)」
-  const lawStageEnough = !naturalEnough && nextRealm >= 4 && maxLawLevel(c) >= neededLawStage;
+  const neededLawStage = nextRealm <= 4 ? 4 : 5; // v9.3 提升难度：以道强破化神及以下需「登峰造极(4)」，强破炼虚及以上需「法则圆满(5)」
+  const lawStageEnough = !naturalEnough && (c?.realm || 0) < REALMS.length - 1 && maxLawLevel(c) >= neededLawStage;
 
   let bypassMode = null;
   let bypassLabel = '';
@@ -171,6 +171,17 @@ export function breakthroughLingqiPlan(state) {
     bypassLabel,
     neededCaveLevel,
   };
+}
+
+/** 检测此纪余年（至第 10000 年）天地灵气是否还能自然回升至支撑目标境界。 */
+export function hasFutureLingqiRecovery(state, targetRealm) {
+  const need = LINGQI_FOR_REALM[clamp(Number(targetRealm) || 0, 0, LINGQI_FOR_REALM.length - 1)] ?? 0;
+  const startYr = yearOf(state);
+  if (lingqiAt(startYr) >= need) return true;
+  for (let y = startYr + 1; y <= 10000; y += 20) {
+    if (lingqiAt(y) >= need) return true;
+  }
+  return lingqiAt(10000) >= need;
 }
 
 /**
@@ -718,7 +729,7 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     history: {},
     meta: {
       ...meta,
-      pendingLegacy: null,
+      pendingLegacy: [],
       cycle: meta.cycle || 1,
       karmaPoints: meta.karmaPoints || 0,
       talents: meta.talents || [],
@@ -783,11 +794,12 @@ export function itemCount(state, id) {
 export function qualityMultiplier(char) {
   let mult = 1;
   const rq = char?.realmQualities || {};
+  const maxR = char?.realm != null ? clamp(Number(char.realm) || 0, 0, 9) : 9;
   const daoId = char?.daoBaseQuality || rq[1] || null;
   const coreId = char?.goldenCoreQuality || rq[2] || null;
-  if (daoId) mult *= getRealmQualityDef(1, daoId)?.mult || 1;
-  if (coreId) mult *= getRealmQualityDef(2, coreId)?.mult || 1;
-  for (let r = 3; r <= 9; r++) {
+  if (daoId && maxR >= 1) mult *= getRealmQualityDef(1, daoId)?.mult || 1;
+  if (coreId && maxR >= 2) mult *= getRealmQualityDef(2, coreId)?.mult || 1;
+  for (let r = 3; r <= maxR; r++) {
     const qid = rq[r];
     if (qid) mult *= getRealmQualityDef(r, qid)?.mult || 1;
   }
@@ -796,7 +808,7 @@ export function qualityMultiplier(char) {
 
 /**
  * v9.3 全九大境界品阶评定引擎（支持冲关前透明预览 + 冲关后实打实定品）：
- * 每一大境都有 4~5 个细分品质（如筑基：凡品/人道/地道/上品/天道筑基；结丹：虚丹→九纹天道金丹；元婴→真仙全覆盖）。
+ * 每一大境都有 4~5 个细分品质（如筑基：凡品/人道/地道/上品/天道筑基；结丹：虚丹→九纹天道结丹；元婴→真仙全覆盖）。
  * 想要成就顶阶品质需要真功夫：属性打磨、本境专丹、法宝/洞府底蕴、法则悟性、前境传承与清净道心（无心魔/内伤/功法相冲）。
  */
 export function evaluateRealmQuality(state, targetRealm, extraBonus = 0) {
@@ -822,7 +834,7 @@ export function evaluateRealmQuality(state, targetRealm, extraBonus = 0) {
 
   const rootBonus = (c?.rootId === 'tianling' || c?.rootId === 'hundun')
     ? 20
-    : (root?.grade === '天' || root?.grade === '地' ? 10 : 0);
+    : (root?.grade === '仙' ? 16 : (root?.grade === '天' || root?.grade === '地' ? 10 : 0));
   const artifactBonus = Math.min(20, Math.round((c?.artifactLevel || 0) * (targetRealm === 1 ? 3 : 2.5)));
   const caveBonus = Math.min(14, Math.round(((c?.caveLevel || 1) - 1) * (targetRealm === 1 ? 2 : 1.8)));
   const lawBonus = targetRealm === 1 ? maxLawLevel(c) * 4 : targetRealm === 2 ? maxLawLevel(c) * 6 : maxLawLevel(c) * 10;
@@ -1094,7 +1106,7 @@ export function breakthroughChance(state) {
     + Math.min(120, char.attrs.气运 + (pBonus.luck || 0)) * 0.0014
     + lawBonusSum(char, 'breakBonus') / 100
     + (state.buffs?.breakBonus || 0) / 100
-    + (state.buffs?.majorEpiphany ? 0.12 : 0)
+    + (state.buffs?.majorEpiphany && isRealmMaxLayer(char) ? 0.12 : 0)
     + permBreak / 100
     + (era.breakBonus || 0) / 100
     - (alignInfo.breakPenalty || 0) / 100

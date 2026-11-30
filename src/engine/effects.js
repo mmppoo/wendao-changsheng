@@ -108,6 +108,11 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     if (!c.petLevel) c.petLevel = 1;
     out.push(`伴生灵兽「${PET_BY_ID[effects.pet].name}」认主`);
   }
+  if (effects.artifactLevel) {
+    c.artifactLevel = Math.min(8, Math.max(0, (c.artifactLevel || 0) + effects.artifactLevel));
+    recomputeDerived(c);
+    out.push(`本命法宝「${c.artifactName || '无名青锋'}」阶位 +${effects.artifactLevel}（当前 ${c.artifactLevel} 阶）`);
+  }
   if (effects.injury) {
     c.injuries = Math.max(0, (c.injuries || 0) + effects.injury);
     out.push(`伤势 +${effects.injury}`);

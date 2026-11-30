@@ -77,8 +77,8 @@ fs.mkdirSync(path.dirname(zipPath), { recursive: true });
 
 // 1. 生成离线自包含 index.html：去掉外部 CDN 字体链接，注入禁用本地模拟标记及广告位 / 隐私政策地址
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-html = html.replace(/<link[^>]+href="https:\/\/cdn\.jsdelivr\.net\/[^"]*"[^>]*>\s*/gi, '');
 html = html.replace(/<noscript>\s*<link[^>]+href="https:\/\/cdn\.jsdelivr\.net\/[^"]*"[^>]*>\s*<\/noscript>\s*/gi, '');
+html = html.replace(/<link[^>]+href="https:\/\/cdn\.jsdelivr\.net\/[^"]*"[^>]*>\s*/gi, '');
 html = html.replace(
   /<meta\s+name="wendao-taptap-rewarded-ad-unit"\s+content="[^"]*"\s*\/?>/i,
   `<meta name="wendao-taptap-rewarded-ad-unit" content="${escapeAttr(opts.rewardedAdUnit)}" />`,
