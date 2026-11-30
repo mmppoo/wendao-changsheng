@@ -2582,3 +2582,177 @@ test('v9.1 TapTap H5 商业化激励视频：SDK 严格发奖/清理、逆天改
   );
   assert.ok(mergedDbl.doubledRuns.includes(gDbl.state.runId), 'mergeMeta 必须保留已翻倍 runId 集合防读档重刷');
 });
+
+test('v9.2 低灵气三路破境、天地灵气铁律与旧纪元遗老、活人道友与榜单结交生态', async () => {
+  const {
+    bottleneckStatus, breakthroughLingqiPlan, activeDaoGoal, addItem, lingqiAt, realmCapByLingqi,
+  } = await import('../src/engine/state.js');
+  const { seclusionChoice } = await import('../src/engine/narrative.js');
+  const {
+    liveNpcSnapshot, tickFriends, friendBreakthroughHelpInfo, ensureNpcState,
+  } = await import('../src/engine/friends.js');
+  const { ensureYouthBoard, tickYouthBoard, ensureUpsetBoard, ensureLadder } = await import('../src/engine/ladder.js');
+
+  // 1. 第 200 年元婴大圆满（L = 42 < 70）：默认卡在灵气，但三路均可逆天破局！
+  const g = fresh({ seed: 9201 });
+  const c = g.state.char;
+  c.age = 192 + 200 * 12; // 第 201 年，L ≈ 42
+  c.realm = 3; // 元婴
+  c.layer = 3; // 大圆满
+  c.exp = needExp(c);
+  c.attrs.道心 = 65;
+  c.attrs.悟性 = 60;
+  c.laws = { sword: 2 }; // 仅小成
+  c.regionId = 'qingniu';
+  c.caveLevel = 1;
+  recomputeDerived(c);
+
+  assert.ok(lingqiAt(201) < 70 && realmCapByLingqi(lingqiAt(201)) <= 3);
+  const bnBlocked = bottleneckStatus(g.state);
+  assert.equal(bnBlocked.ok, false, '低灵气、低阶洞府、无顿悟、未大成时应卡在灵气瓶颈');
+  assert.equal(seclusionChoice(g.state).action, 'openCave', '卡灵气时应引导进洞府谋破境之法');
+  assert.ok(activeDaoGoal(g.state).label.includes('三路破化神'));
+
+  // 路径 A：高阶洞府聚灵阵 + 福地强聚百里灵机
+  c.caveLevel = 6; // +22
+  c.regionId = 'guixu'; // +6 => 42 + 28 = 70 >= 70
+  const bnArray = bottleneckStatus(g.state);
+  assert.equal(bnArray.ok, true, '6 阶聚灵阵配玄衡福地应可强聚灵机破化神');
+  assert.equal(bnArray.forcedBy, 'array');
+  assert.ok(activeDaoGoal(g.state).label.includes('逆天破入化神'));
+
+  // 路径 C：法则大成（3）以道强破化神
+  c.caveLevel = 1;
+  c.regionId = 'qingniu';
+  c.laws = { sword: 3 }; // 大成
+  const bnLaw = bottleneckStatus(g.state);
+  assert.equal(bnLaw.ok, true, '任意法则达大成应可以道强破化神');
+  assert.equal(bnLaw.forcedBy, 'law');
+
+  // 路径 B：洞府参悟保底触发「重大顿悟」，破境成算 +12% 且突破消耗顿悟并震动五域
+  c.laws = { sword: 2 };
+  const pBeforeEpiphany = breakthroughChance(g.state);
+  for (let i = 0; i < 8 && !g.state.buffs.majorEpiphany; i++) {
+    g.act_comprehend({ params: { returnTo: 'cave' } });
+  }
+  assert.ok(g.state.buffs.majorEpiphany, '卡灵气瓶颈勤参悟 8 次内保底必出重大顿悟');
+  const bnEpi = bottleneckStatus(g.state);
+  assert.equal(bnEpi.ok, true);
+  assert.equal(bnEpi.forcedBy, 'epiphany');
+  assert.ok(breakthroughChance(g.state) > pBeforeEpiphany, '重大顿悟应提升破境成算');
+  const repBefore = c.reputation;
+  g.resolveBreakthrough(1, '', 0);
+  assert.equal(c.realm, 4, '应成功逆天破入化神（进入天劫阶段）');
+  assert.equal(g.state.buffs.majorEpiphany, null, '重大顿悟应在冲击大境时消耗');
+  assert.ok(c.reputation >= repBefore + 80, '逆天破境应获 80 声望');
+  assert.ok(g.state.rumors.some((r) => r.includes('逆天化神')), '逆天破境应推送五域震动风闻');
+
+  // 逆天入化神后，低灵气年代的化神同境榜应标注为「旧纪元遗老」
+  const ladHuashen = ensureLadder(g);
+  assert.ok(ladHuashen.rivals.every((rv) => rv.isAncientLegacy && rv.pedigree.includes('旧纪元遗老')));
+
+  // 2. 天地灵气铁律：第 400 年骨龄千载榜只允许极少数「旧纪元遗老」处于化神，当代天骄绝不偷破化神，遗老也不继续升炼虚
+  const gEra = fresh({ seed: 9202 });
+  gEra.state.char.age = 192 + 400 * 12; // 416 岁，进入 b1200，世界第 401 年（worldCapRealm = 3）
+  gEra.state.char.realm = 3;
+  gEra.state.char.layer = 3;
+  recomputeDerived(gEra.state.char);
+  const { cur } = ensureYouthBoard(gEra);
+  const legacyList = cur.rivals.filter((rv) => rv.isAncientLegacy);
+  const modernList = cur.rivals.filter((rv) => !rv.isAncientLegacy);
+  assert.ok(legacyList.length >= 1 && legacyList.length <= 2, '千载榜低灵气年代至多保留 1~2 位旧纪元遗老');
+  assert.ok(legacyList.every((rv) => rv.realm <= 4 && rv.age >= 920 && rv.tag.includes('旧纪元遗老')));
+  assert.ok(modernList.every((rv) => rv.realm <= 3), '当代天骄在灵气未开化神前绝不可突破化神');
+
+  // 连续推进 150 年（第 401 -> 551 年，仍未开化神）：当代天骄始终 <= 元婴，旧纪元遗老绝不破入炼虚！
+  for (let step = 0; step < 30; step++) {
+    gEra.state.char.age += 5 * 12;
+    tickYouthBoard(gEra);
+  }
+  const afterRivals = gEra.state.youthBoard.brackets.b1200.rivals;
+  for (const rv of afterRivals) {
+    if (rv.isAncientLegacy) assert.ok(rv.realm <= 4, `旧纪元遗老 ${rv.name} 在低灵气年代不可继续破入炼虚`);
+    else assert.ok(rv.realm <= 3, `当代天骄 ${rv.name} 在低灵气年代绝不可偷破化神`);
+  }
+
+  // 第 200 年元婴期「逆伐越阶榜」的化神守关者也必须是旧纪元遗老
+  const gUpset = fresh({ seed: 9203 });
+  gUpset.state.char.age = 192 + 190 * 12;
+  gUpset.state.char.realm = 3;
+  const up = ensureUpsetBoard(gUpset);
+  assert.equal(up.isLegacyTier, true);
+  assert.ok(up.stages.every((st) => st.isAncientLegacy && st.title.includes('旧纪元')));
+
+  // 3. 活人道友与榜单好友生态：真实长岁、修炼、灵气铁律、凡人点化、借聚灵阵助破化神、结交榜单天骄、莫逆挚友、并肩探秘、墓前祭奠
+  const gF = fresh({ seed: 9204 });
+  gF.state.char.realm = 3;
+  gF.state.char.layer = 3;
+  gF.state.char.caveLevel = 7;
+  gF.state.char.regionId = 'guixu';
+  gF.state.char.age = 192 + 5 * 12;
+  recomputeDerived(gF.state.char);
+
+  // 3a. 凡人好友宋宜「引气点化」踏入炼气一层并延寿至 125 岁
+  gF.state.metNpcs.npc_su = { metYear: 1, note: '青石镇旧识' };
+  const suBefore = liveNpcSnapshot(gF.state, 'npc_su');
+  assert.equal(suBefore.realm, -1);
+  addItem(gF.state, 'yinqi_dan', 1);
+  gF.act_npcHelpBreak({ params: { npcId: 'npc_su' } });
+  const suAfter = liveNpcSnapshot(gF.state, 'npc_su');
+  assert.equal(suAfter.realm, 0, '引气点化后凡人好友应踏入炼气一层');
+  assert.ok(suAfter.lifespan >= 125, '踏入炼气后寿元应真实增至 125 岁以上');
+
+  // 3b. 多十年闭关演算：炼气好友跨 30 年应真实连破数小层并记录生平
+  const suAgeBefore = suAfter.age;
+  gF.state.char.age += 30 * 12;
+  tickFriends(gF);
+  const su30 = liveNpcSnapshot(gF.state, 'npc_su');
+  assert.equal(su30.age, suAgeBefore + 30, '好友年岁应与世界时间严格同步');
+  assert.ok(su30.realm > 0 || su30.layer >= 3, '跨 30 年后炼气好友应真实推进多层修为');
+
+  // 3c. 元婴大圆满好友（司命）在低灵气年代绝不偷破化神，但借玩家 7 阶聚灵阵 + 化神丹护法可强破化神！
+  gF.state.metNpcs.npc_siming = { metYear: 10, note: '玄衡结识' };
+  const simSt = ensureNpcState(gF.state, 'npc_siming');
+  simSt.realm = 3;
+  simSt.layer = 3;
+  simSt.expPct = 100;
+  simSt.stuck = true;
+  gF.state.char.age += 60 * 12;
+  tickFriends(gF);
+  assert.equal(liveNpcSnapshot(gF.state, 'npc_siming').realm, 3, '低灵气年代元婴好友绝不自行偷破化神');
+  assert.ok(liveNpcSnapshot(gF.state, 'npc_siming').stuckReason.includes('灵气'));
+  addItem(gF.state, 'huashen_dan', 1);
+  const helpInfo = friendBreakthroughHelpInfo(gF.state, 'npc_siming');
+  assert.equal(helpInfo.available, true);
+  assert.equal(helpInfo.borrowedArray, true);
+  assert.equal(helpInfo.canExecute, true);
+  gF.act_npcHelpBreak({ params: { npcId: 'npc_siming' } });
+  const simAfter = liveNpcSnapshot(gF.state, 'npc_siming');
+  assert.equal(simAfter.realm, 4, '借高阶聚灵阵护法后挚友应成功破入化神');
+  assert.ok(simAfter.lifespan >= 2100);
+
+  // 3d. 榜单结交活人天骄 -> 结为莫逆挚友 -> 并肩探秘 -> 寿尽坐化 -> 墓前祭奠得遗物
+  const lad = ensureLadder(gF);
+  const targetRv = lad.rivals.find((rv) => !rv.isNemesis);
+  gF.act_befriendRival({ params: { board: 'prodigy', rank: targetRv.rank, name: targetRv.name } });
+  const dynIds = Object.keys(gF.state.dynamicFriends || {});
+  assert.equal(dynIds.length, 1, '榜单结交应写入 dynamicFriends');
+  const dynId = dynIds[0];
+  gF.state.char.relations[targetRv.name] = 50;
+  gF.act_npcSwearFriend({ params: { npcId: dynId } });
+  assert.equal(liveNpcSnapshot(gF.state, dynId).isSworn, true, '应可结为莫逆挚友');
+  const stonesBeforeCoop = gF.state.char.stones;
+  gF.act_npcCoopExplore({ params: { npcId: dynId } });
+  assert.ok(gF.state.char.stones > stonesBeforeCoop, '并肩探秘应产出灵石收获');
+  // 令其寿元耗尽 -> 坐化 -> 墓前祭奠
+  const dynSt = ensureNpcState(gF.state, dynId);
+  dynSt.bornYear -= 3000;
+  gF.state.char.age += 2 * 12;
+  tickFriends(gF);
+  assert.equal(liveNpcSnapshot(gF.state, dynId).deceased, true, '榜单好友寿尽应真实坐化');
+  const invBeforeMourn = gF.state.char.inventory.reduce((a, b) => a + b.qty, 0);
+  gF.act_npcMourn({ params: { npcId: dynId } });
+  const invAfterMourn = gF.state.char.inventory.reduce((a, b) => a + b.qty, 0);
+  assert.ok(invAfterMourn > invBeforeMourn, '首次墓前祭奠应获得故人绝笔遗物');
+  assert.ok(breakthroughLingqiPlan(gF.state).regionBonus === 6, '玄衡群峰应提供 +6 地脉福地聚灵补正');
+});

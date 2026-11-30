@@ -11,6 +11,7 @@ import {
   lifespanAlert, activeTechniques, maxTechSlots, techAlignmentConflict,
   currentWorldEra, activeDaoGoal,
 } from './state.js';
+import { liveNpcSnapshot, friendBreakthroughHelpInfo } from './friends.js';
 import { hubAtmosphereLine } from './flavor.js';
 
 export const EVENTS = [];
@@ -160,10 +161,14 @@ export function seclusionChoice(state, extra = {}) {
     const missing = bn.missing || [];
     const waitLingqi = missing.length > 0 && missing.every((m) => String(m).includes('灵气'));
     if (waitLingqi) {
+      const lp = bn.lingqiPlan;
+      const tip = lp?.neededCaveLevel
+        ? `修为已满，当世灵气尚不足；可进洞府将聚灵阵升至 ${lp.neededCaveLevel} 阶强聚灵气、参悟求「重大顿悟」或法则大成强破，亦可闭关候潮`
+        : '修为已满，当世灵气尚不足；可进洞府升级聚灵阵、参悟求「重大顿悟」或法则大成逆天强破，亦可闭关候潮';
       return {
-        id: 'seclusion', label: '闭关等待时机',
-        hint: `修为已满，但${bn.missing[0] || '天地灵气尚不足'}；闭关到条件够了自动出关`,
-        action: 'seclusion', effect: 'quiet', ...extra,
+        id: 'seclusion_fix_lingqi', label: '去洞府谋破境之法',
+        hint: tip,
+        action: 'openCave', effect: 'primary', ...extra,
       };
     }
     return {
@@ -270,8 +275,18 @@ export function buildHub(game) {
       id: 'open_npc',
       label: '人脉交游',
       hint: (() => {
-        const met = Object.keys(state.metNpcs || {}).length;
-        return met > 0 ? `已识 ${met} 人 · 拜访故交与当地寻访` : '寻访本域人物 · 结交同道';
+        const metIds = Object.keys(state.metNpcs || {});
+        if (!metIds.length) return '寻访本域人物 · 结交同道';
+        let urgent = 0;
+        for (const nid of metIds) {
+          const sn = liveNpcSnapshot(state, nid);
+          if (!sn || sn.deceased) continue;
+          const help = friendBreakthroughHelpInfo(state, nid);
+          if ((!sn.isSpouse && sn.age >= sn.lifespan * 0.84) || (help.available && help.kind === 'assist')) urgent++;
+        }
+        return urgent > 0
+          ? `已识 ${metIds.length} 人 · ${urgent} 位故人待你照应/护法`
+          : `已识 ${metIds.length} 人 · 拜访故交与当地寻访`;
       })(),
       action: 'openNpcHub',
     },
@@ -307,7 +322,27 @@ export function buildHub(game) {
       if (alert.level === 'critical') notes.push(`【大限将至】${alert.text}`);
       else if (alert.level === 'warn') notes.push(`【寿元不多】${alert.text}`);
       if (alignInfo.conflict) notes.push('【功法相冲】正邪功法同修，心魔滋长、突破变难。');
+      if (state.buffs?.majorEpiphany) {
+        notes.push(`【重大顿悟 · ${state.buffs.majorEpiphany.title || '太虚明心'}】神念直契太虚，下次冲关可无视灵气不足且成算 +12%。`);
+      }
       if (c.playerSectName) notes.push(`你的门户「${c.playerSectName}」门下 ${c.playerSectDisciples || 0} 人。`);
+      // 故人实时关切：若有至交大限将至或卡关待护法，在主界轻声提醒一句
+      const metIds = Object.keys(state.metNpcs || {});
+      for (const nid of metIds) {
+        const sn = liveNpcSnapshot(state, nid);
+        if (!sn || sn.deceased) continue;
+        const rel = c.relations?.[sn.def?.relationKey] || 0;
+        if (!sn.isSpouse && !sn.isSworn && rel < 20) continue;
+        if (!sn.isSpouse && sn.age >= sn.lifespan * 0.84) {
+          notes.push(`【故人暮年】${sn.name}（${sn.age}/${sn.lifespan}岁 · ${sn.realmStr}）大限将近，可赴「人脉交游」${sn.realm < 0 ? '引气点化' : '赠丹护法'}延寿。`);
+          break;
+        }
+        const hInfo = friendBreakthroughHelpInfo(state, nid);
+        if (hInfo.available && hInfo.kind === 'assist') {
+          notes.push(`【故人卡关】${sn.name}（${sn.realmStr}）已触及瓶颈，可赴「人脉交游」赠丹护法助其破境。`);
+          break;
+        }
+      }
       const goal = activeDaoGoal(state);
       // 近来：最近听到的三条消息（世事在走，主界就该看得见）
       const freshNews = state.rumorAt != null && c.age - state.rumorAt <= 36;

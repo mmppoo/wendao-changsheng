@@ -78,10 +78,99 @@ export function perceivedRealmLabel(char) {
 /** 冲击某一大境所需的天地灵机（剧本：元婴以上是世人不知的境地，只在灵气鼎盛之世可成）。 */
 export const LINGQI_FOR_REALM = [0, 10, 30, 45, 70, 78, 82, 86, 88, 90];
 
+/** 洞府聚灵大阵各阶提供的冲关局部灵气补正（1~9阶）：6阶起即可强聚百里灵机在平常灵气之世冲击化神！ */
+export const CAVE_LINGQI_BONUS = [0, 0, 4, 8, 12, 16, 22, 28, 34, 42];
+
+/** 各地界地脉福地提供的冲关局部灵机补正（严格对齐 REGIONS 8 域 ID）。 */
+export const REGION_LINGQI_BONUS = {
+  qingniu: 0,
+  luoxia: 1,
+  yaosen: 3,
+  guixu: 6,
+  beihuang: 5,
+  zhongzhou: 8,
+  kunlun: 9,
+  jiuxiao: 10,
+};
+
 export function realmCapByLingqi(L) {
   let cap = 0;
   for (let r = 0; r < LINGQI_FOR_REALM.length; r++) if (L >= LINGQI_FOR_REALM[r]) cap = r;
   return cap;
+}
+
+/**
+ * 计算玩家冲击下一大境时的局部灵机与三路破局条件：
+ * 1. 顺天破境：当世天地灵气 L >= needLingqi
+ * 2. 聚灵阵强破：洞府聚灵阵 + 护山聚灵阵 + 地脉福地叠加后的局部灵机 >= needLingqi（末法 L <= 10 时需更高造诣）
+ * 3. 重大顿悟 / 法则大成以道强破：怀有「重大顿悟」状态，或任意天地法则达高阶（冲化神需大成、冲炼虚及以上需圆满）
+ */
+export function breakthroughLingqiPlan(state) {
+  const c = state?.char;
+  const nextRealm = Math.min(REALMS.length - 1, (c?.realm || 0) + 1);
+  const worldLingqi = lingqiAt(yearOf(state));
+  const needLingqi = LINGQI_FOR_REALM[nextRealm] ?? 0;
+  const caveLvl = clamp(Number(c?.caveLevel) || 1, 1, 9);
+  const caveBonus = CAVE_LINGQI_BONUS[caveLvl] || 0;
+  const sectBonus = c?.sectId === 'player_sect'
+    ? clamp(Number(c?.playerSectLevel) || 1, 1, 5) * 2
+    : (c?.sectId && c.sectId !== 'sanxiu' && (c.sectRank || 0) >= 3 ? 3 : 0);
+  const regionBonus = REGION_LINGQI_BONUS[c?.regionId] || 0;
+  const localBonus = caveBonus + sectBonus + regionBonus;
+  const effectiveLingqi = worldLingqi + localBonus;
+  const naturalEnough = worldLingqi >= needLingqi;
+  // 末法绝灵（L <= 10）时单靠聚灵阵极难凭空生灵，仍允许 9 阶阵+宗门/福地或顿悟/法则破境
+  const arrayEnough = !naturalEnough && effectiveLingqi >= needLingqi && (worldLingqi > 10 || caveLvl >= 9);
+  const hasEpiphany = Boolean(state?.buffs?.majorEpiphany);
+  const neededLawStage = nextRealm <= 4 ? 3 : 4; // 冲化神需「大成(3)」，冲炼虚及以上需「圆满(4)」
+  const lawStageEnough = !naturalEnough && nextRealm >= 4 && maxLawLevel(c) >= neededLawStage;
+
+  let bypassMode = null;
+  let bypassLabel = '';
+  if (!naturalEnough) {
+    if (hasEpiphany) {
+      bypassMode = 'epiphany';
+      bypassLabel = `重大顿悟「${state.buffs.majorEpiphany.title || '太虚明心'}」`;
+    } else if (arrayEnough) {
+      bypassMode = 'array';
+      bypassLabel = `${caveLvl}阶聚灵大阵${sectBonus ? '与宗门大阵' : ''}${regionBonus >= 4 ? '借地脉' : ''}强聚灵机`;
+    } else if (lawStageEnough) {
+      bypassMode = 'law';
+      bypassLabel = `法则${LAW_STAGES[maxLawLevel(c)]}·以道引灵`;
+    }
+  }
+
+  // 推算还需把洞府聚灵阵升到几阶才能达标（给玩家明确的目标指引）
+  let neededCaveLevel = null;
+  if (!naturalEnough && !arrayEnough) {
+    for (let lvl = caveLvl + 1; lvl <= 9; lvl++) {
+      if (worldLingqi + CAVE_LINGQI_BONUS[lvl] + sectBonus + regionBonus >= needLingqi && (worldLingqi > 10 || lvl >= 9)) {
+        neededCaveLevel = lvl;
+        break;
+      }
+    }
+  }
+
+  return {
+    nextRealm,
+    worldLingqi,
+    needLingqi,
+    caveLvl,
+    caveBonus,
+    sectBonus,
+    regionBonus,
+    localBonus,
+    effectiveLingqi,
+    naturalEnough,
+    arrayEnough,
+    hasEpiphany,
+    lawStageEnough,
+    neededLawStage,
+    canBypassLingqi: Boolean(bypassMode),
+    bypassMode,
+    bypassLabel,
+    neededCaveLevel,
+  };
 }
 
 /**
@@ -141,9 +230,25 @@ export function activeDaoGoal(state) {
   if (canBreakthrough(c)) {
     const nextName = REALMS[c.realm + 1]?.name || '更高境界';
     if (bn.ok) {
+      if (bn.forcedBy && bn.lingqiPlan) {
+        return {
+          label: `可逆天破入${nextName}`,
+          detail: `已凭${bn.lingqiPlan.bypassLabel}破开灵气掣肘！进洞府「冲击境界」直入${nextName}`,
+          priority: 'primary',
+        };
+      }
       return { label: '可以突破了', detail: `到洞府「冲击境界」，迈向${isRealmMaxLayer(c) ? nextName : '下一层'}`, priority: 'primary' };
     }
-    return { label: '卡在瓶颈', detail: bn.missing[0].startsWith('如今天地') ? bn.missing[0] : `${bn.missing[0]}（到洞府「参悟」）`, priority: 'warn' };
+    if (bn.lingqiPlan && !bn.lingqiPlan.naturalEnough && !bn.lingqiPlan.canBypassLingqi) {
+      const lp = bn.lingqiPlan;
+      const arrayPart = lp.neededCaveLevel ? `聚灵阵升至${lp.neededCaveLevel}阶` : '高阶聚灵阵+福地';
+      return {
+        label: `灵气未足 · 三路破${nextName}`,
+        detail: `不必枯等灵潮：可①洞府${arrayPart}强聚灵机，②参悟/论道求「重大顿悟」，③任意法则至「${LAW_STAGES[lp.neededLawStage]}」以道强破`,
+        priority: 'warn',
+      };
+    }
+    return { label: '卡在瓶颈', detail: `${bn.missing[0]}（到洞府「参悟」）`, priority: 'warn' };
   }
   if (c.demon >= 50) {
     return { label: '镇压心魔', detail: `当前心魔 ${Math.round(c.demon)}，去洞府「静养」或服清心丹`, priority: 'warn' };
@@ -863,13 +968,23 @@ export function bottleneckStatus(state) {
   if (bn.minLawLevel && maxLawLevel(c) < bn.minLawLevel) {
     missing.push(`至少一道法则达「${LAW_STAGES[bn.minLawLevel]}」（当前 ${LAW_STAGES[maxLawLevel(c)]}）`);
   }
-  // v8：天地灵机不足，大境冲不上去（等灵气回升之世）
-  const L = lingqiAt(yearOf(state));
-  const needL = LINGQI_FOR_REALM[c.realm + 1] ?? 0;
-  if (L < needL) {
-    missing.push(`如今天地灵气${lingqiWord(L)}，撑不起${REALMS[c.realm + 1]?.name || '下一境'}，要等灵气更足的年月`);
+  // v9.2：天地灵机不足时不再死等数百年——可通过「高阶聚灵阵」「重大顿悟」或「高阶法则以道强破」三路破局！
+  const plan = breakthroughLingqiPlan(state);
+  if (!plan.naturalEnough && !plan.canBypassLingqi) {
+    const nextName = REALMS[c.realm + 1]?.name || '下一境';
+    const arrayHint = plan.neededCaveLevel
+      ? `将洞府聚灵阵升至 ${plan.neededCaveLevel} 阶强聚灵机`
+      : '升至九阶聚灵阵并入高灵福地/宗门大阵';
+    const lawHint = `洞府参悟求「重大顿悟」或任意法则至「${LAW_STAGES[plan.neededLawStage]}」`;
+    missing.push(`当世天地灵气${lingqiWord(plan.worldLingqi)}，常规冲关撑不起${nextName}（破局：${arrayHint}，或${lawHint}，亦可静候灵潮）`);
   }
-  return { ok: missing.length === 0, missing, bottleneck: bn };
+  return {
+    ok: missing.length === 0,
+    missing,
+    bottleneck: bn,
+    lingqiPlan: plan,
+    forcedBy: !plan.naturalEnough && plan.canBypassLingqi ? plan.bypassMode : null,
+  };
 }
 
 export function breakthroughChance(state) {
@@ -888,6 +1003,7 @@ export function breakthroughChance(state) {
     + Math.min(120, char.attrs.气运 + (pBonus.luck || 0)) * 0.0016
     + lawBonusSum(char, 'breakBonus') / 100
     + (state.buffs?.breakBonus || 0) / 100
+    + (state.buffs?.majorEpiphany ? 0.12 : 0)
     + permBreak / 100
     + (era.breakBonus || 0) / 100
     - (alignInfo.breakPenalty || 0) / 100

@@ -1,7 +1,7 @@
 {
   "name": "wendao-changsheng",
-  "version": "9.1.1",
-  "description": "《这仙我修定了》v9.1.1 TapTap H5 商业化接入版（全自愿 5 处激励视频广告位、轮回宝阁、隐私政策、TapTap 宿主安全区/胶囊适配、老手机 WebView 兼容与一键 H5 ZIP 打包）。",
+  "version": "9.2.0",
+  "description": "《这仙我修定了》v9.2.0 活人道友与三路破境版（NPC/好友持续演算年岁寿元修为与引气点化/借阵护法/榜单结交、天地灵气铁律与旧纪元遗老、低灵气三路逆天破境）。",
   "type": "module",
   "private": false,
   "scripts": {

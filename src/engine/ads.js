@@ -96,7 +96,7 @@ export function playTapTapRewardedAd(tap, adUnitId, signal) {
       return;
     }
 
-    const ad = tap.createRewardedVideoAd({ adUnitId, multiton: true });
+    const ad = tap.createRewardedVideoAd({ adUnitId, orientation: 'portrait', multiton: true });
     let showing = false;
     let settled = false;
     let timeout;

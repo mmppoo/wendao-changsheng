@@ -4,7 +4,9 @@ import {
   recomputeDerived, maxTechSlots, activeTechniques,
   techAlignmentConflict, lifespanAlert, titleBonuses, monthlyExp,
   currentWorldEra, activeDaoGoal, lingqiWord, perceivedRealmLabel,
+  CAVE_LINGQI_BONUS,
 } from './engine/state.js';
+import { getAllFriendDefs, liveNpcSnapshot } from './engine/friends.js';
 import { AURA_STANCES } from './engine/faceSlap.js';
 import { ROOTS, ROOT_BY_ID, GRADE_ORDER, ROOT_WEIGHT_TOTAL } from './data/roots.js';
 import { ORIGINS } from './data/origins.js';
@@ -1199,6 +1201,7 @@ function renderCharPanel() {
     return `<span class="tag ${on ? 'gold' : 'jade'}" title="${on ? '在用' : '未用'}">${on ? '★' : ''}${escapeHtml(t.name)}</span>`;
   }).join('');
   const buffs = [];
+  if (game.state.buffs?.majorEpiphany) buffs.push(`<span class="tag gold">重大顿悟·${escapeHtml(game.state.buffs.majorEpiphany.title || '明心')}（破灵气+12%）</span>`);
   if (game.state.buffs?.permBreakBonus) buffs.push(`<span class="tag gold">逆命破境 +${Math.round(game.state.buffs.permBreakBonus)}%</span>`);
   if (game.state.buffs?.breakBonus) buffs.push(`<span class="tag gold">破境 +${Math.round(game.state.buffs.breakBonus)}%</span>`);
   if (game.state.buffs?.shield) buffs.push(`<span class="tag jade">护心金光 ×${game.state.buffs.shield}</span>`);
@@ -1206,9 +1209,20 @@ function renderCharPanel() {
   const goal = activeDaoGoal(game.state);
   const era = currentWorldEra(game.state);
 
+  const friendByRelKey = new Map();
+  for (const def of getAllFriendDefs(game.state)) {
+    if (def?.relationKey) friendByRelKey.set(def.relationKey, def);
+  }
   const rels = Object.entries(c.relations || {})
     .filter(([, v]) => v !== 0)
-    .map(([k, v]) => `<div class="stat-line"><span>${escapeHtml(k)}</span><b>${v > 0 ? `+${v}` : v}</b></div>`)
+    .map(([k, v]) => {
+      const fDef = friendByRelKey.get(k);
+      const snap = fDef ? liveNpcSnapshot(game.state, fDef.id) : null;
+      const label = snap
+        ? `${snap.name}（${snap.deceased ? '已故' : `${snap.age}岁·${snap.realmStr}`}）`
+        : k;
+      return `<div class="stat-line"><span>${escapeHtml(label)}</span><b>${v > 0 ? `+${v}` : v}</b></div>`;
+    })
     .join('');
 
   $('char-panel').innerHTML = `
@@ -1247,7 +1261,7 @@ function renderCharPanel() {
       <h4>战力与根基</h4>
       <div class="stat-line"><span>攻 / 术 / 防</span><b style="color:var(--gold)">${formatNum(game.playerAtk())} / ${formatNum(game.playerSpellAtk())} / ${formatNum(game.playerDef())}</b></div>
             <div class="stat-line"><span>在用功法</span><b style="${conflict.conflict ? 'color:#ff7163' : ''}">${activeSet.size} / ${maxTechSlots(c.realm)} 部${conflict.conflict ? '（正邪相冲）' : ''}</b></div>
-      <div class="stat-line"><span>洞府</span><b>${c.caveLevel || 1} 阶（修炼加快 ${Math.round(((c.caveLevel || 1) - 1) * 18)}%）</b></div>
+      <div class="stat-line"><span>洞府聚灵阵</span><b>${c.caveLevel || 1} 阶（修炼 +${Math.round(((c.caveLevel || 1) - 1) * 18)}%${CAVE_LINGQI_BONUS[c.caveLevel || 1] ? ` · 聚灵 +${CAVE_LINGQI_BONUS[c.caveLevel || 1]}` : ''}）</b></div>
       <div class="stat-line" title="${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.desc || '')}"><span>修为外露</span><b style="display:flex;align-items:center;gap:0.35rem">${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.name || '如实显露')}${c.auraStance === 'hide' ? `（显${escapeHtml(perceivedRealmLabel(c))}）` : ''}<button type="button" class="bag-use-btn" data-cycle-stance="1" style="padding:0.08rem 0.35rem;font-size:0.72rem">切换</button></b></div>
       <div class="stat-note">${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.desc || '')}</div>
       ${daoBase ? `<div class="stat-line"><span>道基品质</span><b style="color:var(--jade)">${daoBase.name}</b></div>` : ''}
@@ -1466,6 +1480,7 @@ function choiceIconFor(ch) {
     openCity: 'city', market: 'city', buyItem: 'city', sellMenu: 'city', sellItem: 'city', sellBulkLow: 'treasury', openTechShop: 'book', buyWorldTech: 'book', auction: 'treasury', bidItem: 'treasury', auctionBait: 'fate', auctionSalvage: 'treasury', openArena: 'sword', arenaFight: 'sword', openTianji: 'fate', ladderChallenge: 'sword', ladderDefend: 'sword',
     cityEncounter: 'city', openFair: 'treasury', fairPlay: 'treasury', openGrudgeBook: 'fate', grudgeRevenge: 'sword', cycleAuraStance: 'guard', faceSlapResolve: 'sword',
     openNpcHub: 'npc', meetNpc: 'npc', openNpc: 'npc', npcChat: 'npc', npcGift: 'treasury', npcSpar: 'sword', npcTeach: 'book', npcBond: 'npc',
+    befriendRival: 'npc', npcSwearFriend: 'npc', npcHelpBreak: 'breakthrough', npcCoopExplore: 'region', npcMourn: 'fate',
     fate: 'fate',
     adRevive: 'breakthrough', declineRevive: 'fate',
     combatAttack: 'sword', combatSpell: 'spell', combatArt: 'art', combatGuard: 'guard', combatTalisman: 'spell', combatDomain: 'breakthrough', combatPill: 'pill', combatFlee: 'flee',

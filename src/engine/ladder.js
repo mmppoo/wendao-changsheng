@@ -603,6 +603,8 @@ export function ensureLadder(game) {
       : (sortedSeatsAsc.find((rk) => rk >= existing.playerRank) || (scaleMeta.capacity + 1));
   }
 
+  const worldCapRealm = realmCapByLingqi(lingqiAt(yearOf(s)));
+  const isLegacyBoard = r > worldCapRealm;
   const usedNames = new Set([c.name]);
   const rivals = [];
   for (const rank of scaleMeta.seats) {
@@ -611,7 +613,7 @@ export function ensureLadder(game) {
     let sectId = null;
     let sectName;
     let isNemesis = false;
-    if (rank === 1 && rivalAlive && [1, 2, 3, 6].includes(r)) {
+    if (rank === 1 && rivalAlive && [1, 2, 3, 6].includes(r) && !isLegacyBoard) {
       name = rivalName;
       sectName = '平生宿敌';
       isNemesis = true;
@@ -620,7 +622,7 @@ export function ensureLadder(game) {
       name = pickUniqueName(rng, usedNames, `榜客${rank}`);
       const sect = rng.pick(sectPool);
       sectId = sect.id;
-      sectName = sect.name;
+      sectName = isLegacyBoard ? `${sect.name}·旧代遗老` : sect.name;
     }
     rivals.push({
       rank,
@@ -628,13 +630,16 @@ export function ensureLadder(game) {
       sectId,
       sectName,
       isNemesis,
+      isAncientLegacy: isLegacyBoard,
       subRealmLabel: spec.label,
-      pedigree: spec.pedigree,
+      pedigree: isLegacyBoard ? `旧纪元遗老·${spec.pedigree}` : spec.pedigree,
       layer: spec.layer,
       style: isNemesis ? rng.pick(SIGNATURE_STYLES) : styleForSect(sectId, rng),
       boast: isNemesis
         ? `「我已修至${spec.label}。想登顶此榜？先跨过我这一关再说。」`
-        : dynamicProdigyBoast(scaleMeta, rank, spec),
+        : isLegacyBoard
+          ? `「老夫乃上个灵盛纪元便已踏入${REALMS[r].name}的遗老，封洞避世数百载。当世灵气未开，你一介当代后辈竟能逆天入谱？」`
+          : dynamicProdigyBoast(scaleMeta, rank, spec),
       enemyId: spec.enemyId,
       scaleMult: spec.scaleMult,
       defeated: false,
@@ -666,28 +671,55 @@ function buildYouthRoster(game, bracket) {
   const c = s.char;
   const rng = game.rng;
   const used = new Set([c.name]);
+  const worldCapRealm = realmCapByLingqi(lingqiAt(yearOf(s)));
+
   const rivals = bracket.slots.map((slot) => {
-    const sectPool = boardSectPool(slot.realm);
+    const sectPool = boardSectPool(Math.min(slot.realm, Math.max(worldCapRealm, 3)));
     const sect = rng.pick(sectPool);
     const name = pickUniqueName(rng, used, `天骄${slot.rank}`);
     const ageJitter = bracket.maxAge <= 120 ? rng.int(-1, 1) : rng.int(-6, 6);
-    const age = Math.max(bracket.minAge, Math.min(bracket.maxAge - 1, slot.age + ageJitter));
-    const subRealmLabel = formatSubRealm(slot.realm, slot.layer, slot.tierLabel || (slot.realm === 9 && slot.rank === 1));
+    let age = Math.max(bracket.minAge, Math.min(bracket.maxAge - 1, slot.age + ageJitter));
+    let realm = slot.realm;
+    let layer = slot.layer;
+    let tag = slot.tag || '';
+    let isAncientLegacy = false;
+    let boast = dynamicYouthBoast(bracket, slot.rank);
+
+    // v9.2 灵气铁律：当世天地灵气撑不起高境时，绝不凭空刷出一堆当代化神/炼虚！
+    // 高阶榜前 1~2 席仅保留极少数「旧纪元遗老」（上个灵潮纪元早已破境、闭死关苟存至今），其余当代天骄一律锁在当世灵气上限内！
+    if (realm > worldCapRealm) {
+      const legacySlots = bracket.id === 'b99999' ? 3 : 2;
+      if ((bracket.id === 'b1200' || bracket.id === 'b99999') && slot.rank <= legacySlots) {
+        isAncientLegacy = true;
+        realm = bracket.id === 'b1200' ? Math.min(realm, worldCapRealm + 1) : Math.min(realm, Math.max(worldCapRealm + 1, 5));
+        layer = Math.min(layer, Math.max(0, (REALMS[realm]?.layers || 1) - 1), bracket.id === 'b1200' ? 1 : 2);
+        age = Math.max(bracket.id === 'b1200' ? 920 : 1680, age);
+        tag = '旧纪元遗老·上古破境';
+        boast = `「老夫乃上个灵盛纪元便已踏入${REALMS[realm]?.name}的遗老，自封古洞苟延至今。此世灵气稀薄，当代小辈无人可破，你莫非也想逆天？」`;
+      } else {
+        realm = worldCapRealm;
+        layer = Math.max(0, (REALMS[realm]?.layers || 1) - 1);
+        tag = `${REALMS[realm]?.name}绝巅·候灵潮`;
+      }
+    }
+
+    const subRealmLabel = formatSubRealm(realm, layer, slot.tierLabel || (realm === 9 && slot.rank === 1));
     return {
       rank: slot.rank,
       name,
       age,
       sectId: sect.id,
       sectName: sect.name,
-      realm: slot.realm,
-      layer: slot.layer,
+      realm,
+      layer,
       tierLabel: slot.tierLabel || null,
       subRealmLabel,
-      tag: slot.tag || '',
+      tag,
+      isAncientLegacy,
       style: styleForSect(sect.id, rng),
-      boast: dynamicYouthBoast(bracket, slot.rank),
+      boast,
       enemyId: slot.enemyId,
-      scaleMult: youthScaleMult(slot.realm, slot.layer, slot.rank),
+      scaleMult: youthScaleMult(realm, layer, slot.rank),
       defeated: false,
       bypassed: false,
     };
@@ -796,7 +828,8 @@ export function tickYouthBoard(game) {
   const usedNames = new Set([c.name, ...cur.rivals.map((x) => x.name)]);
   const cap = bracket.capacity;
   const worldCapRealm = realmCapByLingqi(lingqiAt(yearOf(s)));
-  const effCeilingRealm = Math.min(bracket.ceilingRealm, Math.max(worldCapRealm, cur.rivals[0]?.realm || 0));
+  // v9.2 灵气铁律：当代天骄严格受当世天地灵气上限 worldCapRealm 约束，绝不因榜首存在上古遗老而让当代 NPC 偷破化神！
+  const effCeilingRealm = Math.min(bracket.ceilingRealm, worldCapRealm);
 
   // 1. 榜上妖孽同步长岁 + 超龄/坐化更迭 + 自主突破
   for (let idx = 0; idx < cur.rivals.length; idx++) {
@@ -813,14 +846,21 @@ export function tickYouthBoard(game) {
         Math.abs(sl.rank - rv.rank) < Math.abs(best.rank - rv.rank) ? sl : best
       ), bracket.slots[0]);
       const oldName = rv.name;
-      const sect = rng.pick(boardSectPool(slot.realm));
+      const wasLegacy = Boolean(rv.isAncientLegacy);
+      const cappedRealm = Math.min(slot.realm, worldCapRealm);
+      const cappedLayer = cappedRealm < slot.realm
+        ? Math.max(0, (REALMS[cappedRealm]?.layers || 1) - 1)
+        : slot.layer;
+      const sect = rng.pick(boardSectPool(cappedRealm));
       const freshAge = Math.max(bracket.minAge, Math.min(bracket.maxAge - 2, slot.age - rng.int(0, 2)));
       rv.name = pickUniqueName(rng, usedNames, `新锐${rv.rank}`);
       rv.age = freshAge;
       rv.sectId = sect.id;
       rv.sectName = sect.name;
-      rv.realm = slot.realm;
-      rv.layer = slot.layer;
+      rv.realm = cappedRealm;
+      rv.layer = cappedLayer;
+      rv.isAncientLegacy = false;
+      rv.tag = cappedRealm < slot.realm ? `${REALMS[cappedRealm]?.name}绝巅·候灵潮` : (slot.tag || '');
       rv.tierLabel = slot.tierLabel || null;
       rv.subRealmLabel = formatSubRealm(rv.realm, rv.layer, rv.tierLabel || (rv.realm === 9 && rv.rank === 1));
       rv.style = styleForSect(sect.id, rng);
@@ -829,10 +869,15 @@ export function tickYouthBoard(game) {
       rv.defeated = false;
       rv.bypassed = false;
       if (notes.length === 0 && rv.rank <= 5) {
-        notes.push(`【骨龄榜更迭】《${bracket.name}》原第 ${rv.rank}「${oldName}」${bracket.maxAge >= 999999 ? '寿尽坐化' : '超龄出榜'}，${rv.sectName}${rv.age} 岁的「${rv.name}」（${rv.subRealmLabel}）强势顶位！`);
+        notes.push(wasLegacy
+          ? `【旧代落幕】《${bracket.name}》旧纪元遗老「${oldName}」终究寿尽坐化，当代${rv.sectName}「${rv.name}」（${rv.subRealmLabel}）顺势顶位！`
+          : `【骨龄榜更迭】《${bracket.name}》原第 ${rv.rank}「${oldName}」${bracket.maxAge >= 999999 ? '寿尽坐化' : '超龄出榜'}，${rv.sectName}${rv.age} 岁的「${rv.name}」（${rv.subRealmLabel}）强势顶位！`);
       }
       continue;
     }
+
+    // 上古遗老在低灵气年代只耗寿、绝不继续突破更高大境；当代天骄亦严守 worldCapRealm 上限！
+    if (rv.isAncientLegacy && rv.realm >= worldCapRealm) continue;
 
     // 向上跳过玩家所在席位，寻找真正的上方非玩家参照卡位（彻底杜绝金字塔倒挂！）
     let aboveNonPlayer = null;
@@ -851,6 +896,8 @@ export function tickYouthBoard(game) {
     let nextLayer = rv.layer;
     if (rv.layer < maxL) nextLayer += 1;
     else if (rv.realm < effCeilingRealm) { nextRealm += 1; nextLayer = 0; }
+    // 双重保险：任何非遗老角色绝不可跨过当世天地灵气上限
+    if (nextRealm > worldCapRealm) continue;
     const nextScore = cumulativeSubLayer(nextRealm, nextLayer);
     const canAdvance = nextScore > curScore && nextScore <= maxAllowedScore;
     const btChance = Math.min(0.42, deltaYears * 0.055);
@@ -872,24 +919,29 @@ export function tickYouthBoard(game) {
     const seatSlot = bracket.slots.reduce((best, sl) => (
       Math.abs(sl.rank - oldRank) < Math.abs(best.rank - oldRank) ? sl : best
     ), bracket.slots[0]);
-    const seatScore = cumulativeSubLayer(seatSlot.realm, seatSlot.layer);
+    const cappedSeatRealm = Math.min(seatSlot.realm, effCeilingRealm);
+    const cappedSeatLayer = cappedSeatRealm < seatSlot.realm ? Math.max(0, (REALMS[cappedSeatRealm]?.layers || 1) - 1) : seatSlot.layer;
+    const seatScore = cumulativeSubLayer(cappedSeatRealm, cappedSeatLayer);
     const aboveSeat = [...cur.rivals].filter((x) => x.rank < oldRank).sort((a, b) => b.rank - a.rank)[0] || null;
     const nextLower = cur.rivals.find((x) => x.rank > oldRank) || null;
-    const capRealm = aboveSeat ? aboveSeat.realm : effCeilingRealm;
-    const capLayer = aboveSeat ? aboveSeat.layer : (effCeilingRealm === bracket.ceilingRealm ? bracket.ceilingLayer : Math.max(0, (REALMS[effCeilingRealm]?.layers || 1) - 1));
+    const capRealm = Math.min(effCeilingRealm, aboveSeat ? aboveSeat.realm : effCeilingRealm);
+    const capLayer = aboveSeat && aboveSeat.realm <= effCeilingRealm
+      ? aboveSeat.layer
+      : (capRealm === bracket.ceilingRealm ? bracket.ceilingLayer : Math.max(0, (REALMS[capRealm]?.layers || 1) - 1));
     const capScore = cumulativeSubLayer(capRealm, capLayer);
 
-    // 若玩家修为已经彻底凌驾于该席位/世代上限之上（如 35 岁元婴坐镇潜龙榜第 1），绝不被弱者强行挤落！
+    // 若玩家修为已经彻底凌驾于该席位/当世灵气上限之上（如低灵年代逆天化神），绝不被当代元婴强行挤落！
     if (pScore <= capScore) {
       const pressureChance = pScore < seatScore ? 0.55 : (pScore <= seatScore + 2 ? 0.32 : 0.12);
       if (rng.chance(pressureChance)) {
         yb.lastPressureAt = c.age;
         const usurperAge = Math.max(bracket.minAge, Math.min(ageYears - rng.int(0, 2), bracket.maxAge - 1));
-        const floorRealm = nextLower ? Math.max(seatSlot.realm, nextLower.realm) : seatSlot.realm;
+        const rawFloorRealm = nextLower ? Math.max(cappedSeatRealm, nextLower.realm) : cappedSeatRealm;
+        const floorRealm = Math.min(capRealm, rawFloorRealm);
         const floorLayer = nextLower && nextLower.realm === floorRealm
-          ? Math.max(seatSlot.realm === floorRealm ? seatSlot.layer : 0, nextLower.layer)
-          : (seatSlot.realm === floorRealm ? seatSlot.layer : 0);
-        let uRealm = Math.min(capRealm, Math.max(floorRealm, c.realm));
+          ? Math.max(cappedSeatRealm === floorRealm ? cappedSeatLayer : 0, nextLower.layer)
+          : (cappedSeatRealm === floorRealm ? cappedSeatLayer : 0);
+        let uRealm = Math.min(capRealm, Math.max(floorRealm, Math.min(c.realm, effCeilingRealm)));
         const uMaxL = Math.max(0, (REALMS[uRealm]?.layers || 1) - 1);
         let uLayer = uRealm > floorRealm ? 0 : Math.min(uMaxL, Math.max(floorLayer, (uRealm === c.realm ? c.layer : 0)));
         if (uRealm === capRealm && uLayer > capLayer) uLayer = capLayer;
@@ -931,7 +983,15 @@ export function ensureUpsetBoard(game) {
   const r = s.char.realm || 0;
   s.ladderUpset = s.ladderUpset || {};
   if (r >= REALMS.length - 1) return { realm: r, maxed: true, stages: [], cleared: false };
-  if (s.ladderUpset[r] && Array.isArray(s.ladderUpset[r].stages) && s.ladderUpset[r].stages.length === 3 && s.ladderUpset[r].v === 2) {
+  const worldCapRealm = realmCapByLingqi(lingqiAt(yearOf(s)));
+  const isLegacyTier = (r + 1) > worldCapRealm;
+  if (
+    s.ladderUpset[r]
+    && Array.isArray(s.ladderUpset[r].stages)
+    && s.ladderUpset[r].stages.length === 3
+    && s.ladderUpset[r].v === 3
+    && Boolean(s.ladderUpset[r].isLegacyTier) === isLegacyTier
+  ) {
     return s.ladderUpset[r];
   }
   const rng = game.rng;
@@ -940,15 +1000,34 @@ export function ensureUpsetBoard(game) {
   const used = new Set([s.char.name]);
   const tier2Role = r + 1 <= 2 ? '门户执事' : r + 1 <= 4 ? '宗门长老' : r + 1 <= 6 ? '太上长老' : r + 1 === 9 ? '古仙尊者' : '隐世巨擘';
   const tier3Role = r + 1 <= 2 ? '成名宿老' : r + 1 <= 5 ? '镇宗老祖' : r + 1 === 9 ? '万古仙尊' : '绝代老怪';
-  const stageLabels = r + 1 === 9
-    ? ['初成真仙散修', `真仙中阶${tier2Role}`, `真仙高阶${tier3Role}`]
-    : r + 1 === 8
-      ? ['渡劫一劫散修', `渡劫二劫${tier2Role}`, `渡劫三劫${tier3Role}`]
-      : [`新晋${nextRealmName}初期散修`, `${nextRealmName}中期${tier2Role}`, `${nextRealmName}后期${tier3Role}`];
+  const stageLabels = isLegacyTier
+    ? [
+      `旧纪元${nextRealmName}初期遗老`,
+      `古洞自封·旧纪元${nextRealmName}中期老怪`,
+      `上古存世·旧纪元${nextRealmName}后期巨擘`,
+    ]
+    : r + 1 === 9
+      ? ['初成真仙散修', `真仙中阶${tier2Role}`, `真仙高阶${tier3Role}`]
+      : r + 1 === 8
+        ? ['渡劫一劫散修', `渡劫二劫${tier2Role}`, `渡劫三劫${tier3Role}`]
+        : [`新晋${nextRealmName}初期散修`, `${nextRealmName}中期${tier2Role}`, `${nextRealmName}后期${tier3Role}`];
   const defs = [
-    { tier: 1, label: stageLabels[0], enemyId: 'cultivator', scaleMult: 0.78, boast: `「刚破${nextRealmName}也是高你一整个大境，岂容下境小辈挑衅！」` },
-    { tier: 2, label: stageLabels[1], enemyId: 'sword_rogue', scaleMult: 0.94, boast: `「境界鸿沟如天堑，你真以为靠些奇遇就能跨过来？」` },
-    { tier: 3, label: stageLabels[2], enemyId: 'jindan_elder', scaleMult: 1.12, boast: `「若能以${REALMS[r].name}之身正面胜过老夫，五域从此记你之名！」` },
+    {
+      tier: 1, label: stageLabels[0], enemyId: 'cultivator', scaleMult: 0.78,
+      boast: isLegacyTier
+        ? `「老夫乃上个灵盛纪元便已破入${nextRealmName}的旧代遗老，此世灵气稀薄，你一介${REALMS[r].name}后辈竟敢叩门？」`
+        : `「刚破${nextRealmName}也是高你一整个大境，岂容下境小辈挑衅！」`,
+    },
+    {
+      tier: 2, label: stageLabels[1], enemyId: 'sword_rogue', scaleMult: 0.94,
+      boast: isLegacyTier
+        ? `「自封古洞数百年静候灵潮，没想到先等来个不怕死的${REALMS[r].name}小辈！」`
+        : `「境界鸿沟如天堑，你真以为靠些奇遇就能跨过来？」`,
+    },
+    {
+      tier: 3, label: stageLabels[2], enemyId: 'jindan_elder', scaleMult: 1.12,
+      boast: `「若能以${REALMS[r].name}之身正面胜过老夫，五域从此记你之名！」`,
+    },
   ];
   const prevCleared = new Set((s.ladderUpset[r]?.stages || []).filter((x) => x.cleared).map((x) => x.tier));
   const stages = defs.map((d) => {
@@ -957,16 +1036,17 @@ export function ensureUpsetBoard(game) {
       tier: d.tier,
       name: pickUniqueName(rng, used, `守关${d.tier}`),
       title: d.label,
-      sectName: sect ? sect.name : '散修名宿',
+      sectName: isLegacyTier ? (sect ? `${sect.name}·旧代遗老` : '上古遗老') : (sect ? sect.name : '散修名宿'),
       style: sect ? styleForSect(sect.id, rng) : rng.pick(SIGNATURE_STYLES),
       boast: d.boast,
       enemyId: d.enemyId,
       targetRealm: r + 1,
       scaleMult: d.scaleMult,
+      isAncientLegacy: isLegacyTier,
       cleared: prevCleared.has(d.tier),
     };
   });
-  s.ladderUpset[r] = { realm: r, nextRealmName, stages, crowned: Boolean(s.ladderUpset[r]?.crowned), v: 2 };
+  s.ladderUpset[r] = { realm: r, nextRealmName, stages, isLegacyTier, crowned: Boolean(s.ladderUpset[r]?.crowned), v: 3 };
   return s.ladderUpset[r];
 }
 
@@ -1200,6 +1280,19 @@ export function buildLadderNode(game) {
         effect: defendLeft > 0 && defendCdLeft === 0 ? 'primary' : '',
       });
     }
+    // v9.2：与交手过/敬重的榜单天骄惺惺相惜「结交为友」，收入活人道友名录一起长岁修行！
+    const existingDynNames = new Set(Object.values(s.dynamicFriends || {}).map((f) => f.name));
+    const friendCand = lad.rivals.find((rv) => rv.defeated && !rv.isNemesis && !existingDynNames.has(rv.name))
+      || lad.rivals.find((rv) => !rv.isNemesis && !existingDynNames.has(rv.name));
+    if (friendCand) {
+      choices.push({
+        id: `befriend_prodigy_${friendCand.rank}`,
+        label: `结交为友 · 第 ${friendCand.rank} 名「${friendCand.name}」`,
+        hint: `一月 · 互留传讯玉简，收入「故人」长期演算年岁与修为（${friendCand.sectName} · ${friendCand.subRealmLabel}）`,
+        action: 'befriendRival',
+        params: { board: 'prodigy', rank: friendCand.rank, name: friendCand.name },
+      });
+    }
     const nextTarget = pickTargets[0] || null;
     const headRankText = lad.playerRank <= cap
       ? `当前名次：【${lad.boardName} · 第 ${lad.playerRank} 名 / 录 ${cap} 席】${lad.playerRank === 1 ? '（本境第一人）' : ''}`
@@ -1215,7 +1308,12 @@ export function buildLadderNode(game) {
       ? `\n\n【第 ${nextTarget.rank} 名 · ${nextTarget.name}（${nextTarget.subRealmLabel}${nextTarget.pedigree ? `·${nextTarget.pedigree}` : ''}）】${nextTarget.boast}`
       : '\n\n五域茶肆与隐世道场皆传你稳坐本境第一，仍有无数强手暗中磨剑欲踩你上位。';
     const repNote = lad.replacedNote ? `\n${lad.replacedNote}` : '';
-    const scopeNote = r >= 4 ? '（元婴以上为隐世古谱密录，寻常凡尘无从得知）' : '';
+    const worldCapNow = realmCapByLingqi(lingqiAt(yearOf(s)));
+    const scopeNote = r > worldCapNow
+      ? `（当世灵气未开${REALMS[r].name}，此古谱所录皆为上一灵盛纪元存世的「旧纪元遗老」；你以当代之身逆天入列，震动隐世诸老！）`
+      : r >= 4
+        ? '（元婴以上为隐世古谱密录，寻常凡尘无从得知）'
+        : '';
     title = `${lad.boardName}（录 ${cap} 席）`;
     body = `榜单体量：${scaleMeta.popLabel}角逐 ${cap} 席（${tierRuleDesc}）${scopeNote}\n${headRankText}${repNote}\n当前修为：${realmLabel(c)} · 战力：攻 ${game.playerAtk().toLocaleString()} / 术 ${game.playerSpellAtk().toLocaleString()} / 防 ${game.playerDef().toLocaleString()}\n\n【${lad.boardName} · 关键卡位名录】\n${rosterLines.join('\n')}${taunt}\n\n【近期五域风闻】\n${rumorLines.join('\n') || '· 近期风平浪静。'}`;
   } else if (board === 'youth') {
@@ -1280,6 +1378,18 @@ export function buildLadderNode(game) {
         disabled: youthCdLeft > 0,
         reason: `还需 ${youthCdLeft} 月`,
         effect: rv === pickTargets[0] ? 'primary' : '',
+      });
+    }
+    const existingYouthDyn = new Set(Object.values(s.dynamicFriends || {}).map((f) => f.name));
+    const youthFriendCand = cur.rivals.find((rv) => rv.defeated && !existingYouthDyn.has(rv.name))
+      || cur.rivals.find((rv) => !rv.isAncientLegacy && !existingYouthDyn.has(rv.name));
+    if (youthFriendCand) {
+      choices.push({
+        id: `befriend_youth_${youthFriendCand.rank}`,
+        label: `结交同代天骄 · 「${youthFriendCand.name}」（${youthFriendCand.age}岁）`,
+        hint: `一月 · 互留玉简收入「故人」一起长岁修行、助破、探秘（${youthFriendCand.sectName} · ${youthFriendCand.subRealmLabel}）`,
+        action: 'befriendRival',
+        params: { board: 'youth', rank: youthFriendCand.rank, name: youthFriendCand.name },
       });
     }
 
