@@ -362,6 +362,42 @@ export const ENEMIES = [
     trait: '虚空', isDemon: true,
     desc: '赤霞诸派当年争夺的那团地心磁砂元精，灵根崩毁之后有了灵性，虚实不定，一个念头就能毁掉一片绿洲。',
   },
+  {
+    id: 'immortal_mirror_demon', name: '真仙执念镜像', realm: 9, hp: 2380000, atk: 205000, def: 86000, exp: 180000000, stones: 180000,
+    trait: '心魔', isDemon: true, bossOnly: true,
+    desc: '斩三尸试炼中自你识海照出的另一个自己，携你历世未尽的执念与遗憾而来，招招直指道心破绽。',
+  },
+  {
+    id: 'outer_demon_general', name: '域外天魔将', realm: 9, hp: 2680000, atk: 222000, def: 92000, exp: 240000000, stones: 260000,
+    trait: '虚空', isDemon: true, bossOnly: true,
+    desc: '撕开五域苍穹界壁降临的域外魔将，身披漆黑星铠，挥戟间连灵脉都为之黯淡。',
+  },
+
+  // ==================== 金仙境 (realm 10, powerMult 32000) ====================
+  {
+    id: 'void_mofa_warden', name: '末法枯劫使', realm: 10, hp: 7200000, atk: 620000, def: 260000, exp: 920000000, stones: 420000,
+    trait: '虚空', isDemon: true,
+    desc: '游荡于灵气枯竭地脉深处的末法劫灵，所过之处百里灵机尽散，专噬高阶修士真元。',
+  },
+  {
+    id: 'ancient_jinxian_elder', name: '上古金仙遗老', realm: 10, hp: 8800000, atk: 710000, def: 310000, exp: 1350000000, stones: 680000,
+    trait: '天威', bossOnly: true,
+    desc: '沉睡于旧纪元遗迹深处的不朽金仙，灵潮再兴之际破封而出，举手投足皆带古法威压。',
+  },
+
+  // ==================== 太乙境 (realm 11, powerMult 110000) ====================
+  {
+    id: 'epoch_tribulation_lord', name: '纪元劫主', realm: 11, hp: 31000000, atk: 2550000, def: 1120000, exp: 6500000000, stones: 1800000,
+    trait: '天威', isDemon: true, bossOnly: true,
+    desc: '万载第一纪元将尽时由天地因果凝聚的劫难化身，唯有收束万道、道心无漏的太乙道尊方能与其一战。',
+  },
+
+  // ==================== 大罗境 (realm 12, powerMult 400000) ====================
+  {
+    id: 'daluo_echo', name: '太初道影', realm: 12, hp: 125000000, atk: 9800000, def: 4400000, exp: 0, stones: 3600000,
+    trait: '剑意', bossOnly: true,
+    desc: '镌刻在时光长河尽头的一缕太初道影，不属任何宗门与纪元，只迎击踏入大罗之境的万古第一人。',
+  },
 
   // ==================== 特殊：心魔（动态同步玩家当前境界 powerMult） ====================
   {

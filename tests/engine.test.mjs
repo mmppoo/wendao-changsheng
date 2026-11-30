@@ -1377,7 +1377,7 @@ test('事件选项全部点不了时有退路', () => {
   assert.equal(g.state.scene.id, 'hub');
 });
 
-test('内省奇遇：一世里没见过的先出，轮完一遍才重复；真仙闭关不再写「修到满」', async () => {
+test('内省奇遇：一世里没见过的先出，轮完一遍才重复；大罗极境闭关不再写「修到满」（真仙可继续修至金仙）', async () => {
   const { pickEvent, buildHub } = await import('../src/engine/narrative.js');
   const g = fresh();
   g.state.char.realm = 3;
@@ -1392,9 +1392,12 @@ test('内省奇遇：一世里没见过的先出，轮完一遍才重复；真�
   assert.ok(firstCycle.length >= 10, '元婴应有十件以上内省奇遇');
   assert.equal(new Set(firstCycle).size, firstCycle.length, '第一轮里不应重复');
   g.state.char.realm = 9;
-  const label = JSON.stringify(buildHub(g));
-  assert.ok(!label.includes('闭关到修为满'), '真仙不应显示闭关到修为满');
-  assert.ok(label.includes('闭关静坐'));
+  const label9 = JSON.stringify(buildHub(g));
+  assert.ok(label9.includes('闭关到修为满'), 'v9.5 真仙初期有四层可继续冲击金仙，应可闭关修炼');
+  g.state.char.realm = 12;
+  const label12 = JSON.stringify(buildHub(g));
+  assert.ok(!label12.includes('闭关到修为满'), '大罗极境不应显示闭关到修为满');
+  assert.ok(label12.includes('闭关静坐'));
 });
 
 test('v8.4 严谨性专项回归：天劫记账与逃劫防刷、秘境封堵旧事件、新宗门魔修与入门差事、故人传人名、喂兽与收徒校验、剑心升级有效、旧存档导入拦截', async () => {
@@ -3183,4 +3186,386 @@ test('v9.4.1 三子代理全维度逻辑审计闭环回归：天劫复活寿元/
   gFx.state.char.age = 192 + 120 * 12;
   gFx.afterAction();
   assert.equal(gFx.state.grudges.every((gr) => gr.settled || !gr.dueYear || gr.dueYear > 121), true, 'afterAction 应自动结算过期恩怨');
+});
+
+test('v9.5 真仙之后三仙境（金仙/太乙/大罗）、旧档100%无缝迁移、分灵根节奏难度、护道偷袭与十大纪元大事件闭环', async () => {
+  const {
+    SAVE_VERSION, migrateStateInPlace, monthlyExp, bottleneckStatus, fullLawCount,
+    isImmortalTrialDone, addItem, recomputeDerived, canBreakthrough, qualityMultiplier,
+  } = await import('../src/engine/state.js');
+  const { REALMS, realmLabel } = await import('../src/data/realms.js');
+  const { EPOCH_EVENTS } = await import('../src/data/events/epoch_events.js');
+  const { LEGACY_EVENT_IDS, LEGACY_TERMS } = await import('../src/data/events/index.js');
+  const { FORCED_HISTORY, tickHistory } = await import('../src/engine/history.js');
+  const { REALM_BOARD_SCALE, IMMORTAL_BOARD_SCALE, ensureLadder, realmBoardScale } = await import('../src/engine/ladder.js');
+  const { recordGrudge } = await import('../src/engine/faceSlap.js');
+  const { ensureNpcState } = await import('../src/engine/friends.js');
+  const { ACHIEVEMENTS } = await import('../src/data/achievements.js');
+  const { ENDINGS } = await import('../src/data/endings.js');
+  const { parseExpression, evaluate } = await import('../src/engine/expr.js');
+  const { contextOf } = await import('../src/engine/narrative.js');
+  const evalExpr = (expr, g) => Boolean(evaluate(parseExpression(expr), contextOf(g.state, g)));
+
+  // 1. 存档 100% 兼容：SAVE_VERSION 保持 8；模拟 v9.1/v9.4 旧真仙档（exp=null/Infinity、老龄、旧真仙果位 ID）无缝加载继续修炼不丢档不暴毙
+  assert.equal(SAVE_VERSION, 8, 'SAVE_VERSION 必须保持 8 确保线上玩家无缝继承存档');
+  assert.equal(REALMS.length, 13, '境界体系应扩展至 13 境（炼气 0 -> 大罗 12）');
+  const gOld = fresh({ seed: 9501 });
+  const rawOld = gOld.serialize();
+  rawOld.char.realm = 9;
+  rawOld.char.layer = 0;
+  rawOld.char.exp = null; // 模拟旧版 Infinity 经 JSON 序列化后的 null
+  rawOld.char.age = 192 + 1200 * 12;
+  rawOld.char.lifespan = 60000 * 12;
+  rawOld.char.realmQualities = { 1: 'tiandao', 2: 'jiuwen', 9: 'taiyi' };
+  delete rawOld.rewrites;
+  delete rawOld.char.lawExps;
+  const gLoaded = new Game();
+  gLoaded.setState(rawOld);
+  assert.equal(gLoaded.state.char.realm, 9);
+  assert.equal(gLoaded.state.char.layer, 0);
+  assert.equal(gLoaded.state.char.exp, 0, '旧真仙 exp=null 必须平滑归零而非 NaN');
+  assert.ok(gLoaded.state.char.lifespan > gLoaded.state.char.age, '旧真仙存档载入绝不可因版本升级而暴毙');
+  assert.equal(realmLabel(gLoaded.state.char), '真仙初期');
+  assert.ok(qualityMultiplier(gLoaded.state.char) > 1.8, '旧存档中的 realmQualities[9]="taiyi" 必须继续生效');
+  // 模拟极限寿元旧筑基档不暴毙
+  const rawTight = fresh({ seed: 9502 }).serialize();
+  rawTight.char.realm = 1;
+  rawTight.char.age = rawTight.char.lifespan - 24;
+  rawTight.char.hp = 50;
+  const gTight = new Game();
+  gTight.setState(rawTight);
+  assert.ok(gTight.state.char.lifespan > gTight.state.char.age && gTight.state.char.hp > 0, '旧档存活角色迁移后必须仍存活');
+
+  // 2. 分灵根节奏分化 + 外物加速对数软上限（保留灵根纯倍率，防止 20 倍叠乘）
+  const gLowRoot = fresh({ seed: 9503, rootId: 'wuling' });
+  const gMidRoot = fresh({ seed: 9503, rootId: 'shuangling' });
+  const gTopRoot = fresh({ seed: 9503, rootId: 'hundun' });
+  assert.ok(monthlyExp(gTopRoot.state) > monthlyExp(gMidRoot.state) * 1.8, '混沌灵根月修应显著高于双灵根');
+  assert.ok(monthlyExp(gMidRoot.state) > monthlyExp(gLowRoot.state) * 1.4, '双灵根月修应显著高于五灵根');
+  // 外物堆满后单调递增但不发生爆炸
+  const e1 = monthlyExp(gMidRoot.state);
+  gMidRoot.state.char.caveLevel = 9;
+  gMidRoot.state.char.techniques.push({ id: 't_test_spd', name: '疾风诀', speed: 2.5 });
+  gMidRoot.state.char.equippedTechs.push('t_test_spd');
+  const e2 = monthlyExp(gMidRoot.state);
+  assert.ok(e2 > e1 && e2 < e1 * 5.2, `外物叠加应单调递增且受软上限收敛（e1=${e1}, e2=${e2}）`);
+
+  // 3. 十大修仙界纪元大事件：全部活跃（零旧世界禁用词）、全部入 FORCED_HISTORY、闭关可触发并支持历史改写
+  assert.equal(EPOCH_EVENTS.length, 10, '应正好有 10 桩修仙界纪元大事件');
+  for (const ev of EPOCH_EVENTS) {
+    assert.equal(LEGACY_EVENT_IDS.has(ev.id), false, `大事件 ${ev.id} 绝不可命中 LEGACY_EVENT_IDS`);
+    assert.equal(FORCED_HISTORY.has(ev.id), true, `大事件 ${ev.id} 须进入 FORCED_HISTORY 跨地域惊动闭关`);
+    const rawStr = JSON.stringify(ev);
+    for (const term of [...LEGACY_TERMS, '金丹']) {
+      assert.equal(rawStr.includes(term), false, `大事件 ${ev.id} 不得含禁用词 ${term}`);
+    }
+  }
+  const gEp = fresh({ seed: 9504, history: true });
+  gEp.state.char.realm = 2;
+  gEp.state.char.age = 192 + 120 * 12; // 第 121 年命中 ep_01_dongling_vein [115, 145]
+  recomputeDerived(gEp.state.char);
+  const histEp = tickHistory(gEp.state, gEp.registry);
+  assert.equal(histEp.open?.id, 'ep_01_dongling_vein', '第 121 年筑基以上应跨地域触发「东岭灵矿之争」');
+
+  // 4. 洞府多法则自由切换与参悟
+  const gLaw = fresh({ seed: 9505 });
+  gLaw.act_openLawFocus();
+  assert.equal(gLaw.state.scene.id, 'lawFocus');
+  gLaw.act_setMainLaw({ params: { lawId: 'time' } });
+  assert.equal(gLaw.state.char.mainLawId, 'time', '应可自由切换主修法则为光阴');
+  gLaw.state.char.laws = { sword: 5, time: 5 };
+  assert.equal(fullLawCount(gLaw.state.char), 2);
+
+  // 5. 真仙 → 金仙 → 太乙 → 大罗 完整硬核晋级闭环（瓶颈门禁 + 仙道试炼 + 6/7/9 重仙劫 + 仙榜 + 结局成就）
+  const gImm = fresh({ seed: 9506 });
+  const c = gImm.state.char;
+  c.realm = 9; c.layer = 3; c.exp = needExp(c);
+  c.attrs.道心 = 140; c.artifactLevel = 5; c.caveLevel = 9;
+  c.laws = { sword: 5 };
+  recomputeDerived(c);
+  const bn9Fail = bottleneckStatus(gImm.state);
+  assert.equal(bn9Fail.ok, false, '真仙冲金仙未满两法/道心/七阶仙宝/三尸试炼/九转金仙丹必须被拦住');
+  assert.ok(bn9Fail.missing.some((m) => m.includes('2 道法则')));
+  assert.ok(bn9Fail.missing.some((m) => m.includes('7 阶')));
+  assert.ok(bn9Fail.missing.some((m) => m.includes('斩执念尸')));
+  assert.ok(bn9Fail.missing.some((m) => m.includes('九转金仙丹')));
+  // 徒手强冲必须被拒
+  assert.ok(gImm.act_breakAttempt().error, '未达标且无九转金仙丹禁止徒手强冲金仙');
+
+  // 补齐金仙全部门槛并通过仙道试炼界面校验
+  c.attrs.道心 = 170; c.artifactLevel = 7;
+  c.laws = { sword: 5, time: 5 };
+  gImm.state.flags['试炼_斩执念尸'] = true;
+  gImm.state.flags['试炼_斩杀伐尸'] = true;
+  addItem(gImm.state, 'jiuzhuan_jinxian_dan', 1);
+  recomputeDerived(c);
+  assert.equal(bottleneckStatus(gImm.state).ok, true, '补齐全部金仙门槛后应允许叩关');
+  assert.ok(gImm.act_breakAttempt().error, '即使全部达标，真仙冲金仙仍须服九转金仙丹不可徒手硬冲');
+  // 布置护道人 + 仇家验证渡劫联动
+  c.spouseNpcId = 'npc_su';
+  const suSt = ensureNpcState(gImm.state, 'npc_su');
+  suSt.realm = 8; suSt.deceased = false;
+  c.relations['宋宜'] = 80;
+  c.auraStance = 'normal';
+  recordGrudge(gImm.state, { provokerName: '魔门宿仇', provokerRealm: 9, provokerTitle: '真仙宿仇', provokerRealmLabel: '真仙初期', backingId: 'bk_test', scenarioId: 'fs_01', loc: '青石镇' }, '旧日血仇');
+  gImm.rng.chance = () => true; // 保证突破成功且稳过天劫 + 触发仇家偷袭被护道拦截
+  gImm.act_breakWithPill();
+  assert.equal(gImm.state.scene.id, 'tribulation');
+  assert.equal(gImm.state.char.realm, 10, '应进入金仙天劫');
+  assert.equal(gImm.state.tribulation.total, 6, '金仙之劫须为六重不朽金仙劫');
+  assert.ok(gImm.state.tribulation.protector?.name === '宋宜', '道侣应自动出面护道');
+  assert.ok(gImm.state.tribulation.ambusher, '未敛息且有同级旧怨时应触发仇家搅局');
+  for (let i = 0; i < 6; i++) {
+    c.hp = c.maxHp;
+    gImm.act_tribulationStage({ params: { p: 1, mode: 'body' } });
+  }
+  assert.equal(gImm.state.tribulation, null, '六重不朽金仙劫渡完应正式证就金仙');
+  assert.equal(c.realm, 10);
+  assert.ok(c.realmQualities[10], '渡过金仙劫须写入金仙道果品阶');
+  assert.equal(evalExpr(ACHIEVEMENTS.find((a) => a.id === 'a5_jinxian').check, gImm), true);
+  assert.equal(evalExpr(ENDINGS.find((e) => e.id === 'e_jinxian_immortal').condition, gImm), true);
+
+  // 金仙 → 太乙（7 重天人五衰劫）
+  c.layer = 3; c.exp = needExp(c); c.attrs.道心 = 200; c.artifactLevel = 8;
+  c.laws = { sword: 5, time: 5, space: 5 };
+  gImm.state.flags['试炼_逆抗末法'] = true;
+  gImm.state.flags['试炼_镇压遗老'] = true;
+  addItem(gImm.state, 'taiyi_hunyuan_guo', 1);
+  recomputeDerived(c);
+  assert.equal(bottleneckStatus(gImm.state).ok, true, '金仙满足太乙全部门槛');
+  gImm.act_breakWithPill();
+  assert.equal(gImm.state.char.realm, 11);
+  assert.equal(gImm.state.tribulation.total, 7, '太乙之劫须为七重天人五衰劫');
+  for (let i = 0; i < 7; i++) { c.hp = c.maxHp; gImm.act_tribulationStage({ params: { p: 1, mode: 'body' } }); }
+  assert.equal(c.realm, 11);
+  assert.ok(c.realmQualities[11], '渡过太乙劫须写入太乙道果品阶');
+  assert.equal(evalExpr(ACHIEVEMENTS.find((a) => a.id === 'a5_taiyi').check, gImm), true);
+
+  // 太乙 → 大罗（旧怨拦截 + 改写3桩大史 + 5法圆满 + 9重大罗无量劫）
+  c.layer = 3; c.exp = needExp(c); c.attrs.道心 = 225; c.artifactLevel = 9;
+  c.laws = { sword: 5, time: 5, space: 5, thunder: 5, chaos: 5 };
+  gImm.state.flags['试炼_斩劫主'] = true;
+  gImm.state.counters.history_rewrites = 3;
+  addItem(gImm.state, 'hongmeng_ziqi', 1);
+  recomputeDerived(c);
+  assert.equal(bottleneckStatus(gImm.state).ok, false, '尚有未了旧怨时不可证大罗');
+  gImm.state.grudges = [];
+  assert.equal(bottleneckStatus(gImm.state).ok, true, '了结一切旧怨后可叩击大罗');
+  gImm.act_breakWithPill();
+  assert.equal(gImm.state.char.realm, 12);
+  assert.equal(gImm.state.tribulation.total, 9, '大罗之劫须为九重大罗无量劫');
+  for (let i = 0; i < 9; i++) { c.hp = c.maxHp; gImm.act_tribulationStage({ params: { p: 1, mode: 'body' } }); }
+  assert.equal(c.realm, 12);
+  assert.equal(realmLabel(c), '大罗');
+  assert.ok(c.realmQualities[12], '渡过大罗劫须写入大罗果位品阶');
+  assert.equal(evalExpr(ACHIEVEMENTS.find((a) => a.id === 'a5_daluo').check, gImm), true);
+  assert.equal(evalExpr(ACHIEVEMENTS.find((a) => a.id === 'a5_five_laws_full').check, gImm), true);
+  assert.equal(evalExpr(ENDINGS.find((e) => e.id === 'e_daluo_world').condition, gImm), true);
+
+  // 6. 仙境榜单独立扩展，且五域十境在册人口总和严格保持 46,000
+  assert.equal(REALM_BOARD_SCALE.reduce((a, b) => a + b.population, 0), 46000);
+  assert.equal(IMMORTAL_BOARD_SCALE.length, 3);
+  assert.equal(realmBoardScale(10).capacity, 3);
+  assert.equal(realmBoardScale(11).capacity, 2);
+  assert.equal(realmBoardScale(12).capacity, 1);
+  const lad12 = ensureLadder(gImm);
+  assert.equal(lad12.boardCapacity, 1);
+  assert.equal(lad12.rivals.length, 1);
+});
+
+test('v9.5 三子代理深度审计专项回归：属性别名/仙境结局/挚友护道/法宝不降级/天劫回退/试炼门禁/野怪隔离与大罗打脸榜单', async () => {
+  const { EPOCH_EVENTS } = await import('../src/data/events/epoch_events.js');
+  const { ACHIEVEMENTS } = await import('../src/data/achievements.js');
+  const { ENEMIES } = await import('../src/data/enemies.js');
+  const { applyEffects } = await import('../src/engine/effects.js');
+  const { addItem, itemCount, needExp, recomputeDerived, breakthroughLingqiPlan } = await import('../src/engine/state.js');
+  const { ensureNpcState, liveNpcSnapshot } = await import('../src/engine/friends.js');
+  const { ensureUpsetBoard, ensureBountyBoard, ensureLadder, startLadderDefend } = await import('../src/engine/ladder.js');
+  const { startFaceSlapEncounter } = await import('../src/engine/faceSlap.js');
+  const { parseExpression, evaluate } = await import('../src/engine/expr.js');
+  const { contextOf } = await import('../src/engine/narrative.js');
+  const evalExpr = (expr, g) => evaluate(parseExpression(expr), contextOf(g.state, g));
+
+  // 1. expr 中文属性别名 + ep_04 平滑概率 + ep_10 和平线可达 + epoch 战斗失败不含大额 raw hp
+  const g1 = fresh({ seed: 95101 });
+  g1.state.char.realm = 12;
+  g1.state.char.attrs.道心 = 180;
+  g1.state.char.attrs.悟性 = 120;
+  g1.state.char.laws = { sword: 5, time: 5 };
+  assert.equal(evalExpr('道心 >= 170 && 悟性 >= 100', g1), true, 'expr 应支持中文属性别名');
+  const ep04 = EPOCH_EVENTS.find((e) => e.id === 'ep_04_lingchao_elders');
+  const ep04Roll = ep04.choices.find((ch) => ch.roll?.expr)?.roll?.expr;
+  const pLow = (() => {
+    const gl = fresh({ seed: 95102 });
+    gl.state.char.attrs.道心 = 40; gl.state.char.attrs.悟性 = 40;
+    return evalExpr(ep04Roll, gl);
+  })();
+  const pHigh = evalExpr(ep04Roll, g1);
+  assert.ok(pLow >= 0.2 && pLow < 0.7 && pHigh > pLow && pHigh <= 0.95, `ep_04 概率应随属性平滑增长（low=${pLow}, high=${pHigh}）`);
+  const ep10 = EPOCH_EVENTS.find((e) => e.id === 'ep_10_epoch_finale');
+  const ep10Peace = ep10.choices.find((ch) => ch.require && ch.require.includes('道心'));
+  g1.state.counters.history_rewrites = 3;
+  g1.state.char.attrs.道心 = 210;
+  g1.state.char.laws = { sword: 5, time: 5, space: 5 };
+  assert.ok(ep10Peace && Boolean(evalExpr(ep10Peace.require, g1)), 'ep_10 和平线条件应可被高道心三法改史大罗触发');
+  for (const ev of EPOCH_EVENTS) {
+    for (const ch of ev.choices || []) {
+      if (ch.combat?.lose?.effects?.hp != null) {
+        assert.ok(Math.abs(ch.combat.lose.effects.hp) <= 10, `${ev.id} 战败效果不得用大额 raw hp 防止 scaleEventVitals 放大秒杀`);
+      }
+    }
+  }
+
+  // 2. a5_epoch_rewriter 仅统计十大纪元大事件改写，不与普通历史改写重复
+  const achRewriter = ACHIEVEMENTS.find((a) => a.id === 'a5_epoch_rewriter');
+  const gAch = fresh({ seed: 95103 });
+  gAch.state.counters.history_rewrites = 5;
+  assert.equal(Boolean(evalExpr(achRewriter.check, gAch)), false, '普通历史改写 5 桩不应误解锁纪元改写成就');
+  gAch.state.history['EP01.dongling_vein'] = { outcome: 'changed' };
+  gAch.state.history['EP02.chixia_outer'] = { outcome: 'changed' };
+  gAch.state.history['EP03.ning_fall'] = { outcome: 'changed' };
+  assert.equal(Boolean(evalExpr(achRewriter.check, gAch)), true, '改写 3 桩纪元大事件应解锁 a5_epoch_rewriter');
+
+  // 3. 仙境结局优先级：金仙/太乙/大罗选兵解或纪元终局均命中专属结局，渡仙劫失败命中 e_tribulation_immortal
+  const gEnd12 = fresh({ seed: 95104 });
+  gEnd12.state.char.realm = 12;
+  gEnd12.state.char.laws = { sword: 5, time: 5, space: 5, thunder: 5, chaos: 5 };
+  gEnd12.state.counters.history_rewrites = 3;
+  assert.equal(gEnd12.pickNaturalEnding({ kind: 'bingjie' }), 'e_daluo_world', '大罗圆满兵解应命中 e_daluo_world');
+  const gEnd11 = fresh({ seed: 95105 });
+  gEnd11.state.char.realm = 11;
+  gEnd11.state.flags['试炼_逆抗末法'] = true;
+  assert.equal(gEnd11.pickNaturalEnding({ kind: 'bingjie' }), 'e_taiyi_mofa', '太乙抗末法兵解应命中 e_taiyi_mofa');
+  const gEnd10 = fresh({ seed: 95106 });
+  gEnd10.state.char.realm = 10;
+  assert.equal(gEnd10.pickNaturalEnding({ kind: 'bingjie' }), 'e_jinxian_immortal', '金仙兵解应命中 e_jinxian_immortal');
+  const gTribFail = fresh({ seed: 95107 });
+  gTribFail.state.char.realm = 10;
+  gTribFail.state.flags['渡劫失败'] = true;
+  assert.equal(gTribFail.pickNaturalEnding({ kind: 'tribulation' }), 'e_tribulation_immortal', '仙境渡劫失败应命中 e_tribulation_immortal');
+
+  // 4. liveNpcSnapshot 返回 rel，挚友护道人在非道侣状态下也能出面护道
+  const gProt = fresh({ seed: 95108 });
+  gProt.state.char.realm = 9;
+  gProt.state.char.layer = 3;
+  gProt.state.char.exp = needExp(gProt.state.char);
+  gProt.state.char.attrs.道心 = 170;
+  gProt.state.char.artifactLevel = 7;
+  gProt.state.char.laws = { sword: 5, time: 5 };
+  gProt.state.flags['试炼_斩执念尸'] = true;
+  gProt.state.flags['试炼_斩杀伐尸'] = true;
+  addItem(gProt.state, 'jiuzhuan_jinxian_dan', 1);
+  const fSt = ensureNpcState(gProt.state, 'npc_lin');
+  fSt.realm = 9; fSt.deceased = false;
+  gProt.state.char.relations['阿衡'] = 65;
+  const fSnap = liveNpcSnapshot(gProt.state, 'npc_lin');
+  assert.equal(fSnap.rel, 65, 'liveNpcSnapshot 必须返回实时好感度 rel');
+  recomputeDerived(gProt.state.char);
+  gProt.rng.chance = () => true;
+  gProt.act_breakWithPill();
+  assert.equal(gProt.state.tribulation?.protector?.name, '阿衡', '高好感同境挚友应出面担任护道人');
+
+  // 5. effects.artifactLevel 允许升至 10 阶且严禁把 9/10 阶仙宝误钳制降级为 8 阶
+  const gArt = fresh({ seed: 95109 });
+  gArt.state.char.artifactLevel = 9;
+  applyEffects(gArt.state, { artifactLevel: 1 }, gArt.rng);
+  assert.equal(gArt.state.char.artifactLevel, 10, '9 阶法宝获得正向 artifactLevel 应升至 10 阶而非钳回 8 阶');
+  assert.equal(gArt.state.char.artifactName, '太初问道仙兵');
+  applyEffects(gArt.state, { artifactLevel: 1 }, gArt.rng);
+  assert.equal(gArt.state.char.artifactLevel, 10, '10 阶仙兵再次触发正增益应保持 10 阶');
+
+  // 6. 天劫 Ad-Revive 退还已消耗九转金仙丹、清除 realmQualities[10] 并补回折损寿元；逃劫不白嫖 mofa_breakthroughs
+  const gRev = fresh({ seed: 95110 });
+  gRev.adAvailable = true;
+  const cr = gRev.state.char;
+  cr.realm = 9; cr.layer = 3; cr.exp = needExp(cr);
+  cr.attrs.道心 = 170; cr.artifactLevel = 7;
+  cr.laws = { sword: 5, time: 5 };
+  cr.age = 192 + 4500 * 12; // 末法年代
+  cr.lifespan = cr.age + 2000 * 12;
+  gRev.state.flags['试炼_斩执念尸'] = true;
+  gRev.state.flags['试炼_斩杀伐尸'] = true;
+  addItem(gRev.state, 'jiuzhuan_jinxian_dan', 1);
+  recomputeDerived(cr);
+  gRev.rng.chance = () => true;
+  gRev.act_breakWithPill();
+  assert.equal(itemCount(gRev.state, 'jiuzhuan_jinxian_dan'), 0, '叩关时已消耗九转金仙丹');
+  assert.equal(gRev.state.counters.mofa_breakthroughs || 0, 0, '天劫尚未渡完时不得提前记入 mofa_breakthroughs');
+  // 模拟天劫第 1 重陨落并看广告逆天改命
+  cr.hp = 1;
+  gRev.state.tribulation.lifespanLostMonths = 180;
+  gRev.finishEnding('e_tribulation_immortal', { kind: 'tribulation' });
+  assert.equal(gRev.state.pendingDeath?.tribConsumedPillId, 'jiuzhuan_jinxian_dan');
+  const revRes = gRev.applyAdRevive();
+  assert.equal(revRes.ok, true);
+  assert.equal(cr.realm, 9);
+  assert.equal(cr.layer, 3);
+  assert.equal(cr.realmQualities?.[10], undefined, '天劫复活须清理未渡成的金仙品阶');
+  assert.equal(itemCount(gRev.state, 'jiuzhuan_jinxian_dan'), 1, '天劫复活须退还已消耗的九转金仙丹');
+
+  // 7. migrateStateInPlace 读档幂等不白嫖寿元 + 同步旧档 ladder[9] 夺魁试炼标记
+  const gMig = fresh({ seed: 95111 });
+  gMig.state.char.realm = 9;
+  gMig.state.char.age = 192 + 1200 * 12;
+  gMig.state.ladder = { 9: { crowned: true, playerRank: 1, rivals: [] } };
+  recomputeDerived(gMig.state.char);
+  const lifeBefore = gMig.state.char.lifespan;
+  const gMig2 = new Game();
+  gMig2.setState(gMig.serialize());
+  assert.equal(gMig2.state.char.lifespan, lifeBefore, '正常存档重载不得凭空白嫖额外寿元');
+  assert.equal(gMig2.state.flags['试炼_斩杀伐尸'], true, '旧档已登顶真仙榜首时须自动同步斩杀伐尸试炼');
+
+  // 8. 洞府仙道试炼冷却、推进时间、非致死退路、功法相冲拦截 + breakthroughLingqiPlan 优先级
+  const gTri = fresh({ seed: 95112 });
+  gTri.state.char.realm = 9;
+  const ageBeforeTri = gTri.state.char.age;
+  const triRes = gTri.act_startImmortalTrial({ params: { trialId: 'jinxian_zhishi' } });
+  assert.equal(triRes?.error, undefined);
+  assert.ok(gTri.state.char.age > ageBeforeTri, '开启仙道试炼须真实推进时间');
+  assert.equal(gTri.state.combat?.nonLethal, true, '仙道试炼战斗须为非致死以防误杀');
+  assert.equal(gTri.state.combat?.returnToOnFlee, 'immortalTrials');
+  gTri.state.combat = null; gTri.state.scene = { id: 'immortalTrials', result: null };
+  gTri.state.flags['试炼_斩执念尸'] = true;
+  assert.ok(gTri.act_startImmortalTrial({ params: { trialId: 'jinxian_zhishi' } })?.error, '通关后 5 年冷却期内不得无限连刷同一试炼');
+  // 功法相冲时禁止开启末法绝灵试炼
+  gTri.state.char.realm = 10;
+  gTri.state.char.techniques = [
+    { id: 'tx_lib_1', name: '太初剑典', grade: '天', speed: 0.3 },
+    { id: 'xm_lib_1', name: '血海魔典', grade: '天', speed: 0.3 },
+  ];
+  gTri.state.char.equippedTechs = ['tx_lib_1', 'xm_lib_1'];
+  assert.ok(gTri.act_startImmortalTrial({ params: { trialId: 'taiyi_mofa' } }).error, '正邪功法相冲时应阻止开启 10 年末法试炼');
+  // breakthroughLingqiPlan 优先选法则强破 (+18%) 而非聚灵阵强破 (+30%)
+  const gPlan = fresh({ seed: 95113 });
+  gPlan.state.char.realm = 3; gPlan.state.char.layer = 3;
+  gPlan.state.char.age = 192 + 50 * 12; // 低灵气年代
+  gPlan.state.char.caveLevel = 9;
+  gPlan.state.char.laws = { sword: 4 };
+  const plan = breakthroughLingqiPlan(gPlan.state);
+  assert.equal(plan.bypassMode, 'law', '法则与聚灵阵同时达标时应优先选代价更轻的以道强破');
+
+  // 9. bossOnly 试炼/纪元 Boss 绝不漏入野外随机遭遇 + 大罗境打脸/逆伐/黑榜/守榜全闭环
+  const bossIds = new Set(ENEMIES.filter((e) => e.bossOnly).map((e) => e.id));
+  assert.ok(bossIds.size >= 5, '应至少有 5 个试炼/纪元 Boss 标记 bossOnly');
+  const gWild = fresh({ seed: 95114 });
+  gWild.state.char.realm = 11;
+  for (let i = 0; i < 40; i++) {
+    const rolled = gWild.rollWildEncounter({ minRealm: 10, enemies: [] }, { mode: 'hunt' });
+    assert.equal(bossIds.has(rolled.enemy), false, `野外遇敌不得刷出试炼/纪元 Boss: ${rolled.enemy}`);
+  }
+  gWild.state.char.realm = 12;
+  gWild.state.char.layer = 0;
+  const fs = startFaceSlapEncounter(gWild);
+  assert.ok(fs && fs.provokerRealm < 9, '大罗境坊间挑衅者不得刷成仙尊小混混');
+  assert.equal(fs.provokerRealmLabel.includes('渡劫后期'), false, '挑衅者称谓不得出现渡劫后期');
+  assert.ok(fs.elderRealm >= fs.provokerRealm, '护短长老境界绝不可低于挑衅小辈');
+  const up12 = ensureUpsetBoard(gWild);
+  assert.equal(up12.maxed, true);
+  const bb12 = ensureBountyBoard(gWild);
+  assert.equal(bb12.targets.length, 5);
+  assert.equal(bb12.targets[0].subRealmLabel, '大罗极境');
+  const l12 = ensureLadder(gWild);
+  l12.playerRank = 1;
+  startLadderDefend(gWild);
+  assert.equal(gWild.state.combat?.enemy?.id, 'daluo_echo', '大罗守榜应派出时光长河道影 daluo_echo');
 });

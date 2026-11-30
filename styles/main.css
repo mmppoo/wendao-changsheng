@@ -925,7 +925,9 @@ button { cursor: pointer; }
 .combat-hud-row b { font-family: var(--font-kai); font-weight: 400; font-size: 0.94rem; color: #f7b8a8; }
 .combat-hud-row span { font-family: var(--font-mono); font-size: 0.7rem; color: var(--paper-dim); }
 
-.trib-steps { display: flex; gap: 0.35rem; }
+.trib-steps { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.trib-steps.is-compact { gap: 0.25rem; }
+.trib-steps.is-compact .trib-orb { flex: 1 1 calc(33.33% - 0.25rem); font-size: 0.64rem; padding: 0.18rem 0.2rem; }
 .trib-orb {
   flex: 1;
   min-width: 0;

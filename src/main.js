@@ -966,7 +966,9 @@ function renderSubhubBar() {
   const c = s?.char;
   const dv = s?.delve;
   const meta = {
-    cave: { icon: 'cave', title: `洞府静室 · ${c.caveLevel || 1}阶`, badge: `月修 ${formatNum(monthlyExp(s))}`, cls: '', back: 'hub', backLabel: '← 主界' },
+    cave: { icon: 'cave', title: `洞府静室 · ${c.caveLevel || 1}阶`, badge: c.realm >= REALMS.length - 1 ? '大罗极境' : `月修 ${formatNum(monthlyExp(s))}`, cls: '', back: 'hub', backLabel: '← 主界' },
+    lawFocus: { icon: 'book', title: '参悟大道 · 法则切换', badge: `已圆满 ${Object.values(c.laws || {}).filter((v) => Number(v) >= LAW_STAGES.length - 1).length} 道`, cls: 'jade', back: 'cave', backLabel: '← 洞府' },
+    immortalTrials: { icon: 'breakthrough', title: '仙道试炼 · 问道台', badge: realmLabel(c), cls: '', back: 'cave', backLabel: '← 洞府' },
     techEquip: { icon: 'book', title: '功法', badge: `在用 ${activeTechniques(c).length}/${maxTechSlots(c.realm)}`, cls: '', back: 'cave', backLabel: '← 洞府' },
     alchemy: { icon: 'pill', title: '丹房开炉', badge: `成丹 ${s.counters?.alchemy || 0}`, cls: 'jade', back: 'cave', backLabel: '← 洞府' },
     regionHub: { icon: 'region', title: c.location, badge: `探索 ${Math.min(100, Math.round(c.regionProgress?.[c.regionId] || 0))}%`, cls: 'jade', back: 'hub', backLabel: '← 主界' },
@@ -1099,15 +1101,16 @@ function renderSceneBanner() {
     const t = game.state.tribulation;
     hud.hidden = false;
     banner.classList.add('has-hud');
+    const compactOrb = (t.total || 3) > 5;
     hud.innerHTML = `
       <div class="combat-hud-row">
-        <b>天劫雷阵 · ${REALMS[c.realm]?.name || ''}之劫</b>
+        <b>天劫雷阵 · ${c.realm >= 12 ? '大罗无量劫' : c.realm === 11 ? '天人五衰劫' : c.realm === 10 ? '不朽金仙劫' : `${REALMS[c.realm]?.name || ''}之劫`}</b>
         <span>第 ${t.stage} / ${t.total} 重天雷</span>
       </div>
-      <div class="trib-steps">
+      <div class="trib-steps${compactOrb ? ' is-compact' : ''}">
         ${Array.from({ length: t.total || 3 }, (_, i) => i + 1).map((n) => `
           <div class="trib-orb ${n < t.stage ? 'is-done' : n === t.stage ? 'is-now' : ''}">
-            ${n < t.stage ? `第${n}重 · 已渡` : n === t.stage ? `第${n}重 · 聚雷` : `第${n}重`}
+            ${compactOrb ? (n < t.stage ? `${n}·渡` : n === t.stage ? `${n}·雷` : `第${n}重`) : (n < t.stage ? `第${n}重 · 已渡` : n === t.stage ? `第${n}重 · 聚雷` : `第${n}重`)}
           </div>
         `).join('')}
       </div>
@@ -1123,7 +1126,7 @@ function kickerFor(node) {
   if (!node) return '五域';
   const id = node.id;
   if (id === 'hub') return game.state.char.location;
-  if (id === 'cave' || id === 'techEquip' || id === 'alchemy') return '洞府修行';
+  if (id === 'cave' || id === 'techEquip' || id === 'alchemy' || id === 'lawFocus' || id === 'immortalTrials') return '洞府修行';
   if (id === 'regionHub' || id === 'regionMap') return '五域行走';
   if (id === 'delve') return '秘境探幽';
   if (id === 'faceSlap') return game.state.faceSlap?.stage === 'elder' ? '护短风波' : '遇事交锋';
@@ -1186,7 +1189,7 @@ function renderCharPanel() {
     .join('');
 
   const realmQualityLines = [];
-  for (let r = 1; r <= 9; r++) {
+  for (let r = 1; r < REALMS.length; r++) {
     const qid = r === 1 ? (c.daoBaseQuality || c.realmQualities?.[1]) : r === 2 ? (c.goldenCoreQuality || c.realmQualities?.[2]) : c.realmQualities?.[r];
     const qDef = getRealmQualityDef(r, qid);
     if (qDef) {
@@ -1655,7 +1658,7 @@ function renderLifeReview(node) {
 function choiceIconFor(ch) {
   const map = {
     breakthrough: 'breakthrough', revisitGate: 'breakthrough',
-    openCave: 'cave', cultivate: 'cave', seclusion: 'cave', smartCultivate: 'cave', longSeclusion: 'cave', comprehend: 'book', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', alchemy: 'pill', refine: 'sword', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art', foundSect: 'sect', bingjie: 'fate', leaveEvent: 'flee',
+    openCave: 'cave', cultivate: 'cave', seclusion: 'cave', smartCultivate: 'cave', longSeclusion: 'cave', comprehend: 'book', openLawFocus: 'book', setMainLaw: 'book', openImmortalTrials: 'breakthrough', startImmortalTrial: 'sword', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', alchemy: 'pill', refine: 'sword', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art', foundSect: 'sect', bingjie: 'fate', leaveEvent: 'flee',
     openRegion: 'region', regionExplore: 'region', regionHunt: 'sword', regionVein: 'vein', secretRealm: 'region', openRegionMap: 'region', gotoRegion: 'region', startDelve: 'region', delveStep: 'sword', delveExtract: 'flee',
     openSectHall: 'sect', sectRecruit: 'sect', joinSect: 'sect', upgradePlayerSect: 'vein', collectTribute: 'treasury',
     openSectMissions: 'mission', runSectMission: 'mission', sectTask: 'mission',
@@ -2137,7 +2140,7 @@ function wireOverlays() {
       <h4>修行指引</h4>
       <p><b>世事变迁</b>：五域大事按年份发生。你在当地、而且身份够得上，才会卷进去；否则只会听到传闻。<br>
       <b>轮回手札</b>：这一世结束后，你会带着记忆回到第一年重新来过。这一世亲历或听说的大事都记在手札里，下一轮碰上同一件事，会多出「先知」选项，可以改变它的结局。<br>
-      <b>灵气与境界</b>：天地灵气随年代起落，顶栏能看到现在的多少。灵气足时修炼快；灵气不够时，高境界冲不上去，只能闭关等。这个世界没有飞升，修到真仙也还在五域。<br>
+      <b>灵气与境界</b>：天地灵气随年代起落，顶栏能看到现在的多少。灵气不足时可借高阶聚灵阵、洞府参悟重大顿悟或高阶法则逆天破局。此世不离五域，真仙之上更有金仙、太乙、大罗三仙境，须过仙道试炼、多道法则圆满与仙品道引方可证道。<br>
       <b>门户与故人</b>：加入一个门户（宗门、军伍、商会等），可以领差事、学功法、换资源；也可以结交各地人物，交情深了能请教、切磋、学独门功法。<br>
       <b>修炼</b>：「修炼半年」攒修为并回两成气血灵力；「闭关到修为满」一直修到满，遇到大事、心魔过重或寿元不多会自动出关。<br><b>重来</b>：洞府里随时可以结束这一世，带着轮回手札回到第一年。</p>
       <h4>斗法要诀</h4>

@@ -237,11 +237,11 @@ export function foundationScore(state) {
   else if (c.goldenCoreQuality === 'liouwen') score += 9;
   else if (c.goldenCoreQuality === 'sanwen') score += 4;
   const rq = c.realmQualities || {};
-  for (let r = 3; r <= 9; r++) {
+  for (let r = 3; r < REALMS.length; r++) {
     const qid = rq[r];
     if (!qid) continue;
-    if (['hundun', 'taixu_shen', 'hunyuan_xu', 'wuxia_he', 'wanfa', 'hundun_jie', 'taiyi'].includes(qid)) score += 8;
-    else if (['zifu', 'faxiang', 'taixu', 'hunyuan', 'jidao', 'jiuxiao', 'jinxian'].includes(qid)) score += 4;
+    if (['hundun', 'taixu_shen', 'hunyuan_xu', 'wuxia_he', 'wanfa', 'hundun_jie', 'taiyi', 'hunyuan_jin', 'daozun_ty', 'hundun_dl'].includes(qid)) score += 8;
+    else if (['zifu', 'faxiang', 'taixu', 'hunyuan', 'jidao', 'jiuxiao', 'jinxian', 'ziwei', 'wuji_ty', 'wanxiang_dl'].includes(qid)) score += 4;
   }
   score += Math.min(20, (c.artifactLevel || 0) * 3);
   score += Math.min(14, (c.attrs.道心 || 0) * 0.25);
@@ -256,6 +256,14 @@ export function foundationScore(state) {
   return clamp(Math.round(score), 0, 100);
 }
 
+function formatFaceSlapRealmLabel(realm, stage = 'mid') {
+  const r = clamp(realm | 0, 0, REALMS.length - 1);
+  if (r === 12) return '大罗极境';
+  if (r === 8) return stage === 'low' ? '渡劫一劫' : stage === 'high' ? '渡劫三劫' : '渡劫二劫';
+  if (r === 0) return stage === 'low' ? '炼气中期' : stage === 'high' ? '炼气圆满' : '炼气后期';
+  return `${REALMS[r].name}${stage === 'low' ? '初期' : stage === 'high' ? '后期' : '中期'}`;
+}
+
 /** 计算挑衅者相对主角的境界档位与合理境界值。 */
 function rollProvokerTier(char, rng, forceRelTier = null) {
   const stance = char.auraStance || 'normal';
@@ -263,7 +271,12 @@ function rollProvokerTier(char, rng, forceRelTier = null) {
   const layer = char.layer || 0;
 
   let weights;
-  if (r >= 9) {
+  if (r >= 10) {
+    // 金仙/太乙/大罗立于纪元绝巅，坊间绝不随手刷出同阶仙尊当街挑衅
+    weights = [
+      { id: 'much_higher', w: 100 },
+    ];
+  } else if (r === 9) {
     // 真仙古今屈指可数，街市酒楼绝不随手刷出同阶真仙小混混
     weights = [
       { id: 'much_higher', w: 74 },
@@ -305,7 +318,7 @@ function rollProvokerTier(char, rng, forceRelTier = null) {
     ];
   }
 
-  const relTier = forceRelTier && (r < 9 || forceRelTier !== 'lower')
+  const relTier = forceRelTier && (r < REALMS.length - 1 || forceRelTier !== 'lower')
     ? forceRelTier
     : rng.weighted(weights, (x) => x.w).id;
 
@@ -318,10 +331,14 @@ function rollProvokerTier(char, rng, forceRelTier = null) {
     } else if (r === 1) {
       provokerRealm = 0;
       provokerRealmLabel = '炼气中期';
+    } else if (r >= 9) {
+      const drop = rng.int(2, Math.min(5, r));
+      provokerRealm = Math.min(7, Math.max(2, r - drop));
+      provokerRealmLabel = formatFaceSlapRealmLabel(provokerRealm, 'low');
     } else {
       const drop = rng.int(2, Math.min(4, r));
       provokerRealm = Math.max(0, r - drop);
-      provokerRealmLabel = `${REALMS[provokerRealm].name}${provokerRealm === 0 ? '后期' : '初期'}`;
+      provokerRealmLabel = formatFaceSlapRealmLabel(provokerRealm, provokerRealm === 0 ? 'mid' : 'low');
     }
   } else if (relTier === 'higher') {
     if (r === 0) {
@@ -330,20 +347,22 @@ function rollProvokerTier(char, rng, forceRelTier = null) {
       provokerRealmLabel = layer === 0 ? '凡俗武夫' : `炼气${REALMS[0].layerNames[Math.max(0, layer - (layer >= 3 ? 2 : 1))]}`;
     } else {
       provokerRealm = r - 1;
-      provokerRealmLabel = `${REALMS[provokerRealm].name}${provokerRealm === 0 ? '圆满' : '后期'}`;
+      provokerRealmLabel = formatFaceSlapRealmLabel(provokerRealm, 'high');
     }
   } else if (relTier === 'equal') {
     provokerRealm = r;
     provokerRealmLabel = r === 0
       ? `炼气${REALMS[0].layerNames[clamp(layer, 0, 8)]}`
-      : (r === 9 ? '同阶真仙' : `${REALMS[r].name}中期`);
+      : r >= 9
+        ? `同阶${REALMS[r].name}`
+        : formatFaceSlapRealmLabel(r, 'mid');
   } else if (r === 0 && layer <= 5) {
     // 炼气前中期「比你强」的多是同在炼气、高你几层的人；筑基修士犯不着跟炼气小辈抢东西
     provokerRealm = 0;
     provokerRealmLabel = `炼气${REALMS[0].layerNames[Math.min(8, layer + 3)]}`;
   } else {
-    provokerRealm = Math.min(9, r + 1);
-    provokerRealmLabel = `${REALMS[provokerRealm].name}${provokerRealm === 9 ? '' : '初期'}`;
+    provokerRealm = Math.min(REALMS.length - 1, r + 1);
+    provokerRealmLabel = formatFaceSlapRealmLabel(provokerRealm, 'low');
   }
 
   return { relTier, provokerRealm, provokerRealmLabel };
@@ -388,8 +407,8 @@ export function startGrudgeRevenge(game, grudgeId, { returnTo = 'grudgeBook', no
   const backing = BACKING_FACTIONS.find((b) => b.id === g.backingId) || BACKING_FACTIONS[0];
   const sc = FACESLAP_SCENARIOS.find((x) => x.id === g.scenarioId) || FACESLAP_SCENARIOS[0];
   const relTier = compareRealmTier(c, g.provokerRealm, g.provokerRealmLabel);
-  const elderRealm = Math.min(9, g.provokerRealm + 1);
-  const elderRealmLabel = `${REALMS[elderRealm].name}${elderRealm === 9 ? '' : '中期'}`;
+  const elderRealm = Math.min(REALMS.length - 1, g.provokerRealm + 1);
+  const elderRealmLabel = formatFaceSlapRealmLabel(elderRealm, 'mid');
 
   s.faceSlap = {
     scenarioId: sc.id,
@@ -507,7 +526,7 @@ export function startFaceSlapEncounter(game, {
       return scenarioAllowed(s, sc);
     });
     if (!pool.length) {
-      pool = FACESLAP_SCENARIOS.filter((sc) => (sc.minRealm ?? 0) <= c.realm && c.realm <= (sc.maxRealm ?? 9) && scenarioAllowed(s, sc));
+      pool = FACESLAP_SCENARIOS.filter((sc) => (sc.minRealm ?? 0) <= c.realm && c.realm <= (sc.maxRealm ?? (REALMS.length - 1)) && scenarioAllowed(s, sc));
     }
     if (!pool.length) pool = FACESLAP_SCENARIOS.filter((sc) => !SCENARIO_GATES[sc.id]);
     const fresh = pool.filter((sc) => !recent.includes(sc.id));
@@ -527,9 +546,11 @@ export function startFaceSlapEncounter(game, {
   const seenRealm = perceivedRealmLabel(c);
   const stance = c.auraStance || 'normal';
 
-  const elderCap = ['heifeng_band', 'linhe_guild'].includes(backing.id) ? Math.min(4, provokerRealm + 1) : Math.min(8, provokerRealm + 1);
+  const elderCap = ['heifeng_band', 'linhe_guild'].includes(backing.id)
+    ? Math.min(4, provokerRealm + 1)
+    : (provokerRealm >= 9 ? Math.min(REALMS.length - 1, provokerRealm + 1) : Math.min(8, provokerRealm + 1));
   const elderRealm = Math.max(provokerRealm, elderCap);
-  const elderRealmLabel = `${REALMS[elderRealm].name}${elderRealm === 9 ? '' : elderRealm === 8 ? '二劫' : '中期'}`;
+  const elderRealmLabel = formatFaceSlapRealmLabel(elderRealm, 'mid');
   // 没敛息却被修为更低的人挑衅，必须有个说得通的缘由：要么境界差太远看不出深浅，要么家底厚有恃无恐
   let motive = null;
   if (stance !== 'hide' && (relTier === 'much_higher' || relTier === 'higher')) {

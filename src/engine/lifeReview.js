@@ -159,7 +159,7 @@ function epithetOf(lines, state, total, cause) {
   const realm = state.char.realm || 0;
   if (best) {
     return {
-      realm: realm >= 9 ? '证得真仙' : realm >= 6 ? '一方大能' : '修为精深',
+      realm: realm >= 12 ? '证得大罗' : realm === 11 ? '证得太乙' : realm === 10 ? '证得金仙' : realm >= 9 ? '证得真仙' : realm >= 6 ? '一方大能' : '修为精深',
       fame: '名动五域', heart: karma > 0 ? '心存仁善' : '心如止水',
       fight: '战功赫赫', world: '亲历兴亡', bond: '桃李满门',
     }[best.key];

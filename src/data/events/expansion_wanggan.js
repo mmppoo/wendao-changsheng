@@ -507,7 +507,7 @@ export const WANGGAN_EVENTS = [
     weight: 9,
     once: true,
     minRealm: 3,
-    maxRealm: 9,
+    maxRealm: 12,
     text: '五域大宗与州府联合设宴，昔日你连门槛都够不着的高台主位，如今竟有执事亲自捧着烫金请柬登门相邀。\n\n你步入会场时，席间原本喧闹的数十位筑基、结丹修士齐齐停声起身行礼，主座旁那张空置的紫檀太师椅，正明明白白为你留着。',
     choices: [
       {

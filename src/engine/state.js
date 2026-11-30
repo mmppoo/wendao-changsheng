@@ -75,8 +75,8 @@ export function perceivedRealmLabel(char) {
   return shown === 0 ? '炼气后期' : `${REALMS[shown].name}初期`;
 }
 
-/** 冲击某一大境所需的天地灵机（剧本：元婴以上是世人不知的境地，只在灵气鼎盛之世可成）。 */
-export const LINGQI_FOR_REALM = [0, 10, 30, 45, 70, 78, 82, 86, 88, 90];
+/** 冲击某一大境所需的天地灵机（剧本：元婴以上须灵气鼎盛；真仙之上三仙境更超常世灵机上限，必借大阵、圆满法则或重大顿悟破关）。 */
+export const LINGQI_FOR_REALM = [0, 10, 30, 45, 70, 78, 82, 86, 88, 90, 92, 95, 98];
 
 /** 洞府聚灵大阵各阶提供的冲关局部灵气补正（1~9阶）：6阶起即可强聚百里灵机在平常灵气之世冲击化神！ */
 export const CAVE_LINGQI_BONUS = [0, 0, 4, 8, 12, 16, 22, 28, 34, 42];
@@ -107,9 +107,10 @@ export function realmCapByLingqi(L) {
  */
 export function breakthroughLingqiPlan(state) {
   const c = state?.char;
+  const atMaxRealm = (c?.realm || 0) >= REALMS.length - 1;
   const nextRealm = Math.min(REALMS.length - 1, (c?.realm || 0) + 1);
   const worldLingqi = lingqiAt(yearOf(state));
-  const needLingqi = LINGQI_FOR_REALM[nextRealm] ?? 0;
+  const needLingqi = atMaxRealm ? 0 : (LINGQI_FOR_REALM[nextRealm] ?? 0);
   const caveLvl = clamp(Number(c?.caveLevel) || 1, 1, 9);
   const caveBonus = CAVE_LINGQI_BONUS[caveLvl] || 0;
   const sectBonus = c?.sectId === 'player_sect'
@@ -118,25 +119,26 @@ export function breakthroughLingqiPlan(state) {
   const regionBonus = REGION_LINGQI_BONUS[c?.regionId] || 0;
   const localBonus = caveBonus + sectBonus + regionBonus;
   const effectiveLingqi = worldLingqi + localBonus;
-  const naturalEnough = worldLingqi >= needLingqi;
+  const naturalEnough = atMaxRealm || worldLingqi >= needLingqi;
   // 末法绝灵（L <= 10）时单靠聚灵阵极难凭空生灵，仍允许 9 阶阵+宗门/福地或顿悟/法则破境
   const arrayEnough = !naturalEnough && effectiveLingqi >= needLingqi && (worldLingqi > 10 || caveLvl >= 9);
   const hasEpiphany = Boolean(state?.buffs?.majorEpiphany);
   const neededLawStage = nextRealm <= 4 ? 4 : 5; // v9.3 提升难度：以道强破化神及以下需「登峰造极(4)」，强破炼虚及以上需「法则圆满(5)」
-  const lawStageEnough = !naturalEnough && (c?.realm || 0) < REALMS.length - 1 && maxLawLevel(c) >= neededLawStage;
+  const lawStageEnough = !naturalEnough && !atMaxRealm && maxLawLevel(c) >= neededLawStage;
 
+  // v9.5 审计修复：按天劫反噬由轻到重优先选择破局路数（重大顿悟 +8% < 法则以道引灵 +18% < 聚灵阵强抽 +30%），绝不让升级洞府反而加害玩家！
   let bypassMode = null;
   let bypassLabel = '';
   if (!naturalEnough) {
     if (hasEpiphany) {
       bypassMode = 'epiphany';
       bypassLabel = `重大顿悟「${state.buffs.majorEpiphany.title || '太虚明心'}」`;
-    } else if (arrayEnough) {
-      bypassMode = 'array';
-      bypassLabel = `${caveLvl}阶聚灵大阵${sectBonus ? '与宗门大阵' : ''}${regionBonus >= 4 ? '借地脉' : ''}强聚灵机`;
     } else if (lawStageEnough) {
       bypassMode = 'law';
       bypassLabel = `法则${LAW_STAGES[maxLawLevel(c)]}·以道引灵`;
+    } else if (arrayEnough) {
+      bypassMode = 'array';
+      bypassLabel = `${caveLvl}阶聚灵大阵${sectBonus ? '与宗门大阵' : ''}${regionBonus >= 4 ? '借地脉' : ''}强聚灵机`;
     }
   }
 
@@ -152,6 +154,7 @@ export function breakthroughLingqiPlan(state) {
   }
 
   return {
+    atMaxRealm,
     nextRealm,
     worldLingqi,
     needLingqi,
@@ -281,8 +284,20 @@ export function activeDaoGoal(state) {
   if (nextRegion) {
     return { label: `去${nextRegion.name}`, detail: '那里有新的人、新的事，也有更好的药材和秘境', priority: 'normal' };
   }
-  if (c.realm >= 8) {
-    return { label: '渡劫证真', detail: '渡过天劫即成真仙，此后长居五域，看纪元更替', priority: 'primary' };
+  if (c.realm >= 12) {
+    return { label: '大罗极境 · 俯瞰纪元', detail: '一证永证，超脱时光长河。可坐看万载风云，或自择兵解携全册手札再开新局', priority: 'primary' };
+  }
+  if (c.realm === 11) {
+    return { label: '太乙问道 · 叩击大罗', detail: '修五道圆满法则、改写三桩大史、了结旧怨，斩纪元劫主并携鸿蒙紫气渡九重大罗无量劫', priority: 'primary' };
+  }
+  if (c.realm === 10) {
+    return { label: '金仙淬道 · 破境太乙', detail: '修三道圆满法则、过末法绝灵试炼、镇压上古金仙遗老，携太乙混元果渡七重天人五衰劫', priority: 'primary' };
+  }
+  if (c.realm === 9) {
+    return { label: '真仙斩尸 · 证就不朽金仙', detail: '修满真仙四层与两道圆满法则，进洞府「仙道试炼」斩执念尸与杀伐尸，携九转金仙丹叩关金仙', priority: 'primary' };
+  }
+  if (c.realm === 8) {
+    return { label: '渡劫证真', detail: '渡过天劫即成真仙，自此方入仙道之门（真仙之上尚有金仙、太乙、大罗三境）', priority: 'primary' };
   }
   const era = currentWorldEra(state);
   return { label: '四处走走', detail: '五域各有大事，人在哪里，就能亲眼看见哪里的事', priority: 'normal' };
@@ -298,7 +313,13 @@ function isEvilSect(sectId) {
 
 export function maxTechSlots(realm) {
   const r = Number(realm) || 0;
-  return r <= 0 ? 2 : r === 1 ? 3 : r === 2 ? 4 : r === 3 ? 5 : 6;
+  if (r <= 0) return 2;
+  if (r === 1) return 3;
+  if (r === 2) return 4;
+  if (r === 3) return 5;
+  if (r <= 9) return 6;
+  if (r === 10) return 7;
+  return 8;
 }
 
 export function techAlign(tech) {
@@ -794,7 +815,7 @@ export function itemCount(state, id) {
 export function qualityMultiplier(char) {
   let mult = 1;
   const rq = char?.realmQualities || {};
-  const maxR = char?.realm != null ? clamp(Number(char.realm) || 0, 0, 9) : 9;
+  const maxR = char?.realm != null ? clamp(Number(char.realm) || 0, 0, REALMS.length - 1) : REALMS.length - 1;
   const daoId = char?.daoBaseQuality || rq[1] || null;
   const coreId = char?.goldenCoreQuality || rq[2] || null;
   if (daoId && maxR >= 1) mult *= getRealmQualityDef(1, daoId)?.mult || 1;
@@ -803,7 +824,7 @@ export function qualityMultiplier(char) {
     const qid = rq[r];
     if (qid) mult *= getRealmQualityDef(r, qid)?.mult || 1;
   }
-  return clamp(+mult.toFixed(4), 0.82, 3.2);
+  return clamp(+mult.toFixed(4), 0.82, 12);
 }
 
 /**
@@ -896,6 +917,110 @@ export function lawBonusSum(char, key) {
 export function maxLawLevel(char) {
   const vals = Object.values(char.laws || {}).map(Number);
   return vals.length ? Math.max(0, ...vals) : 0;
+}
+
+export function fullLawCount(char) {
+  const top = LAW_STAGES.length - 1;
+  return Object.values(char?.laws || {}).filter((v) => Number(v) >= top).length;
+}
+
+/** v9.5 真仙之上三仙境的专属「仙道试炼」清单（与洞府「仙道试炼」及纪元大事件完全互通）。 */
+export const IMMORTAL_TRIAL_DEFS = {
+  jinxian_zhishi: {
+    id: 'jinxian_zhishi',
+    forRealm: 9,
+    name: '斩执念尸',
+    flag: '试炼_斩执念尸',
+    desc: '在洞府「仙道试炼」中击败与你同境的「真仙执念镜像」，斩断尘缘执念',
+    check: (s) => Boolean(s?.flags?.['试炼_斩执念尸']),
+  },
+  jinxian_shashi: {
+    id: 'jinxian_shashi',
+    forRealm: 9,
+    name: '斩杀伐尸',
+    flag: '试炼_斩杀伐尸',
+    desc: '在洞府「仙道试炼」或「域外天魔叩关」大事件中击败域外天魔将，或登顶《万古真仙三尊谱》榜首',
+    check: (s) => Boolean(s?.flags?.['试炼_斩杀伐尸'] || s?.ladder?.[9]?.crowned),
+  },
+  taiyi_mofa: {
+    id: 'taiyi_mofa',
+    forRealm: 10,
+    name: '逆抗末法',
+    flag: '试炼_逆抗末法',
+    desc: '渡过「大末法绝灵劫」大事件、曾在末法绝灵之世破境，或在洞府完成「绝灵淬道」试炼',
+    check: (s) => Boolean(s?.flags?.['试炼_逆抗末法'] || (s?.counters?.mofa_breakthroughs || 0) >= 1),
+  },
+  taiyi_elder: {
+    id: 'taiyi_elder',
+    forRealm: 10,
+    name: '镇压古仙遗老',
+    flag: '试炼_镇压遗老',
+    desc: '在洞府「仙道试炼」或「灵潮再兴·旧神重临」大事件中击败上古金仙遗老',
+    check: (s) => Boolean(s?.flags?.['试炼_镇压遗老']),
+  },
+  daluo_lord: {
+    id: 'daluo_lord',
+    forRealm: 11,
+    name: '斩纪元劫主',
+    flag: '试炼_斩劫主',
+    desc: '在洞府「仙道试炼」或「万载玄极·纪元终战」大事件中正面击败纪元劫主',
+    check: (s) => Boolean(s?.flags?.['试炼_斩劫主']),
+  },
+};
+
+export function isImmortalTrialDone(state, trialId) {
+  const def = IMMORTAL_TRIAL_DEFS[trialId];
+  return def ? Boolean(def.check(state)) : false;
+}
+
+/**
+ * v9.5 存档无缝兼容迁移（保持 SAVE_VERSION = 8）：
+ * 所有 v8/v9.1/v9.4/v9.4.1 旧存档（含已达真仙、exp=null/Infinity 或大龄高境存档）均平滑接入，绝不丢档、不暴毙。
+ */
+export function migrateStateInPlace(state) {
+  if (!state || !state.char) return state;
+  const c = state.char;
+  const oldLifespan = Number.isFinite(c.lifespan) ? c.lifespan : null;
+  const wasAlive = !state.flags?.finished && !state.pendingDeath && (c.hp == null || c.hp > 0) && (oldLifespan == null || c.age < oldLifespan);
+  c.realm = clamp(Number(c.realm) || 0, 0, REALMS.length - 1);
+  const maxL = Math.max(0, (REALMS[c.realm]?.layers || 1) - 1);
+  c.layer = clamp(Number(c.layer) || 0, 0, maxL);
+  if (c.realm < REALMS.length - 1) {
+    if (!Number.isFinite(c.exp) || c.exp < 0) c.exp = 0;
+  } else {
+    c.exp = 0;
+  }
+  if (!c.realmQualities || typeof c.realmQualities !== 'object') c.realmQualities = {};
+  if (c.daoBaseQuality && !c.realmQualities[1]) c.realmQualities[1] = c.daoBaseQuality;
+  if (c.goldenCoreQuality && !c.realmQualities[2]) c.realmQualities[2] = c.goldenCoreQuality;
+  if (!c.laws || typeof c.laws !== 'object') c.laws = {};
+  if (!c.lawExps || typeof c.lawExps !== 'object') {
+    c.lawExps = {};
+    if (c.lawExp > 0) c.lawExps[c.mainLawId || defaultLawFor(c)] = c.lawExp;
+  }
+  if (!state.flags || typeof state.flags !== 'object') state.flags = {};
+  if (!state.counters || typeof state.counters !== 'object') state.counters = {};
+  if (!state.buffs || typeof state.buffs !== 'object') state.buffs = {};
+  if (!state.history || typeof state.history !== 'object') state.history = {};
+  if (!Array.isArray(state.grudges)) state.grudges = [];
+  if (!Array.isArray(state.rewrites)) state.rewrites = [];
+  if (!state.immortalTrialCooldowns || typeof state.immortalTrialCooldowns !== 'object') state.immortalTrialCooldowns = {};
+  if (state.ladder?.[9]?.crowned && !state.flags['试炼_斩杀伐尸']) {
+    state.flags['试炼_斩杀伐尸'] = true;
+  }
+  if (state.counters.history_rewrites == null && state.rewrites.length > 0) {
+    state.counters.history_rewrites = state.rewrites.length;
+  }
+  recomputeDerived(c);
+  // 审计修复：仅当「版本更新重算导致寿元比旧档实际缩短且跌破安全线」时才兜底补齐，杜绝反复读档白嫖寿元漏洞
+  if (wasAlive && oldLifespan != null && c.lifespan < oldLifespan && c.lifespan <= c.age + 12) {
+    const gap = (c.age + 24) - c.lifespan;
+    const denom = Math.max(0.25, Math.max(0.4, c.mofaMult || 1) * (jieshuMods(c.jieshu || 0).lifespanMult || 1));
+    c.bonusLifespan = (c.bonusLifespan || 0) + Math.ceil(gap / denom);
+    recomputeDerived(c);
+  }
+  if (wasAlive && c.hp <= 0) c.hp = Math.max(1, Math.round(c.maxHp * 0.2));
+  return state;
 }
 
 export function defaultLawFor(char) {
@@ -1067,8 +1192,40 @@ export function bottleneckStatus(state) {
   if (!bn) return { ok: true, missing: [], bottleneck: null };
   const missing = [];
   if (bn.minDaoxin && c.attrs.道心 < bn.minDaoxin) missing.push(`道心需达 ${bn.minDaoxin}（当前 ${Math.round(c.attrs.道心)}）`);
-  if (bn.minLawLevel && maxLawLevel(c) < bn.minLawLevel) {
+  if (bn.minFullLaws) {
+    const fullCnt = fullLawCount(c);
+    if (fullCnt < bn.minFullLaws) {
+      missing.push(`须至少 ${bn.minFullLaws} 道法则达「法则圆满」（当前 ${fullCnt}/${bn.minFullLaws} 道，可在洞府切换参悟法则）`);
+    }
+  } else if (bn.minLawLevel && maxLawLevel(c) < bn.minLawLevel) {
     missing.push(`至少一道法则达「${LAW_STAGES[bn.minLawLevel]}」（当前 ${LAW_STAGES[maxLawLevel(c)]}）`);
+  }
+  if (bn.minArtifactLevel && (c.artifactLevel || 0) < bn.minArtifactLevel) {
+    missing.push(`本命法宝需祭炼至 ${bn.minArtifactLevel} 阶（当前 ${c.artifactLevel || 0} 阶）`);
+  }
+  if (Array.isArray(bn.requiredTrials)) {
+    for (const tid of bn.requiredTrials) {
+      if (!isImmortalTrialDone(state, tid)) {
+        const def = IMMORTAL_TRIAL_DEFS[tid];
+        missing.push(`未过仙道试炼「${def?.name || tid}」（${def?.desc || '进洞府仙道试炼挑战'}）`);
+      }
+    }
+  }
+  if (bn.minRewrites) {
+    const rw = Math.max(state.counters?.history_rewrites || 0, (state.rewrites || []).length);
+    if (rw < bn.minRewrites) {
+      missing.push(`本世须改写至少 ${bn.minRewrites} 桩大历史（当前 ${rw}/${bn.minRewrites} 桩）`);
+    }
+  }
+  if (bn.noOweGrudges) {
+    const owed = (state.grudges || []).filter((g) => g.status === 'owe').length;
+    if (owed > 0) {
+      missing.push(`因果未了：尚有 ${owed} 笔待报旧怨（须在「市集坊间 → 恩怨簿」了结后再证大罗）`);
+    }
+  }
+  if (bn.requireNeedItem && bn.needItem && !hasItem(state, bn.needItem)) {
+    const itemLabel = ITEM_BY_ID[bn.needItem]?.name || bn.needItem;
+    missing.push(`必备仙品道引「${itemLabel}」尚未入手（可在丹房炼制，或从仙道试炼/纪元大事件获取）`);
   }
   // v9.2：天地灵机不足时不再死等数百年——可通过「高阶聚灵阵」「重大顿悟」或「高阶法则以道强破」三路破局！
   const plan = breakthroughLingqiPlan(state);
@@ -1145,6 +1302,7 @@ export function panelMastery(char) {
 
 export function monthlyExp(state) {
   const char = state.char;
+  if (char.realm >= REALMS.length - 1) return 0;
   const realm = REALMS[char.realm];
   const perks = sectPerks(char);
   const era = currentWorldEra(state);
@@ -1156,15 +1314,25 @@ export function monthlyExp(state) {
   const techniques = activeTechSpeed + collectionSpeed + (alignInfo.evilMasteryBonus || 0);
   const lawSpd = lawBonusSum(char, 'speed');
   const buff = state.buffs?.speed || 0;
-  const base = 4.2 + char.attrs.悟性 * 0.14 + char.attrs.根骨 * 0.04;
-  const speed = rootSpeed(char)
-    * (1 + (perks.speed || 0))
+  // v9.5 节奏与分灵根分化：
+  // 1) 悟性/根骨 80 点以上边际递减；
+  // 2) 外物叠乘（功法×洞府×宗门×法则×称号）超 2.4 倍后平滑对数软上限（仍严格单调递增，不废任何养成）；
+  // 3) 灵根倍率 rootSpeed(char)（0.45× 伪灵根 → 3.0× 混沌灵根）保持 100% 纯粹拉开各品阶灵根真实成仙年份；
+  // 4) 天地灵气气象（大盛世 / 大末法）独立乘算；金仙及以上已证不朽金性，末法绝灵保底 0.48× 以便万载纪元内可证大罗。
+  const effWuxing = Math.min(80, char.attrs.悟性 || 0) + Math.max(0, (char.attrs.悟性 || 0) - 80) * 0.35;
+  const effGengu = Math.min(80, char.attrs.根骨 || 0) + Math.max(0, (char.attrs.根骨 || 0) - 80) * 0.35;
+  const base = 3.8 + effWuxing * 0.12 + effGengu * 0.035;
+  const rawExt = (1 + (perks.speed || 0))
     * (1 + techniques)
     * caveMult
     * (1 + lawSpd)
     * (1 + (tBonus.speed || 0))
-    * (1 + (era.speed || 0))
     * (1 + buff);
+  const extMult = rawExt <= 2.4 ? rawExt : 2.4 + Math.log1p((rawExt - 2.4) * 1.1) * 1.05;
+  const minEraFactor = char.realm >= 10 ? 0.48 : 0.15;
+  const eraFactor = clamp(1 + (era.speed || 0), minEraFactor, 1.85);
+  const highRealmDrag = char.realm >= 9 ? 0.42 : char.realm >= 7 ? 0.42 : char.realm >= 5 ? 0.50 : char.realm >= 4 ? 0.62 : 1;
+  const speed = rootSpeed(char) * extMult * eraFactor * highRealmDrag;
   const demonPenalty = 1 - clamp(char.demon / 260, 0, 0.7);
   const jMult = jieshuMods(char.jieshu || 0).speedMult;
   const panel = char.goldenFingerId === 'gf_panel' ? 1 + panelMastery(char) / 100 : 1;

@@ -42,6 +42,17 @@ export const FORCED_HISTORY = new Set([
   'e1b_b044_nz_juekou',
   'e1d_b088_zhongzhou_zhezhu',
   'e1d_b100_finale',
+  // v9.5 十大五域纪元大事件（飞剑传书/天地异象跨地域惊动闭关）
+  'ep_01_dongling_vein',
+  'ep_02_chixia_outer',
+  'ep_03_ning_fall',
+  'ep_04_lingchao_elders',
+  'ep_05_earth_rift',
+  'ep_06_chixia_grand',
+  'ep_07_outer_demon',
+  'ep_08_great_mofa',
+  'ep_09_lingchao_reborn',
+  'ep_10_epoch_finale',
 ]);
 
 /** 当地闲逛时可能撞上的一件大事（窗口内、在场、未经历）。 */

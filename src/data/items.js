@@ -519,6 +519,28 @@ export const ITEMS = [
     desc: '赤霞旧府流沙下重见天日的玉璧拓本，古籍残载，字里有开天辟地之象。',
     technique: { grade: '仙', align: '中', speed: 0.36, atk: 0.44, def: 0.36, lifespan: 120, lawId: 'chaos', artName: '太初混沌开天斩' },
   },
+
+  // ==================== v9.5 真仙之后仙道奇珍与破境圣丹（非坊市直售） ====================
+  {
+    id: 'yuwaixinghe', name: '域外星核', type: '灵材', tier: '仙', price: 380000,
+    desc: '自苍穹界壁裂隙坠落的漆黑星核，内蕴不朽星火与域外道韵。炼制九转金仙丹、太乙混元果不可或缺的主材，亦可直接炼化悟道。',
+    use: { lawExp: 160, attrs: { 悟性: 4, 神识: 4 } }, stack: true,
+  },
+  {
+    id: 'jiuzhuan_jinxian_dan', name: '九转金仙丹', type: '丹药', tier: '仙', price: 2400000,
+    desc: '以渡劫玄黄丹、法则残片与域外星核九转合炼的不朽仙丹。真仙圆满斩去三尸、冲击金仙果位时必须服之护道。',
+    use: { expPct: 0.45, hpPct: 1, mpPct: 1, breakBonus: 36, demon: -40, lifespan: 300 }, stack: true,
+  },
+  {
+    id: 'taiyi_hunyuan_guo', name: '太乙混元果', type: '丹药', tier: '仙', price: 4800000,
+    desc: '汇集长生灵果、天道莲与双枚域外星核炼化而成的混元道果。金仙圆满超脱大末法、证就太乙果位时必备圣物。',
+    use: { expPct: 0.45, lawExp: 240, breakBonus: 38, lifespan: 800, attrs: { 道心: 6, 悟性: 5 } }, stack: true,
+  },
+  {
+    id: 'hongmeng_ziqi', name: '鸿蒙紫气', type: '丹药', tier: '仙', price: 9600000,
+    desc: '万载纪元终战或混沌造化合炼方现世的一缕鸿蒙本源。太乙圆满收束因果、叩击大罗极境时非此不可成道。',
+    use: { expPct: 0.5, lawExp: 360, breakBonus: 42, hpPct: 1, mpPct: 1, demon: -100, attrs: { 道心: 8, 悟性: 8, 根骨: 6, 神识: 6 } }, stack: true,
+  },
 ];
 
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
@@ -604,6 +626,36 @@ export const ALCHEMY_RECIPES = [
     baseRate: 0.50,
     ingredients: [{ id: 'qiannian_lingcao', qty: 2 }, { id: 'longxue_jing', qty: 1 }],
     desc: '古籍残方：以古蛟血晶为君、千年灵草为臣，冲击化神时服下，成功率大增。',
+  },
+  {
+    id: 'jiuzhuan_jinxian_dan',
+    outputId: 'jiuzhuan_jinxian_dan',
+    name: '九转金仙丹',
+    tier: '仙',
+    minRealm: 9,
+    baseRate: 0.46,
+    ingredients: [{ id: 'dujie_shengdan', qty: 1 }, { id: 'faze_canpian', qty: 2 }, { id: 'yuwaixinghe', qty: 1 }],
+    desc: '仙家秘方：融渡劫玄黄丹、法则残片与域外星核九转成丹，真仙冲击金仙必备护道圣丹。',
+  },
+  {
+    id: 'taiyi_hunyuan_guo',
+    outputId: 'taiyi_hunyuan_guo',
+    name: '太乙混元果',
+    tier: '仙',
+    minRealm: 10,
+    baseRate: 0.42,
+    ingredients: [{ id: 'changsheng_guo', qty: 1 }, { id: 'tiandao_lotus', qty: 1 }, { id: 'yuwaixinghe', qty: 2 }],
+    desc: '以太乙长生果、天道莲与域外星核凝成混元道果，金仙叩关太乙不可或缺。',
+  },
+  {
+    id: 'hongmeng_ziqi',
+    outputId: 'hongmeng_ziqi',
+    name: '鸿蒙紫气',
+    tier: '仙',
+    minRealm: 11,
+    baseRate: 0.38,
+    ingredients: [{ id: 'hundun_lingye', qty: 1 }, { id: 'jiuzhuan_jinxian_dan', qty: 1 }, { id: 'taiyi_hunyuan_guo', qty: 1 }],
+    desc: '化混沌灵液与两大仙品圣物归源返初，凝出一缕鸿蒙紫气，乃太乙证就大罗的绝世道引。',
   },
 ];
 

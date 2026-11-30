@@ -21,6 +21,7 @@ import { ORIGIN_OPENINGS } from './origin_openings.js';
 import { ORIGIN_PAYOFF_EVENTS, ORIGIN_PAYOFF_TRIGGERS } from './origin_payoffs.js';
 import { ORIGIN_COMEBACK_EVENTS, ORIGIN_COMEBACK_TRIGGERS } from './origin_comebacks.js';
 import { WANGGAN_EVENTS } from './expansion_wanggan.js';
+import { EPOCH_EVENTS } from './epoch_events.js';
 import { ERA1_EVENTS_A } from '../history/era1_b002_b025.js';
 import { ERA1_EVENTS_B } from '../history/era1_b026_b050.js';
 import { ERA1_EVENTS_C } from '../history/era1_b051_b075.js';
@@ -50,6 +51,7 @@ export const ALL_EVENTS = [
   ...ORIGIN_PAYOFF_EVENTS,
   ...ORIGIN_COMEBACK_EVENTS,
   ...WANGGAN_EVENTS,
+  ...EPOCH_EVENTS,
   ...ERA1_EVENTS_A,
   ...ERA1_EVENTS_B,
   ...ERA1_EVENTS_C,

@@ -12,7 +12,7 @@ import {
 } from '../src/data/faceSlapScenarios.js';
 import { SECTS } from '../src/data/sects.js';
 import { REGIONS, REGION_BY_ID } from '../src/data/regions.js';
-import { LAW_BY_ID } from '../src/data/realms.js';
+import { LAW_BY_ID, REALMS } from '../src/data/realms.js';
 import { SECT_LIBRARIES, SECT_TREASURY, SECT_MISSIONS, SECT_PROMOTION_TRIALS } from '../src/data/sectContent.js';
 import { WORLD_TECHNIQUES, ALL_TECHNIQUES, WORLD_TECH_BY_ID } from '../src/data/techniques.js';
 import { NPCS } from '../src/data/npcs.js';
@@ -64,7 +64,7 @@ function checkEffects(effects, where) {
   }
   if (effects.counters) warns.push(`${where} effects.counters 不是有效字段（应为 counter）`);
   if (effects.sect && !SECTS.some((s) => s.id === effects.sect)) errors.push(`${where} 宗门不存在: ${effects.sect}`);
-  if (effects.realmSet != null && (effects.realmSet < 0 || effects.realmSet > 9)) errors.push(`${where} 境界越界`);
+  if (effects.realmSet != null && (effects.realmSet < 0 || effects.realmSet >= REALMS.length)) errors.push(`${where} 境界越界`);
   for (const t of effects.techniques || []) if (!t.id || !t.name) errors.push(`${where} 功法缺字段`);
 }
 

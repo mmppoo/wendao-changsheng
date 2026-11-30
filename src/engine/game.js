@@ -7,7 +7,7 @@ import {
   equipTechnique, unequipTechnique, autoEquipBestTechniques, titleBonuses, petBonuses,
   lifespanAlert, sectPerks, currentWorldEra, activeDaoGoal, SAVE_VERSION, lingqiAt, lingqiWord,
   perceivedRealmLabel, CAVE_LINGQI_BONUS, breakthroughLingqiPlan, evaluateRealmQuality,
-  hasFutureLingqiRecovery,
+  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone,
 } from './state.js';
 import {
   liveNpcSnapshot, ensureNpcState, getAllFriendDefs, getFriendDef, tickFriends,
@@ -34,7 +34,7 @@ import {
 import { ALL_EVENTS, STORY_TRIGGERS, LEGACY_EVENT_IDS } from '../data/events/index.js';
 import { compileCondition, parseExpression, evaluate } from './expr.js';
 import {
-  REALMS, realmLabel, LAW_BY_ID, LAW_STAGES,
+  REALMS, realmLabel, LAWS, LAW_BY_ID, LAW_STAGES,
   DAO_BASE_QUALITIES, GOLDEN_CORE_QUALITIES, REALM_QUALITIES, REALM_QUALITY_LABELS, getRealmQualityDef,
 } from '../data/realms.js';
 import { ROOT_BY_ID } from '../data/roots.js';
@@ -66,7 +66,7 @@ const ARTIFACT_TIERS = [
   '地阶灵宝', '天阶灵宝', '后天仙宝', '先天至宝', '太古混沌仙剑', '太初问道仙兵',
 ];
 const CAVE_UPGRADE_COSTS = [0, 600, 2400, 9000, 32000, 110000, 360000, 1200000, 3800000];
-const REFINE_MATS_BY_PRICE = ['chiyang_shi', 'xuantie', 'leimu', 'xingchen_sha', 'longxue_jing', 'kunlun_shenmu', 'hundun_muqi'];
+const REFINE_MATS_BY_PRICE = ['chiyang_shi', 'xuantie', 'leimu', 'xingchen_sha', 'longxue_jing', 'kunlun_shenmu', 'hundun_muqi', 'yuwaixinghe'];
 const NPC_EXCLUSIVE_TECH_IDS = new Set(NPCS.map((n) => n.teachTechId).filter(Boolean));
 const ROMANCEABLE_NPCS = new Set(['npc_su']); // v8：原典里可结侣的只有宋宜
 const TECH_GRADE_ORDER = { 凡: 0, 黄: 1, 玄: 2, 地: 3, 天: 4, 仙: 6 };
@@ -208,7 +208,8 @@ export class Game {
     this.rng = new RNG(state.seed);
     this.rng.setState(state.rngState);
     this.meta = state.meta;
-    recomputeDerived(c);
+    // v9.5：无缝迁移 v8/v9.1/v9.4/v9.4.1 存档（含旧真仙 exp=Infinity/null、新仙境字段补齐与寿元安全兜底）
+    migrateStateInPlace(state);
     this.emit();
     return state;
   }
@@ -231,6 +232,8 @@ export class Game {
     switch (s.scene.id) {
       case 'hub': return buildHub(this);
       case 'cave': return this.buildCaveNode();
+      case 'lawFocus': return this.buildLawFocusNode();
+      case 'immortalTrials': return this.buildImmortalTrialsNode();
       case 'techEquip': return this.buildTechEquipNode();
       case 'alchemy': return this.buildAlchemyNode();
       case 'regionHub': return this.buildRegionNode();
@@ -505,7 +508,11 @@ export class Game {
           const cap = lad.boardCapacity || 100;
           const { dropped } = applyBoardRankShift(lad, lw.rank, cap);
           lad.claimedRanks = Array.from(new Set([...(lad.claimedRanks || []), lw.rank]));
-          if (lw.isCrown) lad.crowned = true;
+          if (lw.isCrown) {
+            lad.crowned = true;
+            // v9.5：登顶万古真仙三尊谱第 1 名同步点亮金仙试炼「斩杀伐尸」，确保三尸尽斩成就与门槛完全对齐
+            if (lw.realm === 9) s.flags['试炼_斩杀伐尸'] = true;
+          }
           if (dropped.length) dropNote = `（原第 ${cap} 名「${dropped[0].name}」被挤出前 ${cap} 席）`;
         }
         const shiftedPos = lw.rank < (lad?.boardCapacity || 100) ? `，原第 ${lw.rank} 名「${lw.targetName}」顺延退居第 ${lw.rank + 1} 名` : '';
@@ -548,7 +555,8 @@ export class Game {
         lad.playerRank = 2;
       }
       s.ladderCdUntil = Math.max(s.ladderCdUntil || 0, s.char.age + 6);
-      lines.push(`【榜首易主】「${ld.challenger?.name || '踢馆者'}」夺走第一宝座，你与身后诸强顺延退后一名（你暂居第 2 名），待冷却结束可随时杀回去夺回！`);
+      const losePosNote = lad && (lad.playerRank || 2) <= (lad.boardCapacity || 100) ? `你暂居第 ${lad.playerRank || 2} 名` : '你暂跌出榜外';
+      lines.push(`【榜首易主】「${ld.challenger?.name || '踢馆者'}」夺走第一宝座，你与身后诸强顺延退后一名（${losePosNote}），待冷却结束可随时杀回去夺回！`);
       this.pushRumor(`【五域哗然】新锐「${ld.challenger?.name || '天骄'}」踢馆得手，暂代「${lad?.boardName || '风云榜'}」第一！`);
     }
     if (outcome.delveAdvance && s.delve) {
@@ -735,7 +743,15 @@ export class Game {
       }] : []),
       { id: 'cultivate', label: '修炼半年', hint: '花半年攒修为，顺带回两成气血和灵力', action: 'cultivate', params: { months: 6, returnTo: 'cave' }, effect: 'quiet' },
       ...(seclusionChoice(s, { inCave: true }) ? [seclusionChoice(s, { inCave: true })] : []),
-      { id: 'comprehend', label: `参悟${law?.name || '大道'}`, hint: `半年 · ${(c.attrs.悟性 >= 30 + c.realm * 15 && c.attrs.道心 >= 30 + c.realm * 15) ? '悟性、道心已到这一境的上限，只涨' : '悟性、道心各涨一两点，'}${law?.name || '大道'}感悟加深（现在：${LAW_STAGES[lawLvl]}），心魔 -2`, action: 'comprehend', params: { returnTo: 'cave' } },
+      { id: 'comprehend', label: `参悟${law?.name || '大道'}`, hint: `半年 · ${(c.attrs.悟性 >= 30 + c.realm * 18 && c.attrs.道心 >= 30 + c.realm * 18) ? '悟性、道心已到这一境的上限，只涨' : '悟性、道心各涨一两点，'}${law?.name || '大道'}感悟加深（现在：${LAW_STAGES[lawLvl]}），心魔 -2`, action: 'comprehend', params: { returnTo: 'cave' } },
+      { id: 'law_focus', label: `切换参悟法则（已圆满 ${fullLawCount(c)} 道）`, hint: `当前主修「${law?.name || '剑道'}·${LAW_STAGES[lawLvl]}」，可自由切换十道天地法则冲击多法圆满`, action: 'openLawFocus' },
+      ...(c.realm >= 9 ? [{
+        id: 'immortal_trials',
+        label: '仙道试炼 · 问道真极',
+        hint: c.realm >= 12 ? '大罗极境可与太初道影切磋印证' : `查看并挑战「${REALMS[c.realm + 1]?.name}」专属仙道试炼（斩三尸 / 逆末法 / 镇遗老 / 斩劫主）`,
+        action: 'openImmortalTrials',
+        effect: 'primary',
+      }] : []),
       {
         id: 'tech_equip',
         label: `功法（${active.length}/${slots}）`,
@@ -815,7 +831,7 @@ export class Game {
     if (c.goldenFingerId === 'gf_bottle') {
       choices.push({ id: 'bottle_ripen', label: `用${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}催熟灵草`, hint: '两个月 · 有百年灵草就把它催成丹药并涨修为；没有就先凝出一株百年灵草', action: 'bottleRipen', params: { returnTo: 'cave' } });
     }
-    if (c.rootId === 'xue') {
+    if (c.rootId === 'xue' && c.realm < REALMS.length - 1) {
       choices.push({
         id: 'blood_cultivate', label: '燃血秘修', hint: '三个月 · 掉两成多气血、心魔 +3，换五个多月的修为',
         action: 'bloodCultivate', params: { returnTo: 'cave' },
@@ -868,13 +884,386 @@ export class Game {
         action: 'seclusion',
       });
     }
+    const mExpNow = monthlyExp(s);
+    const expLine = c.realm >= REALMS.length - 1
+      ? '大罗极境 · 修为已臻此世圆满'
+      : `修为 ${Math.floor(c.exp).toLocaleString()} / ${needText}（每月 +${mExpNow.toLocaleString()}）`;
     return {
       id: 'cave',
       title: `洞府静室 · ${cLvl}阶聚灵阵`,
-      text: `修为 ${Math.floor(c.exp).toLocaleString()} / ${needText}（每月 +${monthlyExp(s).toLocaleString()}）${arrayLine}${epiphanyLine}${lingqiGuideLine}${life.level !== 'ok' ? `\n\n【${life.level === 'critical' ? '大限将至' : '寿元不多'}】${life.text}` : ''}${conflict.conflict ? '\n【功法相冲】正邪功法同修，闭关易生心魔、破境变难，请先调整在用功法。' : ''}`,
+      text: `${expLine}${arrayLine}${epiphanyLine}${lingqiGuideLine}${life.level !== 'ok' ? `\n\n【${life.level === 'critical' ? '大限将至' : '寿元不多'}】${life.text}` : ''}${conflict.conflict ? '\n【功法相冲】正邪功法同修，闭关易生心魔、破境变难，请先调整在用功法。' : ''}`,
       choices,
       subhub: true,
     };
+  }
+
+  act_openLawFocus() {
+    this.state.scene = { id: 'lawFocus', result: null };
+    this.emit();
+  }
+
+  act_setMainLaw(ch = {}) {
+    const lid = ch?.params?.lawId;
+    const def = lid ? LAW_BY_ID[lid] : null;
+    if (!def) return;
+    const c = this.state.char;
+    c.mainLawId = lid;
+    c.lawExps = c.lawExps || {};
+    c.lawExp = c.lawExps[lid] || 0;
+    this.state.scene.result = {
+      text: `你调整静室阵纹与呼吸节奏，将此后洞府参悟的重心转入【${def.name}法则】（当前：${LAW_STAGES[c.laws?.[lid] || 0]}）。\n\n${def.desc}`,
+      lines: [`主修法则已切换为「${def.name}」`],
+      returnTo: 'cave',
+    };
+    this.emit();
+  }
+
+  buildLawFocusNode() {
+    const s = this.state;
+    const c = s.char;
+    const curId = defaultLawFor(c);
+    const fullCnt = fullLawCount(c);
+    const lines = [
+      `十道天地法则各有玄妙。踏入真仙之上后，冲击金仙须 2 道法则圆满、冲击太乙须 3 道法则圆满、冲击大罗须 5 道法则圆满。`,
+      `当前主修：【${LAW_BY_ID[curId]?.name || curId}】（${LAW_STAGES[c.laws?.[curId] || 0]}） · 已圆满法则：${fullCnt} / ${LAWS.length} 道。`,
+    ];
+    const choices = LAWS.map((l) => {
+      const lvl = c.laws?.[l.id] || 0;
+      const exp = c.lawExps?.[l.id] || 0;
+      const need = lvl < LAW_STAGES.length - 1 ? 60 * (lvl + 1) * (lvl + 1) : 0;
+      const isCur = l.id === curId;
+      return {
+        id: `law_${l.id}`,
+        label: `${isCur ? '★ ' : ''}${l.name} · ${LAW_STAGES[lvl]}`,
+        hint: lvl >= LAW_STAGES.length - 1
+          ? `已臻圆满 · ${l.desc}`
+          : `进度 ${exp}/${need} · ${l.desc}`,
+        action: 'setMainLaw',
+        params: { lawId: l.id },
+        effect: isCur ? 'primary' : undefined,
+      };
+    });
+    choices.push({ id: 'back_cave', label: '返回洞府', hint: '回静室', action: 'openCave' });
+    return {
+      id: 'lawFocus',
+      title: '参悟大道 · 选择主修法则',
+      text: lines.join('\n\n'),
+      choices,
+      subhub: true,
+    };
+  }
+
+  act_openImmortalTrials() {
+    this.state.scene = { id: 'immortalTrials', result: null };
+    this.emit();
+  }
+
+  buildImmortalTrialsNode() {
+    const s = this.state;
+    const c = s.char;
+    const r = c.realm || 0;
+    const okMark = (done) => (done ? '✅ 已成' : '⬜ 未过');
+    const summary = [
+      `【真仙 → 金仙（斩三尸证不朽）】`,
+      `· 斩执念尸：${okMark(isImmortalTrialDone(s, 'jinxian_zhishi'))}`,
+      `· 斩杀伐尸：${okMark(isImmortalTrialDone(s, 'jinxian_shashi'))}`,
+      `· 九转金仙丹：${hasItem(s, 'jiuzhuan_jinxian_dan') ? '✅ 已有' : '⬜ 未备（丹房以渡劫玄黄丹+法则残片+域外星核炼制，或第2400年域外天魔大事件斩魔将直得）'}`,
+      ``,
+      `【金仙 → 太乙（超脱末法收万道）】`,
+      `· 逆抗末法：${okMark(isImmortalTrialDone(s, 'taiyi_mofa'))}`,
+      `· 镇压古仙遗老：${okMark(isImmortalTrialDone(s, 'taiyi_elder'))}`,
+      `· 太乙混元果：${hasItem(s, 'taiyi_hunyuan_guo') ? '✅ 已有' : '⬜ 未备（丹房炼制或首胜上古金仙遗老）'}`,
+      ``,
+      `【太乙 → 大罗（一证永证超纪元）】`,
+      `· 斩纪元劫主：${okMark(isImmortalTrialDone(s, 'daluo_lord'))}`,
+      `· 改写大史：${Math.max(s.counters?.history_rewrites || 0, (s.rewrites || []).length)}/3 桩 · 待报旧怨：${(s.grudges || []).filter((g) => g.status === 'owe').length} 笔`,
+      `· 鸿蒙紫气：${hasItem(s, 'hongmeng_ziqi') ? '✅ 已有' : '⬜ 未备（丹房炼制或首胜纪元劫主）'}`,
+    ];
+    s.immortalTrialCooldowns = s.immortalTrialCooldowns || {};
+    const cdYears = (tid) => Math.max(0, Math.ceil(((s.immortalTrialCooldowns[tid] || 0) - c.age) / 12));
+    const choices = [];
+    if (r >= 9) {
+      const cd1 = cdYears('jinxian_zhishi');
+      choices.push({
+        id: 'trial_zhishi',
+        label: `斩执念尸 · 战真仙执念镜像${isImmortalTrialDone(s, 'jinxian_zhishi') ? (cd1 > 0 ? `（冷却 ${cd1} 年）` : '（已过，可再战）') : ''}`,
+        hint: '三月 · 非致死斗法（真仙巅峰心魔镜像）· 首胜点亮「斩执念尸」并获域外星核 ×1 与大额法则感悟',
+        action: 'startImmortalTrial',
+        params: { trialId: 'jinxian_zhishi' },
+        disabled: isImmortalTrialDone(s, 'jinxian_zhishi') && cd1 > 0,
+        reason: `识海余波未散，还需静养 ${cd1} 年方可再召镜像`,
+      });
+      const cd2 = cdYears('jinxian_shashi');
+      choices.push({
+        id: 'trial_shashi',
+        label: `斩杀伐尸 · 战域外天魔将${isImmortalTrialDone(s, 'jinxian_shashi') ? (cd2 > 0 ? `（冷却 ${cd2} 年）` : '（已过，可再战）') : ''}`,
+        hint: '三月 · 非致死斗法（真仙绝巅域外魔将）· 首胜点亮「斩杀伐尸」并获炼制九转金仙丹全套主材',
+        action: 'startImmortalTrial',
+        params: { trialId: 'jinxian_shashi' },
+        disabled: isImmortalTrialDone(s, 'jinxian_shashi') && cd2 > 0,
+        reason: `界隙刚闭，还需 ${cd2} 年方可再寻天魔将踪迹`,
+      });
+    }
+    if (r >= 10) {
+      choices.push({
+        id: 'trial_mofa',
+        label: `绝灵淬道 · 逆抗末法试炼${isImmortalTrialDone(s, 'taiyi_mofa') ? '（已过）' : ''}`,
+        hint: '耗十年静室封灵硬承枯寂 · 需无功法相冲、气血过半、心魔<40、余寿>20年，道心≥175/光阴法则≥4/混沌灵根必成',
+        action: 'startImmortalTrial',
+        params: { trialId: 'taiyi_mofa' },
+        disabled: isImmortalTrialDone(s, 'taiyi_mofa'),
+        reason: '已渡过末法淬道试炼',
+      });
+      const cd4 = cdYears('taiyi_elder');
+      choices.push({
+        id: 'trial_elder',
+        label: `镇压古仙遗老 · 战上古金仙${isImmortalTrialDone(s, 'taiyi_elder') ? (cd4 > 0 ? `（冷却 ${cd4} 年）` : '（已过，可再战）') : ''}`,
+        hint: '半年 · 非致死斗法（金仙巅峰上古遗老）· 首胜点亮「镇压古仙遗老」并获太乙混元果 ×1 与域外星核',
+        action: 'startImmortalTrial',
+        params: { trialId: 'taiyi_elder' },
+        disabled: isImmortalTrialDone(s, 'taiyi_elder') && cd4 > 0,
+        reason: `古仙残影需 ${cd4} 年方可重聚`,
+      });
+    }
+    if (r >= 11) {
+      const cd5 = cdYears('daluo_lord');
+      choices.push({
+        id: 'trial_lord',
+        label: `问道纪元 · 战纪元劫主${isImmortalTrialDone(s, 'daluo_lord') ? (cd5 > 0 ? `（冷却 ${cd5} 年）` : '（已过，可再战）') : ''}`,
+        hint: '半年 · 非致死斗法（太乙绝巅纪元劫主）· 首胜点亮「斩纪元劫主」并获鸿蒙紫气 ×1',
+        action: 'startImmortalTrial',
+        params: { trialId: 'daluo_lord' },
+        disabled: isImmortalTrialDone(s, 'daluo_lord') && cd5 > 0,
+        reason: `万载劫云需 ${cd5} 年方可再凝`,
+      });
+    }
+    if (r >= 12) {
+      const cd6 = cdYears('daluo_echo');
+      choices.push({
+        id: 'trial_daluo_echo',
+        label: `时光长河 · 切磋太初道影${cd6 > 0 ? `（冷却 ${cd6} 年）` : ''}`,
+        hint: '半年 · 非致死切磋（大罗极境道影）· 印证大罗之道',
+        action: 'startImmortalTrial',
+        params: { trialId: 'daluo_echo' },
+        disabled: cd6 > 0,
+        reason: `长河余韵未息，${cd6} 年后可再切磋`,
+      });
+    }
+    choices.push({ id: 'back_cave', label: '返回洞府', hint: '回静室', action: 'openCave' });
+    return {
+      id: 'immortalTrials',
+      title: '仙道试炼 · 真仙之上问道台',
+      text: `踏入真仙方知长生无涯。金仙、太乙、大罗三境不靠枯坐苦熬，唯过试炼、明大道、备仙丹者方能叩关。\n\n${summary.join('\n')}`,
+      choices,
+      subhub: true,
+    };
+  }
+
+  act_startImmortalTrial(ch = {}) {
+    const s = this.state;
+    const c = s.char;
+    const tid = ch?.params?.trialId;
+    s.immortalTrialCooldowns = s.immortalTrialCooldowns || {};
+    const checkRepeatCd = (id, done) => {
+      if (done && (s.immortalTrialCooldowns[id] || 0) > c.age) {
+        return `试炼余波未平，还需 ${Math.ceil((s.immortalTrialCooldowns[id] - c.age) / 12)} 年方可再战`;
+      }
+      return null;
+    };
+    if (tid === 'jinxian_zhishi') {
+      if ((c.realm || 0) < 9) return { error: '须证真仙后方可开启斩三尸试炼' };
+      const first = !s.flags['试炼_斩执念尸'];
+      const cdErr = checkRepeatCd(tid, !first);
+      if (cdErr) return { error: cdErr };
+      advanceMonths(s, 3, this.rng);
+      if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
+      s.immortalTrialCooldowns[tid] = c.age + 60;
+      return this.startCombat({
+        enemy: 'immortal_mirror_demon',
+        preserveEnemyRealm: true,
+        nonLethal: true,
+        returnToOnFlee: 'immortalTrials',
+        win: {
+          text: first
+            ? '镜像心魔在你最后一击下寸寸碎作清光。过往数千载的执念、遗憾与杀意尽数剥落，识海如万古寒潭般澄明——金仙试炼【斩执念尸】已成！'
+            : '你再度斩灭识海执念镜像，道心愈发无瑕，并自残影中凝出一枚域外星核。',
+          effects: {
+            flag: { '试炼_斩执念尸': true },
+            items: ['yuwaixinghe'],
+            lawExp: first ? 220 : 80,
+            attrs: first ? { 道心: 3, 悟性: 2 } : undefined,
+            demon: first ? -20 : -8,
+          },
+          returnTo: 'immortalTrials',
+        },
+        lose: {
+          text: '执念镜像攻心太烈，你被逼退回蒲团吐出一口郁血。先静养稳住道心再来斩尸！',
+          effects: { hpPct: -0.05, injury: 2, demon: 10 },
+          returnTo: 'immortalTrials',
+        },
+      });
+    }
+    if (tid === 'jinxian_shashi') {
+      if ((c.realm || 0) < 9) return { error: '须证真仙后方可迎战域外天魔将' };
+      const first = !s.flags['试炼_斩杀伐尸'];
+      const cdErr = checkRepeatCd(tid, !first);
+      if (cdErr) return { error: cdErr };
+      advanceMonths(s, 3, this.rng);
+      if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
+      s.immortalTrialCooldowns[tid] = c.age + 60;
+      return this.startCombat({
+        enemy: 'outer_demon_general',
+        preserveEnemyRealm: true,
+        nonLethal: true,
+        returnToOnFlee: 'immortalTrials',
+        win: {
+          text: first
+            ? '漆黑星铠轰然炸裂！你在苍穹界隙前亲手斩灭域外天魔将，滚滚杀伐劫气反为你大道所炼——金仙试炼【斩杀伐尸】已成，并集齐炼制九转金仙丹的全套主材！'
+            : '你再次击溃破隙而来的域外天魔将，顺手摘取一枚完好的域外星核。',
+          effects: {
+            flag: { '试炼_斩杀伐尸': true },
+            items: first ? ['yuwaixinghe', 'dujie_shengdan', { id: 'faze_canpian', qty: 2 }] : ['yuwaixinghe'],
+            reputation: first ? 600 : 120,
+            lawExp: first ? 240 : 80,
+          },
+          returnTo: 'immortalTrials',
+        },
+        lose: {
+          text: '天魔将的星铠神通刚猛绝伦，你负伤抽身退回五域阵内。待祭炼仙宝、圆满两法后再战！',
+          effects: { hpPct: -0.05, injury: 2, demon: 8 },
+          returnTo: 'immortalTrials',
+        },
+      });
+    }
+    if (tid === 'taiyi_mofa') {
+      if ((c.realm || 0) < 10) return { error: '须证金仙后方可进行绝灵淬道试炼' };
+      if (isImmortalTrialDone(s, 'taiyi_mofa')) return { error: '你已通过逆抗末法试炼' };
+      if (techAlignmentConflict(c).conflict) return { error: '当前正邪功法相冲，十年封灵必致心魔爆体，请先在「功法」中卸下相冲功法' };
+      if (c.hp < c.maxHp * 0.5) return { error: '气血不足五成，强行封灵淬道恐有坐化之险' };
+      if ((c.demon || 0) >= 40) return { error: '心魔过重（≥40），不可贸然封灵闭关' };
+      if ((c.lifespan - c.age) <= 240) return { error: '余寿不足二十载，难以支撑十年封灵淬道' };
+      const notes = advanceMonths(s, 120, this.rng);
+      if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
+      c.hp = Math.max(1, Math.round(c.hp * 0.65));
+      c.mp = Math.round(c.mp * 0.2);
+      const pass = (c.attrs.道心 || 0) >= 175 || c.rootId === 'hundun' || (c.laws?.time || 0) >= 4 || this.rng.chance(0.45);
+      if (pass) {
+        s.flags['试炼_逆抗末法'] = true;
+        c.attrs.道心 += 5;
+        c.demon = clamp((c.demon || 0) + 8, 0, 100);
+        const lawLines = gainLawExp(s, 260);
+        addItem(s, 'yuwaixinghe', 1);
+        recomputeDerived(c);
+        s.scene.result = {
+          text: '你亲手封死洞府全部聚灵阵，十年不纳半缕外灵！经脉几度干涸如荒漠，却在绝境深处逼出一线「内景自生」的太乙真意——纵逢大末法绝灵三千载，亦难枯你大道根基！【逆抗末法】试炼功成！',
+          lines: ['点亮太乙试炼「逆抗末法」', '道心 +5，获得 域外星核 ×1', ...lawLines, ...notes.slice(0, 3)],
+          fx: 'breakthrough',
+          returnTo: 'immortalTrials',
+        };
+      } else {
+        c.demon = clamp((c.demon || 0) + 16, 0, 100);
+        c.injuries = (c.injuries || 0) + 1;
+        recomputeDerived(c);
+        s.scene.result = {
+          text: '十年绝灵如刀刮骨，你在第九年险些灵脉枯竭，只得破阵出关。道心尚未圆融（建议道心≥175或光阴法则达登峰造极后再试）。',
+          lines: ['绝灵淬道未成：气血受损，心魔 +16，内伤 +1', ...notes.slice(0, 3)],
+          fx: 'combat_hit',
+          returnTo: 'immortalTrials',
+        };
+      }
+      this.afterAction();
+      this.emit();
+      return;
+    }
+    if (tid === 'taiyi_elder') {
+      if ((c.realm || 0) < 10) return { error: '须证金仙后方可寻访镇压上古金仙遗老' };
+      const first = !s.flags['试炼_镇压遗老'];
+      const cdErr = checkRepeatCd(tid, !first);
+      if (cdErr) return { error: cdErr };
+      advanceMonths(s, 6, this.rng);
+      if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
+      s.immortalTrialCooldowns[tid] = c.age + 60;
+      return this.startCombat({
+        enemy: 'ancient_jinxian_elder',
+        preserveEnemyRealm: true,
+        nonLethal: true,
+        returnToOnFlee: 'immortalTrials',
+        win: {
+          text: first
+            ? '上古金仙遗老的古法金身在你掌下寸寸瓦解！遗老长叹一声化作星尘归寂，临终遗下一枚浑圆流光的「太乙混元果」——太乙试炼【镇压古仙遗老】已成！'
+            : '你再度压服旧纪元遗留的金仙残影，收获一枚域外星核与诸多古法体悟。',
+          effects: {
+            flag: { '试炼_镇压遗老': true },
+            items: first ? ['taiyi_hunyuan_guo', 'yuwaixinghe'] : ['yuwaixinghe'],
+            lawExp: first ? 320 : 100,
+            reputation: first ? 1200 : 180,
+          },
+          returnTo: 'immortalTrials',
+        },
+        lose: {
+          text: '上古金仙遗老活过数个纪元，手段凌厉非凡，你重创退回洞府疗伤。',
+          effects: { hpPct: -0.05, injury: 2, demon: 10 },
+          returnTo: 'immortalTrials',
+        },
+      });
+    }
+    if (tid === 'daluo_lord') {
+      if ((c.realm || 0) < 11) return { error: '须证太乙后方可直面纪元劫主' };
+      const first = !s.flags['试炼_斩劫主'];
+      const cdErr = checkRepeatCd(tid, !first);
+      if (cdErr) return { error: cdErr };
+      advanceMonths(s, 6, this.rng);
+      if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
+      s.immortalTrialCooldowns[tid] = c.age + 60;
+      return this.startCombat({
+        enemy: 'epoch_tribulation_lord',
+        preserveEnemyRealm: true,
+        nonLethal: true,
+        returnToOnFlee: 'immortalTrials',
+        win: {
+          text: first
+            ? '你于苍穹绝巅斩断万载劫云！纪元劫主轰然溃散，化作一缕紫光万丈的「鸿蒙紫气」沉入你掌心——大罗试炼【斩纪元劫主】已成！'
+            : '你再度击散凝聚的纪元劫主化身，对万载因果的掌控更深一层。',
+          effects: {
+            flag: { '试炼_斩劫主': true },
+            items: first ? ['hongmeng_ziqi'] : ['yuwaixinghe'],
+            lawExp: first ? 480 : 120,
+            attrs: first ? { 道心: 6, 悟性: 4 } : undefined,
+            reputation: first ? 2400 : 250,
+          },
+          returnTo: 'immortalTrials',
+        },
+        lose: {
+          text: '纪元劫主的万载因果压迫几欲震碎太乙道身，你拼力遁走保住性命。先备齐五道圆满法则与九阶仙剑再战！',
+          effects: { hpPct: -0.05, injury: 3, demon: 12 },
+          returnTo: 'immortalTrials',
+        },
+      });
+    }
+    if (tid === 'daluo_echo') {
+      if ((c.realm || 0) < 12) return { error: '唯有大罗极境方能照见太初道影' };
+      const cdErr = checkRepeatCd(tid, true);
+      if (cdErr) return { error: cdErr };
+      advanceMonths(s, 6, this.rng);
+      if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
+      s.immortalTrialCooldowns[tid] = c.age + 60;
+      return this.startCombat({
+        enemy: 'daluo_echo',
+        preserveEnemyRealm: true,
+        nonLethal: true,
+        returnToOnFlee: 'immortalTrials',
+        win: {
+          text: '你与太初道影在时光长河尽头相击百招，对方微笑拱手散去——万古长河自此唯你独尊。',
+          effects: { reputation: 300, lawExp: 120, demon: -12 },
+          returnTo: 'immortalTrials',
+        },
+        lose: {
+          text: '太初道影一剑荡开长河，你微微颔首收势，反倒从那一剑中窥见一丝新意。',
+          effects: { lawExp: 80, demon: -5 },
+          returnTo: 'immortalTrials',
+        },
+      });
+    }
   }
 
   /**
@@ -945,6 +1334,23 @@ export class Game {
       }
       const tickNotes = advanceMonths(s, m, this.rng);
       for (const n of tickNotes) if (n.includes('灵气') || n.includes('相冲') || n.includes('心魔')) notes.push(n);
+      // v9.5 高境长闭关风险：化神及以上连续闭关每满五年，心魔未净易生杂念反噬，末法绝灵时聚灵大阵耗费灵石维系
+      if (c.realm >= 4 && totalMonths >= 24 && step % 10 === 9) {
+        const dRes = clamp((sectPerks(c).demonResist || 0) + lawBonusSum(c, 'demonResist') + (petBonuses(c).demonResist || 0), 0, 0.85);
+        if ((c.demon || 0) >= 15 && this.rng.chance(0.26 * (1 - dRes))) {
+          const dAdd = this.rng.int(3, 5);
+          c.demon = clamp(c.demon + dAdd, 0, 100);
+          notes.push(`长年枯坐心念微乱，识海暗潮翻涌（心魔 +${dAdd}）`);
+        }
+        const Lcur = lingqiAt(worldYear(s));
+        if (Lcur <= 20 && (c.caveLevel || 1) >= 4) {
+          const upkeep = Math.min(c.stones, Math.round(180 * (c.caveLevel || 1)));
+          if (upkeep > 0) {
+            c.stones -= upkeep;
+            if (notes.length < 4) notes.push(`末法绝灵，聚灵大阵耗去 ${upkeep.toLocaleString()} 灵石勉强维系灵机`);
+          }
+        }
+      }
       if (isDead(s) || c.demon >= 100) { this.afterAction(); this.emit(); return; }
       const pending = this.pendingStory();
       if (pending) {
@@ -958,7 +1364,12 @@ export class Game {
       }
       const hist = tickHistory(s, this.registry);
       for (const n of hist.notes) { this.pushRumor(n); heard.push(n); }
-      if (hist.open) { stopReason = `外面出了大事：${hist.open.title}`; break; }
+      if (hist.open) {
+        stopReason = hist.open.id?.startsWith('ep_')
+          ? `飞剑传书惊动闭关——五域大事件「${hist.open.title}」已起！`
+          : `外面出了大事：${hist.open.title}`;
+        break;
+      }
       if (canBreakthrough(c)) {
         const bnNow = bottleneckStatus(s);
         if (bnNow.ok) {
@@ -1014,7 +1425,7 @@ export class Game {
     const picked = autoEquipBestTechniques(c);
     s.scene.result = {
       text: `已为你选好 ${picked.length} 部功法（最多 ${maxTechSlots(c.realm)} 部）。`,
-      lines: [`当前攻 ${this.playerAtk().toLocaleString()} · 防 ${this.playerDef().toLocaleString()} · 月修 ${monthlyExp(s).toLocaleString()}`],
+      lines: [`当前攻 ${this.playerAtk().toLocaleString()} · 防 ${this.playerDef().toLocaleString()}${c.realm >= REALMS.length - 1 ? ' · 大罗极境' : ` · 月修 ${monthlyExp(s).toLocaleString()}`}`],
       returnTo: 'techEquip',
     };
     this.emit();
@@ -1074,7 +1485,7 @@ export class Game {
     return {
       id: 'techEquip',
       title: `功法（在用 ${active.length}/${slots}）${totalPages > 1 ? ` · 第${page + 1}/${totalPages}页` : ''}`,
-      text: `同一时间最多修 ${slots} 部功法，境界越高可修越多（最多 6 部）。没在修的功法也略有助益。\n\n正邪功法不能同修：${conflict.conflict ? '当前正邪相冲，闭关会生心魔，破境更难。' : '眼下没有相冲。'}`,
+      text: `同一时间最多修 ${slots} 部功法，境界越高可修越多（至多 8 部）。没在修的功法也略有助益。\n\n正邪功法不能同修：${conflict.conflict ? '当前正邪相冲，闭关会生心魔，破境更难。' : '眼下没有相冲。'}`,
       choices,
     };
   }
@@ -1443,7 +1854,7 @@ export class Game {
       eid = rng.pick(regMatches);
     } else {
       const globalPool = ENEMIES.filter(
-        (e) => e.realm === targetRealm && !e.mortal && !e.isRival && !e.id.startsWith('nem_') && e.id !== 'heart_demon',
+        (e) => e.realm === targetRealm && !e.mortal && !e.isRival && !e.bossOnly && !e.id.startsWith('nem_') && e.id !== 'heart_demon',
       );
       const demonGlobal = globalPool.filter((e) => e.isDemon);
       const pickPool = demonGlobal.length ? demonGlobal : globalPool;
@@ -1464,9 +1875,8 @@ export class Game {
     }
 
     let tierOverride = null;
-    if (targetRealm === 9) {
-      const immIdx = tier === 'boss' || tier === 'cross' ? 3 : tier === 'elite' ? 2 : tier === 'normal' ? 1 : 0;
-      tierOverride = ['真仙初成', '真仙中阶', '真仙高阶', '真仙巅峰'][immIdx];
+    if (targetRealm === 12) {
+      tierOverride = '大罗极境';
     }
     const realmLabelText = formatSubRealm(targetRealm, targetLayer, tierOverride);
 
@@ -1475,8 +1885,8 @@ export class Game {
       scaleMult = Number((0.74 + (targetLayer > 0 ? 0.1 : 0) + (mode === 'delve' && floor === 5 ? 0.08 : 0)).toFixed(2));
     } else if (targetRealm === 0) {
       scaleMult = Number((0.78 + targetLayer * 0.095 + extraMult).toFixed(2));
-    } else if (targetRealm === 9) {
-      const immBase = tier === 'boss' ? 1.34 : tier === 'elite' ? 1.18 : tier === 'normal' ? 1.02 : 0.90;
+    } else if (targetRealm === 12) {
+      const immBase = tier === 'boss' ? 1.38 : tier === 'elite' ? 1.22 : tier === 'normal' ? 1.06 : 0.94;
       scaleMult = Number(immBase.toFixed(2));
     } else {
       scaleMult = Number((0.84 + targetLayer * 0.13 + extraMult).toFixed(2));
@@ -3844,7 +4254,7 @@ export class Game {
       const eff = { ...def.use };
       if (eff.expPct) {
         const p = def.price || 0;
-        eff._effRealm = p < 1000 ? 1 : p < 5000 ? 2 : p < 25000 ? 4 : p < 150000 ? 6 : 9;
+        eff._effRealm = p < 1000 ? 1 : p < 5000 ? 2 : p < 25000 ? 4 : p < 150000 ? 6 : p < 1500000 ? 9 : p < 3500000 ? 10 : p < 7000000 ? 11 : 12;
       }
       if (def.type === '丹药' && s.char.goldenFingerId === 'gf_bottle') {
         if (eff.exp) eff.exp = Math.round(eff.exp * 1.3);
@@ -4250,9 +4660,8 @@ export class Game {
     const c = s.char;
     const lines = advanceMonths(s, 6, this.rng);
     s.counters.night_cultivate = (s.counters.night_cultivate || 0) + 2;
-    // 审计修复：参悟加属性原本没有上限，卡在瓶颈前几百年会把道心、悟性刷到几千。
-    // 静坐所得只到「本境所能领会」为止（30 + 境界×15），再往上只涨法则感悟
-    const attrCap = 30 + c.realm * 15;
+    // 静坐所得只到「本境所能领会」为止（30 + 境界×18，支持真仙/金仙/太乙突破道心门槛），再往上只涨法则感悟
+    const attrCap = 30 + c.realm * 18;
     let gain = 1 + (this.rng.chance(0.32) ? 1 : 0) + (c.goldenFingerId === 'gf_sword_elder' ? 1 : 0);
     gain = Math.max(0, Math.min(gain, attrCap - c.attrs.悟性));
     const dao = Math.max(0, Math.min(2, attrCap - c.attrs.道心));
@@ -4260,7 +4669,11 @@ export class Game {
     c.attrs.道心 += dao;
     c.demon = Math.max(0, c.demon - 2);
     const lawAmt = 18 + Math.round(Math.min(c.attrs.悟性, 200) * 0.5) + c.realm * 8;
+    const curLawId = defaultLawFor(c);
     const lawLines = gainLawExp(s, lawAmt);
+    if ((c.laws?.[curLawId] || 0) >= LAW_STAGES.length - 1 && fullLawCount(c) < LAWS.length) {
+      lawLines.push(`提示：「${LAW_BY_ID[curLawId]?.name || curLawId}」法则已臻圆满，可到洞府「切换参悟法则」专攻下一道大道！`);
+    }
     lines.push(gain || dao ? `参悟半年，悟性 +${gain}，道心 +${dao}，心魔 -2。` : '参悟半年，心境已到此境所能及，只在法则上有所进益。心魔 -2。', ...lawLines);
     const bonusDao = dao > 0 && this.rng.chance(0.25) ? Math.max(0, Math.min(2, attrCap - c.attrs.道心)) : 0;
     if (bonusDao > 0) {
@@ -4342,7 +4755,7 @@ export class Game {
     const s = this.state;
     const c = s.char;
     const qEntries = [];
-    for (let r = 1; r <= 9; r++) {
+    for (let r = 1; r < REALMS.length; r++) {
       const qid = r === 1 ? (c.daoBaseQuality || c.realmQualities?.[1]) : r === 2 ? (c.goldenCoreQuality || c.realmQualities?.[2]) : c.realmQualities?.[r];
       const qDef = getRealmQualityDef(r, qid);
       if (qDef) qEntries.push(`${REALM_QUALITY_LABELS[r]}【${qDef.name}】`);
@@ -4490,16 +4903,16 @@ export class Game {
     let defyBanner = '';
     if (major && bn.forcedBy && lp) {
       if (bn.forcedBy === 'epiphany') {
-        defyBanner = `【重大顿悟 · 逆天叩关】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你正怀「${s.buffs?.majorEpiphany?.title || '太虚明心'}」顿悟，神念直契太虚，可无视灵气掣肘强行冲关（成算额外 +12%，底蕴评定 +${c.realm + 1 <= 2 ? 14 : 16} 分）！`;
+        defyBanner = `【重大顿悟 · 逆天叩关】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你正怀「${s.buffs?.majorEpiphany?.title || '太虚明心'}」顿悟，神念直契太虚，可无视灵气掣肘强行冲关（成算额外 +12%，天劫威压微增 8%，底蕴评定 +${c.realm + 1 <= 2 ? 14 : 16} 分）！`;
       } else if (bn.forcedBy === 'array') {
-        defyBanner = `【聚灵大阵 · 强聚百里灵机】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你凭 ${lp.caveLvl} 阶洞府聚灵阵${lp.sectBonus ? '与宗门护山大阵' : ''}${lp.regionBonus >= 4 ? '兼借地脉福地' : ''}强行抽聚百里灵气，勉强撑起破境灵机（天劫威压增近两成，功成必震动五域）！`;
+        defyBanner = `【聚灵大阵 · 强聚百里灵机】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你凭 ${lp.caveLvl} 阶洞府聚灵阵${lp.sectBonus ? '与宗门护山大阵' : ''}${lp.regionBonus >= 4 ? '兼借地脉福地' : ''}强行抽聚百里灵气，勉强撑起破境灵机（天劫反噬威压骤增三成，功成必震动五域）！`;
       } else if (bn.forcedBy === 'law') {
-        defyBanner = `【法则登极 · 以道引灵】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你的天地法则已至「${LAW_STAGES[maxLawLevel(c)]}」，可凭一己大道撕开灵气壁垒强行冲关（天劫威压略增）！`;
+        defyBanner = `【法则登极 · 以道引灵】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你的天地法则已至「${LAW_STAGES[maxLawLevel(c)]}」，可凭一己大道撕开灵气壁垒强行冲关（天劫反噬威压增近两成）！`;
       }
     }
-    // v9.3/v9.4.1 全九大境界品阶预览：清晰区分专丹与通用破障丹预估
+    // v9.5 全十二大境界品阶预览（含金仙/太乙/大罗）：清晰区分专丹与通用破障丹预估
     let qualityPreview = '';
-    if (major && c.realm + 1 <= 9) {
+    if (major && c.realm + 1 < REALMS.length) {
       const targetR = c.realm + 1;
       const rawEval = evaluateRealmQuality(s, targetR, 0);
       const specEval = evaluateRealmQuality(s, targetR, 28);
@@ -4511,12 +4924,12 @@ export class Game {
         let withPillPart = '';
         if (hasSpecPill && specEval) {
           withPillPart = `；服「${needItemName}」冲关预计成【${specEval.quality.name}】（底蕴 ${specEval.score} 分）`;
-        } else if (hasGenPill && genEval) {
+        } else if (hasGenPill && genEval && !bn.bottleneck?.requireNeedItem) {
           withPillPart = `；服「${genPillName}」预计成【${genEval.quality.name}】（${genEval.score} 分）${specEval ? `，备齐「${needItemName || '破境专丹'}」可达【${specEval.quality.name}】（${specEval.score} 分）` : ''}`;
         } else if (specEval) {
           withPillPart = `；若备齐「${needItemName || '破境专丹'}」预计可达【${specEval.quality.name}】（${specEval.score} 分）`;
         }
-        const refEval = hasSpecPill ? specEval : (hasGenPill ? genEval : rawEval);
+        const refEval = hasSpecPill ? specEval : ((hasGenPill && !bn.bottleneck?.requireNeedItem) ? genEval : rawEval);
         const gapTip = refEval.gapToTop > 0
           ? `\n距最高品阶「${refEval.topQuality.name}」（需 ${refEval.topQuality.minScore} 分）尚差 ${refEval.gapToTop} 分：可继续打磨道心/根骨/悟性/神识、清除心魔伤势、祭炼法宝、升级洞府或参悟法则后再叩关！`
           : `\n你的底蕴已达此境极巅，有望冲击至高品阶【${refEval.topQuality.name}】！`;
@@ -4524,6 +4937,7 @@ export class Game {
         qualityPreview = `【品阶预估 · ${rawEval.label}】${tierChain}\n当前底蕴 ${rawEval.score} 分：直接冲关预计成【${rawEval.quality.name}】${withPillPart}${gapTip}${tribWarn}`;
       }
     }
+    const mustUseSpecPill = Boolean(major && bn.bottleneck?.requireNeedItem && needItemId);
     const lines = [
       `你盘坐蒲团，敛息凝神。${realmLabel(c)}的壁垒就在眼前。`,
       major && bn.bottleneck ? `【大境瓶颈】${bn.bottleneck.trialDesc}` : '此次仅需破开小境隔膜，顺势进阶。',
@@ -4532,14 +4946,23 @@ export class Game {
       conflict.conflict ? '正邪功法同修，破境更难且拉低品阶评定。建议先到洞府「功法」里调整。' : '',
       major && bn.missing.length
         ? `【尚未达标】${bn.missing.join('；')}`
-        : `不服丹，成功率约 ${Math.round(rawP * 100)}%${rawPenalty > 0 && needItemName ? `（无「${needItemName}」护持，凶险倍增）` : ''}。`,
+        : mustUseSpecPill
+          ? `此仙境叩关必须消耗「${needItemName}」护道，服丹冲关成算约 ${Math.round(clamp(p + 0.28, 0.05, 0.96) * 100)}%。`
+          : `不服丹，成功率约 ${Math.round(rawP * 100)}%${rawPenalty > 0 && needItemName ? `（无「${needItemName}」护持，凶险倍增）` : ''}。`,
     ].filter(Boolean);
 
-    return {
-      id: 'breakthrough',
-      title: major ? `大境叩关 · 冲击${REALMS[c.realm + 1]?.name || '下一境'}` : '小境叩关',
-      text: lines.join('\n\n'),
-      choices: [
+    const choices = [];
+    if (mustUseSpecPill) {
+      choices.push({
+        label: `服${needItemName}叩关`,
+        hint: bn.ok ? `消耗${needItemName}，直渡${REALMS[c.realm + 1]?.name}仙劫（成算 ${Math.round(clamp(p + 0.28, 0.05, 0.96) * 100)}%）` : bn.missing[0],
+        action: 'breakWithPill',
+        disabled: !bn.ok || !hasSpecPill,
+        reason: !bn.ok ? bn.missing[0] : `需 ${needItemName}`,
+        effect: 'primary',
+      });
+    } else {
+      choices.push(
         {
           label: '直接冲关',
           hint: bn.ok ? `成功率 ${Math.round(rawP * 100)}%` : bn.missing[0],
@@ -4556,8 +4979,15 @@ export class Game {
           disabled: !bn.ok || (!hasSpecPill && !hasGenPill),
           reason: !bn.ok ? bn.missing[0] : `需 ${needItemName || '破障丹'}`,
         },
-        { label: '暂不冲关', hint: '回主界', action: 'backHub' },
-      ],
+      );
+    }
+    choices.push({ label: '暂不冲关', hint: '回主界', action: 'backHub' });
+
+    return {
+      id: 'breakthrough',
+      title: major ? `大境叩关 · 冲击${REALMS[c.realm + 1]?.name || '下一境'}` : '小境叩关',
+      text: lines.join('\n\n'),
+      choices,
     };
   }
 
@@ -4568,6 +4998,10 @@ export class Game {
     const bn = bottleneckStatus(s);
     if (!bn.ok) return { error: bn.missing[0] || '瓶颈未解，无法冲关' };
     const major = isRealmMaxLayer(c);
+    if (major && bn.bottleneck?.requireNeedItem) {
+      const needName = ITEM_BY_ID[bn.bottleneck.needItem]?.name || bn.bottleneck.needItem;
+      return { error: `此仙境叩关必须服「${needName}」护道，不可徒手硬冲` };
+    }
     const rawPenalty = major ? (c.realm >= 3 ? 0.34 : c.realm >= 1 ? 0.28 : 0.16) : 0;
     const computedP = clamp(breakthroughChance(s) - rawPenalty, 0.05, 0.96);
     const p = ch?.params?.p != null ? clamp(Number(ch.params.p), 0.05, 0.96) : computedP;
@@ -4584,35 +5018,41 @@ export class Game {
     let bonus = 0;
     let qualityBonus = 0;
     let usedName = '';
+    let usedPillId = null;
     if (needItemId && hasItem(s, needItemId)) {
       removeItem(s, needItemId, 1);
       bonus = 0.28;
       qualityBonus = 28;
       usedName = ITEM_BY_ID[needItemId]?.name || needItemId;
+      usedPillId = needItemId;
+    } else if (bn.bottleneck?.requireNeedItem) {
+      return { error: `此仙境叩关必须消耗「${ITEM_BY_ID[needItemId]?.name || needItemId}」` };
     } else if (hasItem(s, 'pozhang_dan')) {
       removeItem(s, 'pozhang_dan', 1);
       bonus = 0.22;
       qualityBonus = 16;
       usedName = '破障丹';
+      usedPillId = 'pozhang_dan';
     } else if (c.realm === 0 && hasItem(s, 'zhuji_dan')) {
       removeItem(s, 'zhuji_dan', 1);
       bonus = 0.2;
       qualityBonus = 18;
       usedName = '筑基丹';
+      usedPillId = 'zhuji_dan';
     } else {
       return { error: `储物袋中没有可用的破境丹药（需${needItemId ? (ITEM_BY_ID[needItemId]?.name || needItemId) : '破障丹'}）` };
     }
     s.stats.pills = (s.stats.pills || 0) + 1;
     s.buffs.breakBonus = (s.buffs.breakBonus || 0) + bonus * 100;
-    return this.resolveBreakthrough(breakthroughChance(s), `你吞下${usedName}，磅礴药力化作洪流直冲瓶颈。`, qualityBonus);
+    return this.resolveBreakthrough(breakthroughChance(s), `你吞下${usedName}，磅礴药力化作洪流直冲瓶颈。`, qualityBonus, usedPillId);
   }
 
-  resolveBreakthrough(p, prefix = '', qualityBonus = 0) {
+  resolveBreakthrough(p, prefix = '', qualityBonus = 0, consumedPillId = null) {
     const s = this.state;
     const c = s.char;
     const wasMajor = isRealmMaxLayer(c);
     const bnBefore = wasMajor ? bottleneckStatus(s) : null;
-    const preQualityEval = wasMajor && c.realm + 1 <= 9 ? evaluateRealmQuality(s, c.realm + 1, qualityBonus) : null;
+    const preQualityEval = wasMajor && c.realm + 1 < REALMS.length ? evaluateRealmQuality(s, c.realm + 1, qualityBonus) : null;
     const consumedEpiphany = wasMajor && s.buffs?.majorEpiphany ? { ...s.buffs.majorEpiphany } : null;
     const ok = this.rng.chance(p);
     s.buffs.breakBonus = 0;
@@ -4624,12 +5064,13 @@ export class Game {
       s.counters.streak_fail = 0;
       c.layer++;
       c.exp = 0;
-      if (lingqiAt(worldYear(s)) <= 10) s.counters.mofa_breakthroughs = (s.counters.mofa_breakthroughs || 0) + 1;
+      const inMofaNow = lingqiAt(worldYear(s)) <= 10;
       if (c.layer >= REALMS[c.realm].layers) {
         c.realm++;
         c.layer = 0;
         const extraMajor = [];
         const hasTrib = Boolean(REALMS[c.realm]?.tribulation);
+        if (inMofaNow && !hasTrib) s.counters.mofa_breakthroughs = (s.counters.mofa_breakthroughs || 0) + 1;
         const defyPlan = (bnBefore?.forcedBy && bnBefore.lingqiPlan)
           ? {
             mode: bnBefore.forcedBy,
@@ -4692,6 +5133,8 @@ export class Game {
             forcedDefy: defyPlan?.mode || null,
             defyPlan,
             consumedEpiphany,
+            consumedPillId,
+            wasMofaBreak: inMofaNow,
           });
         }
         const curQDef = getRealmQualityDef(c.realm, c.realmQualities?.[c.realm]);
@@ -4712,6 +5155,7 @@ export class Game {
         return;
       }
       recomputeDerived(c);
+      if (inMofaNow) s.counters.mofa_breakthroughs = (s.counters.mofa_breakthroughs || 0) + 1;
       const extraLines = [`突破成功：${realmLabel(c)}（攻 ${this.playerAtk().toLocaleString()}）`];
       if (c.rootId === 'xingchen') {
         const pick = this.rng.pick(['悟性', '根骨', '神识', '道心']);
@@ -4749,19 +5193,55 @@ export class Game {
 
   startTribulation(prefix = '', opts = {}) {
     const s = this.state;
+    const c = s.char;
     s.scene = { id: 'tribulation', result: null };
-    // v8：天劫随境界加重（结丹/元婴三重，化神起四重，大乘起五重）
-    const r = s.char.realm || 0;
-    const total = 3 + (r >= 4 ? 1 : 0) + (r >= 7 ? 1 : 0);
+    // v9.5：天劫随境界加重（结丹/元婴三重，化神~合体四重，大乘~真仙五重，金仙六重不朽金仙劫，太乙七重天人五衰劫，大罗九重大罗无量劫）
+    const r = c.realm || 0;
+    const total = r >= 12 ? 9 : r === 11 ? 7 : r === 10 ? 6 : 3 + (r >= 4 ? 1 : 0) + (r >= 7 ? 1 : 0);
+    // v9.5 护道人判定：在世道侣 / 莫逆挚友（好感≥45且修为不低于你两境以内） / 自创宗门二阶以上护山大阵
+    let protector = null;
+    for (const def of getAllFriendDefs(s)) {
+      const snap = liveNpcSnapshot(s, def.id, { persist: false });
+      if (!snap || snap.deceased) continue;
+      if (snap.isSpouse && snap.realm >= Math.max(0, r - 3)) {
+        protector = { name: snap.name, kind: '道侣', absorbRate: 0.2 };
+        break;
+      }
+      if (((snap.rel || 0) >= 45 || snap.isSworn) && snap.realm >= Math.max(0, r - 2)) {
+        if (!protector || snap.realm > (protector.realm || -1)) {
+          protector = { name: snap.name, kind: '挚友', realm: snap.realm, absorbRate: 0.16 };
+        }
+      }
+    }
+    if (!protector && c.sectId === 'player_sect' && (c.playerSectLevel || 0) >= 2) {
+      protector = { name: `${c.playerSectName || '本宗'}护山大阵`, kind: '宗门大阵', absorbRate: 0.14 };
+    }
+    // v9.5 仇家乘劫偷袭判定：元婴以上且未敛息藏锋时，若尚有同级未了旧怨，有三成机会在第二重雷落下时暗中搅局
+    let ambusher = null;
+    const hidden = c.auraStance === 'hide' || c.goldenFingerId === 'gf_stealth';
+    if (r >= 3 && !hidden && Array.isArray(s.grudges) && s.grudges.length) {
+      const threat = s.grudges.find((g) => g.status === 'owe' && (g.provokerRealm || 0) >= Math.max(1, r - 2));
+      if (threat && this.rng.chance(0.32)) {
+        ambusher = { name: threat.provokerName || '宿怨仇家', triggered: false, intercepted: false };
+      }
+    }
+    const initLogs = [prefix].filter(Boolean);
+    if (protector) {
+      initLogs.push(`【护道相守】${protector.kind}「${protector.name}」早已布阵守在劫云百丈之外，愿为你分担约 ${Math.round(protector.absorbRate * 100)}% 天雷之威！`);
+    }
     s.tribulation = {
       stage: 1,
       total,
-      logs: [prefix].filter(Boolean),
+      logs: initLogs,
       pendingGoldCore: opts.pendingGoldCore || null,
       pendingQuality: opts.pendingQuality || null,
       forcedDefy: opts.forcedDefy || null,
       defyPlan: opts.defyPlan || null,
       consumedEpiphany: opts.consumedEpiphany || null,
+      consumedPillId: opts.consumedPillId || null,
+      wasMofaBreak: Boolean(opts.wasMofaBreak),
+      protector,
+      ambusher,
       lifespanLostMonths: 0,
     };
     this.emit();
@@ -4771,15 +5251,18 @@ export class Game {
     const s = this.state;
     const t = s.tribulation || { stage: 1, total: 3, logs: [] };
     const realm = REALMS[s.char.realm];
+    const r = s.char.realm || 0;
     const lawResist = lawBonusSum(s.char, 'tribulationResist') + (petBonuses(s.char).tribResist || 0);
-    // v9.3 天劫提难：稳住心神更考验道心/法宝/天劫丹，失稳不仅重创折寿还会跌落品阶！
+    // v9.5 天劫提难：稳住心神考验道心/法宝/天劫丹，仙境三劫（金仙/太乙/大罗）威压更甚，道心增益上限随仙境延展至 240
     const jPen = jieshuMods(s.char.jieshu || 0).breakPenalty / 100;
-    const p = clamp(0.74 - s.char.realm * 0.032 + Math.min(s.char.attrs.道心, 100) * 0.0014 + lawResist - s.char.demon * 0.0035 - jPen, 0.22, 0.94);
+    const p = clamp(0.74 - r * 0.028 + Math.min(s.char.attrs.道心, 240) * 0.0014 + lawResist - s.char.demon * 0.0035 - jPen, 0.22, 0.94);
     const est = (mode) => `稳住约掉气血 ${this.tribulationHit(t.stage, t.total, mode).toLocaleString()}，没稳住约掉 ${this.tribulationHit(t.stage, t.total, mode, true).toLocaleString()}`;
+    const tribName = r >= 12 ? '大罗无量劫' : r === 11 ? '天人五衰劫' : r === 10 ? '不朽金仙劫' : `${realm.name}之劫`;
+    const cnNum = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'][t.total] || t.total;
     return {
       id: 'tribulation',
-      title: `天劫 · 第${t.stage}重`,
-      text: `天色骤暗，墨云压顶，紫霄神雷在云海翻滚。${realm.name}之劫，既是天道拷问，亦是脱凡洗礼。\n\n此劫共${['', '一', '二', '三', '四', '五'][t.total] || t.total}重，第${t.stage}重天雷正在凝聚。气血 ${Math.round(s.char.hp).toLocaleString()} / ${s.char.maxHp.toLocaleString()}。\n\n每一重雷都要硬接：稳住心神只受正常的伤；没稳住伤得更重，还会添内伤、涨心魔。气血打光就身死道消。${t.logs?.length ? `\n\n${t.logs.slice(-2).join('\n')}` : ''}`,
+      title: `${tribName} · 第${t.stage}重`,
+      text: `天色骤暗，墨云压顶，紫霄神雷在云海翻滚。${tribName}，既是天道拷问，亦是脱凡洗礼。\n\n此劫共${cnNum}重，第${t.stage}重天雷正在凝聚。气血 ${Math.round(s.char.hp).toLocaleString()} / ${s.char.maxHp.toLocaleString()}。${t.protector ? `\n【护道相助】${t.protector.kind}「${t.protector.name}」在阵外护法，雷威减免 ${Math.round(t.protector.absorbRate * 100)}%。` : ''}\n\n每一重雷都要硬接：稳住心神只受正常的伤；没稳住伤得更重，还会添内伤、涨心魔、折寿并跌落品阶。气血打光就身死道消。${t.logs?.length ? `\n\n${t.logs.slice(-2).join('\n')}` : ''}`,
       choices: [
         { label: '用肉身硬扛', hint: `稳住心神的把握 ${Math.round(p * 100)}% · ${est('body')}`, action: 'tribulationStage', params: { p, mode: 'body' } },
         { label: '用本命法宝挡', hint: `耗三成灵力 · 稳住心神的把握 ${Math.round(Math.min(0.95, p + 0.06) * 100)}% · ${est('artifact')}`, action: 'tribulationStage', params: { p: Math.min(0.95, p + 0.06), mode: 'artifact' }, require: 'char.mp >= char.maxMp * 0.3', requireHint: '灵力不足以御使法宝' },
@@ -4791,22 +5274,27 @@ export class Game {
 
   /**
    * 天劫雷威：按所渡境界的标准气血定，与你自身气血多少无关；越往后一重越重。
-   * 中等根基的修士全程稳住心神、肉身硬抗，大约耗去六成气血；根基薄的要靠法宝、丹药，否则可能身死道消。
-   * 你的防御、本命法宝、天劫丹、雷灵根与雷法可以减伤。
+   * v9.5：低灵气逆天强破加重反噬（聚灵阵强破 +30%，法则强破 +18%，顿悟强破 +8%）；护道人减伤；防御按重数等比摊平防止多劫白嫖减伤。
    */
   tribulationHit(stage, total, mode, failed = false) {
     const c = this.state.char;
+    const t = this.state?.tribulation;
     const std = standardOf(c.realm).hp;
     const weights = Array.from({ length: total }, (_, i) => 1 + 0.25 * i);
     const sum = weights.reduce((x, y) => x + y, 0);
-    let thunder = std * 0.84 * (weights[Math.min(total, stage) - 1] || 1) / sum;
-    if (this.state?.tribulation?.forcedDefy === 'array') thunder *= 1.18;
-    else if (this.state?.tribulation?.forcedDefy === 'law') thunder *= 1.08;
+    const immortalMult = c.realm >= 12 ? 1.24 : c.realm === 11 ? 1.18 : c.realm === 10 ? 1.10 : 1;
+    let thunder = std * 0.84 * immortalMult * (weights[Math.min(total, stage) - 1] || 1) / sum;
+    if (t?.forcedDefy === 'array') thunder *= 1.30;
+    else if (t?.forcedDefy === 'law') thunder *= 1.18;
+    else if (t?.forcedDefy === 'epiphany') thunder *= 1.08;
+    if (t?.protector) thunder *= (1 - (t.protector.absorbRate || 0));
+    if (t?.ambusher && !t.ambusher.intercepted && !t.protector && stage === 2) thunder *= 1.18;
     if (failed) thunder *= 1.72;
     const lawResist = clamp(lawBonusSum(c, 'tribulationResist') + (petBonuses(c).tribResist || 0), 0, 0.5);
     const rootMult = c.rootId === 'lei' ? 0.7 : c.rootId === 'hundun' ? 1.3 : 1;
     const modeMult = mode === 'artifact' ? 1 - Math.min(0.5, 0.15 + (c.artifactLevel || 0) * 0.04) : mode === 'pill' ? 0.5 : 1;
-    const afterDef = Math.max(thunder * 0.4, thunder - this.playerDef() * 0.6);
+    const defPerBolt = this.playerDef() * 0.6 * (3 / Math.max(3, total));
+    const afterDef = Math.max(thunder * 0.4, thunder - defPerBolt);
     return Math.max(1, Math.round(afterDef * rootMult * (1 - lawResist) * modeMult));
   }
 
@@ -4817,18 +5305,31 @@ export class Game {
     if (mode === 'pill' && hasItem(s, 'tianjie_dan')) { removeItem(s, 'tianjie_dan'); s.stats.pills = (s.stats.pills || 0) + 1; }
     if (mode === 'artifact') s.char.mp = Math.max(0, s.char.mp - Math.round(s.char.maxMp * 0.3));
     if (mode !== 'body') t.notBodyOnly = true;
+    // v9.5：第二重天雷时若存在仇家偷袭，护道人挺身拦截或仇家搅动劫云
+    if (t.stage === 2 && t.ambusher && !t.ambusher.triggered) {
+      t.ambusher.triggered = true;
+      if (t.protector) {
+        t.ambusher.intercepted = true;
+        s.char.attrs.道心 += 2;
+        t.logs.push(`【护道破袭】旧怨仇家「${t.ambusher.name}」趁劫暗中偷袭，被${t.protector.kind}「${t.protector.name}」当场截杀击退！你心神大定（道心 +2）！`);
+      } else {
+        s.char.demon = clamp((s.char.demon || 0) + 5, 0, 100);
+        t.logs.push(`【仇家搅劫】旧怨仇家「${t.ambusher.name}」趁你渡劫之际暗投血符扰乱劫云，此重雷威暴涨，心魔 +5！`);
+      }
+    }
     const ok = this.rng.chance(ch.params.p);
     // 心神没稳住，这一重雷整个落在身上；稳住了也要实打实挨一下，只是不至于伤到根本
     const dmg = Math.round(this.tribulationHit(t.stage, t.total, mode, !ok) * (0.9 + this.rng.next() * 0.2));
     s.char.hp = Math.max(0, s.char.hp - dmg);
+    const failLifeMonths = s.char.realm >= 11 ? 600 : s.char.realm === 10 ? 360 : 120;
     if (!ok) {
       t.failedCount = (t.failedCount || 0) + 1;
       s.char.injuries = (s.char.injuries || 0) + 2;
       s.char.demon = clamp(s.char.demon + 6, 0, 100);
-      s.char.bonusLifespan = (s.char.bonusLifespan || 0) - 120;
-      t.lifespanLostMonths = (t.lifespanLostMonths || 0) + 120;
+      s.char.bonusLifespan = (s.char.bonusLifespan || 0) - failLifeMonths;
+      t.lifespanLostMonths = (t.lifespanLostMonths || 0) + failLifeMonths;
       recomputeDerived(s.char);
-      t.logs.push(`第${t.stage}重紫雷劈落，你心神一乱没能化开，气血 -${dmg.toLocaleString()}，受创极重。`);
+      t.logs.push(`第${t.stage}重紫雷劈落，你心神一乱没能化开，气血 -${dmg.toLocaleString()}，受创极重（折寿 ${Math.round(failLifeMonths / 12)} 年）。`);
       s.scene.fx = 'tribulation_hit';
       if (s.char.hp <= 0) {
         s.flags['渡劫失败'] = true;
@@ -4839,7 +5340,7 @@ export class Game {
         s.flags['渡劫失败'] = true;
         const cause = s.char.demon >= 100
           ? { kind: 'demon', scene: { title: `天劫 · 第${t.stage}重`, text: [...(t.logs || []).slice(-2), '劫雷轰心，心魔趁隙彻底反噬。'].join('\n\n') } }
-          : { kind: 'tribulation', scene: { title: `天劫 · 第${t.stage}重`, text: [...(t.logs || []).slice(-2), '重创折损十年寿元，你油尽灯枯倒在劫云之下。'].join('\n\n') } };
+          : { kind: 'tribulation', scene: { title: `天劫 · 第${t.stage}重`, text: [...(t.logs || []).slice(-2), `重创折损 ${Math.round(failLifeMonths / 12)} 年寿元，你油尽灯枯倒在劫云之下。`].join('\n\n') } };
         return this.finishEnding(this.pickNaturalEnding(cause), cause);
       }
       t.stage++;
@@ -4849,9 +5350,11 @@ export class Game {
       this.emit();
       return;
     }
-    if (s.char.hp <= 0) {
+    if (s.char.hp <= 0 || s.char.demon >= 100) {
       s.flags['渡劫失败'] = true;
-      const cause = { kind: 'tribulation', scene: { title: `天劫 · 第${t.stage}重`, text: [...(t.logs || []).slice(-2), `第${t.stage}重神雷落下，气血 -${dmg.toLocaleString()}，你没能扛住。`].join('\n\n') } };
+      const cause = s.char.demon >= 100
+        ? { kind: 'demon', scene: { title: `天劫 · 第${t.stage}重`, text: [...(t.logs || []).slice(-2), '仇家血符勾动识海心魔，你于劫云之下走火入魔。'].join('\n\n') } }
+        : { kind: 'tribulation', scene: { title: `天劫 · 第${t.stage}重`, text: [...(t.logs || []).slice(-2), `第${t.stage}重神雷落下，气血 -${dmg.toLocaleString()}，你没能扛住。`].join('\n\n') } };
       return this.finishEnding(this.pickNaturalEnding(cause), cause);
     }
     if (mode === 'body' && dmg > s.char.maxHp * 0.25) s.char.injuries = (s.char.injuries || 0) + 1;
@@ -4867,9 +5370,14 @@ export class Game {
   finishTribulation(t) {
     const s = this.state;
     const failedCount = t.failedCount || 0;
+    const lostYears = Math.round((t.lifespanLostMonths || failedCount * 120) / 12);
     s.tribulation = null;
     s.stats.tribulations = (s.stats.tribulations || 0) + 1;
+    if (t.wasMofaBreak) s.counters.mofa_breakthroughs = (s.counters.mofa_breakthroughs || 0) + 1;
     const extraTrib = [];
+    if (t.protector) {
+      extraTrib.push(`【护道之谊】${t.protector.kind}「${t.protector.name}」全程阵外护法，为你卸去诸多劫威。`);
+    }
     // 审计修复（P0-2）：天劫彻底渡过后，才正式授予逆天破境声望/道心与五域风闻（且每境至多一次）
     if (t.defyPlan && !s.flags[`逆天破境:${s.char.realm}`]) {
       s.flags[`逆天破境:${s.char.realm}`] = true;
@@ -4880,7 +5388,7 @@ export class Game {
       this.pushRumor(`【五域惊变 · 逆天${REALMS[s.char.realm].name}】当世灵气尚${lingqiWord(t.defyPlan.worldLingqi)}，世人皆言高境无望，「${s.char.name}」竟凭${t.defyPlan.bypassLabel}硬扛天劫强破【${REALMS[s.char.realm].name}】！连隐世古洞中的旧纪元遗老皆睁眼侧目！`);
     }
     s.char.realmQualities = s.char.realmQualities || {};
-    const pq = t.pendingQuality || (!s.char.realmQualities[s.char.realm] && s.char.realm >= 2 && s.char.realm <= 9 ? evaluateRealmQuality(s, s.char.realm, 0) : null);
+    const pq = t.pendingQuality || (!s.char.realmQualities[s.char.realm] && s.char.realm >= 2 && s.char.realm < REALMS.length ? evaluateRealmQuality(s, s.char.realm, 0) : null);
     if (pq && pq.targetRealm === s.char.realm && !s.char.realmQualities[s.char.realm]) {
       const table = REALM_QUALITIES[s.char.realm] || pq.table || [];
       const rawIdx = clamp(pq.idx ?? 0, 0, Math.max(0, table.length - 1));
@@ -4918,7 +5426,7 @@ export class Game {
       if (bodyTempered) extraTrib.push('全凭肉身扛过天雷，雷火淬体：根骨 +2');
     } else {
       recomputeDerived(s.char);
-      extraTrib.push(`渡劫有损：踏入 ${realmLabel(s.char)}（${failedCount} 重未稳住，累计折寿 ${failedCount * 10} 年）`);
+      extraTrib.push(`渡劫有损：踏入 ${realmLabel(s.char)}（${failedCount} 重未稳住，累计折寿 ${lostYears} 年）`);
     }
     if (s.char.goldenFingerId === 'gf_signin') {
       const bonusStones = Math.round(450 * Math.pow(REALMS[s.char.realm].powerMult, 0.55));
@@ -4930,15 +5438,16 @@ export class Game {
     const rqDef = getRealmQualityDef(s.char.realm, s.char.realmQualities?.[s.char.realm]);
     const spec = breakthroughSpectacle(s, { goldCore: gc, realmQuality: rqDef });
     const gfVoice = failedCount === 0 ? goldenFingerVoice(s, 'breakthrough', this.rng) : null;
+    const cnTotal = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'][t.total] || t.total;
     this.pushRumor(failedCount === 0 && spec.rumor
       ? spec.rumor
-      : `【五域风闻】「${s.char.name}」渡过${['', '一', '二', '三', '四', '五'][t.total] || t.total}重天雷，踏入${REALMS[s.char.realm].name}之境。`);
+      : `【五域风闻】「${s.char.name}」渡过${cnTotal}重天雷，踏入${REALMS[s.char.realm].name}之境。`);
     s.scene = {
       id: 'hub',
       result: {
         text: failedCount === 0
           ? `劫云散尽，霞光漫天。\n\n${spec.text}${gfVoice ? `\n\n${gfVoice}` : ''}`
-          : `劫云散去。你虽捡回一命踏入${REALMS[s.char.realm].name}之境，此劫终未圆满，累计折损寿元 ${failedCount * 10} 年。`,
+          : `劫云散去。你虽捡回一命踏入${REALMS[s.char.realm].name}之境，此劫终未圆满，累计折损寿元 ${lostYears} 年。`,
         lines: extraTrib,
         fx: failedCount === 0 ? 'breakthrough' : 'tribulation_hit',
       },
@@ -4957,7 +5466,7 @@ export class Game {
     s.char.exp = 0;
     s.char.demon = clamp(s.char.demon + 20, 0, 100);
     if (s.char.realmQualities) {
-      for (let r = s.char.realm + 1; r <= 9; r++) delete s.char.realmQualities[r];
+      for (let r = s.char.realm + 1; r < REALMS.length; r++) delete s.char.realmQualities[r];
     }
     if (s.char.realm < 2) s.char.goldenCoreQuality = null;
     if (s.char.realm < 1) s.char.daoBaseQuality = null;
@@ -5705,14 +6214,18 @@ export class Game {
       const fullExp = needExp(c);
       if (Number.isFinite(fullExp)) c.exp = fullExp;
       if (c.realmQualities) {
-        for (let r = c.realm + 1; r <= 9; r++) delete c.realmQualities[r];
+        for (let r = c.realm + 1; r < REALMS.length; r++) delete c.realmQualities[r];
       }
       if (c.realm < 2) c.goldenCoreQuality = null;
       if (c.realm < 1) c.daoBaseQuality = null;
-      // 审计修复（P0-1）：逆天改命归还本次渡劫失稳扣掉的寿元，并保全被消耗的重大顿悟
+      // 审计修复（P0-1/v9.5）：逆天改命归还本次渡劫失稳扣掉的寿元、消耗的破境专丹与重大顿悟
       if (pd.tribLifespanLost) {
         c.bonusLifespan = (c.bonusLifespan || 0) + pd.tribLifespanLost;
         notes.push(`天劫所损寿元已如数追回（+${Math.round(pd.tribLifespanLost / 12)} 年）`);
+      }
+      if (pd.tribConsumedPillId && ITEM_BY_ID[pd.tribConsumedPillId]) {
+        addItem(s, pd.tribConsumedPillId, 1);
+        notes.push(`护道破境丹「${ITEM_BY_ID[pd.tribConsumedPillId].name}」完好归还储物袋`);
       }
       if (pd.tribConsumedEpiphany && !s.buffs?.majorEpiphany) {
         s.buffs = s.buffs || {};
@@ -5730,7 +6243,8 @@ export class Game {
     // 审计修复（P0-1）：退境或折寿后若寿元仍低于当前年岁，紫气兜底续命至少五载，杜绝点继续立刻老死
     if (c.age >= c.lifespan) {
       const deficit = (c.age - c.lifespan) + 60;
-      c.bonusLifespan = (c.bonusLifespan || 0) + Math.ceil(deficit / Math.max(0.4, c.mofaMult || 1));
+      const denom = Math.max(0.25, Math.max(0.4, c.mofaMult || 1) * (jieshuMods(c.jieshu || 0).lifespanMult || 1));
+      c.bonusLifespan = (c.bonusLifespan || 0) + Math.ceil(deficit / denom);
       recomputeDerived(c);
       if (c.lifespan < c.age + 60) c.lifespan = c.age + 60;
       notes.push('紫气续命，保住至少五载余寿以备重整道途');
@@ -5798,8 +6312,9 @@ export class Game {
         cause,
         lastText,
         lastScene,
-        tribLifespanLost: s.tribulation?.lifespanLostMonths || 0,
+        tribLifespanLost: s.tribulation?.lifespanLostMonths || ((s.tribulation?.failedCount || 0) * 120),
         tribConsumedEpiphany: s.tribulation?.consumedEpiphany || null,
+        tribConsumedPillId: s.tribulation?.consumedPillId || null,
       };
       s.char.hp = Math.max(0, s.char.hp);
       s.scene = { id: 'reviveOffer', result: null };
@@ -6309,7 +6824,10 @@ export class Game {
     const kind = cause?.kind;
     if (kind) {
       const want = { demon: 'demon', combat: 'killed', wound: 'killed', tribulation: 'trib', bingjie: 'bingjie' }[kind] || 'other';
-      const byCause = matches.filter((e) => endingCauseClass(e) === want);
+      // v9.5 审计修复：金仙/太乙/大罗主动兵解时，允许落入至高仙阶证道结局（priority >= 122），避免被低阶兵解结局劫持
+      const byCause = want === 'bingjie' && (s.char?.realm || 0) >= 10
+        ? matches.filter((e) => endingCauseClass(e) === 'bingjie' || (endingCauseClass(e) === 'other' && (e.priority || 0) >= 122))
+        : matches.filter((e) => endingCauseClass(e) === want);
       if (byCause.length) matches = byCause;
       else if (want === 'other') matches = matches.filter((e) => endingCauseClass(e) === 'other');
     }

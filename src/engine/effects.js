@@ -109,9 +109,17 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     out.push(`伴生灵兽「${PET_BY_ID[effects.pet].name}」认主`);
   }
   if (effects.artifactLevel) {
-    c.artifactLevel = Math.min(8, Math.max(0, (c.artifactLevel || 0) + effects.artifactLevel));
+    const ART_NAMES = [
+      '凡铁胚', '下品灵剑', '中品法宝', '上品通灵剑', '极品法宝',
+      '地阶灵宝', '天阶灵宝', '后天仙宝', '先天至宝', '太古混沌仙剑', '太初问道仙兵',
+    ];
+    const prevLvl = c.artifactLevel || 0;
+    const nextLvl = Math.min(ART_NAMES.length - 1, Math.max(0, prevLvl + effects.artifactLevel));
+    // 绝不因正增益反而倒降高阶法宝
+    c.artifactLevel = effects.artifactLevel > 0 ? Math.max(prevLvl, nextLvl) : nextLvl;
+    c.artifactName = ART_NAMES[c.artifactLevel] || c.artifactName || '无名青锋';
     recomputeDerived(c);
-    out.push(`本命法宝「${c.artifactName || '无名青锋'}」阶位 +${effects.artifactLevel}（当前 ${c.artifactLevel} 阶）`);
+    out.push(`本命法宝「${c.artifactName}」阶位 ${effects.artifactLevel > 0 ? '+' : ''}${effects.artifactLevel}（当前 ${c.artifactLevel} 阶）`);
   }
   if (effects.injury) {
     c.injuries = Math.max(0, (c.injuries || 0) + effects.injury);
