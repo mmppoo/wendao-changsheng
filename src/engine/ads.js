@@ -89,14 +89,14 @@ export function claimDailyAdKarma(meta, date = todayKey()) {
 }
 
 /** TapTap H5 官方激励视频播放封装：严格仅在 isEnded === true 时发奖。 */
-export function playTapTapRewardedAd(tap, adUnitId, signal) {
+export function playTapTapRewardedAd(tap, adUnitId, signal, orientation = 'portrait') {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       resolve({ rewarded: false });
       return;
     }
 
-    const ad = tap.createRewardedVideoAd({ adUnitId, orientation: 'portrait', multiton: true });
+    const ad = tap.createRewardedVideoAd({ adUnitId, orientation, multiton: true });
     let showing = false;
     let settled = false;
     let timeout;
@@ -161,6 +161,28 @@ export function configuredAdUnitId() {
   return readMetaTag('wendao-taptap-rewarded-ad-unit');
 }
 
+export function configuredLandscapeAdUnitId() {
+  if (globalThis.__WENDAO_AD_UNIT_ID_LANDSCAPE) return String(globalThis.__WENDAO_AD_UNIT_ID_LANDSCAPE).trim();
+  return readMetaTag('wendao-taptap-rewarded-ad-unit-landscape');
+}
+
+function resolveTapAdPlacement(tap) {
+  const portraitId = configuredAdUnitId();
+  const landscapeId = configuredLandscapeAdUnitId();
+  if (!portraitId && !landscapeId) return null;
+  let width = typeof globalThis.innerWidth === 'number' ? globalThis.innerWidth : 0;
+  let height = typeof globalThis.innerHeight === 'number' ? globalThis.innerHeight : 0;
+  if (!(width > 0 && height > 0)) {
+    const info = tap?.getSystemInfoSync?.() || {};
+    width = info.windowWidth > 0 ? info.windowWidth : (info.screenWidth || 0);
+    height = info.windowHeight > 0 ? info.windowHeight : (info.screenHeight || 0);
+  }
+  const isLandscape = width > 0 && height > 0 && width > height;
+  if (isLandscape && landscapeId) return { adUnitId: landscapeId, orientation: 'landscape' };
+  if (portraitId) return { adUnitId: portraitId, orientation: 'portrait' };
+  return { adUnitId: landscapeId, orientation: 'landscape' };
+}
+
 function isSimAllowed() {
   if (readMetaTag('wendao-taptap-disable-sim') === 'true') return false;
   if (typeof location === 'undefined') return false;
@@ -187,14 +209,15 @@ export function resolveAdProvider() {
       show: () => native.Plugins.WendaoRewardedAds.show(),
     };
   }
-  // 2. TapTap H5 正式容器（须同时存在 adUnitId 与官方 tap.createRewardedVideoAd）
+  // 2. TapTap H5 正式容器（按窗口方向自动匹配竖屏/横屏激励位，须同时存在 adUnitId 与官方 tap.createRewardedVideoAd）
   const tap = globalThis.tap;
-  const adUnitId = configuredAdUnitId();
-  if (adUnitId && typeof tap?.createRewardedVideoAd === 'function') {
+  const tapPlacement = resolveTapAdPlacement(tap);
+  if (tapPlacement && typeof tap?.createRewardedVideoAd === 'function') {
     return {
       kind: 'taptap_h5',
-      adUnitId,
-      show: (signal) => playTapTapRewardedAd(tap, adUnitId, signal),
+      adUnitId: tapPlacement.adUnitId,
+      orientation: tapPlacement.orientation,
+      show: (signal) => playTapTapRewardedAd(tap, tapPlacement.adUnitId, signal, tapPlacement.orientation),
     };
   }
   // 3. 本地开发/演示模拟（线上打包自动关闭）

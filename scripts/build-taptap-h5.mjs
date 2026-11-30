@@ -24,6 +24,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 function parseArgs(argv) {
   const out = {
     rewardedAdUnit: '',
+    rewardedAdUnitLandscape: '',
     privacyUrl: '',
     outZip: '',
     folderName: 'wendao-h5',
@@ -32,6 +33,8 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--rewarded-ad-unit' && argv[i + 1]) { out.rewardedAdUnit = argv[++i].trim(); }
     else if (a.startsWith('--rewarded-ad-unit=')) { out.rewardedAdUnit = a.slice('--rewarded-ad-unit='.length).trim(); }
+    else if (a === '--rewarded-ad-unit-landscape' && argv[i + 1]) { out.rewardedAdUnitLandscape = argv[++i].trim(); }
+    else if (a.startsWith('--rewarded-ad-unit-landscape=')) { out.rewardedAdUnitLandscape = a.slice('--rewarded-ad-unit-landscape='.length).trim(); }
     else if (a === '--privacy-url' && argv[i + 1]) { out.privacyUrl = argv[++i].trim(); }
     else if (a.startsWith('--privacy-url=')) { out.privacyUrl = a.slice('--privacy-url='.length).trim(); }
     else if (a === '--out' && argv[i + 1]) { out.outZip = argv[++i].trim(); }
@@ -84,6 +87,10 @@ html = html.replace(
   `<meta name="wendao-taptap-rewarded-ad-unit" content="${escapeAttr(opts.rewardedAdUnit)}" />`,
 );
 html = html.replace(
+  /<meta\s+name="wendao-taptap-rewarded-ad-unit-landscape"\s+content="[^"]*"\s*\/?>/i,
+  `<meta name="wendao-taptap-rewarded-ad-unit-landscape" content="${escapeAttr(opts.rewardedAdUnitLandscape)}" />`,
+);
+html = html.replace(
   /<meta\s+name="wendao-privacy-url"\s+content="[^"]*"\s*\/?>/i,
   `<meta name="wendao-privacy-url" content="${escapeAttr(opts.privacyUrl)}" />\n<meta name="wendao-taptap-disable-sim" content="true" />`,
 );
@@ -133,5 +140,7 @@ const countOut = execFileSync('python3', ['-c', pyPack, stageRoot, zipPath, opts
 fs.rmSync(stageRoot, { recursive: true, force: true });
 
 const sizeKb = (fs.statSync(zipPath).size / 1024).toFixed(1);
-const adMode = opts.rewardedAdUnit ? `rewardedAdUnit=${opts.rewardedAdUnit}` : 'ad-free (no adUnitId)';
+const adMode = opts.rewardedAdUnit
+  ? `rewardedAdUnit=${opts.rewardedAdUnit}${opts.rewardedAdUnitLandscape ? `, landscape=${opts.rewardedAdUnitLandscape}` : ''}`
+  : 'ad-free (no adUnitId)';
 console.log(`built ${path.relative(root, zipPath)} (${sizeKb} KB, ${countOut} files, root=${opts.folderName}/, ${adMode})`);
