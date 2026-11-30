@@ -8,6 +8,7 @@ import {
   lifespanAlert, sectPerks, currentWorldEra, activeDaoGoal, SAVE_VERSION, lingqiAt, lingqiWord,
   perceivedRealmLabel, CAVE_LINGQI_BONUS, breakthroughLingqiPlan, evaluateRealmQuality,
   hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone,
+  isGoldenFingerActive, isGoldenFingerAscended, gfStatusText,
 } from './state.js';
 import {
   liveNpcSnapshot, ensureNpcState, getAllFriendDefs, getFriendDef, tickFriends,
@@ -25,6 +26,10 @@ import {
   applyBoardRankShift, applyBoardUsurp, formatSubRealm, ensureLadder, ensureYouthBoard,
   ensureWeaponBoard, ensureUpsetBoard,
 } from './ladder.js';
+import {
+  buildExpeditionNode, executeExpeditionAction, applyExpeditionCombatWin,
+  resetExpeditionZone, buyExpeditionShopItem, ensureExpeditionState,
+} from './expedition.js';
 import { applyEffects } from './effects.js';
 import {
   EVENTS, buildRegistry, buildHub, choiceAvailable, markChoiceTaken, pickEvent, innerEventRate,
@@ -196,7 +201,6 @@ export class Game {
     if (!Array.isArray(state.faceSlapOnce)) state.faceSlapOnce = [];
     if (!Array.isArray(state.innerSeen)) state.innerSeen = [];
     if (state.innerCycles == null) state.innerCycles = 0;
-    if (!c.auraStance) c.auraStance = c.goldenFingerId === 'gf_stealth' ? 'hide' : 'normal';
     // 州府长官「顾衡」改名「裴衡」（和守将顾淮太像），旧存档的好感接过来
     if (c.relations && c.relations['顾衡'] != null && c.relations['裴衡'] == null) { c.relations['裴衡'] = c.relations['顾衡']; delete c.relations['顾衡']; }
     if (!state.world) state.world = freshCentury1World();
@@ -210,6 +214,7 @@ export class Game {
     this.meta = state.meta;
     // v9.5：无缝迁移 v8/v9.1/v9.4/v9.4.1 存档（含旧真仙 exp=Infinity/null、新仙境字段补齐与寿元安全兜底）
     migrateStateInPlace(state);
+    if (!c.auraStance) c.auraStance = isGoldenFingerActive(state, 'gf_stealth') ? 'hide' : 'normal';
     this.emit();
     return state;
   }
@@ -238,6 +243,7 @@ export class Game {
       case 'alchemy': return this.buildAlchemyNode();
       case 'regionHub': return this.buildRegionNode();
       case 'regionMap': return this.buildRegionMapNode();
+      case 'expedition': return buildExpeditionNode(this);
       case 'delve': return this.buildDelveNode();
       case 'faceSlap': return buildFaceSlapNode(this) || buildHub(this);
       case 'grudgeBook': return buildGrudgeBookNode(this);
@@ -368,7 +374,7 @@ export class Game {
       if (ch.roll.expr) {
         try { p = Number(evaluate(parseExpression(ch.roll.expr), contextOf(s, this))) || 0; } catch { /* ignore */ }
       }
-      if (s.char.goldenFingerId === 'gf_karma_mirror') p += 0.08;
+      if (isGoldenFingerActive(s, 'gf_karma_mirror') || s.flags?.['金手指_因果融魂']) p += 0.08;
       p += (petBonuses(s.char).luck || 0) * 0.005;
       p = clamp(p, 0.02, 0.98);
       const ok = this.rng.chance(p);
@@ -430,9 +436,14 @@ export class Game {
       s.counters.arena_win = (s.counters.arena_win || 0) + 1;
       lines.push(`【擂台】已胜 ${s.counters.arena_win} 场。`);
     }
+    if (outcome.expeditionWin) {
+      lines.push(...applyExpeditionCombatWin(this, outcome.expeditionWin));
+    }
     if (outcome.ladderWin) {
       const lw = outcome.ladderWin;
-      s.counters.ladder_wins = (s.counters.ladder_wins || 0) + 1;
+      if (lw.board !== 'multiverse' || lw.firstWin) {
+        s.counters.ladder_wins = (s.counters.ladder_wins || 0) + 1;
+      }
       if (lw.board === 'upset') {
         const up = s.ladderUpset?.[lw.realm];
         const st = up?.stages?.find((x) => x.tier === lw.tier);
@@ -496,6 +507,32 @@ export class Game {
         this.pushRumor(lw.isCrown
           ? `【五域大震】年仅 ${lw.playerAge} 岁的「${s.char.name}」${lw.isRealmUpset ? '跨大境' : ''}挑落 ${lw.targetAge} 岁【${lw.targetSubRealm}】妖孽「${lw.targetName}」，登顶《${lw.boardName}》封号「${lw.crownTitle}」！`
           : `【骨龄榜震动】${lw.playerAge} 岁的「${s.char.name}」${lw.isRealmUpset ? '逆阶' : (lw.isYounger ? '以幼伐长' : '')}击败「${lw.targetName}」（${lw.targetSubRealm}），强势杀入《${lw.boardName}》第 ${lw.rank} 名！`);
+      } else if (lw.board === 'multiverse') {
+        s.multiverseBoard = s.multiverseBoard || { bestRank: 13, defeated: [] };
+        if (!Array.isArray(s.multiverseBoard.defeated)) s.multiverseBoard.defeated = [];
+        const prevBest = s.multiverseBoard.bestRank || 13;
+        if (!s.multiverseBoard.defeated.includes(lw.rank)) s.multiverseBoard.defeated.push(lw.rank);
+        const improved = lw.rank < prevBest;
+        s.multiverseBoard.bestRank = Math.min(prevBest, lw.rank);
+        const ex = ensureExpeditionState(s);
+        if (lw.rewardMerit > 0) {
+          ex.merit += lw.rewardMerit;
+          lines.push(`诸天星碑嘉赏：征战军功 +${lw.rewardMerit}`);
+        }
+        s.flags['诸天榜_上榜'] = true;
+        if (s.multiverseBoard.bestRank <= 3) s.flags['诸天榜_前三'] = true;
+        if (s.multiverseBoard.bestRank === 1) s.flags['诸天第一尊'] = true;
+        if (lw.firstWin && lw.rank === 1) {
+          lines.push(`【诸天第一尊】你横压【${lw.world}】「${lw.targetName}」，登临诸天万界天骄总榜绝对第一！`);
+          this.pushRumor(`【诸天震骇】五域「${s.char.name}」跨界击碎「${lw.targetName}」神念，登临诸天万界天骄榜第一，万界共尊！`);
+        } else if (lw.firstWin && improved) {
+          lines.push(`【名动诸天】正面击溃【${lw.world}】「${lw.targetName}」，晋升诸天万界天骄榜第 ${lw.rank} 尊！`);
+          this.pushRumor(`【诸天风闻】五域绝代妖孽「${s.char.name}」在诸天星碑斩落【${lw.world}】「${lw.targetName}」，名列诸天第 ${lw.rank} 尊！`);
+        } else if (lw.firstWin) {
+          lines.push(`【诸天补录】你顺手击溃诸天第 ${lw.rank} 尊「${lw.targetName}」神念（当前仍居诸天第 ${s.multiverseBoard.bestRank} 尊）。`);
+        } else {
+          lines.push(`【星碑切磋】你再度以神念压服诸天第 ${lw.rank} 尊「${lw.targetName}」（当前位居诸天第 ${s.multiverseBoard.bestRank} 尊）。`);
+        }
       } else if (lw.board === 'defend') {
         const lad = s.ladder?.[lw.realm];
         if (lad) lad.defendWins = (lad.defendWins || 0) + 1;
@@ -813,6 +850,16 @@ export class Game {
       });
     }
 
+    if (c.realm >= 4) {
+      const ex = ensureExpeditionState(s);
+      choices.push({
+        id: 'open_expedition_cave',
+        label: `域外征战 · 出征星海与边关（军功 ${ex.merit.toLocaleString()}）`,
+        hint: '五大递进战区 · 推进/突袭斩首/战地巡查，以战养道加速小境界打磨并赢取仙材',
+        action: 'openExpedition',
+        params: { expView: 'zones', from: 'cave' },
+      });
+    }
     if (c.realm >= 1) {
       const discCap = (c.realm + 1) * 6;
       const discNow = s.counters.disciples || 0;
@@ -828,8 +875,17 @@ export class Game {
         },
       );
     }
-    if (c.goldenFingerId === 'gf_bottle') {
-      choices.push({ id: 'bottle_ripen', label: `用${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}催熟灵草`, hint: '两个月 · 有百年灵草就把它催成丹药并涨修为；没有就先凝出一株百年灵草', action: 'bottleRipen', params: { returnTo: 'cave' } });
+    if (isGoldenFingerActive(s, 'gf_bottle')) {
+      const bottleAsc = isGoldenFingerAscended(s, 'gf_bottle');
+      choices.push({
+        id: 'bottle_ripen',
+        label: bottleAsc ? '以「岁华瓶」凝炼仙露催珍' : `用${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}催熟灵草`,
+        hint: bottleAsc
+          ? '两个月 · 耗千年灵草 ×1 凝先天光阴露，得法则残片/虚空晶/域外星核与光阴感悟；无草则先凝千年灵草（冷却 3 年）'
+          : '两个月 · 有百年灵草就把它催成丹药并涨修为；没有就先凝出一株百年灵草',
+        action: 'bottleRipen',
+        params: { returnTo: 'cave' },
+      });
     }
     if (c.rootId === 'xue' && c.realm < REALMS.length - 1) {
       choices.push({
@@ -1316,21 +1372,23 @@ export class Game {
     }
     const startYear = worldYear(s);
     const taiyinMult = c.rootId === 'taiyin' ? 1.3 : 1;
+    const maxSteps = c.realm >= 9 ? 600 : 200;
     let totalMonths = 0;
     let totalExp = 0;
-    let stopReason = '闭关已满一百年，出关看看世事';
+    let stopReason = maxSteps >= 600 ? '闭关已满三百年，出关看看世事' : '闭关已满一百年，出关看看世事';
     const notes = [];
     const heard = [];
     s.counters.deep_streak = (s.counters.deep_streak || 0) + 1;
-    for (let step = 0; step < 200; step++) {
+    for (let step = 0; step < maxSteps; step++) {
       const m = 6;
       totalExp += gainExp(s, Math.round(monthlyExp(s) * m * taiyinMult));
       totalMonths += m;
       s.counters.night_cultivate = (s.counters.night_cultivate || 0) + 2;
-      if (c.goldenFingerId === 'gf_bottle' && step % 2 === 0 && this.rng.chance(0.32)) {
+      if (isGoldenFingerActive(s, 'gf_bottle') && step % 2 === 0 && this.rng.chance(0.32)) {
         const herb = c.realm >= 2 ? 'qiannian_lingcao' : 'lingcao';
         addItem(s, herb, 1);
-        if (notes.length < 3) notes.push(`【${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}】催熟 ${ITEM_BY_ID[herb]?.name} ×1`);
+        const bName = isGoldenFingerAscended(s, 'gf_bottle') ? '先天岁华瓶' : (GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘');
+        if (notes.length < 3) notes.push(`【${bName}】催熟 ${ITEM_BY_ID[herb]?.name} ×1`);
       }
       const tickNotes = advanceMonths(s, m, this.rng);
       for (const n of tickNotes) if (n.includes('灵气') || n.includes('相冲') || n.includes('心魔')) notes.push(n);
@@ -1382,7 +1440,8 @@ export class Game {
         }
       }
       if (c.demon >= 45) { stopReason = `心魔涨到 ${Math.round(c.demon)}，先出关压一压`; break; }
-      if (lifespanAlert(c).level !== 'ok' && totalMonths >= 12) { stopReason = '寿元不多了，出关想办法破境或延寿'; break; }
+      const lifeNow = lifespanAlert(c);
+      if ((lifeNow.level === 'critical' || lifeNow.remainMonths <= 180) && totalMonths >= 12) { stopReason = '寿元不多了，出关想办法破境或延寿'; break; }
       // 闭关两年以上，每年约一成的机会遇上一次内省奇遇（悟道、心魔、旧事）；这一境已经轮过一遍的，之后少见得多
       if (totalMonths >= 24 && step % 2 === 1 && this.rng.chance(0.1 * innerEventRate(s))) {
         const innerEv = pickEvent(s, this.rng, this, 'inner');
@@ -1689,6 +1748,29 @@ export class Game {
     this.emit();
   }
 
+  act_openExpedition(ch = {}) {
+    const expView = ch?.params?.expView || 'zones';
+    const zoneId = ch?.params?.zoneId || null;
+    const ex = ensureExpeditionState(this.state);
+    if (ch?.params?.from === 'cave' || ch?.params?.from === 'regionHub') {
+      ex.entryFrom = ch.params.from;
+    }
+    this.state.scene = { id: 'expedition', expView, zoneId, result: null };
+    this.emit();
+  }
+
+  act_expeditionAction(ch = {}) {
+    return executeExpeditionAction(this, ch?.params || {});
+  }
+
+  act_expeditionReset(ch = {}) {
+    return resetExpeditionZone(this, ch?.params || {});
+  }
+
+  act_expeditionBuy(ch = {}) {
+    return buyExpeditionShopItem(this, ch?.params || {});
+  }
+
   buildRegionNode() {
     const s = this.state;
     const c = s.char;
@@ -1732,6 +1814,16 @@ export class Game {
       });
     }
     choices.push(
+      {
+        id: 'open_expedition',
+        label: '域外征战 · 五域边疆与星海远征',
+        hint: c.realm >= 4
+          ? `已开放战区征伐 · 实战打磨修为、夺军功换域外星核与混沌灵液（当前军功 ${ensureExpeditionState(s).merit.toLocaleString()}）`
+          : '化神境解锁 · 可提前预览五大域外战区沙盘与军需阁',
+        action: 'openExpedition',
+        params: { expView: 'zones', from: 'regionHub' },
+        effect: c.realm >= 4 ? 'primary' : '',
+      },
       { id: 'open_map', label: '远行他乡', hint: '去别的地方', action: 'openRegionMap' },
       { id: 'back_hub', label: '回主界', hint: '', action: 'backHub' },
     );
@@ -2152,7 +2244,7 @@ export class Game {
     if (kind === 'chest') {
       const timeNotes = advanceMonths(s, 1, this.rng);
       if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
-      const p = clamp(0.46 + c.attrs.神识 * 0.008 + c.attrs.气运 * 0.008 + (c.goldenFingerId === 'gf_karma_mirror' ? 0.12 : 0), 0.25, 0.92);
+      const p = clamp(0.46 + c.attrs.神识 * 0.008 + c.attrs.气运 * 0.008 + ((isGoldenFingerActive(s, 'gf_karma_mirror') || s.flags?.['金手指_因果融魂']) ? 0.12 : 0), 0.25, 0.92);
       if (this.rng.chance(p)) {
         const item = this.rng.pick(rewardPool);
         const stones = Math.round(baseStones * 1.15);
@@ -2376,10 +2468,11 @@ export class Game {
       lines.push(`【初到${region.name}】眼界大开。悟性 +1，声望 +${10 + region.danger * 6}，获特产「${ITEM_BY_ID[firstGift]?.name || firstGift}」×1。`);
     }
     lines.push(`跋涉${months}月，抵达「${region.name}」。`);
-    if (isFirst && c.goldenFingerId === 'gf_signin') {
+    if (isFirst && isGoldenFingerActive(s, 'gf_signin')) {
       const bonusStones = 240 + region.danger * 220;
       c.stones += bonusStones;
-      lines.push(`【${GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘'}】初到此地：灵石 +${bonusStones.toLocaleString()}。`);
+      const sName = isGoldenFingerAscended(s, 'gf_signin') ? '星海行道碑' : (GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘');
+      lines.push(`【${sName}】初到此地：灵石 +${bonusStones.toLocaleString()}。`);
       this.pushRumor(`【五域风闻】「${c.name}」初入${region.name}，当地人多了一桩谈资。`);
     }
     const ev = pickEvent(s, this.rng, this, 'world', region.id);
@@ -3141,7 +3234,7 @@ export class Game {
     const eraDisc = currentWorldEra(s).shopDiscount || 0;
     return Math.max(0.5, (1 - Math.min(0.25, c.attrs.魅力 * 0.004))
       * (c.sectId === 'wanbao' ? 0.85 : 1)
-      * (c.goldenFingerId === 'gf_karma_mirror' ? 0.85 : 1)
+      * (isGoldenFingerActive(s, 'gf_karma_mirror') ? 0.85 : 1)
       * (1 - Math.min(0.15, s.buffs?.shopDiscount || 0))
       * (1 - eraDisc));
   }
@@ -4085,15 +4178,16 @@ export class Game {
       s.char.mp = Math.min(s.char.maxMp, s.char.mp + healMp);
       if (hpAdd > 0 || mpAdd > 0) lines.push(`气血 +${Math.round(hpAdd)}，灵力 +${Math.round(mpAdd)}。`);
     }
-    if (s.char.goldenFingerId === 'gf_bottle' && this.rng.chance(months >= 24 ? 0.72 : 0.35)) {
+    if (isGoldenFingerActive(s, 'gf_bottle') && this.rng.chance(months >= 24 ? 0.72 : 0.35)) {
       const herb = s.char.realm >= 2 ? 'qiannian_lingcao' : 'lingcao';
       addItem(s, herb, 1);
-      lines.push(`【${GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘'}】月夜凝露，催熟出一株${ITEM_BY_ID[herb]?.name}。`);
+      const bName = isGoldenFingerAscended(s, 'gf_bottle') ? '先天岁华瓶' : (GOLDEN_FINGER_BY_ID.gf_bottle?.name || '机缘');
+      lines.push(`【${bName}】月夜凝露，催熟出一株${ITEM_BY_ID[herb]?.name}。`);
     }
     const petDemRes = petBonuses(s.char).demonResist || 0;
     if (ch.params?.demonRisk && this.rng.chance(0.25 + s.char.demon * 0.005)) {
       let d = this.rng.int(2, 5);
-      if (s.char.goldenFingerId === 'gf_stealth') d = Math.max(1, Math.round(d * 0.5));
+      if (isGoldenFingerActive(s, 'gf_stealth')) d = Math.max(1, Math.round(d * 0.5));
       if (petDemRes > 0) d = Math.max(1, Math.round(d * (1 - petDemRes)));
       s.char.demon = clamp(s.char.demon + d, 0, 100);
       lines.push(`出关时神魂微颤，恍惚难辨梦醒。心魔 +${d}。`);
@@ -4256,11 +4350,13 @@ export class Game {
         const p = def.price || 0;
         eff._effRealm = p < 1000 ? 1 : p < 5000 ? 2 : p < 25000 ? 4 : p < 150000 ? 6 : p < 1500000 ? 9 : p < 3500000 ? 10 : p < 7000000 ? 11 : 12;
       }
-      if (def.type === '丹药' && s.char.goldenFingerId === 'gf_bottle') {
-        if (eff.exp) eff.exp = Math.round(eff.exp * 1.3);
-        if (eff.expPct) eff.expPct = Number((eff.expPct * 1.25).toFixed(2));
-        if (eff.hp && eff.hp > 0) eff.hp = Math.round(eff.hp * 1.3);
-        if (eff.hpPct) eff.hpPct = Math.min(1, eff.hpPct * 1.25);
+      if (def.type === '丹药' && isGoldenFingerActive(s, 'gf_bottle')) {
+        const bMult = isGoldenFingerAscended(s, 'gf_bottle') ? 1.45 : 1.3;
+        const bPctMult = isGoldenFingerAscended(s, 'gf_bottle') ? 1.35 : 1.25;
+        if (eff.exp) eff.exp = Math.round(eff.exp * bMult);
+        if (eff.expPct) eff.expPct = Number((eff.expPct * bPctMult).toFixed(2));
+        if (eff.hp && eff.hp > 0) eff.hp = Math.round(eff.hp * bMult);
+        if (eff.hpPct) eff.hpPct = Math.min(1, eff.hpPct * bPctMult);
       }
       const lines = applyEffects(s, eff, this.effectCtx());
       // 非战斗服丹/启符不会自损致死，至少保留 1 点气血
@@ -4276,18 +4372,45 @@ export class Game {
 
   act_bottleRipen(ch = {}) {
     const s = this.state;
-    if (s.char.goldenFingerId !== 'gf_bottle') return;
+    if (!isGoldenFingerActive(s, 'gf_bottle')) return;
+    const asc = isGoldenFingerAscended(s, 'gf_bottle');
     const cdLeft = Math.max(0, (s.bottleCdUntil || 0) - s.char.age);
     if (cdLeft > 0) {
-      s.scene.result = { text: `掌天小绿瓶尚在吸纳月华凝聚绿液，还需 ${cdLeft} 个月方可再次催熟。`, lines: [], returnTo: ch.params?.returnTo || null };
+      s.scene.result = { text: `${asc ? '先天岁华瓶' : '掌天小绿瓶'}尚在吸纳月华凝聚灵液，还需 ${cdLeft} 个月方可再次催熟。`, lines: [], returnTo: ch.params?.returnTo || null };
       this.emit();
       return;
     }
     const lines = advanceMonths(s, 2, this.rng);
-    s.bottleCdUntil = s.char.age + 6;
-    if (!removeItem(s, 'lingcao', 1)) {
+    if (asc) {
+      s.bottleCdUntil = s.char.age + 36;
+      if (!removeItem(s, 'qiannian_lingcao', 1)) {
+        addItem(s, 'qiannian_lingcao', 1);
+        const lawLines = gainLawExp(s, 18, 'time');
+        lines.push('【先天岁华瓶】光阴仙露滴落药圃，凝成千年灵草 ×1（蓄液冷却 3 年）。', ...lawLines);
+        s.scene.result = {
+          text: '储物袋中暂无千年灵草，你引动岁华瓶中一缕光阴清辉浇灌灵土，顷刻间催生出一株灵气盎然的千年灵草。',
+          lines,
+          fx: 'alchemy',
+          returnTo: ch.params?.returnTo || null,
+        };
+      } else {
+        const roll = this.rng.next();
+        const rareItem = roll < 0.15 ? 'yuwaixinghe' : roll < 0.45 ? 'xukong_jing' : 'faze_canpian';
+        addItem(s, rareItem, 1);
+        const got = gainExp(s, Math.round(monthlyExp(s) * 2.5));
+        const lawLines = gainLawExp(s, 36, 'time');
+        lines.push(`【先天岁华瓶·光阴仙露】炼化千年灵草，凝成「${ITEM_BY_ID[rareItem]?.name || rareItem}」×1${got > 0 ? `，修为 +${got.toLocaleString()}` : ''}（蓄液冷却 3 年）。`, ...lawLines);
+        s.scene.result = {
+          text: '一滴先天岁华仙露悬于虚空，光阴长河微澜泛起！千年灵草在刹那间历尽万载枯荣蜕变，直接化作高阶仙材与精纯光阴感悟。',
+          lines,
+          fx: 'alchemy',
+          returnTo: ch.params?.returnTo || null,
+        };
+      }
+    } else if (!removeItem(s, 'lingcao', 1)) {
+      s.bottleCdUntil = s.char.age + 6;
       addItem(s, 'lingcao', 1);
-      lines.push('夜里吐纳的灵气沉进器中，凝出一株百年灵草。');
+      lines.push('夜里吐纳的灵气沉进器中，凝出一株百年灵草（蓄液冷却 6 月）。');
       s.scene.result = {
         text: '夜半，器中积下的一点灵液滴进药盆，嫩芽转眼抽枝成株。',
         lines,
@@ -4295,6 +4418,7 @@ export class Game {
         returnTo: ch.params?.returnTo || null,
       };
     } else {
+      s.bottleCdUntil = s.char.age + 6;
       const reward = s.char.realm >= 4 ? 'pozhang_dan' : s.char.realm >= 2 ? 'juling_dan' : s.char.realm >= 1 ? 'peiyuan_dan' : 'yinqi_dan';
       addItem(s, reward, 1);
       const got = gainExp(s, Math.round(monthlyExp(s) * 1.4));
@@ -4438,7 +4562,7 @@ export class Game {
     // 每届限量一件：无人识货的流拍蒙尘残物，慧眼捡漏
     if (round.salvage) {
       const sv = round.salvage;
-      const keen = c.goldenFingerId === 'gf_karma_mirror' || c.originId === 'merchant' || c.originId === 'artifact_spirit';
+      const keen = isGoldenFingerActive(s, 'gf_karma_mirror') || s.flags?.['金手指_因果融魂'] || c.originId === 'merchant' || c.originId === 'artifact_spirit';
       choices.push({
         id: 'auction_salvage',
         label: sv.taken ? `【已拍走】流拍残件 · ${sv.name}` : `捡漏流拍残件 · ${sv.name}（${sv.price.toLocaleString()} 灵石）`,
@@ -4465,7 +4589,7 @@ export class Game {
     if (!lot || lot.sold || lot.bids < 1 || lot.baited) return { error: '此时无法设局坑拍' };
     lot.baited = true;
     const name = ITEM_BY_ID[lot.id]?.name || lot.id;
-    const p = clamp(0.56 + (c.attrs.悟性 || 10) * 0.008 + (c.attrs.魅力 || 5) * 0.006 + (c.goldenFingerId === 'gf_karma_mirror' ? 0.16 : 0), 0.4, 0.93);
+    const p = clamp(0.56 + (c.attrs.悟性 || 10) * 0.008 + (c.attrs.魅力 || 5) * 0.006 + ((isGoldenFingerActive(s, 'gf_karma_mirror') || s.flags?.['金手指_因果融魂']) ? 0.16 : 0), 0.4, 0.93);
     if (this.rng.chance(p)) {
       const skyPrice = Math.round(lot.curPrice * 1.45);
       lot.curPrice = skyPrice;
@@ -4511,9 +4635,9 @@ export class Game {
     s.stats.goldSpent = (s.stats.goldSpent || 0) + sv.price;
     sv.taken = true;
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
-    const bonus = (c.goldenFingerId === 'gf_karma_mirror' ? 0.25 : 0)
+    const bonus = ((isGoldenFingerActive(s, 'gf_karma_mirror') || s.flags?.['金手指_因果融魂']) ? 0.25 : 0)
       + (c.originId === 'merchant' || c.originId === 'artifact_spirit' ? 0.16 : 0)
-      + (c.goldenFingerId === 'gf_sword_elder' ? 0.12 : 0);
+      + (isGoldenFingerActive(s, 'gf_sword_elder') ? 0.12 : 0);
     const p = clamp(0.36 + (c.attrs.神识 || 10) * 0.008 + (c.attrs.气运 || 5) * 0.007 + bonus, 0.28, 0.9);
     if (this.rng.chance(p)) {
       const SALVAGE_EXCLUDE = new Set(['tiandao_lotus', 'dujie_shengdan']);
@@ -4560,7 +4684,7 @@ export class Game {
 
     // 真实 NPC 竞价抬价（前两轮有概率被二楼老怪加价竞争）
     const rivalChance = lot.bids === 0 ? 0.45 : lot.bids === 1 ? 0.22 : 0;
-    const mirrorSuppress = c.goldenFingerId === 'gf_karma_mirror' ? 0.5 : 1;
+    const mirrorSuppress = isGoldenFingerActive(s, 'gf_karma_mirror') ? 0.5 : 1;
     if (this.rng.chance(rivalChance * mirrorSuppress)) {
       lot.bids++;
       lot.curPrice = Math.round(lot.curPrice * (1.14 + this.rng.next() * 0.1));
@@ -4662,7 +4786,7 @@ export class Game {
     s.counters.night_cultivate = (s.counters.night_cultivate || 0) + 2;
     // 静坐所得只到「本境所能领会」为止（30 + 境界×18，支持真仙/金仙/太乙突破道心门槛），再往上只涨法则感悟
     const attrCap = 30 + c.realm * 18;
-    let gain = 1 + (this.rng.chance(0.32) ? 1 : 0) + (c.goldenFingerId === 'gf_sword_elder' ? 1 : 0);
+    let gain = 1 + (this.rng.chance(0.32) ? 1 : 0) + (isGoldenFingerActive(s, 'gf_sword_elder') ? 1 : 0);
     gain = Math.max(0, Math.min(gain, attrCap - c.attrs.悟性));
     const dao = Math.max(0, Math.min(2, attrCap - c.attrs.道心));
     c.attrs.悟性 += gain;
@@ -5087,10 +5211,11 @@ export class Game {
           extraMajor.push(`【逆天破境】当世天地灵气尚${lingqiWord(defyPlan.worldLingqi)}，你竟凭${defyPlan.bypassLabel}强行打破天地灵机桎梏！（声望 +80，道心 +3）`);
           this.pushRumor(`【五域惊变 · 逆天${REALMS[c.realm].name}】当世灵气尚${lingqiWord(defyPlan.worldLingqi)}，世人皆言高境无望，「${c.name}」竟凭${defyPlan.bypassLabel}强破【${REALMS[c.realm].name}】！连隐世古洞中的旧纪元遗老皆睁眼侧目！`);
         }
-        if (c.goldenFingerId === 'gf_panel' && !s.flags[`面板破境:${c.realm}`]) {
+        if (isGoldenFingerActive(s, 'gf_panel') && !s.flags[`面板破境:${c.realm}`]) {
           s.flags[`面板破境:${c.realm}`] = true;
-          c.attrs.悟性 += 2;
-          extraMajor.push('【修仙面板】大境界突破，悟性 +2。');
+          const wuGain = isGoldenFingerAscended(s, 'gf_panel') ? 4 : 2;
+          c.attrs.悟性 += wuGain;
+          extraMajor.push(`【${isGoldenFingerAscended(s, 'gf_panel') ? '问道玉碟' : '修仙面板'}】大境界突破，悟性 +${wuGain}。`);
         }
         if (c.rootId === 'xingchen' && !s.flags[`星辰大境:${c.realm}`]) {
           s.flags[`星辰大境:${c.realm}`] = true;
@@ -5218,7 +5343,7 @@ export class Game {
     }
     // v9.5 仇家乘劫偷袭判定：元婴以上且未敛息藏锋时，若尚有同级未了旧怨，有三成机会在第二重雷落下时暗中搅局
     let ambusher = null;
-    const hidden = c.auraStance === 'hide' || c.goldenFingerId === 'gf_stealth';
+    const hidden = c.auraStance === 'hide' || isGoldenFingerActive(s, 'gf_stealth');
     if (r >= 3 && !hidden && Array.isArray(s.grudges) && s.grudges.length) {
       const threat = s.grudges.find((g) => g.status === 'owe' && (g.provokerRealm || 0) >= Math.max(1, r - 2));
       if (threat && this.rng.chance(0.32)) {
@@ -5428,11 +5553,13 @@ export class Game {
       recomputeDerived(s.char);
       extraTrib.push(`渡劫有损：踏入 ${realmLabel(s.char)}（${failedCount} 重未稳住，累计折寿 ${lostYears} 年）`);
     }
-    if (s.char.goldenFingerId === 'gf_signin') {
-      const bonusStones = Math.round(450 * Math.pow(REALMS[s.char.realm].powerMult, 0.55));
+    if (isGoldenFingerActive(s, 'gf_signin')) {
+      const signAsc = isGoldenFingerAscended(s, 'gf_signin');
+      const bonusStones = Math.round((signAsc ? 850 : 450) * Math.pow(REALMS[s.char.realm].powerMult, 0.55));
       s.char.stones += bonusStones;
-      addItem(s, 'pozhang_dan', 1);
-      extraTrib.push(`【${GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘'}】破境所得：灵石 +${bonusStones.toLocaleString()}，破障丹 ×1`);
+      const signItem = signAsc ? 'yuwaixinghe' : 'pozhang_dan';
+      addItem(s, signItem, 1);
+      extraTrib.push(`【${signAsc ? '星海行道碑' : (GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘')}】破境所得：灵石 +${bonusStones.toLocaleString()}，${ITEM_BY_ID[signItem]?.name || '破障丹'} ×1`);
     }
     const gc = GOLDEN_CORE_QUALITIES.find((q) => q.id === s.char.goldenCoreQuality) || null;
     const rqDef = getRealmQualityDef(s.char.realm, s.char.realmQualities?.[s.char.realm]);
@@ -5575,8 +5702,17 @@ export class Game {
       const eg = enemyGrowth(enemy.realm || 0);
       enemy = { ...enemy, hp: Math.round(enemy.hp * eg.hp), atk: Math.round(enemy.atk * eg.atk), def: Math.round(enemy.def * eg.def) };
     }
+    // v9.5：诸天万界理论数值上限怪物支持直接锚定理论极限面板
+    if (typeof spec === 'object' && spec.overrideStats) {
+      const ov = spec.overrideStats;
+      if (ov.hp != null) enemy.hp = Math.max(100, Math.round(ov.hp));
+      if (ov.atk != null) enemy.atk = Math.max(50, Math.round(ov.atk));
+      if (ov.def != null) enemy.def = Math.max(10, Math.round(ov.def));
+      if (ov.exp != null) enemy.exp = Math.max(0, Math.round(ov.exp));
+      if (ov.stones != null) enemy.stones = Math.max(0, Math.round(ov.stones));
+    }
     const jm = jieshuMods(s.char.jieshu || 0);
-    if (jm.enemyMult > 1) {
+    if (jm.enemyMult > 1 && !(typeof spec === 'object' && spec.ignoreJieshu)) {
       enemy.hp = Math.round(enemy.hp * jm.enemyMult);
       enemy.atk = Math.round(enemy.atk * jm.enemyMult);
     }
@@ -5713,7 +5849,7 @@ export class Game {
       + techCollectionBonus(c)
       + techAlignmentConflict(c).evilMasteryBonus;
     const rootAtk = c.rootId === 'jin' ? 0.2 : c.rootId === 'xue' ? 0.15 : 0;
-    const gfAtk = c.goldenFingerId === 'gf_sword_elder' ? 0.14 : 0; // +0.06 starting tech = exact +20%
+    const gfAtk = isGoldenFingerActive(this.state, 'gf_sword_elder') ? 0.14 : 0; // +0.06 starting tech = exact +20%
     const petAtk = petBonuses(c).atk || 0;
     const titleAtk = titleBonuses(c).atk || 0;
     const lawAtk = lawBonusSum(c, 'atk');
@@ -5783,7 +5919,7 @@ export class Game {
     const s = this.state;
     const c = s.char;
     let used = '';
-    const healMult = (c.rootId === 'mu' ? 1.3 : 1) * (c.goldenFingerId === 'gf_bottle' ? 1.2 : 1);
+    const healMult = (c.rootId === 'mu' ? 1.3 : 1) * (isGoldenFingerActive(s, 'gf_bottle') ? (isGoldenFingerAscended(s, 'gf_bottle') ? 1.35 : 1.2) : 1);
     const useDahuan = () => {
       removeItem(s, 'dahuan_dan', 1);
       const hpG = Math.round(c.maxHp * 0.75 * healMult);
@@ -5837,7 +5973,7 @@ export class Game {
 
     if (mode === 'flee') {
       const hasTalisman = (s.buffs.escape || 0) > 0 || hasItem(s, 'shenxing_fu');
-      const stealthBonus = c.goldenFingerId === 'gf_stealth' ? 0.25 : 0;
+      const stealthBonus = isGoldenFingerActive(s, 'gf_stealth') ? 0.25 : 0;
       const spaceLaw = lawBonusSum(c, 'flee');
       const chance = (c.rootId === 'feng' || hasTalisman) ? 1 : clamp(0.45 + c.attrs.气运 * 0.01 + stealthBonus + spaceLaw, 0.2, 0.96);
       if (this.rng.chance(chance)) {
@@ -6020,8 +6156,9 @@ export class Game {
       const gap = (c.realm || 0) - (e.realm || 0);
       const upset = gap < 0 ? 1 + 0.8 * Math.min(3, -gap) : 1;
       const jLoot = jieshuMods(c.jieshu || 0).lootMult;
-      const devour = c.goldenFingerId === 'gf_devour';
-      const exp = Math.round(e.exp * (1 + c.attrs.气运 * 0.01) * eraLoot * upset * (devour ? 1.6 : 1));
+      const devour = isGoldenFingerActive(s, 'gf_devour');
+      const devourMult = devour ? (isGoldenFingerAscended(s, 'gf_devour') ? 1.8 : 1.6) : 1;
+      const exp = Math.round(e.exp * (1 + c.attrs.气运 * 0.01) * eraLoot * upset * devourMult);
       const stones = Math.round(e.stones * (1 + (petBonuses(c).stones || 0)) * eraLoot * upset * jLoot);
       c.stones += stones;
       const gained = gainExp(s, exp);
@@ -6044,12 +6181,13 @@ export class Game {
         if (gfWin) log.push(gfWin);
       }
       if (devour) {
+        const dLabel = isGoldenFingerAscended(s, 'gf_devour') ? '血海极道' : '吞天魔功';
         c.demon = Math.min(100, (c.demon || 0) + 2);
         if (this.rng.chance(0.25)) {
           const k = this.rng.chance(0.5) ? '根骨' : '神识';
           c.attrs[k] += 1;
-          log.push(`【吞天魔功】吞下${e.name}残存的精元，${k} +1。心魔 +2。`);
-        } else log.push('【吞天魔功】精元入体，修为涨得更快。心魔 +2。');
+          log.push(`【${dLabel}】吞下${e.name}残存的精元，${k} +1。心魔 +2。`);
+        } else log.push(`【${dLabel}】精元入体，修为涨得更快。心魔 +2。`);
       }
       if (e.realm >= 2) this.pushRumor(`【风闻】「${c.name}」在${c.location}斩了${e.name}。`);
       const onWin = cb.onWin;
@@ -6073,7 +6211,7 @@ export class Game {
     }
 
     const defMult = (c.rootId === 'tu' ? 0.8 : 1)
-      * (c.goldenFingerId === 'gf_stealth' ? 0.82 : 1)
+      * (isGoldenFingerActive(s, 'gf_stealth') ? 0.82 : 1)
       * (1 - Math.min(0.45, petBonuses(c).def || 0));
     const guardMult = mode === 'guard' ? (intent.kind === 'heavy' ? 0.3 : 0.4) : 1;
     let traitAtkMult = interrupted ? 0.72 : (intent.mult || 1);
@@ -6360,6 +6498,7 @@ export class Game {
       realm: settledRealm,
       jieshu: s.char.jieshu || 0,
       pureMortal: s.char.goldenFingerId === 'gf_none',
+      pureMortalAscended: isGoldenFingerAscended(s, 'gf_none'),
       lifeScore: review.total,
       years: worldYear(s),
       rewrites: (s.rewrites || []).length,
@@ -6779,7 +6918,7 @@ export class Game {
     }
     // 仅在返回主界且无结果弹屏/战斗/天劫/秘境探幽/遇事交锋时才触发主线插播，绝不吞掉刚打开的奇遇或结果文本！
     s.pendingChapter = null;
-    if (calm && hist.open && (s.scene.id === 'hub' || s.scene.id === 'regionHub' || s.scene.id === 'cave')) {
+    if (calm && hist.open && (s.scene.id === 'hub' || s.scene.id === 'regionHub' || s.scene.id === 'cave' || s.scene.id === 'expedition')) {
       const preface = beginHistoryEvent(s, hist.open);
       this.openScene(hist.open.id);
       if (preface) s.scene.preface = preface;

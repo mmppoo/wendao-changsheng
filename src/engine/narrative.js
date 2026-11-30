@@ -182,13 +182,14 @@ export function seclusionChoice(state, { inCave = false, ...extra } = {}) {
   if (c.realm >= REALMS.length - 1) {
     return {
       id: 'seclusion', label: '闭关静坐',
-      hint: '已是此世极境，修为不会再涨；闭关只为静心，遇到大事、心魔过重会自动出关（最长一百年）',
+      hint: '已是此世极境，修为不会再涨；闭关只为静心，遇到大事、心魔过重会自动出关（最长三百年）',
       action: 'seclusion', effect: 'quiet', ...extra,
     };
   }
+  const capText = c.realm >= 9 ? '最长三百年' : '最长一百年';
   return {
     id: 'seclusion', label: '闭关到修为满',
-    hint: '一直修到这一层修为满（最长一百年）；遇到大事、心魔过重或寿元不多会自动出关',
+    hint: `一直修到这一层修为满（${capText}）；遇到大事、心魔过重或大限告急会自动出关`,
     action: 'seclusion', effect: 'quiet', ...extra,
   };
 }

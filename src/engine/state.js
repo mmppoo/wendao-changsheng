@@ -56,12 +56,12 @@ export function lingqiWord(L) {
   return '断绝';
 }
 
-/** 外人眼中的修为表象（敛息藏锋时压低一至两个大境界，配合龟息藏锋诀更隐蔽）。 */
+/** 外人眼中的修为表象（敛息藏锋时压低一至两个大境界，配合龟息藏锋诀更隐蔽；金仙落幕后不再借凡尘龟息匿迹）。 */
 export function perceivedRealmLabel(char) {
   if (!char) return '炼气一层';
   const stance = char.auraStance || 'normal';
   if (stance !== 'hide') return realmLabel(char);
-  const stealth = char.goldenFingerId === 'gf_stealth';
+  const stealth = char.goldenFingerId === 'gf_stealth' && !char.gfConcluded;
   const r = char.realm || 0;
   const layer = char.layer || 0;
   if (r === 0) {
@@ -224,18 +224,6 @@ export function activeDaoGoal(state) {
   if (c.demon >= 75) {
     return { label: '心魔将要失控', detail: `心魔 ${Math.round(c.demon)}，到 100 会走火入魔而死。立刻静养或服清心丹`, priority: 'critical' };
   }
-  // v8：末法预警——按当前境界，灵气枯竭时修仙延寿折损至四成，算出熬不熬得过去（含合体期预警）
-  const yr = yearOf(state);
-  if (c.realm >= 1 && yr >= 1200 && yr < 4700) {
-    const mortalMonths = 80 * 12;
-    const curMofa = Math.max(0.4, c.mofaMult || 1);
-    const fullExtra = Math.max(0, c.lifespan - mortalMonths) / curMofa;
-    const mofaTotalMonths = mortalMonths + fullExtra * 0.4;
-    const deathYear = Math.floor((mofaTotalMonths - START_AGE_MONTHS) / 12) + 1;
-    if (deathYear < 8000 && (mortalMonths + fullExtra) / 12 > 4500) {
-      return { label: '末法将至', detail: `灵气将在第四千七百年前后枯竭。以${REALMS[c.realm].name}之寿，灵气跌落时约第 ${Math.max(yr + 1, deathYear)} 年便撑不住，等不到第八千年灵潮`, priority: 'warn' };
-    }
-  }
   const conflict = techAlignmentConflict(c);
   if (conflict.conflict) {
     return { label: '真气相冲', detail: '正邪功法同修，到洞府「功法」里卸下相冲的功法', priority: 'warn' };
@@ -266,6 +254,18 @@ export function activeDaoGoal(state) {
   }
   if (c.demon >= 50) {
     return { label: '镇压心魔', detail: `当前心魔 ${Math.round(c.demon)}，去洞府「静养」或服清心丹`, priority: 'warn' };
+  }
+  // v9.5：末法预警——置于突破与心魔之后，并于临近大末法（3600~4699 年）才提示，避免中前期误报遮挡日常指引
+  const yr = yearOf(state);
+  if (c.realm >= 1 && yr >= 3600 && yr < 4700) {
+    const mortalMonths = 80 * 12;
+    const curMofa = Math.max(0.4, c.mofaMult || 1);
+    const fullExtra = Math.max(0, c.lifespan - mortalMonths) / curMofa;
+    const mofaTotalMonths = mortalMonths + fullExtra * 0.4;
+    const deathYear = Math.floor((mofaTotalMonths - START_AGE_MONTHS) / 12) + 1;
+    if (deathYear < 8000 && (mortalMonths + fullExtra) / 12 > 4500) {
+      return { label: '末法将至', detail: `灵气将在第四千七百年前后枯竭。以${REALMS[c.realm].name}之寿，灵气跌落时约第 ${Math.max(yr + 1, 4500, deathYear)} 年便撑不住，等不到第八千年灵潮`, priority: 'warn' };
+    }
   }
   if (!c.sectId && c.realm <= 2 && !(c.sectLeaveUntil && c.age < c.sectLeaveUntil)) {
     return { label: '找个门路', detail: '投身一处门户，能学功法、领差事、换资源', priority: 'normal' };
@@ -493,11 +493,77 @@ export function titleBonuses(char) {
   };
 }
 
+export function isGoldenFingerActive(state, gfId) {
+  const c = state?.char;
+  if (!c || c.goldenFingerId !== gfId) return false;
+  return !c.gfConcluded && !state.flags?.['金手指_已落幕'];
+}
+
+export function isGoldenFingerAscended(state, gfId) {
+  const c = state?.char;
+  if (!c || c.goldenFingerId !== gfId) return false;
+  if (c.gfConcluded || state.flags?.['金手指_已落幕']) return false;
+  return Boolean(c.gfAscended || state.flags?.['金手指_已升华']);
+}
+
+export function gfStatusText(state) {
+  const c = state?.char;
+  const gf = c?.goldenFingerId ? GOLDEN_FINGER_BY_ID[c.goldenFingerId] : null;
+  if (!gf) return '';
+  if (isGoldenFingerAscended(state, gf.id)) return '金仙升华·直通大罗';
+  if (c.gfConcluded || state?.flags?.['金手指_已落幕']) return '金仙圆满落幕';
+  return `${gf.tierLabel || '随身机缘'}·${gf.lawLabel || gf.tag}`;
+}
+
+export function gfCurrentPerk(state) {
+  const c = state?.char;
+  const gf = c?.goldenFingerId ? GOLDEN_FINGER_BY_ID[c.goldenFingerId] : null;
+  if (!gf) return '';
+  if (isGoldenFingerAscended(state, gf.id)) {
+    const map = {
+      gf_bottle: '【先天岁华瓶·已升华】光阴法则 +45%、丹道法则 +30%；服丹药效 +45%；洞府「岁华仙露」可耗千年灵草凝仙珍与光阴感悟，直通大罗！',
+      gf_panel: '【问道玉碟·已升华】全法则参悟 +30%；熟练度上限破至 +90%；每破一大境悟性 +4，直通大罗！',
+      gf_signin: '【星海行道碑·已升华】空间法则 +40%；域外征战军功 +30%；渡仙劫额外赐域外星核与仙品造化，直通大罗！',
+      gf_devour: '【血海极道·已升华】血海法则 +45%；斩敌修为 +80% 并有几率吞得根骨/神识 +1（每次心魔 +2），直通大罗！',
+      gf_none: '【无垢道骨·已升华】不借外物凭本心证金仙，全法则参悟 +25%、声望 +25%、本世额外轮回点升至 +8，直通大罗！',
+    };
+    return map[gf.id] || gf.perk;
+  }
+  if (c.gfConcluded || state?.flags?.['金手指_已落幕']) {
+    if (gf.id === 'gf_karma_mirror' && state?.flags?.['金手指_因果融魂']) {
+      return '【镜碎归元·因果融魂】古铜镜已功成身退（坊市折扣与镜体失效），但因果法则 +35% 与奇遇/鉴宝直觉已永驻金仙真灵！';
+    }
+    return `【${gf.name}·圆满落幕】已于金仙期化作永久道果、称号与法则底蕴，此后凭自身仙道底蕴纵横太乙大罗。`;
+  }
+  return gf.perk;
+}
+
+export function gfLawGainMult(state, lawId) {
+  const c = state?.char;
+  if (!c || !c.goldenFingerId) return 1;
+  const gfId = c.goldenFingerId;
+  const asc = isGoldenFingerAscended(state, gfId);
+  const act = isGoldenFingerActive(state, gfId);
+  if (gfId === 'gf_bottle' && act) {
+    if (lawId === 'time') return asc ? 1.45 : 1.35;
+    if (asc && lawId === 'pill') return 1.3;
+  }
+  if (gfId === 'gf_panel' && act) return asc ? 1.3 : 1.2;
+  if (gfId === 'gf_signin' && act && lawId === 'space') return asc ? 1.4 : 1.3;
+  if (gfId === 'gf_karma_mirror' && lawId === 'karma' && (act || state.flags?.['金手指_因果融魂'])) return 1.35;
+  if (gfId === 'gf_devour' && act && lawId === 'blood') return asc ? 1.45 : 1.35;
+  if (gfId === 'gf_sword_elder' && act && lawId === 'sword') return 1.3;
+  if (gfId === 'gf_stealth' && act && lawId === 'space') return 1.2;
+  if (gfId === 'gf_beast' && act && lawId === 'star') return 1.2;
+  if (gfId === 'gf_none' && asc) return 1.25;
+  return 1;
+}
+
 export function petBonuses(char) {
   const zero = { atk: 0, def: 0, stones: 0, luck: 0, explore: 0, demonResist: 0, tribResist: 0, lifespan: 0 };
   if (!char?.petId || !PET_BY_ID[char.petId]) return zero;
   const lvl = clamp(Number(char.petLevel) || 1, 1, 5);
-  const beastBoost = (1 + (sectPerks(char).beast || 0)) * (char.goldenFingerId === 'gf_beast' ? 1.5 : 1);
+  const beastBoost = (1 + (sectPerks(char).beast || 0)) * (char.goldenFingerId === 'gf_beast' && !char.gfConcluded ? 1.5 : 1);
   const scale = (1 + (lvl - 1) * 0.35) * beastBoost;
   switch (char.petId) {
     case 'pet_turtle':
@@ -1005,6 +1071,21 @@ export function migrateStateInPlace(state) {
   if (!Array.isArray(state.grudges)) state.grudges = [];
   if (!Array.isArray(state.rewrites)) state.rewrites = [];
   if (!state.immortalTrialCooldowns || typeof state.immortalTrialCooldowns !== 'object') state.immortalTrialCooldowns = {};
+  if (!state.expedition || typeof state.expedition !== 'object') {
+    state.expedition = { merit: 0, totalCampaigns: 0, zones: {}, cdUntil: 0, temperCdUntil: 0, clearedZones: [] };
+  }
+  if (state.expedition.temperCdUntil == null) state.expedition.temperCdUntil = 0;
+  if (!state.multiverseBoard || typeof state.multiverseBoard !== 'object') state.multiverseBoard = null;
+  // v9.5：同步金手指旧档标识与金仙宿命标记（双向同步，确保旧档迁入金仙必触发宿命事件且状态一致）
+  if (c.goldenFingerId && GOLDEN_FINGER_BY_ID[c.goldenFingerId]?.apply?.flag) {
+    for (const [fk, fv] of Object.entries(GOLDEN_FINGER_BY_ID[c.goldenFingerId].apply.flag)) {
+      if (state.flags[fk] == null) state.flags[fk] = fv;
+    }
+  }
+  if (state.flags['金手指_已落幕']) c.gfConcluded = true;
+  if (c.gfConcluded) state.flags['金手指_已落幕'] = true;
+  if (state.flags['金手指_已升华'] && !c.gfConcluded) c.gfAscended = true;
+  if (c.gfAscended && !c.gfConcluded) state.flags['金手指_已升华'] = true;
   if (state.ladder?.[9]?.crowned && !state.flags['试炼_斩杀伐尸']) {
     state.flags['试炼_斩杀伐尸'] = true;
   }
@@ -1051,19 +1132,33 @@ export function gainLawExp(state, amount, preferredLawId = null) {
     c.lawExps = {};
     if (c.lawExp > 0) c.lawExps[c.mainLawId || defLaw] = c.lawExp;
   }
-  const lid = preferredLawId && LAW_BY_ID[preferredLawId] ? preferredLawId : defLaw;
-  if (!c.mainLawId) c.mainLawId = lid;
-  const curLvl = c.laws[lid] || 0;
-  if (curLvl >= LAW_STAGES.length - 1) {
-    state.counters.laws = Object.values(c.laws || {}).reduce((a, b) => a + Number(b || 0), 0);
-    return [`${LAW_BY_ID[lid].name}法则已臻圆满`];
+  const origLid = preferredLawId && LAW_BY_ID[preferredLawId] ? preferredLawId : defLaw;
+  if (!c.mainLawId) c.mainLawId = origLid;
+  let lid = origLid;
+  let cascadedFrom = null;
+  if ((c.laws[lid] || 0) >= LAW_STAGES.length - 1) {
+    // v9.5 审计修复：若指定/主修法则已圆满，自动溢流至进度最高的未圆满法则，避免高阶事件/军需阁感悟白白浪费！
+    const unmaxed = LAWS
+      .map((l) => l.id)
+      .filter((id) => (c.laws[id] || 0) < LAW_STAGES.length - 1)
+      .sort((a, b) => ((c.laws[b] || 0) - (c.laws[a] || 0)) || ((c.lawExps[b] || 0) - (c.lawExps[a] || 0)));
+    if (!unmaxed.length) {
+      state.counters.laws = Object.values(c.laws || {}).reduce((a, b) => a + Number(b || 0), 0);
+      return ['十道天地法则皆已臻圆满'];
+    }
+    cascadedFrom = origLid;
+    lid = unmaxed[0];
   }
+  const curLvl = c.laws[lid] || 0;
   const era = currentWorldEra(state);
   const perks = sectPerks(c);
   const arrayBoost = (lid === 'array' && perks.array) ? (1 + perks.array) : 1;
-  const finalAmount = Math.max(1, Math.round(amount * (era.lawMult || 1) * arrayBoost));
+  const gfLawBoost = gfLawGainMult(state, lid);
+  const finalAmount = Math.max(1, Math.round(amount * (era.lawMult || 1) * arrayBoost * gfLawBoost));
   c.lawExps[lid] = (c.lawExps[lid] || 0) + finalAmount;
-  const out = [`${LAW_BY_ID[lid].name}法则感悟 +${finalAmount}`];
+  const out = [cascadedFrom
+    ? `${LAW_BY_ID[cascadedFrom].name}法则已圆满，余韵自然流转入${LAW_BY_ID[lid].name}法则感悟 +${finalAmount}`
+    : `${LAW_BY_ID[lid].name}法则感悟 +${finalAmount}`];
   let need = 60 * (curLvl + 1) * (curLvl + 1);
   while (c.lawExps[lid] >= need && (c.laws[lid] || 0) < LAW_STAGES.length - 1) {
     c.lawExps[lid] -= need;
@@ -1295,9 +1390,11 @@ export function sectPerks(char) {
   return SECT_BY_ID[char.sectId]?.perks || {};
 }
 
-/** 修仙面板：每活过一年熟练度 +1，最多 60。 */
+/** 修仙面板：每活过一年熟练度 +1，最多 60（金仙升华「问道玉碟」后提至 90）。 */
 export function panelMastery(char) {
-  return Math.max(0, Math.min(60, Math.floor(((char?.age || START_AGE_MONTHS) - START_AGE_MONTHS) / 12)));
+  if (char?.gfConcluded) return 0;
+  const cap = char?.gfAscended ? 90 : 60;
+  return Math.max(0, Math.min(cap, Math.floor(((char?.age || START_AGE_MONTHS) - START_AGE_MONTHS) / 12)));
 }
 
 export function monthlyExp(state) {
@@ -1318,7 +1415,7 @@ export function monthlyExp(state) {
   // 1) 悟性/根骨 80 点以上边际递减；
   // 2) 外物叠乘（功法×洞府×宗门×法则×称号）超 2.4 倍后平滑对数软上限（仍严格单调递增，不废任何养成）；
   // 3) 灵根倍率 rootSpeed(char)（0.45× 伪灵根 → 3.0× 混沌灵根）保持 100% 纯粹拉开各品阶灵根真实成仙年份；
-  // 4) 天地灵气气象（大盛世 / 大末法）独立乘算；金仙及以上已证不朽金性，末法绝灵保底 0.48× 以便万载纪元内可证大罗。
+  // 4) 天地灵气气象（大盛世 / 大末法）独立乘算；真仙保底 0.56×、金仙及以上不朽金性保底 0.72× 以便万载纪元内可证大罗。
   const effWuxing = Math.min(80, char.attrs.悟性 || 0) + Math.max(0, (char.attrs.悟性 || 0) - 80) * 0.35;
   const effGengu = Math.min(80, char.attrs.根骨 || 0) + Math.max(0, (char.attrs.根骨 || 0) - 80) * 0.35;
   const base = 3.8 + effWuxing * 0.12 + effGengu * 0.035;
@@ -1329,9 +1426,18 @@ export function monthlyExp(state) {
     * (1 + (tBonus.speed || 0))
     * (1 + buff);
   const extMult = rawExt <= 2.4 ? rawExt : 2.4 + Math.log1p((rawExt - 2.4) * 1.1) * 1.05;
-  const minEraFactor = char.realm >= 10 ? 0.48 : 0.15;
+  const minEraFactor = char.realm >= 10 ? 0.72 : char.realm === 9 ? 0.56 : 0.15;
   const eraFactor = clamp(1 + (era.speed || 0), minEraFactor, 1.85);
-  const highRealmDrag = char.realm >= 9 ? 0.42 : char.realm >= 7 ? 0.42 : char.realm >= 5 ? 0.50 : char.realm >= 4 ? 0.62 : 1;
+  // v9.5 精细灵根节奏：前期(炼气~元婴)稳过凡人寿限；化神~渡劫厚积薄发，使双/三灵根纯修成真仙均超 2000 年；
+  // 真仙/金仙/太乙每一小层皆须数百年打磨沉淀（可借域外征战实战修为与仙丹提速）。
+  const highRealmDrag = char.realm >= 11 ? 0.25
+    : char.realm === 10 ? 0.25
+      : char.realm === 9 ? 0.22
+        : char.realm >= 7 ? 0.165
+          : char.realm === 6 ? 0.19
+            : char.realm === 5 ? 0.22
+              : char.realm === 4 ? 0.34
+                : 1;
   const speed = rootSpeed(char) * extMult * eraFactor * highRealmDrag;
   const demonPenalty = 1 - clamp(char.demon / 260, 0, 0.7);
   const jMult = jieshuMods(char.jieshu || 0).speedMult;

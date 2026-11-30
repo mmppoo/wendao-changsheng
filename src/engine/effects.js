@@ -1,6 +1,6 @@
 import {
   addItem, removeItem, gainExp, needExp, recomputeDerived, advanceMonths, gainLawExp,
-  maxTechSlots, titleBonuses, currentWorldEra,
+  maxTechSlots, titleBonuses, currentWorldEra, isGoldenFingerActive, isGoldenFingerAscended,
 } from './state.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { SECT_BY_ID } from '../data/sects.js';
@@ -79,7 +79,9 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     let rep = effects.reputation;
     if (rep > 0 && c.rootId === 'taiyang') rep = Math.round(rep * 1.5);
     if (rep > 0 && c.rootId === 'an') rep = Math.max(1, Math.round(rep * 0.5));
-    if (rep > 0 && c.goldenFingerId === 'gf_none') rep = Math.round(rep * 1.25);
+    if (rep > 0 && c.goldenFingerId === 'gf_none') {
+      rep = Math.round(rep * (isGoldenFingerAscended(state, 'gf_none') ? 1.35 : 1.25));
+    }
     const tRep = titleBonuses(c).repBonus || 0;
     const eraRep = currentWorldEra(state).repMult || 1;
     if (rep > 0 && (tRep > 0 || eraRep > 1)) rep = Math.round(rep * (1 + tRep) * eraRep);
@@ -99,7 +101,7 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   }
   if (effects.demon) {
     let dm = effects.demon;
-    if (dm > 0 && c.goldenFingerId === 'gf_stealth') dm = Math.max(1, Math.round(dm * 0.5));
+    if (dm > 0 && isGoldenFingerActive(state, 'gf_stealth')) dm = Math.max(1, Math.round(dm * 0.5));
     c.demon = clamp(c.demon + dm, 0, 100);
     out.push(`心魔 ${dm > 0 ? '+' : ''}${dm}`);
   }
@@ -119,7 +121,13 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     c.artifactLevel = effects.artifactLevel > 0 ? Math.max(prevLvl, nextLvl) : nextLvl;
     c.artifactName = ART_NAMES[c.artifactLevel] || c.artifactName || '无名青锋';
     recomputeDerived(c);
-    out.push(`本命法宝「${c.artifactName}」阶位 ${effects.artifactLevel > 0 ? '+' : ''}${effects.artifactLevel}（当前 ${c.artifactLevel} 阶）`);
+    const delta = c.artifactLevel - prevLvl;
+    if (effects.artifactLevel > 0 && delta === 0) {
+      out.push(`本命法宝「${c.artifactName}」已臻十阶顶峰，余韵化入剑道法则`);
+      out.push(...gainLawExp(state, 80, 'sword'));
+    } else {
+      out.push(`本命法宝「${c.artifactName}」阶位 ${delta >= 0 ? '+' : ''}${delta}（当前 ${c.artifactLevel} 阶）`);
+    }
   }
   if (effects.injury) {
     c.injuries = Math.max(0, (c.injuries || 0) + effects.injury);
@@ -181,6 +189,10 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   }
   if (effects.flag) {
     for (const [k, v] of Object.entries(effects.flag)) state.flags[k] = v;
+    let gfChanged = false;
+    if (state.flags['金手指_已落幕'] && !c.gfConcluded) { c.gfConcluded = true; gfChanged = true; }
+    if (state.flags['金手指_已升华'] && !c.gfAscended) { c.gfAscended = true; gfChanged = true; }
+    if (gfChanged) recomputeDerived(c);
   }
   // v8 大历史：改动世界指标（粮储天数、路运、组织、号令等）与世界印记
   if (effects.world) {

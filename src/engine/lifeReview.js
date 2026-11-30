@@ -54,6 +54,21 @@ export function trackLife(state) {
     t.kaizong = true;
     t.nodes.push({ year, kind: 'kaizong', text: `开宗立派${c.playerSectName ? `，立「${c.playerSectName}」` : ''}` });
   }
+  if (!t.expeditionAll && state.flags?.['踏平五大域外战区']) {
+    t.expeditionAll = true;
+    t.nodes.push({ year, kind: 'feat', text: '踏平五大域外战区' });
+  }
+  const mvBest = state.multiverseBoard?.bestRank;
+  if (mvBest != null && mvBest <= 12) {
+    if (!t.mvEntered) {
+      t.mvEntered = true;
+      t.nodes.push({ year, kind: 'feat', text: `跻身诸天万界天骄榜第 ${mvBest} 尊` });
+    }
+    if (mvBest === 1 && !t.mvFirst) {
+      t.mvFirst = true;
+      t.nodes.push({ year, kind: 'feat', text: '横压十二尊，登临诸天万界榜第一' });
+    }
+  }
   const tn = (c.titles || []).length;
   if (tn > t.titles) {
     const fresh = c.titles.slice(t.titles);
@@ -220,6 +235,11 @@ function summaryText(state, review) {
   const deeds = [];
   if (witnessed) deeds.push(`亲历大事 ${witnessed} 件${rewrites ? `，其中 ${rewrites} 件因你改了结局` : ''}`);
   if (state.stats?.kills) deeds.push(`斩敌 ${state.stats.kills}`);
+  if (state.flags?.['踏平五大域外战区']) deeds.push('踏平五大域外战区');
+  else if ((state.expedition?.clearedZones?.length || 0) > 0) deeds.push(`克复域外战区 ${state.expedition.clearedZones.length} 处`);
+  const mvRank = state.multiverseBoard?.bestRank;
+  if (mvRank === 1) deeds.push('登临诸天万界天骄榜第一尊');
+  else if (mvRank != null && mvRank <= 12) deeds.push(`名列诸天万界天骄榜第 ${mvRank} 尊`);
   if (deeds.length) parts.push(`${deeds.join('；')}。`);
   const eff = effectiveRealmChar(state, review.cause);
   const maxReached = Math.max(eff.realm || 0, ...Object.keys(t.realmYears || {}).map(Number));
@@ -250,7 +270,7 @@ export function buildLifeReview(state, cause) {
   let rw = 0;
   const pri = (n) => {
     if (n.kind === 'rewrite') return rw++ < 3 ? 0 : 2;
-    if (n.kind === 'dao' || n.kind === 'kaizong' || keyRealm.has(n)) return 0;
+    if (n.kind === 'dao' || n.kind === 'kaizong' || n.kind === 'feat' || keyRealm.has(n)) return 0;
     if (n.kind === 'realm') return 1;
     if (n.kind === 'sect') return /^离开/.test(n.text) ? 3 : 2;
     return 3;

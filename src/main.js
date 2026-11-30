@@ -4,7 +4,7 @@ import {
   recomputeDerived, maxTechSlots, activeTechniques,
   techAlignmentConflict, lifespanAlert, titleBonuses, monthlyExp,
   currentWorldEra, activeDaoGoal, lingqiWord, perceivedRealmLabel,
-  CAVE_LINGQI_BONUS, qualityMultiplier,
+  CAVE_LINGQI_BONUS, qualityMultiplier, gfStatusText, gfCurrentPerk,
 } from './engine/state.js';
 import { getAllFriendDefs, liveNpcSnapshot } from './engine/friends.js';
 import { AURA_STANCES } from './engine/faceSlap.js';
@@ -314,7 +314,10 @@ function renderCreateChoices() {
     gfGrid.appendChild(btn);
   });
   const curG = GOLDEN_FINGER_BY_ID[ui.goldenFingerId];
-  if (curG) showPickDetail('gf-detail', `${curG.name} · ${curG.tag}${!goldenFingerUnlocked(meta, curG.id) && ui.trialGF.has(curG.id) ? '（本世试用）' : ''}`, curG.desc, curG.perk);
+  if (curG) {
+    const tierTxt = curG.tierLabel ? `【${curG.tierLabel}·${curG.lawLabel || curG.tag}】` : curG.tag;
+    showPickDetail('gf-detail', `${curG.name} ${tierTxt}${!goldenFingerUnlocked(meta, curG.id) && ui.trialGF.has(curG.id) ? '（本世试用）' : ''}`, `${curG.desc}${curG.jinxianHint ? `（${curG.jinxianHint}）` : ''}`, curG.perk);
+  }
   renderAllocBlock(meta);
   updateCreateHint();
 
@@ -380,8 +383,8 @@ function showLockedGFDetail(gf, meta) {
   el.innerHTML = `
     <div class="pick-lock-top">
       <div>
-        <b>${escapeHtml(gf.name)} · ${escapeHtml(gf.tag)}（未解锁）</b>
-        <p>${escapeHtml(gf.desc || '')}</p>
+        <b>${escapeHtml(gf.name)} · ${escapeHtml(gf.tierLabel || gf.tag)}（未解锁）</b>
+        <p>${escapeHtml(gf.desc || '')}${gf.jinxianHint ? `（${escapeHtml(gf.jinxianHint)}）` : ''}</p>
         <span>${escapeHtml(gf.perk || '')}</span>
       </div>
       <div class="pick-lock-act">
@@ -636,7 +639,10 @@ function showPickDetail(elId, name, desc, hook, locked = false) {
 function selectGoldenFinger(id) {
   ui.goldenFingerId = id;
   const g = GOLDEN_FINGER_BY_ID[id];
-  if (g) showPickDetail('gf-detail', `${g.name} · ${g.tag}`, g.desc, g.perk);
+  if (g) {
+    const tierTxt = g.tierLabel ? `【${g.tierLabel}·${g.lawLabel || g.tag}】` : g.tag;
+    showPickDetail('gf-detail', `${g.name} ${tierTxt}`, `${g.desc}${g.jinxianHint ? `（${g.jinxianHint}）` : ''}`, g.perk);
+  }
   document.querySelectorAll('.gf-card').forEach((c) => {
     const on = c.dataset.gf === id;
     c.classList.toggle('is-active', on);
@@ -973,6 +979,18 @@ function renderSubhubBar() {
     alchemy: { icon: 'pill', title: '丹房开炉', badge: `成丹 ${s.counters?.alchemy || 0}`, cls: 'jade', back: 'cave', backLabel: '← 洞府' },
     regionHub: { icon: 'region', title: c.location, badge: `探索 ${Math.min(100, Math.round(c.regionProgress?.[c.regionId] || 0))}%`, cls: 'jade', back: 'hub', backLabel: '← 主界' },
     regionMap: { icon: 'region', title: '远行他乡', badge: `已到过 ${(c.visitedLocations || []).length}/8 处`, cls: 'jade', back: 'regionHub', backLabel: '← 五域' },
+    expedition: {
+      icon: 'sword',
+      title: s.scene?.expView === 'shop' ? '域外军需阁' : '域外征战 · 星海边关',
+      badge: `军功 ${(s.expedition?.merit || 0).toLocaleString()}`,
+      cls: '',
+      back: (s.scene?.expView === 'zone' || s.scene?.expView === 'shop')
+        ? 'expeditionZones'
+        : (s.expedition?.entryFrom === 'cave' ? 'cave' : 'regionHub'),
+      backLabel: (s.scene?.expView === 'zone' || s.scene?.expView === 'shop')
+        ? '← 战区'
+        : (s.expedition?.entryFrom === 'cave' ? '← 洞府' : '← 五域'),
+    },
     delve: { icon: 'region', title: dv?.name || '秘境探幽', badge: `第 ${dv?.floor || 1}/${dv?.maxFloor || 5} 层`, cls: 'jade', back: 'extract', backLabel: '← 撤离' },
     sectHall: { icon: 'sect', title: game.currentSectName(), badge: `贡献 ${formatNum(c.contribution)}`, cls: '', back: 'hub', backLabel: '← 主界' },
     sectMissions: { icon: 'mission', title: '差事榜', badge: `贡献 ${formatNum(c.contribution)}`, cls: '', back: 'sectHall', backLabel: '← 大殿' },
@@ -989,7 +1007,7 @@ function renderSubhubBar() {
     grudgeBook: { icon: 'fate', title: '恩怨簿', badge: `待报 ${(s.grudges || []).filter((g) => g.status === 'owe').length} 笔`, cls: 'jade', back: 'cityHub', backLabel: '← 市集' },
     tianji: {
       icon: 'fate',
-      title: { prodigy: '同境天骄榜', youth: '骨龄天骄榜', upset: '逆伐越阶榜', weapon: '神兵试剑榜', bounty: '五域通缉黑榜' }[s.scene?.board] || '五域风云榜',
+      title: { prodigy: '同境天骄榜', youth: '骨龄天骄榜', upset: '逆伐越阶榜', weapon: '神兵试剑榜', bounty: '五域通缉黑榜', multiverse: '诸天万界天骄榜' }[s.scene?.board] || '五域风云榜',
       badge: `声望 ${c.reputation}`,
       cls: 'jade',
       back: 'cityHub',
@@ -1128,6 +1146,7 @@ function kickerFor(node) {
   if (id === 'hub') return game.state.char.location;
   if (id === 'cave' || id === 'techEquip' || id === 'alchemy' || id === 'lawFocus' || id === 'immortalTrials') return '洞府修行';
   if (id === 'regionHub' || id === 'regionMap') return '五域行走';
+  if (id === 'expedition') return '域外征战';
   if (id === 'delve') return '秘境探幽';
   if (id === 'faceSlap') return game.state.faceSlap?.stage === 'elder' ? '护短风波' : '遇事交锋';
   if (id === 'sectHall' || id === 'sectMissions' || id === 'sectLibrary' || id === 'sectTreasury' || id === 'sectPromote') return game.currentSectName();
@@ -1297,7 +1316,7 @@ function renderCharPanel() {
       </div>
     </div>` : ''}
 
-    ${gf ? `<div class="panel-block"><h4>随身机缘</h4><div class="gf-pill-card"><b>${escapeHtml(gf.name)}（${escapeHtml(gf.tag)}）</b><span>${escapeHtml(gf.perk)}</span></div></div>` : ''}
+    ${gf ? `<div class="panel-block"><h4>随身机缘</h4><div class="gf-pill-card"><b>${escapeHtml(gf.name)}（${escapeHtml(gfStatusText(game.state) || gf.tag)}）</b><span>${escapeHtml(gfCurrentPerk(game.state) || gf.perk)}</span></div></div>` : ''}
 
     <div class="panel-block">
       <h4>六项资质</h4>
@@ -1659,7 +1678,7 @@ function choiceIconFor(ch) {
   const map = {
     breakthrough: 'breakthrough', revisitGate: 'breakthrough',
     openCave: 'cave', cultivate: 'cave', seclusion: 'cave', smartCultivate: 'cave', longSeclusion: 'cave', comprehend: 'book', openLawFocus: 'book', setMainLaw: 'book', openImmortalTrials: 'breakthrough', startImmortalTrial: 'sword', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', alchemy: 'pill', refine: 'sword', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art', foundSect: 'sect', bingjie: 'fate', leaveEvent: 'flee',
-    openRegion: 'region', regionExplore: 'region', regionHunt: 'sword', regionVein: 'vein', secretRealm: 'region', openRegionMap: 'region', gotoRegion: 'region', startDelve: 'region', delveStep: 'sword', delveExtract: 'flee',
+    openRegion: 'region', regionExplore: 'region', regionHunt: 'sword', regionVein: 'vein', secretRealm: 'region', openRegionMap: 'region', gotoRegion: 'region', openExpedition: 'sword', expeditionAction: 'sword', expeditionReset: 'fate', expeditionBuy: 'treasury', startDelve: 'region', delveStep: 'sword', delveExtract: 'flee',
     openSectHall: 'sect', sectRecruit: 'sect', joinSect: 'sect', upgradePlayerSect: 'vein', collectTribute: 'treasury',
     openSectMissions: 'mission', runSectMission: 'mission', sectTask: 'mission',
     openSectLibrary: 'book', buySectManual: 'book',
@@ -1880,6 +1899,7 @@ function wireMobileNav() {
       hub: () => game.act_backHub(),
       cave: () => game.act_openCave(),
       regionHub: () => game.act_openRegion(),
+      expeditionZones: () => game.act_openExpedition({ params: { expView: 'zones' } }),
       sectHall: () => game.act_openSectHall(),
       cityHub: () => game.act_openCity(),
       market: () => game.act_marketBack(),
@@ -2239,10 +2259,11 @@ function renderShop() {
       return `<div class="shop-card ${open ? 'is-open' : 'is-locked'}">
         <div class="shop-card-top">
           <b>${escapeHtml(g.name)}</b>
-          <span class="shop-tag">${escapeHtml(g.tag)}</span>
+          <span class="shop-tag">${escapeHtml(g.tierLabel || g.tag)} · ${escapeHtml(g.lawLabel || g.tag)}</span>
         </div>
         <p>${escapeHtml(g.desc)}</p>
         <div class="shop-perk">${escapeHtml(g.perk)}</div>
+        ${g.jinxianHint ? `<div class="shop-perk" style="color:var(--gold)">金仙归宿：${escapeHtml(g.jinxianHint)}</div>` : ''}
         <div class="shop-foot">
           ${open
             ? `<span class="shop-done">${rule ? '已解锁' : '初始开放'}</span>`

@@ -431,7 +431,7 @@ function gradeBonusKarma(score = 0) {
  * 再乘「劫数倍率 × 轮回印记倍率」，返回逐项明细 items 供结局页展示。
  */
 export function endingKarma({
-  ending, firstTime, realm = 0, jieshu = 0, pureMortal = false,
+  ending, firstTime, realm = 0, jieshu = 0, pureMortal = false, pureMortalAscended = false,
   lifeScore = 0, years = 0, rewrites = 0, meta = null,
   earlyBingjie = false, repeatRun = false,
 }) {
@@ -461,8 +461,8 @@ export function endingKarma({
 
     if (first > 0) items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
 
-    const mortalPts = pureMortal ? 4 : 0;
-    if (mortalPts > 0) items.push({ label: '赤手凡骨挑战', pts: mortalPts });
+    const mortalPts = pureMortal ? (pureMortalAscended ? 8 : 4) : 0;
+    if (mortalPts > 0) items.push({ label: pureMortalAscended ? '无垢道骨·赤手金仙' : '赤手凡骨挑战', pts: mortalPts });
   }
 
   const subtotal = items.reduce((a, x) => a + x.pts, 0);

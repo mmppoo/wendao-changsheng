@@ -398,6 +398,12 @@ export const ACHIEVEMENTS = [
   { id: 'a5_fair_stone', name: '赌石惊全场', desc: '在坊间赌石鉴宝会上切出灵宝、赢下对赌。', check: 'counter("fair_stone_wins") >= 1' },
   { id: 'a5_fair_craft', name: '炉火纯青', desc: '在丹器斗法台以真本事力压骄子夺得头筹。', check: 'counter("fair_craft_wins") >= 1', tier: '地' },
   { id: 'a5_origin_comeback', name: '风水轮流转', desc: '筑基之后归来清算昔日停滞两年间的轻视与旧账。', check: 'counter("origin_comeback") >= 1', tier: '地' },
+  // —— v9.5 金仙机缘归宿、域外征战与诸天万界榜 ——
+  { id: 'a5_gf_jinxian_fate', name: '机缘终章', desc: '证就金仙，迎来随身机缘的宿命升华或圆满落幕。', check: 'flag("金手指宿命已定")', tier: '天', karmaReward: 2 },
+  { id: 'a5_expedition_clear', name: '域外封王', desc: '在域外征战中踏平任意一座前线战区，获封军爵。', check: 'counter("expedition_clears") >= 1', tier: '地', karmaReward: 1 },
+  { id: 'a5_expedition_all', name: '横扫星海', desc: '踏平全部五大域外征战战区，威震星海边关。', check: 'flag("踏平五大域外战区")', tier: '仙', karmaReward: 3 },
+  { id: 'a5_multiverse_top10', name: '名动诸天', desc: '在诸天万界天骄榜正面击败至少一尊理论上限级妖孽。', check: 'flag("诸天榜_上榜")', tier: '仙', karmaReward: 3 },
+  { id: 'a5_multiverse_first', name: '诸天第一尊', desc: '正面击败诸天榜第 1 尊「太初无量道祖」，登临万界理论极限之巅！', check: 'flag("诸天第一尊")', tier: '仙', hidden: true, karmaReward: 5 },
 ].map((a) => ({
   ...a,
   ...(a.karmaReward != null

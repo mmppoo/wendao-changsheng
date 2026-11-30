@@ -12,7 +12,7 @@ import { ROOT_BY_ID } from '../data/roots.js';
 import { PET_BY_ID } from '../data/golden_fingers.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { SECT_BY_ID, sectRankName } from '../data/sects.js';
-import { activeTechniques, panelMastery } from './state.js';
+import { activeTechniques, panelMastery, isGoldenFingerActive, isGoldenFingerAscended } from './state.js';
 
 /** 境界尊称：世人眼里不同境界的分量。 */
 export function realmHonorific(realm = 0, gender = '男') {
@@ -111,7 +111,7 @@ export function hubAtmosphereLine(state, regionId, fallbackLine) {
 /** 九大金手指在日常修炼 / 破境 / 斗法 / 暴击 / 斩敌 / 险胜时的活态旁白。 */
 export function goldenFingerVoice(state, trigger, rng, extra = {}) {
   const c = state?.char;
-  if (!c?.goldenFingerId) return null;
+  if (!c?.goldenFingerId || c.gfConcluded || state?.flags?.['金手指_已落幕']) return null;
   const pick = (arr) => arr[rng ? rng.int(0, arr.length - 1) : 0];
   const gfId = c.goldenFingerId;
   const petName = c.petId ? (PET_BY_ID[c.petId]?.name || '灵兽') : '青鸾';
@@ -147,42 +147,46 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
   }
 
   if (gfId === 'gf_panel') {
+    const asc = isGoldenFingerAscended(state, 'gf_panel');
+    const cap = asc ? 90 : 60;
+    const panelName = asc ? '问道玉碟' : '修仙面板';
     const m = panelMastery(c);
-    const stage = m >= 50 ? '化境' : m >= 35 ? '圆满' : m >= 20 ? '大成' : m >= 8 ? '小成' : '初窥';
+    const stage = m >= 75 ? '道极' : m >= 50 ? '化境' : m >= 35 ? '圆满' : m >= 20 ? '大成' : m >= 8 ? '小成' : '初窥';
     const map = {
       cultivate: [
-        `【修仙面板】周天吐纳熟练度：${m}/60（${stage} · 修炼增速 +${m}%），丹田灵气稳步落账。`,
-        `【修仙面板】气海刻度微亮，吐纳效率校正完毕（当前熟练度 ${m} · ${stage}）。`,
+        `【${panelName}】周天吐纳熟练度：${m}/${cap}（${stage} · 修炼增速 +${m}%），丹田灵气稳步落账。`,
+        `【${panelName}】气海刻度微亮，吐纳效率校正完毕（当前熟练度 ${m}/${cap} · ${stage}）。`,
       ],
       breakthrough: [
-        `【修仙面板】叮！境界跃迁确认：当前「${realmLabel(c)}」，经脉上限与悟性刻度同步刷新。`,
+        `【${panelName}】叮！境界跃迁确认：当前「${realmLabel(c)}」，经脉上限与悟性刻度同步刷新。`,
       ],
       combat_crit: [
-        '【修仙面板】已标红目标护体薄弱点，要害命中判定通过！',
+        `【${panelName}】已标红目标护体薄弱点，要害命中判定通过！`,
       ],
       combat_win: [
-        `【修仙面板】战斗结算完毕，实战轨迹已收录（熟练度 ${m}/60）。`,
+        `【${panelName}】战斗结算完毕，实战轨迹已收录（熟练度 ${m}/${cap}）。`,
       ],
       combat_upset: [
-        '【修仙面板】警告解除！检测到越阶击杀记录，战力评估已刷新！',
+        `【${panelName}】警告解除！检测到越阶击杀记录，战力评估已刷新！`,
       ],
       salvage: [
-        '【修仙面板】物品鉴定完成：真品估值远超底价，本次捡漏大赚！',
+        `【${panelName}】物品鉴定完成：真品估值远超底价，本次捡漏大赚！`,
       ],
     };
     return map[trigger] ? pick(map[trigger]) : null;
   }
 
   if (gfId === 'gf_bottle') {
+    const bName = isGoldenFingerAscended(state, 'gf_bottle') ? '先天岁华瓶' : '掌天小绿瓶';
     const map = {
       cultivate: [
-        '【掌天小绿瓶】怀中小瓶沾染夜露，瓶身纹路微亮，隐隐有清冽药香漫开。',
+        `【${bName}】怀中玉瓶沾染星月光阴，瓶身纹路微亮，隐隐有清冽仙露药香漫开。`,
       ],
       breakthrough: [
-        '【掌天小绿瓶】瓶中积蓄的星月清辉随你破境齐鸣，丹田药力顷刻化开。',
+        `【${bName}】瓶中积蓄的星月清辉随你破境齐鸣，丹田药力顷刻化开。`,
       ],
       salvage: [
-        '【掌天小绿瓶】怀中小瓶轻颤，竟与这件古旧灵物遥相呼应。',
+        `【${bName}】怀中玉瓶轻颤，竟与这件古旧灵物遥相呼应。`,
       ],
     };
     return map[trigger] ? pick(map[trigger]) : null;
@@ -225,24 +229,26 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
   }
 
   if (gfId === 'gf_signin') {
+    const sName = isGoldenFingerAscended(state, 'gf_signin') ? '星海行道碑' : '万界道碑';
     const map = {
       breakthrough: [
-        '【万界道碑】识海古碑轰然震鸣，又一道玄奥篆文亮起，映照此境道果。',
+        `【${sName}】识海古碑轰然震鸣，又一道玄奥篆文亮起，映照此境道果。`,
       ],
       combat_upset: [
-        '【万界道碑】古碑微震，似乎记下了你以弱克强的这一战。',
+        `【${sName}】古碑微震，似乎记下了你以弱克强的这一战。`,
       ],
     };
     return map[trigger] ? pick(map[trigger]) : null;
   }
 
   if (gfId === 'gf_devour') {
+    const dName = isGoldenFingerAscended(state, 'gf_devour') ? '血海极道' : '吞天魔功';
     const map = {
       cultivate: [
-        '【吞天魔功】丹田漩涡低沉旋转，方圆十丈灵气如鲸吞般倒灌入体。',
+        `【${dName}】丹田漩涡低沉旋转，方圆十丈灵气如鲸吞般倒灌入体。`,
       ],
       combat_crit: [
-        '【吞天魔功】掌风裹挟漆黑吞噬之力，生生撕裂对方护体灵光！',
+        `【${dName}】掌风裹挟漆黑吞噬之力，生生撕裂对方护体灵光！`,
       ],
     };
     return map[trigger] ? pick(map[trigger]) : null;
@@ -278,12 +284,13 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
   }
 
   if (gfId === 'gf_none') {
+    const nName = isGoldenFingerAscended(state, 'gf_none') ? '无垢道骨' : '凡骨问道';
     const map = {
       breakthrough: [
-        '【凡骨问道】无异宝护持，无残魂指点，这一步全是你一拳一息熬出来的。',
+        `【${nName}】无异宝护持，无残魂指点，这一步全是你一拳一息熬出来的。`,
       ],
       combat_upset: [
-        '【凡骨问道】凭一双凡手掀翻高阶修士，全场连根针落地都听得见。',
+        `【${nName}】凭一双赤手掀翻高阶强敌，全场连根针落地都听得见。`,
       ],
     };
     return map[trigger] ? pick(map[trigger]) : null;
@@ -298,7 +305,7 @@ export function breakthroughSpectacle(state, { daoBase = null, goldCore = null, 
   const r = c.realm || 0;
   const root = ROOT_BY_ID[c.rootId];
   const loc = c.location || '青石镇';
-  const stealth = c.goldenFingerId === 'gf_stealth';
+  const stealth = isGoldenFingerActive(state, 'gf_stealth');
   const q = realmQuality || (r === 1 ? daoBase : r === 2 ? goldCore : null);
   const qName = q?.name || '';
   const isTop = (q?.tier || 0) >= 4 && ((r <= 2 && (q?.tier || 0) >= 5) || (r >= 3 && (q?.tier || 0) >= 4));

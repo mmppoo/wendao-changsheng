@@ -2878,7 +2878,7 @@ test('v9.4 一体化五域榜单视图（Tab/排位/逐行挑战与结交/活人
   g.act_openTianji({ params: { board: 'prodigy' } });
   const nodeP = g.currentNode();
   assert.ok(nodeP.ladderView, '榜单节点应提供 ladderView 一体化面板数据');
-  assert.equal(nodeP.ladderView.tabs.length, 5);
+  assert.equal(nodeP.ladderView.tabs.length, 6);
   assert.equal(nodeP.ladderView.tabs.find((t) => t.active).id, 'prodigy');
   assert.ok(nodeP.ladderView.rows.length >= 5);
   const firstCand = nodeP.ladderView.rows.find((r) => r.canBefriend);
@@ -3568,4 +3568,403 @@ test('v9.5 三子代理深度审计专项回归：属性别名/仙境结局/挚�
   l12.playerRank = 1;
   startLadderDefend(gWild);
   assert.equal(gWild.state.combat?.enemy?.id, 'daluo_echo', '大罗守榜应派出时光长河道影 daluo_echo');
+});
+
+test('v9.5 扩展回归（一）：九大金手指品阶/法则共鸣、金仙宿命事件全闭环与落幕后全系统停用校验', async () => {
+  const { GOLDEN_FINGERS } = await import('../src/data/golden_fingers.js');
+  const { GF_FATE_EVENTS, GF_FATE_TRIGGERS } = await import('../src/data/events/gf_jinxian_fates.js');
+  const {
+    isGoldenFingerActive, isGoldenFingerAscended, gfStatusText, gfCurrentPerk,
+    gfLawGainMult, gainLawExp, panelMastery, recomputeDerived, addItem, itemCount,
+    migrateStateInPlace,
+  } = await import('../src/engine/state.js');
+  const { startFaceSlapEncounter, buildFaceSlapNode, foundationScore } = await import('../src/engine/faceSlap.js');
+  const { goldenFingerVoice } = await import('../src/engine/flavor.js');
+  const { LAWS, LAW_STAGES } = await import('../src/data/realms.js');
+
+  assert.equal(GOLDEN_FINGERS.length, 9);
+  assert.equal(GF_FATE_EVENTS.length, 9);
+  assert.equal(GF_FATE_TRIGGERS.length, 9);
+
+  // 1. 9 大金手指均有明确品阶与金仙宿命触发器，且 realm < 10 不触发、realm >= 10 精准触发对应宿命事件，hint 未被 cleanHint 抹除
+  for (const gf of GOLDEN_FINGERS) {
+    assert.ok(['S', 'A', 'B', 'M'].includes(gf.tier), `${gf.id} 缺少合法品阶`);
+    const g = fresh({ seed: 95200 + GOLDEN_FINGERS.indexOf(gf), goldenFingerId: gf.id });
+    assert.equal(g.pendingStory(), null, `${gf.id} 炼气期不得触发金仙宿命事件`);
+    g.state.char.realm = 10;
+    g.state.char.layer = 0;
+    recomputeDerived(g.state.char);
+    const trigId = g.pendingStory();
+    assert.ok(trigId && trigId.startsWith('gf_fate_'), `${gf.id} 证金仙后应触发对应宿命事件，实得 ${trigId}`);
+    const ev = g.registry.get(trigId);
+    assert.ok(ev.choices[0].hint && ev.choices[0].hint.length >= 12, `${trigId} 宿命提示不得被 cleanHint 裁空`);
+  }
+
+  // 2. B 阶金手指（戒中老祖 / 龟息藏锋 / 御兽灵契）落幕后，faceSlap、flavor、foundationScore 均真实停用
+  const gSw = fresh({ seed: 95210, goldenFingerId: 'gf_sword_elder' });
+  gSw.state.char.realm = 10;
+  gSw.state.char.artifactLevel = 10;
+  recomputeDerived(gSw.state.char);
+  const fBefore = foundationScore(gSw.state);
+  gSw.openScene('gf_fate_sword_elder');
+  gSw.choose(1); // 剑魂融剑（满 10 阶法宝应转溢流剑道法则感悟而非虚报 +1）
+  assert.equal(gSw.state.char.gfConcluded, true);
+  assert.equal(isGoldenFingerActive(gSw.state, 'gf_sword_elder'), false);
+  assert.equal(isGoldenFingerAscended(gSw.state, 'gf_sword_elder'), false);
+  assert.equal(gfStatusText(gSw.state), '金仙圆满落幕');
+  assert.ok(gfCurrentPerk(gSw.state).includes('圆满落幕'));
+  assert.equal(goldenFingerVoice(gSw.state, 'combat_win', gSw.rng), null, '落幕后不得再发出金手指旁白');
+  assert.ok(foundationScore(gSw.state) <= fBefore, '落幕后不再享外物底蕴分');
+  startFaceSlapEncounter(gSw);
+  const fsNode = buildFaceSlapNode(gSw);
+  assert.equal(fsNode.choices.some((c) => c.id === 'fs_gf'), false, '金手指落幕后打脸事件不得再出现金手指底牌选项');
+
+  // 3. S 阶（掌天小绿瓶升华岁华瓶 + 修仙面板升华问道玉碟）& 凡骨逆袭无垢道骨
+  const gBot = fresh({ seed: 95211, goldenFingerId: 'gf_bottle' });
+  gBot.state.char.realm = 10;
+  recomputeDerived(gBot.state.char);
+  gBot.openScene('gf_fate_bottle');
+  gBot.choose(0);
+  assert.equal(isGoldenFingerAscended(gBot.state, 'gf_bottle'), true);
+  assert.equal(gfLawGainMult(gBot.state, 'time'), 1.45);
+  assert.ok(gfCurrentPerk(gBot.state).includes('先天岁华瓶'));
+  // 无千年灵草时先凝千年灵草 + 3 年冷却
+  gBot.state.char.inventory = [];
+  gBot.act_bottleRipen({ params: { returnTo: 'cave' } });
+  assert.equal(itemCount(gBot.state, 'qiannian_lingcao'), 1, '升华岁华瓶无千年灵草时应凝出千年灵草 ×1');
+  assert.equal(gBot.state.bottleCdUntil - gBot.state.char.age, 36, '升华岁华瓶冷却应为 36 月（3 年）');
+  // 冷却过后消耗千年灵草炼仙材（不再掉落 dujie_shengdan 防跳过金仙小层）
+  gBot.state.char.age += 36;
+  gBot.act_bottleRipen({ params: { returnTo: 'cave' } });
+  assert.equal(itemCount(gBot.state, 'qiannian_lingcao'), 0);
+  assert.equal(itemCount(gBot.state, 'dujie_shengdan'), 0, '升华岁华瓶不得再直接刷出渡劫圣丹');
+
+  const gPan = fresh({ seed: 95212, goldenFingerId: 'gf_panel' });
+  gPan.state.char.realm = 10;
+  gPan.state.char.age = 192 + 200 * 12;
+  assert.equal(panelMastery(gPan.state.char), 60, '未升华修仙面板熟练度上限 60');
+  gPan.openScene('gf_fate_panel');
+  gPan.choose(0);
+  assert.equal(panelMastery(gPan.state.char), 90, '升华问道玉碟后熟练度上限应提至 90');
+  assert.ok(goldenFingerVoice(gPan.state, 'cultivate', gPan.rng).includes('/90'));
+
+  // 4. 吞天魔功高心魔（>= 82）保护门禁 + 凡骨升华魅力 +10 + gainLawExp 满法则自动溢流
+  const gDev = fresh({ seed: 95213, goldenFingerId: 'gf_devour' });
+  gDev.state.char.realm = 10;
+  gDev.state.char.demon = 88;
+  gDev.openScene('gf_fate_devour');
+  const devEv = gDev.registry.get('gf_fate_devour');
+  assert.equal(devEv.choices[1].require, 'demon < 82', '吞天魔功逆炼血海极道须校验 demon < 82 防强制入魔暴毙');
+
+  const gLaw = fresh({ seed: 95214 });
+  gLaw.state.char.laws = { sword: LAW_STAGES.length - 1, time: 2 };
+  gLaw.state.char.lawExps = { sword: 0, time: 50 };
+  const cascOut = gainLawExp(gLaw.state, 120, 'sword');
+  assert.ok(cascOut[0].includes('流转入光阴法则'), '主修法则圆满时应自动流转至进度最高的未圆满法则');
+  assert.ok((gLaw.state.char.lawExps.time || 0) > 50 || (gLaw.state.char.laws.time || 0) > 2);
+  // 全 10 法则圆满时才返回全部圆满
+  for (const l of LAWS) gLaw.state.char.laws[l.id] = LAW_STAGES.length - 1;
+  assert.ok(gainLawExp(gLaw.state, 120, 'sword')[0].includes('十道天地法则皆已臻圆满'));
+
+  // 5. migrateStateInPlace 双向同步 gfConcluded / gfAscended
+  const gSync = fresh({ seed: 95215, goldenFingerId: 'gf_stealth' });
+  gSync.state.char.gfConcluded = true;
+  migrateStateInPlace(gSync.state);
+  assert.equal(gSync.state.flags['金手指_已落幕'], true);
+  assert.equal(isGoldenFingerActive(gSync.state, 'gf_stealth'), false);
+});
+
+test('v9.5 扩展回归（二）：分灵根成仙节奏（双/三灵根超 2000 年且寿元安全）、仙境 300 年闭关与末法预警优先级', async () => {
+  const { REALMS } = await import('../src/data/realms.js');
+  const { monthlyExp, needExp, recomputeDerived, advanceMonths, activeDaoGoal, isDead } = await import('../src/engine/state.js');
+  const { worldYear } = await import('../src/engine/history.js');
+
+  function simRootToZhenxian(rootId) {
+    const g = fresh({ seed: 95300, rootId, originId: 'farmer', goldenFingerId: 'gf_none' });
+    const c = g.state.char;
+    c.caveLevel = 5;
+    c.techniques = [{ id: 'sim_t', name: '青云诀', grade: '地', speed: 0.45, atk: 0.1, def: 0.1, lifespan: 0, align: '正' }];
+    c.equippedTechs = ['sim_t'];
+    recomputeDerived(c);
+    let died = false;
+    while (c.realm < 9 && worldYear(g.state) < 9500) {
+      if (isDead(g.state)) { died = true; break; }
+      const m = 6;
+      const gain = monthlyExp(g.state) * m;
+      c.exp += gain;
+      advanceMonths(g.state, m, g.rng);
+      if (c.exp >= needExp(c)) {
+        c.exp = 0;
+        if (c.layer < REALMS[c.realm].layers - 1) {
+          c.layer++;
+        } else {
+          c.realm++;
+          c.layer = 0;
+          c.caveLevel = Math.min(9, c.realm + 2);
+          c.attrs.悟性 = Math.min(40 + c.realm * 20, c.attrs.悟性 + 16);
+          c.attrs.根骨 = Math.min(40 + c.realm * 20, c.attrs.根骨 + 12);
+        }
+        recomputeDerived(c);
+      }
+    }
+    return { year: worldYear(g.state), realm: c.realm, died };
+  }
+
+  const r2 = simRootToZhenxian('shuangling');
+  const r3 = simRootToZhenxian('sanling');
+  const rSingle = simRootToZhenxian('jin');
+  const rChaos = simRootToZhenxian('hundun');
+
+  assert.equal(r2.died, false, '双灵根成真仙途中不得寿元暴毙');
+  assert.equal(r3.died, false, '三灵根成真仙途中不得寿元暴毙');
+  assert.ok(r2.year >= 2000, `双灵根成真仙须超 2000 年，实测 ${r2.year} 年`);
+  assert.ok(r3.year >= 2000, `三灵根成真仙须超 2000 年，实测 ${r3.year} 年`);
+  assert.ok(rChaos.year < rSingle.year && rSingle.year < r2.year && r2.year < r3.year,
+    `灵根成仙速度应严格梯度分化：混沌(${rChaos.year}) < 单金(${rSingle.year}) < 双(${r2.year}) < 三(${r3.year})`);
+
+  // 真仙闭关单次上限扩展至 300 年，且不在余寿 > 15 年的普通 warn 阶段提前打断
+  const gImm = fresh({ seed: 95310, rootId: 'shuangling' });
+  gImm.state.char.realm = 9;
+  gImm.state.char.layer = 0;
+  gImm.state.char.exp = 0;
+  recomputeDerived(gImm.state.char);
+  // 设余寿为总寿元 20%（虽属 warn，但真仙余寿仍超过 150 年，不应 1 年就打断闭关）
+  gImm.state.char.age = Math.round(gImm.state.char.lifespan * 0.8);
+  gImm.pendingStory = () => null;
+  const ageBefore = gImm.state.char.age;
+  gImm.act_seclusion();
+  assert.ok((gImm.state.char.age - ageBefore) >= 120, '真仙余寿仍足时闭关不应仅 1 年即被 warn 误打断');
+
+  // activeDaoGoal 末法预警不压盖「可以突破了」且第 2000 年不误报
+  const gGoal = fresh({ seed: 95311 });
+  gGoal.state.char.realm = 6;
+  gGoal.state.char.layer = 0;
+  gGoal.state.char.age = 192 + 2000 * 12;
+  recomputeDerived(gGoal.state.char);
+  gGoal.state.char.exp = needExp(gGoal.state.char);
+  assert.equal(activeDaoGoal(gGoal.state).label, '可以突破了', '第 2000 年可突破时不得被末法预警抢占指引');
+});
+
+test('v9.5 扩展回归（三）：域外征战五大递进战区、三段突袭防跳 Boss、军需阁淬修与导航/大事件闭环', async () => {
+  const { EXPEDITION_ZONES } = await import('../src/data/expeditions.js');
+  const {
+    ensureExpeditionState, buildExpeditionNode, executeExpeditionAction,
+    applyExpeditionCombatWin, resetExpeditionZone, buyExpeditionShopItem,
+  } = await import('../src/engine/expedition.js');
+  const { needExp, monthlyExp, recomputeDerived } = await import('../src/engine/state.js');
+  const { sceneThemeFor } = await import('../src/ui/pixelScene.js');
+
+  assert.equal(EXPEDITION_ZONES.length, 5);
+  const g = fresh({ seed: 95400, rootId: 'shuangling' });
+  const c = g.state.char;
+  c.realm = 4;
+  c.layer = 0;
+  c.exp = 0;
+  recomputeDerived(c);
+
+  // 1. 洞府入口记录 entryFrom='cave'，返回按钮动态指向洞府；场景底图不为 combat（不再画炼气狼）
+  g.act_openExpedition({ params: { expView: 'zones', from: 'cave' } });
+  const nodeZones = buildExpeditionNode(g);
+  assert.equal(nodeZones.choices.find((x) => x.id === 'exp_back_world')?.action, 'openCave');
+  assert.notEqual(sceneThemeFor(nodeZones, g.state).kind, 'combat', '征战沙盘页不得复用 combat 底图');
+  g.act_openExpedition({ params: { expView: 'shop' } });
+  assert.equal(sceneThemeFor(buildExpeditionNode(g), g.state).kind, 'market', '军需阁应使用集市主题底图');
+
+  // 2. 突袭阶段 0/1 上限封顶 95%，绝不能跳过阶段 2 Boss；重复调用 applyExpeditionCombatWin 幂等不重复发首通奖励
+  g.act_openExpedition({ params: { expView: 'zone', zoneId: 'exp_north_pass' } });
+  const ex = ensureExpeditionState(g.state);
+  ex.zones.exp_north_pass.progress = 55;
+  executeExpeditionAction(g, { zoneId: 'exp_north_pass', mode: 'assault' });
+  assert.equal(g.state.combat?.enemy?.realm, 5, '北疆寒关阶段 1 突袭应按平滑梯度生成敌手');
+  assert.equal(g.state.combat?.onWin?.expeditionWin?.maxProgress, 95, '非终极阶段突袭掌控度上限必须封顶 95%');
+  applyExpeditionCombatWin(g, g.state.combat.onWin.expeditionWin);
+  assert.equal(ex.zones.exp_north_pass.progress, 95, '阶段 1 突袭不得跳过最终 Boss 直接 100% 克复');
+  assert.equal(ex.zones.exp_north_pass.clears, 0);
+  g.state.combat = null;
+
+  // 阶段 2 斩首 Boss 方可真正 100% 克复，且重复结算不会二次递增 clears
+  executeExpeditionAction(g, { zoneId: 'exp_north_pass', mode: 'assault' });
+  assert.equal(g.state.combat?.enemy?.name, '冰原赤目妖王');
+  applyExpeditionCombatWin(g, g.state.combat.onWin.expeditionWin);
+  assert.equal(ex.zones.exp_north_pass.progress, 100);
+  assert.equal(ex.zones.exp_north_pass.clears, 1);
+  assert.ok(c.titles.includes('北疆镇关侯'));
+  applyExpeditionCombatWin(g, { zoneId: 'exp_north_pass', addProgress: 100, bonusMerit: 0 });
+  assert.equal(ex.zones.exp_north_pass.clears, 1, '已克复战区重复结算不得刷克复次数');
+  g.state.combat = null;
+
+  // 3. resetExpeditionZone 门禁：未克复战区不得重置
+  assert.ok(resetExpeditionZone(g, { zoneId: 'exp_chilan_abyss' }).error, '未达境界或未克复战区不得重置');
+
+  // 4. 军需阁「战意淬修」：按灵根 monthlyExp*180 换算（保留灵根差异），修为已满时拦截不白扣军功
+  ex.merit = 500;
+  c.exp = 0;
+  const expectedGain = Math.min(needExp(c), Math.round(monthlyExp(g.state) * 180));
+  buyExpeditionShopItem(g, { shopId: 'merit_temper' });
+  assert.equal(c.exp, expectedGain, '战意淬修应按灵根与境阶换算 15 年修为而非固定 18%');
+  assert.equal(ex.merit, 380);
+  c.age += 120;
+  c.exp = needExp(c);
+  const blocked = buyExpeditionShopItem(g, { shopId: 'merit_temper' });
+  assert.ok(blocked.error, '小层修为已满时必须拦截战意淬修防白扣军功');
+  assert.equal(ex.merit, 380);
+
+  // 5. 正邪功法相冲拦截长途征战
+  c.techniques = [
+    { id: 'tx_lib_1', name: '太初剑典', grade: '天', speed: 0.3 },
+    { id: 'xm_lib_1', name: '血海魔典', grade: '天', speed: 0.3 },
+  ];
+  c.equippedTechs = ['tx_lib_1', 'xm_lib_1'];
+  assert.ok(executeExpeditionAction(g, { zoneId: 'exp_north_pass', mode: 'patrol' }).error, '功法相冲时应阻止出征');
+});
+
+test('v9.5 扩展回归（四）：诸天万界天骄榜理论上限校准、高劫数不虚膨、防刷军功与战力阶梯实测', async () => {
+  const { MULTIVERSE_PRODIGIES, computeTheoreticalCeiling } = await import('../src/data/multiverse_board.js');
+  const { ensureMultiverseBoard, buildLadderNode, startLadderChallenge } = await import('../src/engine/ladder.js');
+  const { ensureExpeditionState } = await import('../src/engine/expedition.js');
+  const { REALM_QUALITIES, LAWS, LAW_STAGES } = await import('../src/data/realms.js');
+  const { recomputeDerived, addItem } = await import('../src/engine/state.js');
+  const { buildLifeReview } = await import('../src/engine/lifeReview.js');
+
+  assert.equal(MULTIVERSE_PRODIGIES.length, 12);
+
+  function makeDaluo(seed, maxed, jieshu = 0) {
+    const g = fresh({ seed, rootId: maxed ? 'hundun' : 'shuangling', goldenFingerId: 'gf_none', jieshu });
+    const c = g.state.char;
+    c.realm = 12;
+    c.layer = 0;
+    c.attrs = maxed
+      ? { 悟性: 280, 根骨: 280, 神识: 280, 道心: 280, 气运: 280, 魅力: 280 }
+      : { 悟性: 180, 根骨: 180, 神识: 180, 道心: 180, 气运: 120, 魅力: 120 };
+    c.artifactLevel = maxed ? 10 : 6;
+    c.caveLevel = 9;
+    c.realmQualities = {};
+    for (let r = 1; r <= 12; r++) {
+      const tbl = REALM_QUALITIES[r];
+      if (tbl?.length) c.realmQualities[r] = maxed ? tbl[tbl.length - 1].id : tbl[Math.floor(tbl.length / 2)].id;
+    }
+    c.daoBaseQuality = c.realmQualities[1];
+    c.goldenCoreQuality = c.realmQualities[2];
+    c.laws = {};
+    if (maxed) {
+      for (const l of LAWS) c.laws[l.id] = LAW_STAGES.length - 1;
+      c.techniques = [
+        { id: 't1', name: '鸿蒙剑经', grade: '仙', speed: 0.4, atk: 0.45, def: 0.35, align: '正', artName: '鸿蒙一剑' },
+        { id: 't2', name: '太初无量诀', grade: '仙', speed: 0.4, atk: 0.45, def: 0.35, align: '正', artName: '太初无量' },
+        { id: 't3', name: '万道归元典', grade: '仙', speed: 0.4, atk: 0.42, def: 0.32, align: '正', artName: '万道归元' },
+        { id: 't4', name: '混沌造化录', grade: '仙', speed: 0.4, atk: 0.42, def: 0.32, align: '正', artName: '混沌造化' },
+        { id: 't5', name: '星海镇岳篇', grade: '仙', speed: 0.4, atk: 0.4, def: 0.32, align: '正', artName: '星海镇岳' },
+        { id: 't6', name: '不朽金身诀', grade: '仙', speed: 0.4, atk: 0.38, def: 0.32, align: '正', artName: '不朽金身' },
+      ];
+      c.equippedTechs = c.techniques.map((t) => t.id);
+      c.petId = 'pet_beetle';
+      c.petLevel = 5;
+      c.sectId = 'player_sect';
+      c.playerSectLevel = 5;
+      addItem(g.state, 'taiyi_hudaofu', 2);
+      addItem(g.state, 'dahuan_dan', 5);
+    } else {
+      c.laws = { sword: 5, time: 5, space: 5, star: 5, chaos: 5 };
+      c.techniques = [{ id: 't_cas', name: '地阶剑典', grade: '地', speed: 0.2, atk: 0.2, def: 0.15, align: '正' }];
+      c.equippedTechs = ['t_cas'];
+      addItem(g.state, 'taiyi_hudaofu', 2);
+      addItem(g.state, 'dahuan_dan', 5);
+    }
+    recomputeDerived(c);
+    c.hp = c.maxHp;
+    c.mp = c.maxMp;
+    return g;
+  }
+
+  // 1. 高劫数 (jieshu=12) 不再将诸天榜 Boss 额外乘 3.16 倍导致绝对无解
+  const gJ0 = makeDaluo(95500, true, 0);
+  const gJ12 = makeDaluo(95501, true, 12);
+  startLadderChallenge(gJ0, { board: 'multiverse', rank: 1 });
+  startLadderChallenge(gJ12, { board: 'multiverse', rank: 1 });
+  assert.equal(gJ12.state.combat.enemy.hp, gJ0.state.combat.enemy.hp, '诸天榜 Boss 面板应独立锚定理论上限，不受高劫数二次膨胀');
+  assert.equal(gJ12.state.combat.enemy.atk, gJ0.state.combat.enemy.atk);
+
+  // 2. 战力阶梯实测：寻常大罗硬撼诸天第一尊应惨败，理论满配大罗配合战术（领域+防反+仙符）能够搏杀取胜！
+  function fightRank1(maxed, tactical, seed) {
+    const g = makeDaluo(seed, maxed, 0);
+    startLadderChallenge(g, { board: 'multiverse', rank: 1 });
+    let turns = 0;
+    while (g.state.combat && turns < 40) {
+      turns++;
+      const cb = g.state.combat;
+      const c = g.state.char;
+      const tid = g.bestCombatTalisman();
+      if (!tactical) {
+        g.act_combatAttack();
+      } else if (c.hp < c.maxHp * 0.45 && c.inventory.some((i) => i.id === 'dahuan_dan')) {
+        g.act_combatPill();
+      } else if (!cb.domainUsed && c.mp >= Math.round(c.maxMp * 0.25)) {
+        g.act_combatDomain();
+      } else if (cb.intent?.kind === 'heavy' || cb.intent?.kind === 'charge') {
+        g.act_combatGuard();
+      } else if (cb.counterReady) {
+        g.act_combatArt();
+      } else if (tid) {
+        g.act_combatTalisman({ params: { itemId: tid } });
+      } else if (c.mp >= Math.round(c.maxMp * 0.14)) {
+        g.act_combatArt();
+      } else {
+        g.act_combatAttack();
+      }
+    }
+    return Boolean(g.state.flags['诸天第一尊']);
+  }
+
+  let casualWins = 0;
+  let maxedAutoWins = 0;
+  let maxedTacticalWins = 0;
+  for (let i = 0; i < 8; i++) {
+    if (fightRank1(false, true, 95600 + i)) casualWins++;
+    if (fightRank1(true, false, 95700 + i)) maxedAutoWins++;
+    if (fightRank1(true, true, 95800 + i)) maxedTacticalWins++;
+  }
+  assert.equal(casualWins, 0, `寻常大罗应无法正面撼动诸天第一尊（实测 ${casualWins}/8）`);
+  assert.equal(maxedAutoWins, 0, `满配大罗无脑普攻也不应轻松过关（实测 ${maxedAutoWins}/8）`);
+  assert.ok(maxedTacticalWins >= 6, `满配大罗配合领域/防反/仙符应具备真实胜机（实测 ${maxedTacticalWins}/8）`);
+
+  // 3. 首胜发灵石+军功，重战给 0 军功、不刷 ladder_wins/faceslap_wins，先打第 1 再补打第 12 不倒降排位且一世评定记入诸天第一尊
+  const gProg = makeDaluo(95900, true, 0);
+  const stones0 = gProg.state.char.stones;
+  startLadderChallenge(gProg, { board: 'multiverse', rank: 1 });
+  const win1 = gProg.state.combat.onWin;
+  gProg.state.combat = null;
+  gProg.resolveOutcome(win1, []);
+  assert.equal(gProg.state.multiverseBoard.bestRank, 1);
+  assert.ok(gProg.state.char.stones > stones0, '诸天榜首胜须通过 win.effects 真实发放灵石');
+  assert.equal(ensureExpeditionState(gProg.state).merit, 2000);
+  const lwAfterFirst = gProg.state.counters.ladder_wins;
+  const fsAfterFirst = gProg.state.counters.faceslap_wins;
+
+  // 重复挑战第 1 尊：0 军功、不刷 ladder_wins / faceslap_wins
+  gProg.state.char.age += 12;
+  startLadderChallenge(gProg, { board: 'multiverse', rank: 1 });
+  const win1Again = gProg.state.combat.onWin;
+  gProg.state.combat = null;
+  gProg.resolveOutcome(win1Again, []);
+  assert.equal(ensureExpeditionState(gProg.state).merit, 2000, '重复挑战已败诸天尊者不得无限刷军功');
+  assert.equal(gProg.state.counters.ladder_wins, lwAfterFirst);
+  assert.equal(gProg.state.counters.faceslap_wins, fsAfterFirst);
+
+  // 已居第 1 尊后补打第 12 尊：bestRank 保持 1，胜出文本不误称「晋升第 12 尊」
+  gProg.state.char.age += 12;
+  startLadderChallenge(gProg, { board: 'multiverse', rank: 12 });
+  const win12 = gProg.state.combat.onWin;
+  assert.ok(!win12.text.includes('正式跻身【诸天万界天骄榜 · 第 12 尊】'));
+  gProg.state.combat = null;
+  gProg.resolveOutcome(win12, []);
+  assert.equal(gProg.state.multiverseBoard.bestRank, 1);
+
+  // 视图隐藏「榜单道友」且登顶第 1 后不显示挑衅语录；一世评定记录诸天第一尊
+  gProg.state.scene = { id: 'tianji', board: 'multiverse', result: null };
+  const lv = buildLadderNode(gProg).ladderView;
+  assert.equal(lv.tabs.length, 6);
+  assert.equal(lv.summary.friendSlotText, '');
+  assert.equal(lv.quote, '');
+  const review = buildLifeReview(gProg.state, { kind: 'bingjie' });
+  assert.ok(review.summary.includes('诸天万界天骄榜第一尊'), '一世评定总评应记载登临诸天第一尊');
 });

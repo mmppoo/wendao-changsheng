@@ -22,6 +22,7 @@ import { ORIGIN_PAYOFF_EVENTS, ORIGIN_PAYOFF_TRIGGERS } from './origin_payoffs.j
 import { ORIGIN_COMEBACK_EVENTS, ORIGIN_COMEBACK_TRIGGERS } from './origin_comebacks.js';
 import { WANGGAN_EVENTS } from './expansion_wanggan.js';
 import { EPOCH_EVENTS } from './epoch_events.js';
+import { GF_FATE_EVENTS, GF_FATE_TRIGGERS } from './gf_jinxian_fates.js';
 import { ERA1_EVENTS_A } from '../history/era1_b002_b025.js';
 import { ERA1_EVENTS_B } from '../history/era1_b026_b050.js';
 import { ERA1_EVENTS_C } from '../history/era1_b051_b075.js';
@@ -52,6 +53,7 @@ export const ALL_EVENTS = [
   ...ORIGIN_COMEBACK_EVENTS,
   ...WANGGAN_EVENTS,
   ...EPOCH_EVENTS,
+  ...GF_FATE_EVENTS,
   ...ERA1_EVENTS_A,
   ...ERA1_EVENTS_B,
   ...ERA1_EVENTS_C,
@@ -219,8 +221,8 @@ const scaleEventVitals = (o) => {
 };
 for (const ev of ALL_EVENTS) {
   scaleEventVitals(ev);
-  // 纪元史事件的提示是叙事句，本身不剧透，保持原样（含 h1c_*）
-  if (!ev.history && !/^(c\d|e\d|era\d|h1c_)/.test(ev.id || '')) {
+  // 纪元史事件与金仙宿命事件的提示是关键机制/叙事说明，保持原样（含 h1c_*、gf_fate_*）
+  if (!ev.history && !/^(c\d|e\d|era\d|h1c_|gf_fate_)/.test(ev.id || '')) {
     cleanChoices(ev.choices);
     for (const n of Object.values(ev.nodes || {})) cleanChoices(n.choices);
   }
@@ -243,7 +245,7 @@ export const LEGACY_EVENT_IDS = new Set([...ALL_EVENTS.filter((ev) => {
   return LEGACY_TERMS.some((t) => txt.includes(t));
 }).map((ev) => ev.id), ...LEGACY_EXTRA_IDS]);
 
-export const ALL_STORY_TRIGGERS = [...ORIGIN_PAYOFF_TRIGGERS, ...STORY_TRIGGERS, ...WEBNOVEL_TRIGGERS, ...NEMESIS_TRIGGERS, ...ORIGIN_COMEBACK_TRIGGERS].filter((t) => !LEGACY_EVENT_IDS.has(t.id));
+export const ALL_STORY_TRIGGERS = [...ORIGIN_PAYOFF_TRIGGERS, ...GF_FATE_TRIGGERS, ...STORY_TRIGGERS, ...WEBNOVEL_TRIGGERS, ...NEMESIS_TRIGGERS, ...ORIGIN_COMEBACK_TRIGGERS].filter((t) => !LEGACY_EVENT_IDS.has(t.id));
 export { ALL_STORY_TRIGGERS as STORY_TRIGGERS };
 
 export const POOL_COUNTS = ALL_EVENTS.reduce((acc, ev) => {

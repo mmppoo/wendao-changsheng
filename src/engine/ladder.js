@@ -23,6 +23,9 @@ import { SECTS, SECT_BY_ID } from '../data/sects.js';
 import { REGIONS } from '../data/regions.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { PROVOKER_SURNAMES, PROVOKER_GIVENS } from '../data/faceSlapScenarios.js';
+import {
+  MULTIVERSE_PRODIGIES, MULTIVERSE_BY_RANK, computeTheoreticalCeiling, diagnoseMultiverseGap,
+} from '../data/multiverse_board.js';
 import { advanceMonths, monthlyExp, realmCapByLingqi, yearOf, lingqiAt } from './state.js';
 import { liveNpcSnapshot, NPC_REALM_LIFESPAN } from './friends.js';
 
@@ -121,6 +124,7 @@ export const BOARD_TABS = [
   { id: 'upset', name: '逆伐越阶榜', short: '越阶榜' },
   { id: 'weapon', name: '神兵试剑榜', short: '试剑榜' },
   { id: 'bounty', name: '五域通缉黑榜', short: '通缉榜' },
+  { id: 'multiverse', name: '诸天万界天骄榜', short: '诸天榜' },
 ];
 
 /**
@@ -1531,6 +1535,17 @@ function bountyBonusItem(realm, idx) {
   return idx >= 3 ? 'xukong_jing' : 'faze_canpian';
 }
 
+export function ensureMultiverseBoard(game) {
+  const s = game.state;
+  if (!s.multiverseBoard || typeof s.multiverseBoard !== 'object') {
+    s.multiverseBoard = { bestRank: 13, defeated: [] };
+  }
+  const mb = s.multiverseBoard;
+  if (!Array.isArray(mb.defeated)) mb.defeated = [];
+  if (typeof mb.bestRank !== 'number') mb.bestRank = 13;
+  return mb;
+}
+
 function boardSwitchChoices(currentBoard, youthAlert = false) {
   return BOARD_TABS.filter((t) => t.id !== currentBoard).map((t) => ({
     id: `tab_${t.id}`,
@@ -1543,7 +1558,9 @@ function boardSwitchChoices(currentBoard, youthAlert = false) {
           ? '跨大境挑战高一境守关名宿'
           : t.id === 'weapon'
             ? '以本命法宝/佩兵问剑本境兵器谱'
-            : '查看本境金字塔排位、踢榜或守榜',
+            : t.id === 'multiverse'
+              ? '诸天十二尊理论数值上限绝世妖孽总榜（极难！）'
+              : '查看本境金字塔排位、踢榜或守榜',
     action: 'openTianji',
     params: { board: t.id },
     effect: t.id === 'youth' && youthAlert ? 'primary' : '',
@@ -1761,7 +1778,7 @@ export function buildLadderNode(game) {
     const up = ensureUpsetBoard(game);
     title = `五域逆伐越阶榜 · ${REALMS[r].name}境`;
     if (up.maxed) {
-      body = `你已证得【大罗】极境，立于五域岁月绝巅，世间再无高你一境的守关之人。\n\n可前往「大罗万古碑」「万古神话榜」「神兵试剑榜」或「五域通缉黑榜」继续试锋。`;
+      body = `你已证得【大罗】极境，立于五域岁月绝巅，世间再无高你一境的守关之人。\n\n可前往「诸天万界天骄榜」挑战十二尊理论极限妖孽，或于「大罗万古碑」「万古神话榜」「神兵试剑榜」继续试锋。`;
     } else {
       const stageLines = up.stages.map((st) => (
         st.cleared
@@ -1830,6 +1847,34 @@ export function buildLadderNode(game) {
     const weaponTierNote = r >= 12 ? '大罗道兵镇压古今' : r >= 9 ? '诸仙神兵各显仙道绝威' : cap >= 36 ? '前十清一色本境大圆满器修' : '榜上皆为本境绝顶器修';
     title = `五域兵器谱 · 神兵试剑榜（${REALMS[r].name}境 · 录 ${cap} 席）`;
     body = `当前佩兵：${playerWeaponLabel(c)}\n当前器榜排位：${wb.playerRank <= cap ? `第 ${wb.playerRank} / ${cap} 名` : `未入前 ${cap} 席`}\n\n【本境器榜关键席位（${weaponTierNote}）】\n${rosterLines.join('\n')}\n\n${pickTargets.length ? `【器榜第 ${pickTargets[0].rank} · ${pickTargets[0].name}（${pickTargets[0].subRealmLabel}）】${pickTargets[0].boast}` : '你已压服本境全部神兵名家，锋芒独绝！'}`;
+  } else if (board === 'multiverse') {
+    const mb = ensureMultiverseBoard(game);
+    const canChallengeMV = r >= 8;
+    const mvLines = [...MULTIVERSE_PRODIGIES].reverse().map((p) => {
+      const won = mb.defeated.includes(p.rank);
+      const ceil = computeTheoreticalCeiling(p.realm, p.layer, p.ceilingRatio);
+      return `第 ${p.rank} 尊：${p.name}（${p.world} · ${p.realmTitle} · 理论战力 ${ceil.powerIndex.toLocaleString()}）${won ? ' — 【已击败】' : ''}`;
+    });
+    const nextMv = MULTIVERSE_PRODIGIES.find((p) => !mb.defeated.includes(p.rank));
+    if (nextMv) {
+      const gaps = diagnoseMultiverseGap(c, nextMv);
+      choices.push({
+        id: `mv_ch_${nextMv.rank}`,
+        label: `神念挑战 · 诸天第 ${nextMv.rank} 尊「${nextMv.name}」（${nextMv.realmTitle}）`,
+        hint: !canChallengeMV
+          ? '需踏入渡劫境方可引动诸天星碑神念投影'
+          : cdLeft > 0
+            ? `刚交锋过一场，还需 ${cdLeft} 月`
+            : `半年 · 理论数值上限级怪物（非致死，可反复钻研配装）${gaps.length ? ` · 差距：${gaps.join(' / ')}` : ''}`,
+        action: 'ladderChallenge',
+        params: { board: 'multiverse', rank: nextMv.rank },
+        disabled: !canChallengeMV || cdLeft > 0,
+        reason: !canChallengeMV ? '需渡劫境' : `还需 ${cdLeft} 月`,
+        effect: canChallengeMV && cdLeft === 0 ? 'primary' : '',
+      });
+    }
+    title = '诸天万界天骄榜（理论上限十二尊）';
+    body = `此碑映照诸天万界、亿万纪元间将养成推至【理论数值上限】的十二尊绝世怪物——全境绝巅道果、十阶仙兵、满槽仙功与多道法则圆满俱全！\n\n你的诸天排位：${mb.bestRank <= 12 ? `【诸天第 ${mb.bestRank} 尊】` : '尚未上榜（需正面击败至少一尊）'}${!canChallengeMV ? '\n（当前境界尚低，可提前瞻仰诸天十二尊履历；踏入渡劫境即可引动跨界神念交锋）' : ''}\n\n【诸天十二尊名录】\n${mvLines.join('\n')}${nextMv ? `\n\n【第 ${nextMv.rank} 尊 · ${nextMv.name}】${nextMv.boast}` : '\n\n你已横压诸天十二尊，登临万界第一！'}`;
   } else {
     // board === 'bounty'
     const bb = ensureBountyBoard(game);
@@ -1945,7 +1990,7 @@ function buildStructuredLadderView(game, ctx) {
     subtitle: '',
     myRankText: '',
     powerText: `攻 ${game.playerAtk().toLocaleString()} · 术 ${game.playerSpellAtk().toLocaleString()} · 防 ${game.playerDef().toLocaleString()}`,
-    friendSlotText: `榜单道友 ${activeDynCount}/8`,
+    friendSlotText: (board === 'bounty' || board === 'multiverse') ? '' : `榜单道友 ${activeDynCount}/8`,
     scopeNote: '',
     alertText: '',
     defendAction: null,
@@ -2132,7 +2177,7 @@ function buildStructuredLadderView(game, ctx) {
   } else if (board === 'upset') {
     const up = ensureUpsetBoard(game);
     if (up.maxed) {
-      summary.subtitle = '已证大罗极境，世间再无高你一境的守关之人';
+      summary.subtitle = '已证大罗极境，世间再无高你一境的守关之人（可转战「诸天榜」挑战理论上限十二尊）';
       summary.myRankText = '大罗极境';
     } else {
       const clearedCnt = up.stages.filter((x) => x.cleared).length;
@@ -2248,6 +2293,53 @@ function buildStructuredLadderView(game, ctx) {
       });
     }
     if (!insertedPlayer && wb.playerRank <= cap) rows.push(makePlayerRow(wb.playerRank));
+  } else if (board === 'multiverse') {
+    const mb = ensureMultiverseBoard(game);
+    const canChallengeMV = r >= 8;
+    summary.subtitle = '诸天万界亿万纪元理论数值上限十二尊 · 跨界神念交锋（非致死 · 极难！）';
+    summary.myRankText = mb.bestRank <= 12
+      ? `诸天第 ${mb.bestRank} 尊${mb.bestRank === 1 ? ' · 万界绝巅' : ''}`
+      : '未登诸天榜（共录 12 尊）';
+    if (!canChallengeMV) {
+      summary.scopeNote = '当前境界尚浅，仅可仰望诸天星碑；踏入「渡劫境」后可引动跨界神念投影挑战！';
+    } else {
+      summary.scopeNote = '此榜皆为理论满配数值怪物：需极品道果、高阶仙兵、圆满法则与战术防反/领域/仙符方有一线胜机！';
+    }
+    const nextMv = MULTIVERSE_PRODIGIES.find((p) => !mb.defeated.includes(p.rank));
+    if (nextMv && (mb.bestRank || 13) > 1) quote = `【诸天第 ${nextMv.rank} 尊 · ${nextMv.name}（${nextMv.world}）】${nextMv.boast}`;
+    // 从第 1 尊排到第 12 尊展示，一览众山小
+    for (const p of [...MULTIVERSE_PRODIGIES].reverse()) {
+      const won = mb.defeated.includes(p.rank);
+      const ceil = computeTheoreticalCeiling(p.realm, p.layer, p.ceilingRatio);
+      const gaps = diagnoseMultiverseGap(c, p);
+      rows.push({
+        key: `mv_${p.rank}_${p.id}`,
+        rankLabel: `诸天第 ${p.rank}`,
+        rankNum: p.rank,
+        isPlayer: false,
+        name: p.name,
+        ageText: p.world,
+        realmStr: p.realmTitle,
+        sectName: p.weapon,
+        tag: `理论战力 ${ceil.powerIndex.toLocaleString()}`,
+        extraLine: `${p.buildSummary}${!won && gaps.length ? ` · 差距：${gaps[0]}` : ''}`,
+        statusBadge: won ? '已击败' : `上限 ${Math.round(p.ceilingRatio * 100)}%`,
+        isLegacy: true,
+        canChallenge: true,
+        challengeLabel: !canChallengeMV ? '需渡劫' : cdLeft > 0 ? `冷却(${cdLeft}月)` : (won ? '再战' : '神念挑战'),
+        challengeDisabled: !canChallengeMV || cdLeft > 0,
+        challengeDanger: !won,
+        challengeHint: !canChallengeMV
+          ? '踏入渡劫境后方可跨界神念交锋'
+          : cdLeft > 0
+            ? `冷却余 ${cdLeft} 月`
+            : won
+              ? '半年 · 与已败之诸天尊者神念切磋（非致死 · 获少量灵石与感悟，不再重复发放军功与仙珍）'
+              : `半年 · 理论上限极难斗法（非致死 · 首胜赠军功 +${p.rewardMerit}、灵石与仙珍）`,
+        challengeParams: { board: 'multiverse', rank: p.rank },
+        canBefriend: false,
+      });
+    }
   } else {
     const bb = ensureBountyBoard(game);
     const alive = bb.targets.filter((t) => !t.slain);
@@ -2657,6 +2749,85 @@ export function startLadderChallenge(game, params = {}) {
       },
     }, {
       lines: [...lines, `【生死悬赏】你在${tg.regionName}荒道截住黑榜恶修「${tg.epithet}·${tg.name}」（${tg.subRealmLabel}）——此战不留活口！`],
+    });
+  }
+
+  // ==================== 6. 诸天万界天骄榜（理论数值上限十二尊） ====================
+  if (board === 'multiverse') {
+    if (r < 8) return { error: '需踏入渡劫境方可引动诸天星碑跨界神念交锋' };
+    if ((s.ladderCdUntil || 0) > c.age) return { error: `刚比过一场，还需 ${s.ladderCdUntil - c.age} 月` };
+    const rank = Number(params.rank);
+    const target = MULTIVERSE_BY_RANK[rank];
+    if (!target) return { error: '未找到该诸天席位' };
+    const mb = ensureMultiverseBoard(game);
+    const firstWin = !mb.defeated.includes(rank);
+    const improvesRank = rank < (mb.bestRank || 13);
+    const ceil = computeTheoreticalCeiling(target.realm, target.layer, target.ceilingRatio);
+    const lines = advanceMonths(s, 6, game.rng);
+    s.ladderCdUntil = c.age + 6;
+    const rewardItems = firstWin ? target.rewardItems.filter((id) => ITEM_BY_ID[id]) : [];
+    const rewardStones = Math.round((firstWin ? 260000 : 40000) * Math.pow(REALMS[target.realm]?.powerMult || 10000, 0.22));
+    const rewardExp = (firstWin && r < REALMS.length - 1) ? Math.round(monthlyExp(s) * 16) : 0;
+
+    return game.startCombat({
+      enemy: target.enemyId,
+      matchRealm: target.realm,
+      realmLabel: target.realmTitle,
+      ignoreJieshu: true,
+      overrideStats: {
+        hp: ceil.hp,
+        atk: ceil.atk,
+        def: ceil.def,
+      },
+      isDemon: false,
+      nonLethal: true,
+      displayName: `诸天第${rank}尊·${target.name}`,
+      desc: `来自【${target.world}】的理论极限绝世妖孽，持「${target.weapon}」，擅「${target.style}」。${target.buildSummary}。`,
+      returnToOnFlee: 'tianji',
+      returnMetaOnFlee: { board: 'multiverse' },
+      win: {
+        text: firstWin
+          ? (improvesRank
+            ? `诸天星碑剧震！你竟正面击碎了来自【${target.world}】的理论极限妖孽「${target.name}」的跨界神念投影！亿万星海刻下你的道号——你正式跻身【诸天万界天骄榜 · 第 ${rank} 尊】，获封「${target.titleReward}」！`
+            : `诸天星碑泛起星澜！你以诸天第 ${mb.bestRank} 尊之威横扫【${target.world}】第 ${rank} 尊「${target.name}」的神念投影，顺手摘下称号「${target.titleReward}」与首胜奇珍！`)
+          : `你再度正面压服【${target.world}】「${target.name}」的神念投影，于切磋间略有所得。`,
+        ladderWin: {
+          board: 'multiverse',
+          rank,
+          targetName: target.name,
+          world: target.world,
+          firstWin,
+          titleReward: target.titleReward,
+          rewardMerit: firstWin ? target.rewardMerit : 0,
+        },
+        effects: {
+          stones: rewardStones,
+          ...(rewardExp > 0 ? { exp: rewardExp } : {}),
+          reputation: firstWin ? 800 + (13 - rank) * 200 : 80,
+          lawExp: firstWin ? target.rewardLawExp : 50,
+          attrs: firstWin ? (rank === 1 ? { 道心: 8, 悟性: 6, 根骨: 6, 神识: 6 } : { 道心: 2, 悟性: 2 }) : {},
+          ...(firstWin && target.titleReward ? { title: target.titleReward } : {}),
+          items: rewardItems,
+          ...(firstWin ? { counter: { faceslap_wins: 1 } } : {}),
+        },
+        returnTo: 'tianji',
+        returnMeta: { board: 'multiverse' },
+        fx: 'breakthrough',
+        log: `诸天万界榜正面击败第${rank}尊「${target.name}」（${target.world}）`,
+      },
+      lose: {
+        text: `理论上限级妖孽的威压令人窒息！「${target.name}」的「${target.style}」横扫星海，直接震散了你的神念投影。对方淡淡留音：「差得还远——把道果、十阶仙兵与圆满法则全部打磨到极限，再来叩我的碑吧！」`,
+        effects: {
+          hpPct: -0.05,
+          injury: 1,
+          lawExp: 45,
+          ...(r < REALMS.length - 1 ? { exp: Math.round(monthlyExp(s) * 2.5) } : {}),
+        },
+        returnTo: 'tianji',
+        returnMeta: { board: 'multiverse' },
+      },
+    }, {
+      lines: [...lines, `【诸天交锋】你引动诸天星碑，与【${target.world}】第 ${rank} 尊「${target.name}」（${target.realmTitle}）展开理论极限神念对决！`],
     });
   }
 

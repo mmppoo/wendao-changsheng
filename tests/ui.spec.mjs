@@ -692,8 +692,20 @@ async function main() {
         overflowX: document.documentElement.scrollWidth > window.innerWidth,
         overflowY: document.documentElement.scrollHeight > window.innerHeight + 2
       }))()`);
-      if (!lbInfo.isLadder || !lbInfo.boardVis || !lbInfo.textHidden || lbInfo.tabs !== 5 || lbInfo.rows < 5 || lbInfo.dockChoices !== 1 || lbInfo.overflowX || lbInfo.overflowY) {
+      if (!lbInfo.isLadder || !lbInfo.boardVis || !lbInfo.textHidden || lbInfo.tabs !== 6 || lbInfo.rows < 5 || lbInfo.dockChoices !== 1 || lbInfo.overflowX || lbInfo.overflowY) {
         throw new Error('一体化榜单移动端布局异常: ' + JSON.stringify(lbInfo));
+      }
+      // 切换至「诸天榜」第 6 分榜并验证移动端零溢出与 12 尊渲染
+      await click('#ladder-board .lb-tab[data-lb-tab="multiverse"]');
+      await sleep(140);
+      const mvCheck = await client.eval(`(() => ({
+        active: document.querySelector('#ladder-board .lb-tab.is-active')?.dataset?.lbTab,
+        rows: document.querySelectorAll('#ladder-board .lb-row').length,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+        overflowY: document.documentElement.scrollHeight > window.innerHeight + 2
+      }))()`);
+      if (mvCheck.active !== 'multiverse' || mvCheck.rows !== 12 || mvCheck.overflowX || mvCheck.overflowY) {
+        throw new Error('诸天榜移动端渲染或布局异常: ' + JSON.stringify(mvCheck));
       }
       // 点击骨龄榜 Tab 切换 + 点击行内「结交」按钮验证真实交互
       await click('#ladder-board .lb-tab[data-lb-tab="youth"]');

@@ -41,6 +41,8 @@ import {
   recomputeDerived,
   activeTechniques,
   yearOf,
+  isGoldenFingerActive,
+  isGoldenFingerAscended,
 } from './state.js';
 
 export { AURA_STANCES };
@@ -252,7 +254,7 @@ export function foundationScore(state) {
   }, 0);
   score += topGrade;
   if (c.reputation >= 300) score += 8;
-  if (c.goldenFingerId && c.goldenFingerId !== 'gf_none') score += 6;
+  if (c.goldenFingerId && (c.goldenFingerId === 'gf_none' ? isGoldenFingerAscended(state, 'gf_none') : isGoldenFingerActive(state, c.goldenFingerId))) score += 6;
   return clamp(Math.round(score), 0, 100);
 }
 
@@ -663,9 +665,10 @@ function buildFaceSlapNodeRaw(game) {
   const backing = BACKING_FACTIONS.find((b) => b.id === fs.backingId) || BACKING_FACTIONS[0];
   const vars = templateVars(game, fs);
   const origin = ORIGIN_BY_ID[c.originId];
-  const gf = c.goldenFingerId ? GOLDEN_FINGER_BY_ID[c.goldenFingerId] : null;
+  const gfActive = c.goldenFingerId ? isGoldenFingerActive(s, c.goldenFingerId) : false;
+  const gf = gfActive ? GOLDEN_FINGER_BY_ID[c.goldenFingerId] : null;
   const originCounter = ORIGIN_COUNTERS[c.originId];
-  const gfCounter = c.goldenFingerId ? GF_COUNTERS[c.goldenFingerId] : null;
+  const gfCounter = gfActive ? GF_COUNTERS[c.goldenFingerId] : null;
   const sameBoss = isSameSectBoss(s, backing);
   const dread = getFactionDread(s, backing.id);
   const isHide = (c.auraStance || 'normal') === 'hide' && !fs.revealedInStage1 && fs.seenRealm !== realmLabel(c);
@@ -789,7 +792,7 @@ function buildFaceSlapNodeRaw(game) {
   let stanceNote;
   if (fs.stance === 'hide') {
     if (rTier === 'lower') {
-      stanceNote = c.goldenFingerId === 'gf_stealth'
+      stanceNote = isGoldenFingerActive(s, 'gf_stealth')
         ? `对方修为约在【${fs.provokerRealmLabel}】（高于你），凭「龟息藏锋诀」却瞒过了他大半神识，只当你是【${fs.seenRealm}】的寻常散修。`
         : `你虽然藏起了修为，但对方【${fs.provokerRealmLabel}】高你一筹，一眼便看穿了你的底细。`;
     } else {
@@ -1197,7 +1200,7 @@ export function resolveFaceSlapChoice(game, tactic) {
     }
 
     if (tactic === 'elder_gf') {
-      const gfC = GF_COUNTERS[c.goldenFingerId];
+      const gfC = isGoldenFingerActive(s, c.goldenFingerId) ? GF_COUNTERS[c.goldenFingerId] : null;
       if (!gfC) return launchFaceSlapCombat(game, fs, sc, backing, true);
       const gfP = { much_higher: 1, higher: 0.95, equal: 0.75, lower: 0.45 }[eTier] ?? 0.75;
       if (!game.rng.chance(clamp(gfP + dreadEdge * 0.5, 0.35, 1))) {
@@ -1318,7 +1321,7 @@ export function resolveFaceSlapChoice(game, tactic) {
         victory: true,
       });
     }
-    const p = clamp(0.46 + (c.attrs.悟性 || 0) * 0.01 + (c.attrs.神识 || 0) * 0.008 + (c.goldenFingerId === 'gf_stealth' ? 0.2 : 0) + dreadEdge, 0.3, 0.92);
+    const p = clamp(0.46 + (c.attrs.悟性 || 0) * 0.01 + (c.attrs.神识 || 0) * 0.008 + (isGoldenFingerActive(s, 'gf_stealth') ? 0.2 : 0) + dreadEdge, 0.3, 0.92);
     if (game.rng.chance(p)) {
       fs.evidenceHeld = true;
       const rew = rewardScale(game, fs, 0.95);
@@ -1470,7 +1473,7 @@ export function resolveFaceSlapChoice(game, tactic) {
 
   // 策略 4：金手指降维打脸
   if (tactic === 'gf') {
-    const gc = GF_COUNTERS[c.goldenFingerId];
+    const gc = isGoldenFingerActive(s, c.goldenFingerId) ? GF_COUNTERS[c.goldenFingerId] : null;
     if (!gc) return launchFaceSlapCombat(game, fs, sc, backing, false);
     const gfP = { much_higher: 1, higher: 0.95, equal: 0.8, lower: 0.5 }[rTier] ?? 0.8;
     if (!game.rng.chance(clamp(gfP + dreadEdge * 0.5, 0.35, 1))) {
@@ -1483,11 +1486,12 @@ export function resolveFaceSlapChoice(game, tactic) {
     if (gc.bonus?.daoxin) bumpFaceSlapAttr(game, '道心', gc.bonus.daoxin);
     if (gc.bonus?.demon) c.demon = clamp(c.demon + gc.bonus.demon, 0, 100);
     s.counters.faceslap_wins = (s.counters.faceslap_wins || 0) + 1;
-    if (c.goldenFingerId === 'gf_stealth') s.counters.lowkey_wins = (s.counters.lowkey_wins || 0) + 1;
+    const stealthActive = isGoldenFingerActive(s, 'gf_stealth');
+    if (stealthActive) s.counters.lowkey_wins = (s.counters.lowkey_wins || 0) + 1;
     else s.counters.flex_wins = (s.counters.flex_wins || 0) + 1;
     if (rTier === 'lower') s.counters.underdog_slaps = (s.counters.underdog_slaps || 0) + 1;
     const loot = maybeLootItem(game, fs, 0.5);
-    const shouldEscalate = sc.canEscalate && !fs.isGrudge && c.goldenFingerId !== 'gf_stealth' && escalateRoll(game, fs, 0.36);
+    const shouldEscalate = sc.canEscalate && !fs.isGrudge && !stealthActive && escalateRoll(game, fs, 0.36);
     lines.push(`【机缘显威】灵石 +${rew.stones.toLocaleString()}，声望 +${rew.rep + (gc.bonus?.reputation || 15)}，修为 +${gotExp.toLocaleString()}${loot ? `，额外所得「${loot}」×1` : ''}。`);
     game.pushRumor(`【五域风闻】「${c.name}」在${fs.loc}以惊人手段压倒${fs.provokerName}，满堂皆惊。`);
     return finalizeFaceSlap(game, {

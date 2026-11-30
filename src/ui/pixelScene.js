@@ -365,6 +365,10 @@ export function sceneThemeFor(node, state) {
   if (id === 'tribulation') return SCENE_THEMES.tribulation;
   if (id === 'breakthrough' || id === 'cave' || id === 'techEquip' || id === 'alchemy' || id === 'lawFocus') return SCENE_THEMES.breakthrough;
   if (id === 'immortalTrials') return SCENE_THEMES.tribulation;
+  if (id === 'expedition') {
+    if (state.scene?.expView === 'shop') return SCENE_THEMES.market;
+    return state.scene?.zoneId === 'exp_north_pass' ? SCENE_THEMES.beihuang : SCENE_THEMES.kunlun;
+  }
   if (id === 'auction') return SCENE_THEMES.auction;
   if (id === 'arena') return SCENE_THEMES.combat;
   if (id === 'market' || id === 'sell' || id === 'cityHub' || id === 'tianji' || id === 'techShop' || id === 'fairHub' || id === 'grudgeBook') {
