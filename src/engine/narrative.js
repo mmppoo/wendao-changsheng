@@ -7,7 +7,7 @@ import { ITEM_BY_ID } from '../data/items.js';
 import { REGION_BY_ID } from '../data/regions.js';
 import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
 import {
-  START_AGE_MONTHS, canBreakthrough, needExp, bottleneckStatus, maxLawLevel, defaultLawFor,
+  START_AGE_MONTHS, yearOf, canBreakthrough, needExp, bottleneckStatus, maxLawLevel, defaultLawFor,
   lifespanAlert, activeTechniques, maxTechSlots, techAlignmentConflict,
   currentWorldEra, activeDaoGoal,
 } from './state.js';
@@ -324,6 +324,14 @@ export function buildHub(game) {
       if (alignInfo.conflict) notes.push('【功法相冲】正邪功法同修，心魔滋长、突破变难。');
       if (state.buffs?.majorEpiphany) {
         notes.push(`【重大顿悟 · ${state.buffs.majorEpiphany.title || '太虚明心'}】神念直契太虚，下次冲关可无视灵气不足且成算 +12%。`);
+      }
+      const yrNow = yearOf(state);
+      if (state.flags?.['开局_三年之约'] && !state.flags?.['三年之约_了'] && yrNow < 4) {
+        notes.push(`【三年之约】距玄衡山下三年之期尚余 ${4 - yrNow} 年！对手乃玄衡内门炼气八层巅峰天骄，务必抓紧修行、备好功法与丹药。`);
+      }
+      const dueOath = (state.grudges || []).find((g) => g.status === 'owe' && g.dueYear && yrNow >= g.dueYear);
+      if (dueOath) {
+        notes.push(`【三年之约到期】昔年与「${dueOath.provokerName}」（${dueOath.provokerRealmLabel}）签下的三年之约已届期，可前往「市集坊间 → 恩怨簿」登门履约清算！`);
       }
       if (c.playerSectName) notes.push(`你的门户「${c.playerSectName}」门下 ${c.playerSectDisciples || 0} 人。`);
       // 故人实时关切：若有至交大限将至或卡关待护法，在主界轻声提醒一句

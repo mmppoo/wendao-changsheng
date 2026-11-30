@@ -10,10 +10,10 @@ export const REALMS = [
     desc: '引气入体，打通经脉。凡人与修士的分野，就从这一口灵气开始。',
     bottleneck: {
       needItem: 'zhuji_dan',
-      minDaoxin: 12,
+      minDaoxin: 14,
       minLawLevel: 0,
-      trialDesc: '灵气化液，引天地灵机铸就道基。道基品质将永久铭刻于此后每一境。',
-      qualityNames: ['凡品道基', '上品道基', '天道筑基'],
+      trialDesc: '灵气化液，引天地灵机铸就道基。道基分五等（凡品/人道/地道/上品/天道），将永久铭刻于此后每一境。',
+      qualityNames: ['凡品筑基', '人道筑基', '地道筑基', '上品道基', '天道筑基'],
     },
   },
   {
@@ -23,10 +23,10 @@ export const REALMS = [
     desc: '筑就道基，寿元大增。道基的品质，会在此后每一次天劫里回响。',
     bottleneck: {
       needItem: 'jiejin_dan',
-      minDaoxin: 20,
+      minDaoxin: 24,
       minLawLevel: 0,
-      trialDesc: '压缩气海灵液为丹胎，丹纹越多，雷劫越烈，成道的根基也越厚。',
-      qualityNames: ['下品结丹', '上品结丹', '九纹结丹'],
+      trialDesc: '压缩气海灵液为丹胎，丹成五等（虚丹至九纹天道金丹），雷劫失稳会跌落品阶！',
+      qualityNames: ['下品虚丹', '三纹凡丹', '六纹地丹', '八纹上品丹', '九纹天道金丹'],
     },
   },
   {
@@ -36,10 +36,10 @@ export const REALMS = [
     desc: '周天元气固结成一枚无漏之丹，神识外放如亲眼所见。在各方势力中，结丹修士已是宗师。丹成之日，雷劫必至。',
     bottleneck: {
       needItem: 'huaying_dan',
-      minDaoxin: 30,
+      minDaoxin: 34,
       minLawLevel: 0,
-      trialDesc: '碎丹成婴，神魂脱离凡胎初生灵智。若道心不固，极易为心魔反噬。',
-      qualityNames: ['凡婴', '灵婴', '混沌元婴'],
+      trialDesc: '碎丹成婴，神魂脱离凡胎初生灵智（凡品元婴→上品灵婴→紫府道婴→混沌元婴）。道心不固极易心魔反噬。',
+      qualityNames: ['凡品元婴', '上品灵婴', '紫府道婴', '混沌元婴'],
     },
   },
   {
@@ -49,10 +49,10 @@ export const REALMS = [
     desc: '丹壳破开，灵婴自生，即便肉身败亡也能寄神于他处。世人多奉为陆地神仙，常人一生难得一见。',
     bottleneck: {
       needItem: 'huashen_dan',
-      minDaoxin: 42,
+      minDaoxin: 45,
       minLawLevel: 1,
-      trialDesc: '元婴通天，需初窥至少一道天地法则，方能化神。',
-      qualityNames: ['初神', '玄神', '法相化神'],
+      trialDesc: '元婴通天，需初窥至少一道天地法则，方能化神（虚相初神→玄神凝实→法相化神→太虚真神）。',
+      qualityNames: ['虚相初神', '玄神凝实', '法相化神', '太虚真神'],
     },
   },
   {
@@ -62,10 +62,10 @@ export const REALMS = [
     desc: '元婴之上，世人已不知其详，只在古籍残卷中偶有记载：化神者一念之间，山河变色。',
     bottleneck: {
       needItem: 'xukong_jing',
-      minDaoxin: 55,
+      minDaoxin: 62,
       minLawLevel: 2,
-      trialDesc: '洞破虚实幻相，以虚空晶引元神合道，需主修法则达到「略有小成」。',
-      qualityNames: ['返虚', '洞虚', '太虚真身'],
+      trialDesc: '洞破虚实幻相，以虚空晶引元神合道，需主修法则达到「略有小成」（浅度返虚→洞虚灵身→太虚真身→混元虚身）。',
+      qualityNames: ['浅度返虚', '洞虚灵身', '太虚真身', '混元虚身'],
     },
   },
   {
@@ -75,10 +75,10 @@ export const REALMS = [
     desc: '古籍残载：炼虚合道，虚实之间再无界限。这一境界在五域只存于传说。',
     bottleneck: {
       needItem: 'dao_fruit',
-      minDaoxin: 70,
+      minDaoxin: 78,
       minLawLevel: 3,
-      trialDesc: '元神法相重归肉身，身法合一。需悟道果定神，且法则达「融会贯通」。',
-      qualityNames: ['灵合', '道合', '混元合体'],
+      trialDesc: '元神法相重归肉身，身法合一。需悟道果定神，且法则达「融会贯通」（灵身初合→道合真躯→混元合体→无瑕圣体）。',
+      qualityNames: ['灵身初合', '道合真躯', '混元合体', '无瑕圣体'],
     },
   },
   {
@@ -88,10 +88,10 @@ export const REALMS = [
     desc: '传说中法与身合、身与道合的境界。到了这里，已经很难被杀死。',
     bottleneck: {
       needItem: 'tiandao_lotus',
-      minDaoxin: 88,
+      minDaoxin: 96,
       minLawLevel: 4,
-      trialDesc: '万法归宗，立于五域之巅。需天道莲承压，且法则达「登峰造极」。',
-      qualityNames: ['小乘', '大乘', '极道大乘'],
+      trialDesc: '万法归宗，立于五域之巅。需天道莲承压，且法则达「登峰造极」（小乘初境→大乘圆满→极道大乘→万法归宗）。',
+      qualityNames: ['小乘初境', '大乘圆满', '极道大乘', '万法归宗'],
     },
   },
   {
@@ -101,10 +101,10 @@ export const REALMS = [
     desc: '大乘之巅，只差最后几重天劫。这一步，拦住过多少古修，天机阁的残卷里没有记全。',
     bottleneck: {
       needItem: 'tianjie_dan',
-      minDaoxin: 105,
+      minDaoxin: 114,
       minLawLevel: 4,
-      trialDesc: '引动灭世雷劫，褪尽最后的凡骨。过得去便入渡劫，过不去便灰飞烟灭。',
-      qualityNames: ['凡劫', '紫霄劫', '混沌神劫'],
+      trialDesc: '引动灭世雷劫，褪尽最后的凡骨（凡劫余生→紫霄淬体→九霄神劫→混沌无垢劫）。过不去便灰飞烟灭。',
+      qualityNames: ['凡劫余生', '紫霄淬体', '九霄神劫', '混沌无垢劫'],
     },
   },
   {
@@ -114,10 +114,10 @@ export const REALMS = [
     desc: '九重天劫，一重一重地数。数完了，便是仙。',
     bottleneck: {
       needItem: 'dujie_shengdan',
-      minDaoxin: 120,
+      minDaoxin: 132,
       minLawLevel: 5,
-      trialDesc: '三劫圆满，法则圆满。服渡劫玄黄丹护体，渡过最后一重天劫便是真仙，人仍在这片天地之间。',
-      qualityNames: ['散仙', '地仙', '太乙真仙'],
+      trialDesc: '三劫圆满，法则圆满。服渡劫玄黄丹护体，渡过最后一重天劫证就真仙果位（初证散仙→五域地仙→大罗金仙→太乙无上真仙）。',
+      qualityNames: ['初证散仙', '五域地仙', '大罗金仙', '太乙无上真仙'],
     },
   },
   {
@@ -189,16 +189,85 @@ export const LAWS = [
 export const LAW_BY_ID = Object.fromEntries(LAWS.map((l) => [l.id, l]));
 
 export const DAO_BASE_QUALITIES = [
-  { id: 'fan', name: '凡品道基', mult: 1.0, minScore: 0, desc: '中规中矩的道基，足以支撑常人修至结丹。' },
-  { id: 'shang', name: '上品道基', mult: 1.18, minScore: 45, desc: '灵脉澄澈，气海浑厚，同阶斗法占尽上风。' },
-  { id: 'tiandao', name: '天道筑基', mult: 1.38, minScore: 80, desc: '引天道垂青铸就的无暇道基，战力与修炼潜力冠绝同辈。' },
+  { id: 'fan', name: '凡品筑基', mult: 0.95, minScore: 0, tier: 1, heritage: 0, desc: '强行成基，气海略显虚浮，同阶斗法略处下风。' },
+  { id: 'ren', name: '人道筑基', mult: 1.04, minScore: 52, tier: 2, heritage: 5, desc: '经脉周天稳固，中规中矩的常规筑基。' },
+  { id: 'di', name: '地道筑基', mult: 1.14, minScore: 76, tier: 3, heritage: 10, desc: '引山川地脉夯实气海，法力浑厚远超寻常筑基修士。' },
+  { id: 'shang', name: '上品道基', mult: 1.25, minScore: 98, tier: 4, heritage: 16, desc: '灵脉澄澈无瑕，已具大宗真传之资，同阶斗法占尽先机。' },
+  { id: 'tiandao', name: '天道筑基', mult: 1.42, minScore: 118, tier: 5, heritage: 24, desc: '引天道垂青铸就的无上道基！须极深道心根骨、筑基专丹与清净识海方成，战力与后续每境评定永久大幅跃升。' },
 ];
 
 export const GOLDEN_CORE_QUALITIES = [
-  { id: 'xia', name: '下品结丹', mult: 1.0, minScore: 0, desc: '丹成无纹，虽已凝丹，却难以窥见大道极境。' },
-  { id: 'shang', name: '上品结丹', mult: 1.2, minScore: 55, desc: '丹蕴六纹，法力精纯凝练，威压四方群修。' },
-  { id: 'jiuwen', name: '九纹结丹', mult: 1.45, minScore: 90, desc: '万中无一的九纹之丹，丹成之日，百里内灵气都朝丹田涌来。' },
+  { id: 'xia', name: '下品虚丹', mult: 0.95, minScore: 0, tier: 1, heritage: 0, desc: '丹纹残缺、药毒未尽，虽已凝丹却难窥大道极境。' },
+  { id: 'sanwen', name: '三纹凡丹', mult: 1.05, minScore: 68, tier: 2, heritage: 5, desc: '丹成三纹，灵气凝实，足以立足五域结丹宗师之列。' },
+  { id: 'liouwen', name: '六纹地丹', mult: 1.15, minScore: 94, tier: 3, heritage: 10, desc: '丹蕴六纹，丹火精纯，威压寻常同阶结丹。' },
+  { id: 'shang', name: '八纹上品丹', mult: 1.26, minScore: 118, tier: 4, heritage: 16, desc: '丹成八纹几近圆满，法力雄浑如渊，各大宗门争相礼聘。' },
+  { id: 'jiuwen', name: '九纹天道金丹', mult: 1.42, minScore: 146, tier: 5, heritage: 24, desc: '万中无一的九纹无瑕神丹！丹成之日百里灵气朝拜，渡劫圆满方能保住九纹不损。' },
 ];
+
+export const REALM_QUALITIES = {
+  1: DAO_BASE_QUALITIES,
+  2: GOLDEN_CORE_QUALITIES,
+  3: [
+    { id: 'fanying', name: '凡品元婴', mult: 0.97, minScore: 0, tier: 1, heritage: 0, desc: '碎丹成婴勉强稳固，神魂根基略薄。' },
+    { id: 'lingying', name: '上品灵婴', mult: 1.05, minScore: 92, tier: 2, heritage: 6, desc: '灵婴通明，神识外放可达百里，同境称雄。' },
+    { id: 'zifu', name: '紫府道婴', mult: 1.13, minScore: 128, tier: 3, heritage: 14, desc: '元婴坐镇紫府道台，隐带先天法域之威。' },
+    { id: 'hundun', name: '混沌元婴', mult: 1.22, minScore: 166, tier: 4, heritage: 22, desc: '以绝世根基融法则成婴，一缕神念便可镇压同阶老祖！' },
+  ],
+  4: [
+    { id: 'xushen', name: '虚相初神', mult: 0.97, minScore: 0, tier: 1, heritage: 0, desc: '元神初成仍带虚浮之气，需日后慢慢打磨。' },
+    { id: 'xuanshen', name: '玄神凝实', mult: 1.05, minScore: 112, tier: 2, heritage: 6, desc: '玄神凝练如玉，神念一动便引动一方天地灵机。' },
+    { id: 'faxiang', name: '法相化神', mult: 1.13, minScore: 152, tier: 3, heritage: 14, desc: '身后可显化百丈法相，移山填海不在话下。' },
+    { id: 'taixu_shen', name: '太虚真神', mult: 1.22, minScore: 192, tier: 4, heritage: 22, desc: '元神直契太虚本源，纵在旧纪元遗老之中亦属绝巅！' },
+  ],
+  5: [
+    { id: 'fanxu', name: '浅度返虚', mult: 0.98, minScore: 0, tier: 1, heritage: 0, desc: '初窥虚实之门，尚难随心破空。' },
+    { id: 'dongxu', name: '洞虚灵身', mult: 1.05, minScore: 132, tier: 2, heritage: 6, desc: '洞穿空间障壁，神通威能倍增。' },
+    { id: 'taixu', name: '太虚真身', mult: 1.12, minScore: 176, tier: 3, heritage: 14, desc: '身与太虚相融，寻常术法难伤分毫。' },
+    { id: 'hunyuan_xu', name: '混元虚身', mult: 1.20, minScore: 220, tier: 4, heritage: 22, desc: '虚实由心、混元如一，乃炼虚境罕见极境！' },
+  ],
+  6: [
+    { id: 'linghe', name: '灵身初合', mult: 0.98, minScore: 0, tier: 1, heritage: 0, desc: '肉身与元神勉强合一，尚有滞涩。' },
+    { id: 'daohe', name: '道合真躯', mult: 1.04, minScore: 152, tier: 2, heritage: 6, desc: '身法圆融，举手投足皆带天地威压。' },
+    { id: 'hunyuan', name: '混元合体', mult: 1.11, minScore: 200, tier: 3, heritage: 14, desc: '道躯混元无漏，同阶几乎难寻敌手。' },
+    { id: 'wuxia_he', name: '无瑕圣体', mult: 1.18, minScore: 248, tier: 4, heritage: 22, desc: '万劫不磨的无瑕合道圣躯，古今合体巨擘中寥寥无几！' },
+  ],
+  7: [
+    { id: 'xiaocheng', name: '小乘初境', mult: 0.98, minScore: 0, tier: 1, heritage: 0, desc: '初入大乘门庭，法则尚待进一步统合。' },
+    { id: 'dacheng', name: '大乘圆满', mult: 1.04, minScore: 172, tier: 2, heritage: 6, desc: '气血神魂浑然一体，威震五域山海。' },
+    { id: 'jidao', name: '极道大乘', mult: 1.10, minScore: 224, tier: 3, heritage: 14, desc: '以极道统御万法，距渡劫仅一步之遥。' },
+    { id: 'wanfa', name: '万法归宗', mult: 1.17, minScore: 276, tier: 4, heritage: 22, desc: '万法朝宗的绝世大乘，古籍亦罕见其名！' },
+  ],
+  8: [
+    { id: 'fanjie', name: '凡劫余生', mult: 0.98, minScore: 0, tier: 1, heritage: 0, desc: '险之又险扛下劫雷，元气大伤仍存一线仙机。' },
+    { id: 'zixiao', name: '紫霄淬体', mult: 1.04, minScore: 192, tier: 2, heritage: 6, desc: '借紫霄雷火洗尽凡尘杂质，仙骨初现。' },
+    { id: 'jiuxiao', name: '九霄神劫', mult: 1.10, minScore: 246, tier: 3, heritage: 14, desc: '硬撼九霄神雷不退半步，威名刻入五域古碑。' },
+    { id: 'hundun_jie', name: '混沌无垢劫', mult: 1.16, minScore: 300, tier: 4, heritage: 22, desc: '浴混沌劫火重塑真身，半步已踏入仙境！' },
+  ],
+  9: [
+    { id: 'sanxian', name: '初证散仙', mult: 1.0, minScore: 0, tier: 1, heritage: 0, desc: '历尽万劫终成真仙，长居五域观纪元兴衰。' },
+    { id: 'dixian', name: '五域地仙', mult: 1.06, minScore: 215, tier: 2, heritage: 8, desc: '与五域山川地脉同寿，一念泽被千里。' },
+    { id: 'jinxian', name: '大罗金仙', mult: 1.13, minScore: 270, tier: 3, heritage: 16, desc: '金性不朽，纵逢末法大劫亦能独存天地间。' },
+    { id: 'taiyi', name: '太乙无上真仙', mult: 1.22, minScore: 330, tier: 4, heritage: 25, desc: '九境皆臻绝巅方成的万古太乙果位，照彻古今！' },
+  ],
+};
+
+export const REALM_QUALITY_LABELS = {
+  1: '道基品质',
+  2: '结丹品阶',
+  3: '元婴品阶',
+  4: '化神品阶',
+  5: '炼虚品阶',
+  6: '合体品阶',
+  7: '大乘品阶',
+  8: '渡劫品阶',
+  9: '真仙果位',
+};
+
+export function getRealmQualityDef(realm, id) {
+  const list = REALM_QUALITIES[realm];
+  if (!list || !id) return null;
+  return list.find((q) => q.id === id) || null;
+}
 
 export function realmLabel(char) {
   const realm = REALMS[char.realm] || REALMS[0];

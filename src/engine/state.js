@@ -1,7 +1,7 @@
 import { RNG, clamp } from './rng.js';
 import {
   REALMS, expToNext, realmLabel, LAWS, LAW_BY_ID, LAW_STAGES,
-  DAO_BASE_QUALITIES, GOLDEN_CORE_QUALITIES,
+  DAO_BASE_QUALITIES, GOLDEN_CORE_QUALITIES, REALM_QUALITIES, REALM_QUALITY_LABELS, getRealmQualityDef,
 } from '../data/realms.js';
 import { ROOT_BY_ID } from '../data/roots.js';
 import { ORIGIN_BY_ID } from '../data/origins.js';
@@ -122,7 +122,7 @@ export function breakthroughLingqiPlan(state) {
   // 末法绝灵（L <= 10）时单靠聚灵阵极难凭空生灵，仍允许 9 阶阵+宗门/福地或顿悟/法则破境
   const arrayEnough = !naturalEnough && effectiveLingqi >= needLingqi && (worldLingqi > 10 || caveLvl >= 9);
   const hasEpiphany = Boolean(state?.buffs?.majorEpiphany);
-  const neededLawStage = nextRealm <= 4 ? 3 : 4; // 冲化神需「大成(3)」，冲炼虚及以上需「圆满(4)」
+  const neededLawStage = nextRealm <= 4 ? 4 : 5; // v9.3 提升难度：以道强破化神需「登峰造极(4)」，强破炼虚及以上需「法则圆满(5)」
   const lawStageEnough = !naturalEnough && nextRealm >= 4 && maxLawLevel(c) >= neededLawStage;
 
   let bypassMode = null;
@@ -560,6 +560,7 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     exp: 0,
     daoBaseQuality: null,
     goldenCoreQuality: null,
+    realmQualities: {},
     laws: {},
     mainLawId: null,
     lawExp: 0,
@@ -780,9 +781,95 @@ export function itemCount(state, id) {
 }
 
 export function qualityMultiplier(char) {
-  const dao = DAO_BASE_QUALITIES.find((q) => q.id === char.daoBaseQuality)?.mult || 1;
-  const core = GOLDEN_CORE_QUALITIES.find((q) => q.id === char.goldenCoreQuality)?.mult || 1;
-  return dao * core;
+  let mult = 1;
+  const rq = char?.realmQualities || {};
+  const daoId = char?.daoBaseQuality || rq[1] || null;
+  const coreId = char?.goldenCoreQuality || rq[2] || null;
+  if (daoId) mult *= getRealmQualityDef(1, daoId)?.mult || 1;
+  if (coreId) mult *= getRealmQualityDef(2, coreId)?.mult || 1;
+  for (let r = 3; r <= 9; r++) {
+    const qid = rq[r];
+    if (qid) mult *= getRealmQualityDef(r, qid)?.mult || 1;
+  }
+  return clamp(+mult.toFixed(4), 0.82, 3.2);
+}
+
+/**
+ * v9.3 全九大境界品阶评定引擎（支持冲关前透明预览 + 冲关后实打实定品）：
+ * 每一大境都有 4~5 个细分品质（如筑基：凡品/人道/地道/上品/天道筑基；结丹：虚丹→九纹天道金丹；元婴→真仙全覆盖）。
+ * 想要成就顶阶品质需要真功夫：属性打磨、本境专丹、法宝/洞府底蕴、法则悟性、前境传承与清净道心（无心魔/内伤/功法相冲）。
+ */
+export function evaluateRealmQuality(state, targetRealm, extraBonus = 0) {
+  const table = REALM_QUALITIES[targetRealm];
+  if (!table || !table.length) return null;
+  const c = state?.char;
+  const root = ROOT_BY_ID[c?.rootId];
+  const conflict = techAlignmentConflict(c);
+  const rq = c?.realmQualities || {};
+  const prevId = targetRealm === 2
+    ? (c?.daoBaseQuality || rq[1])
+    : targetRealm === 3
+      ? (c?.goldenCoreQuality || rq[2])
+      : rq[targetRealm - 1];
+  const prevHeritage = prevId ? (getRealmQualityDef(targetRealm - 1, prevId)?.heritage || 0) : 0;
+
+  let priorTopCount = 0;
+  for (let r = 1; r < targetRealm - 1; r++) {
+    const id = r === 1 ? (c?.daoBaseQuality || rq[1]) : r === 2 ? (c?.goldenCoreQuality || rq[2]) : rq[r];
+    const t = REALM_QUALITIES[r];
+    if (id && t && id === t[t.length - 1]?.id) priorTopCount++;
+  }
+
+  const rootBonus = (c?.rootId === 'tianling' || c?.rootId === 'hundun')
+    ? 20
+    : (root?.grade === '天' || root?.grade === '地' ? 10 : 0);
+  const artifactBonus = Math.min(20, Math.round((c?.artifactLevel || 0) * (targetRealm === 1 ? 3 : 2.5)));
+  const caveBonus = Math.min(14, Math.round(((c?.caveLevel || 1) - 1) * (targetRealm === 1 ? 2 : 1.8)));
+  const lawBonus = targetRealm === 1 ? maxLawLevel(c) * 4 : targetRealm === 2 ? maxLawLevel(c) * 6 : maxLawLevel(c) * 10;
+  const epiphanyBonus = state?.buffs?.majorEpiphany ? (targetRealm <= 2 ? 14 : 16) : 0;
+  const penalty = (c?.demon || 0) * (targetRealm <= 1 ? 0.55 : 0.65)
+    + (c?.injuries || 0) * 5
+    + (conflict.conflict ? (targetRealm <= 1 ? 12 : 15) : 0);
+
+  let rawScore;
+  if (targetRealm === 1) {
+    rawScore = (c?.attrs?.道心 || 0)
+      + (c?.attrs?.根骨 || 0)
+      + (c?.attrs?.悟性 || 0) * 0.5
+      + extraBonus + rootBonus + artifactBonus + caveBonus + lawBonus + epiphanyBonus - penalty;
+  } else if (targetRealm === 2) {
+    rawScore = (c?.attrs?.道心 || 0)
+      + (c?.attrs?.悟性 || 0) * 0.8
+      + (c?.attrs?.神识 || 0) * 0.6
+      + extraBonus + prevHeritage + Math.round(rootBonus * 0.5) + artifactBonus + caveBonus + lawBonus + epiphanyBonus - penalty;
+  } else {
+    rawScore = (c?.attrs?.道心 || 0) * 0.95
+      + (c?.attrs?.悟性 || 0) * 0.75
+      + (c?.attrs?.神识 || 0) * 0.65
+      + (c?.attrs?.根骨 || 0) * 0.35
+      + extraBonus + prevHeritage + priorTopCount * 5 + Math.round(rootBonus * 0.4)
+      + artifactBonus + caveBonus + lawBonus + epiphanyBonus - penalty;
+  }
+  const score = Math.round(rawScore);
+  let idx = 0;
+  for (let i = 0; i < table.length; i++) {
+    if (score >= table[i].minScore) idx = i;
+  }
+  const quality = table[idx];
+  const nextQuality = table[idx + 1] || null;
+  const topQuality = table[table.length - 1];
+  return {
+    targetRealm,
+    label: REALM_QUALITY_LABELS[targetRealm] || `${REALMS[targetRealm]?.name || ''}品阶`,
+    score,
+    idx,
+    quality,
+    nextQuality,
+    topQuality,
+    gapToNext: nextQuality ? Math.max(0, nextQuality.minScore - score) : 0,
+    gapToTop: Math.max(0, topQuality.minScore - score),
+    table,
+  };
 }
 
 export function lawBonusSum(char, key) {
@@ -881,6 +968,9 @@ export function recomputeDerived(char) {
   if (char.spouseNpcId === undefined) char.spouseNpcId = null;
   if (char.stayRegionMonths == null) char.stayRegionMonths = 0;
   if (char.bonusLifespan == null) char.bonusLifespan = 0;
+  if (!char.realmQualities || typeof char.realmQualities !== 'object') char.realmQualities = {};
+  if (char.daoBaseQuality && !char.realmQualities[1]) char.realmQualities[1] = char.daoBaseQuality;
+  if (char.goldenCoreQuality && !char.realmQualities[2]) char.realmQualities[2] = char.goldenCoreQuality;
   char.caveLevel = clamp(Number(char.caveLevel) || 1, 1, 9);
   char.petLevel = clamp(Number(char.petLevel) || 1, 1, 5);
 
@@ -996,23 +1086,24 @@ export function breakthroughChance(state) {
   const era = currentWorldEra(state);
   const permBreak = (state.buffs?.permBreakBonus || 0)
     || (talentLevel(state.meta, 't_niming') ? 6 * talentScale(talentLevel(state.meta, 't_niming')) : 0);
-  const base = 0.9 - char.realm * 0.058;
+  // v9.3 整体提升突破难度：基础成算收紧，大境硬冲、心魔与伤势惩罚更重，更依赖专丹、道心与根基打磨
+  const base = 0.84 - char.realm * 0.062;
   let p = base
     + (root?.breakBonus || 0) / 100
-    + Math.min(150, char.attrs.道心 + (tBonus.daoxin || 0)) * 0.003
-    + Math.min(120, char.attrs.气运 + (pBonus.luck || 0)) * 0.0016
+    + Math.min(150, char.attrs.道心 + (tBonus.daoxin || 0)) * 0.0026
+    + Math.min(120, char.attrs.气运 + (pBonus.luck || 0)) * 0.0014
     + lawBonusSum(char, 'breakBonus') / 100
     + (state.buffs?.breakBonus || 0) / 100
     + (state.buffs?.majorEpiphany ? 0.12 : 0)
     + permBreak / 100
     + (era.breakBonus || 0) / 100
     - (alignInfo.breakPenalty || 0) / 100
-    - char.demon * 0.0045
+    - char.demon * 0.0055
     - jieshuMods(char.jieshu || 0).breakPenalty / 100
-    - (char.injuries || 0) * 0.015;
-  if (canBreakthrough(char) && isRealmMaxLayer(char)) p -= 0.1;
+    - (char.injuries || 0) * 0.025;
+  if (canBreakthrough(char) && isRealmMaxLayer(char)) p -= 0.14;
   if (char.rootId === 'hundun') p -= 0.05;
-  return clamp(p, 0.05, 0.97);
+  return clamp(p, 0.05, 0.96);
 }
 
 export function rootSpeed(char) {

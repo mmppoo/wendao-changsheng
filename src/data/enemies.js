@@ -390,13 +390,17 @@ export function scaleEnemy(def, realm) {
     };
   }
   const diff = Math.max(0, Math.min(1, playerRealm - (def.realm || 0)));
-  const mult = 1 + diff * 0.15;
+  // v9.3 难度提升：筑基及以上妖兽与敌手整体更具压迫感，鼓励玩家重视根基品质、功法与战术防御反击
+  const midHighBoost = (!def.mortal && (def.realm || 0) >= 1) ? 1.12 : 1;
+  const atkBoost = (!def.mortal && (def.realm || 0) >= 1) ? 1.10 : 1;
+  const mult = (1 + diff * 0.15) * midHighBoost;
+  const atkMult = (1 + diff * 0.15) * atkBoost;
   return {
     ...def,
     hp: Math.round(def.hp * mult),
-    atk: Math.round(def.atk * mult),
-    def: Math.round(def.def * mult),
-    exp: Math.round(def.exp * mult),
-    stones: Math.round(def.stones * mult),
+    atk: Math.round(def.atk * atkMult),
+    def: Math.round(def.def * atkMult),
+    exp: Math.round(def.exp * (1 + diff * 0.15)),
+    stones: Math.round(def.stones * (1 + diff * 0.15)),
   };
 }

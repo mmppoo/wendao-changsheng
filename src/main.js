@@ -4,7 +4,7 @@ import {
   recomputeDerived, maxTechSlots, activeTechniques,
   techAlignmentConflict, lifespanAlert, titleBonuses, monthlyExp,
   currentWorldEra, activeDaoGoal, lingqiWord, perceivedRealmLabel,
-  CAVE_LINGQI_BONUS,
+  CAVE_LINGQI_BONUS, qualityMultiplier,
 } from './engine/state.js';
 import { getAllFriendDefs, liveNpcSnapshot } from './engine/friends.js';
 import { AURA_STANCES } from './engine/faceSlap.js';
@@ -12,6 +12,7 @@ import { ROOTS, ROOT_BY_ID, GRADE_ORDER, ROOT_WEIGHT_TOTAL } from './data/roots.
 import { ORIGINS } from './data/origins.js';
 import {
   REALMS, realmLabel, LAW_BY_ID, LAW_STAGES, DAO_BASE_QUALITIES, GOLDEN_CORE_QUALITIES,
+  REALM_QUALITY_LABELS, getRealmQualityDef,
 } from './data/realms.js';
 import { SECTS, SECT_BY_ID, SECT_RANKS, sectRankName } from './data/sects.js';
 import { REGIONS, REGION_BY_ID } from './data/regions.js';
@@ -1183,8 +1184,16 @@ function renderCharPanel() {
     .map(([k, v]) => `<div class="attr"><span>${k}</span><b>${Math.round(v)}</b></div>`)
     .join('');
 
-  const daoBase = DAO_BASE_QUALITIES.find((q) => q.id === c.daoBaseQuality);
-  const goldCore = GOLDEN_CORE_QUALITIES.find((q) => q.id === c.goldenCoreQuality);
+  const realmQualityLines = [];
+  for (let r = 1; r <= 9; r++) {
+    const qid = r === 1 ? (c.daoBaseQuality || c.realmQualities?.[1]) : r === 2 ? (c.goldenCoreQuality || c.realmQualities?.[2]) : c.realmQualities?.[r];
+    const qDef = getRealmQualityDef(r, qid);
+    if (qDef) {
+      const color = qDef.tier >= 4 ? 'var(--gold)' : qDef.tier >= 3 ? 'var(--jade)' : 'var(--ink)';
+      realmQualityLines.push(`<div class="stat-line"><span>${REALM_QUALITY_LABELS[r]}</span><b style="color:${color}">${escapeHtml(qDef.name)}（×${qDef.mult.toFixed(2)}）</b></div>`);
+    }
+  }
+  const qMultTotal = qualityMultiplier(c);
   const lawTags = Object.entries(c.laws || {})
     .filter(([, lvl]) => lvl > 0)
     .map(([id, lvl]) => `<span class="tag gold">${escapeHtml(LAW_BY_ID[id]?.name || id)} · ${LAW_STAGES[lvl]}</span>`)
@@ -1264,8 +1273,8 @@ function renderCharPanel() {
       <div class="stat-line"><span>洞府聚灵阵</span><b>${c.caveLevel || 1} 阶（修炼 +${Math.round(((c.caveLevel || 1) - 1) * 18)}%${CAVE_LINGQI_BONUS[c.caveLevel || 1] ? ` · 聚灵 +${CAVE_LINGQI_BONUS[c.caveLevel || 1]}` : ''}）</b></div>
       <div class="stat-line" title="${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.desc || '')}"><span>修为外露</span><b style="display:flex;align-items:center;gap:0.35rem">${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.name || '如实显露')}${c.auraStance === 'hide' ? `（显${escapeHtml(perceivedRealmLabel(c))}）` : ''}<button type="button" class="bag-use-btn" data-cycle-stance="1" style="padding:0.08rem 0.35rem;font-size:0.72rem">切换</button></b></div>
       <div class="stat-note">${escapeHtml(AURA_STANCES[c.auraStance || 'normal']?.desc || '')}</div>
-      ${daoBase ? `<div class="stat-line"><span>道基品质</span><b style="color:var(--jade)">${daoBase.name}</b></div>` : ''}
-      ${goldCore ? `<div class="stat-line"><span>结丹品阶</span><b style="color:var(--gold)">${goldCore.name}</b></div>` : ''}
+      ${realmQualityLines.join('')}
+      ${realmQualityLines.length >= 2 ? `<div class="stat-line"><span>各境根基总成</span><b style="color:var(--gold)">×${qMultTotal.toFixed(2)}</b></div>` : ''}
       <div class="stat-line"><span>所在地</span><b>${escapeHtml(region.name)}（${regionProg}%）</b></div>
     </div>
 

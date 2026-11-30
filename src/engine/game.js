@@ -6,7 +6,7 @@ import {
   maxTechSlots, activeTechniques, techCollectionBonus, techAlignmentConflict, techAlign,
   equipTechnique, unequipTechnique, autoEquipBestTechniques, titleBonuses, petBonuses,
   lifespanAlert, sectPerks, currentWorldEra, activeDaoGoal, SAVE_VERSION, lingqiAt, lingqiWord,
-  perceivedRealmLabel, CAVE_LINGQI_BONUS, breakthroughLingqiPlan,
+  perceivedRealmLabel, CAVE_LINGQI_BONUS, breakthroughLingqiPlan, evaluateRealmQuality,
 } from './state.js';
 import {
   liveNpcSnapshot, ensureNpcState, getAllFriendDefs, getFriendDef, tickFriends,
@@ -32,7 +32,7 @@ import { ALL_EVENTS, STORY_TRIGGERS, LEGACY_EVENT_IDS } from '../data/events/ind
 import { compileCondition, parseExpression, evaluate } from './expr.js';
 import {
   REALMS, realmLabel, LAW_BY_ID, LAW_STAGES,
-  DAO_BASE_QUALITIES, GOLDEN_CORE_QUALITIES,
+  DAO_BASE_QUALITIES, GOLDEN_CORE_QUALITIES, REALM_QUALITIES, REALM_QUALITY_LABELS, getRealmQualityDef,
 } from '../data/realms.js';
 import { ROOT_BY_ID } from '../data/roots.js';
 import { SECTS, SECT_BY_ID, SECT_RANKS, PLAYER_SECT_TEMPLATE, sectRankName } from '../data/sects.js';
@@ -4179,15 +4179,17 @@ export class Game {
       lines.push(`灵光一闪，你豁然贯通一道滞涩多年的道纹（道心额外 +${bonusDao}）。`);
       c.attrs.道心 += bonusDao;
     }
-    // v9.2：重大顿悟机制（低灵气卡大境瓶颈时含保底机制，勤参悟 5~6 次必得一次顿悟，绝不让 200 年元婴大圆满干等死！）
+    // v9.3 重大顿悟机制（低灵气卡大境瓶颈时含保底机制，但须先修够本境道心门槛，且勤参悟约 9~11 次必得一次顿悟，有难度而不死锁）
     let gotEpiphany = false;
     if (!s.buffs?.majorEpiphany && c.realm >= 2) {
       const lp = breakthroughLingqiPlan(s);
-      const blockedByQi = canBreakthrough(c) && !lp.naturalEnough && !lp.canBypassLingqi;
-      s.counters.epiphany_pity = (s.counters.epiphany_pity || 0) + (blockedByQi ? 2 : 1);
-      const baseChance = 0.08 + Math.min(0.16, c.attrs.悟性 * 0.0018 + c.attrs.道心 * 0.0012);
-      const chance = blockedByQi ? Math.min(1, baseChance + (s.counters.epiphany_pity || 0) * 0.14) : baseChance;
-      if (this.rng.chance(chance)) {
+      const bnNeedDaoxin = REALMS[c.realm]?.bottleneck?.minDaoxin || 0;
+      const daoxinReady = (c.attrs.道心 || 0) >= bnNeedDaoxin;
+      const blockedByQi = canBreakthrough(c) && daoxinReady && !lp.naturalEnough && !lp.canBypassLingqi;
+      if (daoxinReady) s.counters.epiphany_pity = (s.counters.epiphany_pity || 0) + (blockedByQi ? 1 : 0.4);
+      const baseChance = 0.05 + Math.min(0.12, c.attrs.悟性 * 0.0014 + c.attrs.道心 * 0.0009);
+      const chance = blockedByQi ? Math.min(1, baseChance + (s.counters.epiphany_pity || 0) * 0.09) : baseChance;
+      if (daoxinReady && this.rng.chance(chance)) {
         const titles = ['太虚明心', '观天悟道', '一念通玄', '枯坐见真', '心灯破暗'];
         const title = this.rng.pick(titles);
         s.buffs.majorEpiphany = { title, year: worldYear(s) };
@@ -4249,8 +4251,13 @@ export class Game {
   act_fate() {
     const s = this.state;
     const c = s.char;
-    const daoName = DAO_BASE_QUALITIES.find((q) => q.id === c.daoBaseQuality)?.name || '未筑基';
-    const coreName = GOLDEN_CORE_QUALITIES.find((q) => q.id === c.goldenCoreQuality)?.name || '未结丹';
+    const qEntries = [];
+    for (let r = 1; r <= 9; r++) {
+      const qid = r === 1 ? (c.daoBaseQuality || c.realmQualities?.[1]) : r === 2 ? (c.goldenCoreQuality || c.realmQualities?.[2]) : c.realmQualities?.[r];
+      const qDef = getRealmQualityDef(r, qid);
+      if (qDef) qEntries.push(`${REALM_QUALITY_LABELS[r]}【${qDef.name}】`);
+    }
+    const qualSummary = qEntries.length ? `${qEntries.join(' · ')}（总倍率 ×${qualityMultiplier(c).toFixed(2)}）` : '尚未筑基定品';
     const lawList = Object.entries(c.laws || {})
       .filter(([, lvl]) => lvl > 0)
       .map(([id, lvl]) => `${LAW_BY_ID[id]?.name || id}(${LAW_STAGES[lvl]})`)
@@ -4260,7 +4267,8 @@ export class Game {
       text: '你静坐回望此生：道基、功法、法则、功业与因果，历历在目。',
       lines: [
         `战力评估：攻 ${this.playerAtk().toLocaleString()} · 术 ${this.playerSpellAtk().toLocaleString()} · 防 ${this.playerDef().toLocaleString()}`,
-        `根基：道基【${daoName}】· 结丹【${coreName}】· 在用功法 ${active.length}/${maxTechSlots(c.realm)}`,
+        `各境品阶：${qualSummary}`,
+        `在用功法：${active.length}/${maxTechSlots(c.realm)} 部`,
         `法则领悟：${lawList}`,
         `此生记录：抉择 ${s.stats.actions} 次 · 奇遇 ${s.stats.events} 次 · 斩敌 ${s.stats.kills} · 花费灵石 ${(s.stats.goldSpent || 0).toLocaleString()}`,
         `坊间遇事：胜 ${s.counters.faceslap_wins || 0} 次（扮猪吃虎 ${s.counters.lowkey_wins || 0} · 威压震场 ${s.counters.flex_wins || 0} · 连收拾靠山 ${s.counters.elder_slaps || 0} · 清算旧怨 ${s.counters.revenge_wins || 0}）`,
@@ -4385,25 +4393,48 @@ export class Game {
       ? `消耗${needItemName}，成功率更高，根基也更好`
       : (needItemName ? `要有「${needItemName}」或破障丹` : '消耗破障丹或筑基丹，成功率更高');
 
-    const rawPenalty = major && c.realm >= 2 ? 0.25 : 0;
-    const rawP = clamp(p - rawPenalty, 0.05, 0.97);
+    const rawPenalty = major ? (c.realm >= 3 ? 0.34 : c.realm >= 1 ? 0.28 : 0.16) : 0;
+    const rawP = clamp(p - rawPenalty, 0.05, 0.96);
     const conflict = techAlignmentConflict(c);
     const lp = bn.lingqiPlan;
     let defyBanner = '';
     if (major && bn.forcedBy && lp) {
       if (bn.forcedBy === 'epiphany') {
-        defyBanner = `【重大顿悟 · 逆天叩关】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你正怀「${s.buffs?.majorEpiphany?.title || '太虚明心'}」顿悟，神念直契太虚，可无视灵气掣肘强行冲关（成算额外 +12%）！`;
+        defyBanner = `【重大顿悟 · 逆天叩关】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你正怀「${s.buffs?.majorEpiphany?.title || '太虚明心'}」顿悟，神念直契太虚，可无视灵气掣肘强行冲关（成算额外 +12%，底蕴评定 +${c.realm + 1 <= 2 ? 14 : 16} 分）！`;
       } else if (bn.forcedBy === 'array') {
-        defyBanner = `【聚灵大阵 · 强聚百里灵机】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你凭 ${lp.caveLvl} 阶洞府聚灵阵${lp.sectBonus ? '与宗门护山大阵' : ''}${lp.regionBonus >= 4 ? '兼借地脉福地' : ''}强行抽聚百里灵气，勉强撑起破境灵机（天劫威压略增一成，功成必震动五域）！`;
+        defyBanner = `【聚灵大阵 · 强聚百里灵机】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你凭 ${lp.caveLvl} 阶洞府聚灵阵${lp.sectBonus ? '与宗门护山大阵' : ''}${lp.regionBonus >= 4 ? '兼借地脉福地' : ''}强行抽聚百里灵气，勉强撑起破境灵机（天劫威压增近两成，功成必震动五域）！`;
       } else if (bn.forcedBy === 'law') {
-        defyBanner = `【法则大成 · 以道引灵】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你的天地法则已至「${LAW_STAGES[maxLawLevel(c)]}」，可凭一己大道撕开灵气壁垒强行冲关！`;
+        defyBanner = `【法则登极 · 以道引灵】当世天地灵气尚${lingqiWord(lp.worldLingqi)}，但你的天地法则已至「${LAW_STAGES[maxLawLevel(c)]}」，可凭一己大道撕开灵气壁垒强行冲关（天劫威压略增）！`;
+      }
+    }
+    // v9.3 全九大境界品阶预览：让玩家清清楚楚看到自己离「天道筑基 / 九纹天道金丹 / 混沌元婴 / 太虚真神」还差多少底蕴！
+    let qualityPreview = '';
+    if (major && c.realm + 1 <= 9) {
+      const targetR = c.realm + 1;
+      const rawEval = evaluateRealmQuality(s, targetR, 0);
+      const pillBonus = hasSpecPill ? 28 : hasGenPill ? (c.realm === 0 && hasItem(s, 'zhuji_dan') ? 18 : 16) : 0;
+      const pillEval = pillBonus > 0 ? evaluateRealmQuality(s, targetR, pillBonus) : evaluateRealmQuality(s, targetR, 28);
+      if (rawEval) {
+        const tierChain = rawEval.table.map((q) => q.name).join(' → ');
+        const withPillPart = pillEval
+          ? (hasSpecPill
+            ? `；服「${needItemName}」冲关预计成【${pillEval.quality.name}】（底蕴 ${pillEval.score} 分）`
+            : `；若备齐「${needItemName || '破境专丹'}」预计可达【${pillEval.quality.name}】（${pillEval.score} 分）`)
+          : '';
+        const refEval = hasSpecPill ? pillEval : rawEval;
+        const gapTip = refEval.gapToTop > 0
+          ? `\n距最高品阶「${refEval.topQuality.name}」（需 ${refEval.topQuality.minScore} 分）尚差 ${refEval.gapToTop} 分：可继续打磨道心/根骨/悟性/神识、清除心魔伤势、祭炼法宝、升级洞府或参悟法则后再叩关！`
+          : `\n你的底蕴已达此境极巅，有望冲击至高品阶【${refEval.topQuality.name}】！`;
+        const tribWarn = REALMS[targetR]?.tribulation ? '\n（此境必降天劫：渡劫每失稳一重，品阶将跌落一等！）' : '';
+        qualityPreview = `【品阶预估 · ${rawEval.label}】${tierChain}\n当前底蕴 ${rawEval.score} 分：直接冲关预计成【${rawEval.quality.name}】${withPillPart}${gapTip}${tribWarn}`;
       }
     }
     const lines = [
       `你盘坐蒲团，敛息凝神。${realmLabel(c)}的壁垒就在眼前。`,
       major && bn.bottleneck ? `【大境瓶颈】${bn.bottleneck.trialDesc}` : '此次仅需破开小境隔膜，顺势进阶。',
+      qualityPreview,
       defyBanner,
-      conflict.conflict ? '正邪功法同修，破境更难。建议先到洞府「功法」里调整。' : '',
+      conflict.conflict ? '正邪功法同修，破境更难且拉低品阶评定。建议先到洞府「功法」里调整。' : '',
       major && bn.missing.length
         ? `【尚未达标】${bn.missing.join('；')}`
         : `不服丹，成功率约 ${Math.round(rawP * 100)}%${rawPenalty > 0 && needItemName ? `（无「${needItemName}」护持，凶险倍增）` : ''}。`,
@@ -4470,6 +4501,7 @@ export class Game {
     const c = s.char;
     const wasMajor = isRealmMaxLayer(c);
     const bnBefore = wasMajor ? bottleneckStatus(s) : null;
+    const preQualityEval = wasMajor && c.realm + 1 <= 9 ? evaluateRealmQuality(s, c.realm + 1, qualityBonus) : null;
     const ok = this.rng.chance(p);
     s.buffs.breakBonus = 0;
     if (wasMajor && s.buffs?.majorEpiphany) {
@@ -4513,29 +4545,32 @@ export class Game {
         }
         let chosenDaoBase = null;
         let chosenGoldCore = null;
-        if (c.realm === 1 && !c.daoBaseQuality) {
-          const score = c.attrs.道心 + c.attrs.根骨 + c.attrs.悟性 * 0.5 + qualityBonus - c.demon * 0.4 + (c.rootId === 'tianling' || c.rootId === 'hundun' ? 24 : 0);
-          let chosen = DAO_BASE_QUALITIES[0];
-          for (const q of DAO_BASE_QUALITIES) if (score >= q.minScore) chosen = q;
-          c.daoBaseQuality = chosen.id;
-          chosenDaoBase = chosen;
-          extraMajor.push(`【筑基】道基为「${chosen.name}」，此后战力长久提升。${chosen.desc}`);
-        } else if (c.realm === 2 && !c.goldenCoreQuality) {
-          const score = c.attrs.道心 + c.attrs.悟性 * 0.8 + c.attrs.神识 * 0.5 + qualityBonus - c.demon * 0.4 + (c.daoBaseQuality === 'tiandao' ? 18 : c.daoBaseQuality === 'shang' ? 8 : 0);
-          let chosen = GOLDEN_CORE_QUALITIES[0];
-          for (const q of GOLDEN_CORE_QUALITIES) if (score >= q.minScore) chosen = q;
-          chosenGoldCore = chosen;
-          // 审计修复（P0-5）：结丹品质须渡过天劫方成，若逃劫跌回筑基不可保留九纹结丹
-          if (!REALMS[c.realm]?.tribulation) {
-            c.goldenCoreQuality = chosen.id;
-            extraMajor.push(`【结丹】结成「${chosen.name}」，此后战力长久提升。${chosen.desc}`);
+        let pendingQuality = null;
+        c.realmQualities = c.realmQualities || {};
+        if (preQualityEval && !c.realmQualities[c.realm]) {
+          if (REALMS[c.realm]?.tribulation) {
+            // 审计修复（P0-5）：有天劫的大境品质须渡过天劫方成，且渡劫失稳会跌落品阶！
+            pendingQuality = preQualityEval;
+            if (c.realm === 2) chosenGoldCore = preQualityEval.quality;
+          } else {
+            const chosen = preQualityEval.quality;
+            c.realmQualities[c.realm] = chosen.id;
+            if (c.realm === 1) {
+              c.daoBaseQuality = chosen.id;
+              chosenDaoBase = chosen;
+            }
+            extraMajor.push(`【${preQualityEval.label}】底蕴 ${preQualityEval.score} 分，成「${chosen.name}」（战力倍率 ×${chosen.mult.toFixed(2)}）。${chosen.desc}`);
           }
         }
         recomputeDerived(c);
         c.hp = c.maxHp;
         c.mp = c.maxMp;
         if (REALMS[c.realm]?.tribulation) {
-          return this.startTribulation([prefix, ...extraMajor].filter(Boolean).join('\n'), { pendingGoldCore: chosenGoldCore, forcedDefy: bnBefore?.forcedBy || null });
+          return this.startTribulation([prefix, ...extraMajor].filter(Boolean).join('\n'), {
+            pendingGoldCore: chosenGoldCore,
+            pendingQuality,
+            forcedDefy: bnBefore?.forcedBy || null,
+          });
         }
         const spec = breakthroughSpectacle(s, { daoBase: chosenDaoBase, goldCore: chosenGoldCore });
         if (spec.rumor) this.pushRumor(spec.rumor);
@@ -4571,13 +4606,17 @@ export class Game {
       s.stats.failures++;
       s.counters.streak_fail = (s.counters.streak_fail || 0) + 1;
       s.counters.streak_break = 0;
-      const loss = Math.round(c.exp * 0.35);
+      const lossRate = wasMajor ? 0.4 : 0.35;
+      const hpLossRate = wasMajor ? 0.28 : 0.2;
+      const loss = Math.round(c.exp * lossRate);
       c.exp = Math.max(0, c.exp - loss);
-      c.hp = Math.max(1, c.hp - Math.round(c.maxHp * 0.2));
-      c.demon = clamp(c.demon + this.rng.int(3, 9), 0, 100);
+      c.hp = Math.max(1, c.hp - Math.round(c.maxHp * hpLossRate));
+      const demonGain = wasMajor ? this.rng.int(5, 12) : this.rng.int(3, 8);
+      c.demon = clamp(c.demon + demonGain, 0, 100);
+      if (wasMajor) c.injuries = (c.injuries || 0) + 1;
       s.scene.result = {
-        text: `${prefix ? `${prefix}\n\n` : ''}壁垒纹丝不动，反震之力令你喉头一甜。修为溃散 ${loss.toLocaleString()}，心魔趁隙滋长。\n\n留得青山在，重整旗鼓再叩关。`,
-        lines: ['突破失败：修为 -35%，气血受损，心魔上升'],
+        text: `${prefix ? `${prefix}\n\n` : ''}壁垒纹丝不动，反震之力令你喉头一甜。修为溃散 ${loss.toLocaleString()}，心魔趁隙滋长${wasMajor ? '，经脉亦受了内伤' : ''}。\n\n留得青山在，先稳固道心、备好破境专丹再叩关。`,
+        lines: [`突破失败：修为 -${Math.round(lossRate * 100)}%，气血受损，心魔 +${demonGain}${wasMajor ? '，内伤 +1' : ''}`],
         fx: 'combat_hit',
       };
     }
@@ -4596,6 +4635,7 @@ export class Game {
       total,
       logs: [prefix].filter(Boolean),
       pendingGoldCore: opts.pendingGoldCore || null,
+      pendingQuality: opts.pendingQuality || null,
       forcedDefy: opts.forcedDefy || null,
     };
     this.emit();
@@ -4606,9 +4646,9 @@ export class Game {
     const t = s.tribulation || { stage: 1, total: 3, logs: [] };
     const realm = REALMS[s.char.realm];
     const lawResist = lawBonusSum(s.char, 'tribulationResist') + (petBonuses(s.char).tribResist || 0);
-    // v8：天劫要有真风险（原先成算 88%、连败三次才会死，等于必过）
+    // v9.3 天劫提难：稳住心神更考验道心/法宝/天劫丹，失稳不仅重创折寿还会跌落品阶！
     const jPen = jieshuMods(s.char.jieshu || 0).breakPenalty / 100;
-    const p = clamp(0.8 - s.char.realm * 0.03 + Math.min(s.char.attrs.道心, 100) * 0.0015 + lawResist - s.char.demon * 0.003 - jPen, 0.25, 0.95);
+    const p = clamp(0.74 - s.char.realm * 0.032 + Math.min(s.char.attrs.道心, 100) * 0.0014 + lawResist - s.char.demon * 0.0035 - jPen, 0.22, 0.94);
     const est = (mode) => `稳住约掉气血 ${this.tribulationHit(t.stage, t.total, mode).toLocaleString()}，没稳住约掉 ${this.tribulationHit(t.stage, t.total, mode, true).toLocaleString()}`;
     return {
       id: 'tribulation',
@@ -4633,9 +4673,10 @@ export class Game {
     const std = standardOf(c.realm).hp;
     const weights = Array.from({ length: total }, (_, i) => 1 + 0.25 * i);
     const sum = weights.reduce((x, y) => x + y, 0);
-    let thunder = std * 0.75 * (weights[Math.min(total, stage) - 1] || 1) / sum;
-    if (this.state?.tribulation?.forcedDefy === 'array') thunder *= 1.1;
-    if (failed) thunder *= 1.7;
+    let thunder = std * 0.84 * (weights[Math.min(total, stage) - 1] || 1) / sum;
+    if (this.state?.tribulation?.forcedDefy === 'array') thunder *= 1.18;
+    else if (this.state?.tribulation?.forcedDefy === 'law') thunder *= 1.08;
+    if (failed) thunder *= 1.72;
     const lawResist = clamp(lawBonusSum(c, 'tribulationResist') + (petBonuses(c).tribResist || 0), 0, 0.5);
     const rootMult = c.rootId === 'lei' ? 0.7 : c.rootId === 'hundun' ? 1.3 : 1;
     const modeMult = mode === 'artifact' ? 1 - Math.min(0.5, 0.15 + (c.artifactLevel || 0) * 0.04) : mode === 'pill' ? 0.5 : 1;
@@ -4702,8 +4743,25 @@ export class Game {
     s.tribulation = null;
     s.stats.tribulations = (s.stats.tribulations || 0) + 1;
     const extraTrib = [];
-    if (t.pendingGoldCore && s.char.realm === 2 && !s.char.goldenCoreQuality) {
+    s.char.realmQualities = s.char.realmQualities || {};
+    const pq = t.pendingQuality;
+    if (pq && pq.targetRealm === s.char.realm && !s.char.realmQualities[s.char.realm]) {
+      const table = REALM_QUALITIES[s.char.realm] || pq.table || [];
+      const rawIdx = clamp(pq.idx ?? 0, 0, Math.max(0, table.length - 1));
+      const finalIdx = Math.max(0, rawIdx - failedCount);
+      const finalQ = table[finalIdx] || pq.quality;
+      if (finalQ) {
+        s.char.realmQualities[s.char.realm] = finalQ.id;
+        if (s.char.realm === 2 && !s.char.goldenCoreQuality) s.char.goldenCoreQuality = finalQ.id;
+        if (failedCount > 0 && finalIdx < rawIdx && table[rawIdx]) {
+          extraTrib.push(`【${pq.label}】原可成「${table[rawIdx].name}」，因天劫 ${failedCount} 重失稳跌落为「${finalQ.name}」（战力倍率 ×${finalQ.mult.toFixed(2)}）。${finalQ.desc}`);
+        } else {
+          extraTrib.push(`【${pq.label}】底蕴 ${pq.score} 分、渡劫圆满，成「${finalQ.name}」（战力倍率 ×${finalQ.mult.toFixed(2)}）！${finalQ.desc}`);
+        }
+      }
+    } else if (t.pendingGoldCore && s.char.realm === 2 && !s.char.goldenCoreQuality) {
       s.char.goldenCoreQuality = t.pendingGoldCore.id;
+      s.char.realmQualities[2] = t.pendingGoldCore.id;
       extraTrib.push(`【结丹】丹成「${t.pendingGoldCore.name}」，此后战力长久提升。${t.pendingGoldCore.desc}`);
     }
     if (failedCount === 0) {
@@ -4775,7 +4833,7 @@ export class Game {
 
   rollEnemyIntent(enemy, turn, hpRatio = 1) {
     if (turn % 3 === 0) {
-      return { kind: 'heavy', label: '蓄力重击（防守可挡下并反击）', mult: 1.65 };
+      return { kind: 'heavy', label: '蓄力重击（防守可挡下并反击）', mult: 1.75 };
     }
     if (hpRatio < 0.5 && turn > 1 && this.rng.chance(0.32)) {
       return { kind: 'heal', label: '聚气疗伤（绝招或符箓可打断）', mult: 0.72 };

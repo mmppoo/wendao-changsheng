@@ -2621,21 +2621,21 @@ test('v9.2 低灵气三路破境、天地灵气铁律与旧纪元遗老、活人
   assert.equal(bnArray.forcedBy, 'array');
   assert.ok(activeDaoGoal(g.state).label.includes('逆天破入化神'));
 
-  // 路径 C：法则大成（3）以道强破化神
+  // 路径 C：法则登峰造极（4）以道强破化神
   c.caveLevel = 1;
   c.regionId = 'qingniu';
-  c.laws = { sword: 3 }; // 大成
+  c.laws = { sword: 4 }; // 登峰造极
   const bnLaw = bottleneckStatus(g.state);
-  assert.equal(bnLaw.ok, true, '任意法则达大成应可以道强破化神');
+  assert.equal(bnLaw.ok, true, '任意法则达登峰造极应可以道强破化神');
   assert.equal(bnLaw.forcedBy, 'law');
 
   // 路径 B：洞府参悟保底触发「重大顿悟」，破境成算 +12% 且突破消耗顿悟并震动五域
   c.laws = { sword: 2 };
   const pBeforeEpiphany = breakthroughChance(g.state);
-  for (let i = 0; i < 8 && !g.state.buffs.majorEpiphany; i++) {
+  for (let i = 0; i < 14 && !g.state.buffs.majorEpiphany; i++) {
     g.act_comprehend({ params: { returnTo: 'cave' } });
   }
-  assert.ok(g.state.buffs.majorEpiphany, '卡灵气瓶颈勤参悟 8 次内保底必出重大顿悟');
+  assert.ok(g.state.buffs.majorEpiphany, '卡灵气瓶颈且道心达标后，勤参悟 14 次内保底必出重大顿悟');
   const bnEpi = bottleneckStatus(g.state);
   assert.equal(bnEpi.ok, true);
   assert.equal(bnEpi.forcedBy, 'epiphany');
@@ -2755,4 +2755,105 @@ test('v9.2 低灵气三路破境、天地灵气铁律与旧纪元遗老、活人
   const invAfterMourn = gF.state.char.inventory.reduce((a, b) => a + b.qty, 0);
   assert.ok(invAfterMourn > invBeforeMourn, '首次墓前祭奠应获得故人绝笔遗物');
   assert.ok(breakthroughLingqiPlan(gF.state).regionBonus === 6, '玄衡群峰应提供 +6 地脉福地聚灵补正');
+});
+
+test('v9.3 三年之约与全出身伏笔兑现、全九境细分品阶与天劫跌品、整体难度提升', async () => {
+  const { ORIGIN_PAYOFF_TRIGGERS } = await import('../src/data/events/origin_payoffs.js');
+  const { LEGACY_EVENT_IDS, STORY_TRIGGERS } = await import('../src/data/events/index.js');
+  const { REALM_QUALITIES, DAO_BASE_QUALITIES, GOLDEN_CORE_QUALITIES } = await import('../src/data/realms.js');
+  const { evaluateRealmQuality, qualityMultiplier } = await import('../src/engine/state.js');
+  const { buildHub } = await import('../src/engine/narrative.js');
+
+  // 1. 全部 13 条开局伏笔兑现事件零禁用词污染，全部处于 STORY_TRIGGERS 活跃状态
+  assert.equal(ORIGIN_PAYOFF_TRIGGERS.length, 13);
+  for (const t of ORIGIN_PAYOFF_TRIGGERS) {
+    assert.equal(LEGACY_EVENT_IDS.has(t.id), false, `${t.id} 不得含旧世界禁用词被过滤`);
+    assert.ok(STORY_TRIGGERS.some((x) => x.id === t.id), `${t.id} 必须注册在 STORY_TRIGGERS 中`);
+  }
+
+  // 2. 退婚流立下「三年之约」：第 1~3 年主界倒计时提醒，第 4 年闭关自动中断并准时触发「玄衡山下 · 三年之约」！
+  const gOath = new Game();
+  gOath.newRun({ seed: 9301, name: '林尘', gender: '男', originId: 'fallen_clan', rootId: 'shuangling' });
+  assert.equal(gOath.state.scene.id, 'open_fallen_clan');
+  gOath.choose(0); // 撕了退婚书，当众立下三年之约
+  assert.equal(gOath.state.flags['开局_三年之约'], true);
+  gOath.proceed();
+  // 清空大历史干扰，专注测试三年之约
+  for (const ev of gOath.registry.values()) if (ev.history?.key) gOath.state.history[ev.history.key] = { outcome: 'baseline' };
+  const hubYear1 = buildHub(gOath);
+  assert.ok(hubYear1.text().includes('三年之约'), '第 1 年主界应显示三年之约倒计时提醒');
+  // 推进至第 4 年并闭关 -> 必须自动触发 payoff_three_year_oath！
+  gOath.state.char.age = 192 + 3 * 12; // 第 4 年（满三年）
+  assert.equal(gOath.pendingStory(), 'payoff_three_year_oath', '满三年（第 4 年）必须准时触发玄衡山下三年之约');
+  gOath.afterAction();
+  assert.equal(gOath.state.scene.id, 'payoff_three_year_oath', '三年之约应立即打开事件场景');
+
+  // 3. 凡人流救剑修、异界来客善缘等其他出身伏笔同样在第 4 年准时兑现
+  const gFarmer = fresh({ seed: 9302, originId: 'farmer' });
+  gFarmer.state.flags['开局_救剑修'] = true;
+  gFarmer.state.char.age = 192 + 3 * 12;
+  assert.equal(gFarmer.pendingStory(), 'payoff_farmer_sword');
+
+  const gOutsider = fresh({ seed: 9303, originId: 'outsider' });
+  gOutsider.state.flags['开局_穿书善缘'] = true;
+  gOutsider.state.char.age = 192 + 3 * 12;
+  assert.equal(gOutsider.pendingStory(), 'payoff_outsider_pendant');
+
+  // 4. 全九大境界细分品阶：筑基/结丹五等，元婴至真仙各四等；低底蕴只能得凡品/人道，高底蕴方得天道/混沌！
+  assert.equal(DAO_BASE_QUALITIES.length, 5, '筑基应分五等（凡品/人道/地道/上品/天道）');
+  assert.equal(GOLDEN_CORE_QUALITIES.length, 5, '结丹应分五等（下品虚丹至九纹天道金丹）');
+  for (let r = 1; r <= 9; r++) {
+    assert.ok(Array.isArray(REALM_QUALITIES[r]) && REALM_QUALITIES[r].length >= 4, `第 ${r} 境应有至少 4 档品质`);
+  }
+  const gQ = fresh({ seed: 9304 });
+  const c = gQ.state.char;
+  c.realm = 0;
+  c.layer = 8;
+  c.exp = needExp(c);
+  // 普通准备（低道心/根骨、无筑基丹）-> 只能凡品筑基
+  c.attrs.道心 = 16;
+  c.attrs.根骨 = 16;
+  c.attrs.悟性 = 14;
+  assert.equal(evaluateRealmQuality(gQ.state, 1, 0).quality.id, 'fan', '无准备裸冲筑基应只得凡品筑基');
+  // 服筑基丹 + 中等底蕴 -> 人道/地道筑基，难直接上天道
+  assert.equal(evaluateRealmQuality(gQ.state, 1, 28).quality.id, 'ren');
+  // 冲关界面应清晰显示品阶预估与距天道筑基的差距
+  const btNode = gQ.buildBreakthroughNode();
+  assert.ok(btNode.text.includes('品阶预估') && btNode.text.includes('天道筑基'), '冲关界面应展示品阶预估与天道筑基门槛');
+
+  // 5. 高境品阶（元婴/化神）+ 渡劫失稳跌落品阶！
+  const gTribQ = fresh({ seed: 9305 });
+  const ct = gTribQ.state.char;
+  ct.realm = 2; // 结丹大圆满 -> 冲元婴
+  ct.layer = 3;
+  ct.exp = needExp(ct);
+  ct.daoBaseQuality = 'tiandao';
+  ct.goldenCoreQuality = 'jiuwen';
+  ct.realmQualities = { 1: 'tiandao', 2: 'jiuwen' };
+  ct.attrs.道心 = 60;
+  ct.attrs.悟性 = 55;
+  ct.attrs.神识 = 55;
+  ct.attrs.根骨 = 50;
+  ct.laws = { sword: 2 };
+  recomputeDerived(ct);
+  const preYuan = evaluateRealmQuality(gTribQ.state, 3, 28);
+  assert.equal(preYuan.quality.id, 'hundun', '天道+九纹+满打磨+化婴丹应可冲击混沌元婴');
+  gTribQ.resolveBreakthrough(1, '', 28);
+  assert.equal(gTribQ.state.scene.id, 'tribulation');
+  assert.equal(gTribQ.state.char.realmQualities[3], undefined, '天劫结束前不得提前发放元婴品阶');
+  // 模拟渡劫有 1 重失稳 -> 从 混沌元婴(idx 3) 跌落一等至 紫府道婴(idx 2)！
+  gTribQ.state.tribulation.failedCount = 1;
+  gTribQ.finishTribulation(gTribQ.state.tribulation);
+  assert.equal(gTribQ.state.char.realmQualities[3], 'zifu', '渡劫 1 重失稳应导致混沌元婴跌落一等为紫府道婴');
+  assert.ok(qualityMultiplier(gTribQ.state.char) > 2.0, '多层高品阶叠加应带来显著战力倍率加成');
+
+  // 6. 大境冲关失败惩罚加重（心魔 + 内伤）
+  const gFail = fresh({ seed: 9306 });
+  gFail.state.char.realm = 0;
+  gFail.state.char.layer = 8;
+  gFail.state.char.exp = needExp(gFail.state.char);
+  gFail.state.char.attrs.道心 = 20;
+  gFail.resolveBreakthrough(0, '', 0);
+  assert.ok(gFail.state.char.injuries >= 1, '大境冲关失败应添内伤');
+  assert.ok(gFail.state.char.demon >= 5, '大境冲关失败应滋生较重心魔');
 });

@@ -163,7 +163,7 @@ export function addFactionDread(state, backingId, delta = 1) {
 }
 
 /** 恩怨簿：记下一笔未报之仇（最多保留 12 笔待清算，避免存档膨胀）。 */
-export function recordGrudge(state, fs, reason = '旧日受辱') {
+export function recordGrudge(state, fs, reason = '旧日受辱', extra = {}) {
   if (!state || !fs || fs.isGrudge) return null;
   state.grudges = Array.isArray(state.grudges) ? state.grudges : [];
   const unsettled = state.grudges.filter((g) => g.status === 'owe');
@@ -184,6 +184,7 @@ export function recordGrudge(state, fs, reason = '旧日受辱') {
     atAge: state.char.age,
     playerRealmThen: state.char.realm,
     reason,
+    dueYear: extra.dueYear || null,
     status: 'owe',
   };
   state.grudges.push(entry);
@@ -227,9 +228,20 @@ export function foundationScore(state) {
   const c = state.char;
   let score = 15;
   if (c.daoBaseQuality === 'tiandao') score += 22;
-  else if (c.daoBaseQuality === 'shang') score += 12;
+  else if (c.daoBaseQuality === 'shang') score += 15;
+  else if (c.daoBaseQuality === 'di') score += 9;
+  else if (c.daoBaseQuality === 'ren') score += 4;
   if (c.goldenCoreQuality === 'jiuwen') score += 22;
-  else if (c.goldenCoreQuality === 'shang') score += 12;
+  else if (c.goldenCoreQuality === 'shang') score += 15;
+  else if (c.goldenCoreQuality === 'liouwen') score += 9;
+  else if (c.goldenCoreQuality === 'sanwen') score += 4;
+  const rq = c.realmQualities || {};
+  for (let r = 3; r <= 9; r++) {
+    const qid = rq[r];
+    if (!qid) continue;
+    if (['hundun', 'taixu_shen', 'hunyuan_xu', 'wuxia_he', 'wanfa', 'hundun_jie', 'taiyi'].includes(qid)) score += 8;
+    else if (['zifu', 'faxiang', 'taixu', 'hunyuan', 'jidao', 'jiuxiao', 'jinxian'].includes(qid)) score += 4;
+  }
   score += Math.min(20, (c.artifactLevel || 0) * 3);
   score += Math.min(14, (c.attrs.道心 || 0) * 0.25);
   score += Math.min(12, (c.attrs.神识 || 0) * 0.2);
@@ -423,16 +435,20 @@ export function buildGrudgeBookNode(game) {
     .filter((x) => x.d > 0)
     .map(({ b, d }) => `${b.name}：${d >= 4 ? `闻风丧胆(${d})` : d >= 2 ? `颇为忌惮(${d})` : `略有耳闻(${d})`}`);
 
+  const yrNow = yearOf(s);
   const choices = pending.map((g) => {
     const tier = compareRealmTier(c, g.provokerRealm, g.provokerRealmLabel);
     const backing = BACKING_FACTIONS.find((b) => b.id === g.backingId);
+    const dueTag = g.dueYear
+      ? (yrNow >= g.dueYear ? '【三年之约已到期！】' : `（距三年之约尚余 ${g.dueYear - yrNow} 年）`)
+      : '';
     return {
       id: `revenge_${g.id}`,
-      label: `登门清算 · ${g.provokerName}（${g.provokerRealmLabel} · ${REL_LABELS[tier]}）`,
-      hint: `第${g.year}年于${g.loc}（${backing?.name || '旧怨'}）· 一月 · 一了百了`,
+      label: `登门清算 · ${g.provokerName}（${g.provokerRealmLabel} · ${REL_LABELS[tier]}）${dueTag}`,
+      hint: `第${g.year}年于${g.loc}（${g.reason || backing?.name || '旧怨'}）· 一月 · 一了百了`,
       action: 'grudgeRevenge',
       params: { grudgeId: g.id },
-      effect: tier === 'much_higher' || tier === 'higher' ? 'primary' : '',
+      effect: (g.dueYear && yrNow >= g.dueYear) || tier === 'much_higher' || tier === 'higher' ? 'primary' : '',
     };
   });
   choices.push({ id: 'back_city', label: '合上恩怨簿', hint: '返回市集坊间', action: 'openCity' });
@@ -1387,6 +1403,11 @@ export function resolveFaceSlapChoice(game, tactic) {
       if (rTier === 'lower') s.counters.underdog_slaps = (s.counters.underdog_slaps || 0) + 1;
       const loot = maybeLootItem(game, fs, 0.42);
       const shouldEscalate = sc.canEscalate && !fs.isGrudge && escalateRoll(game, fs, 0.38);
+      if (c.originId === 'fallen_clan' && rTier === 'lower') {
+        const dueYear = yearOf(s) + 3;
+        const gEntry = recordGrudge(s, fs, '签下三年之约', { dueYear });
+        if (gEntry) lines.push(`已将与「${fs.provokerName}」签下的三年之约（第 ${dueYear} 年到期）记入恩怨簿，届期可登门履约！`);
+      }
       lines.push(`【出身破局】灵石 +${rew.stones.toLocaleString()}，声望 +${rew.rep + (oc.bonus?.reputation || 12)}，修为 +${gotExp.toLocaleString()}${loot ? `，另获「${loot}」×1` : ''}。`);
       return finalizeFaceSlap(game, {
         text: `${interp(oc.successLines[rTier] || oc.successLines.equal, vars)}\n\n${interp(oc.crowdReact, vars)}`,
