@@ -677,6 +677,37 @@ async function main() {
       await client.screenshot(path.join(ART, '08b-sect-mobile.jpg'));
       const subVis = await client.eval('Boolean(document.querySelector("#subhub-bar .subhub-back"))');
       if (!subVis) throw new Error('移动端面包屑未显示');
+
+      // v9.4：验证一体化五域榜单（顶部 5 Tab + 排位行 + 结交/拜访联动 + 底栏单返回键 + 零溢出）
+      await client.eval('window.__game.act_openTianji({ params: { board: "prodigy" } }); window.__render();');
+      await sleep(180);
+      await client.screenshot(path.join(ART, '08e-ladder-mobile.jpg'));
+      const lbInfo = await client.eval(`(() => ({
+        isLadder: document.querySelector('.story')?.classList.contains('is-ladder'),
+        boardVis: !document.getElementById('ladder-board')?.hidden,
+        textHidden: document.getElementById('scene-text')?.hidden,
+        tabs: document.querySelectorAll('#ladder-board .lb-tab').length,
+        rows: document.querySelectorAll('#ladder-board .lb-row').length,
+        dockChoices: document.querySelectorAll('#choices .choice').length,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+        overflowY: document.documentElement.scrollHeight > window.innerHeight + 2
+      }))()`);
+      if (!lbInfo.isLadder || !lbInfo.boardVis || !lbInfo.textHidden || lbInfo.tabs !== 5 || lbInfo.rows < 5 || lbInfo.dockChoices !== 1 || lbInfo.overflowX || lbInfo.overflowY) {
+        throw new Error('一体化榜单移动端布局异常: ' + JSON.stringify(lbInfo));
+      }
+      // 点击骨龄榜 Tab 切换 + 点击行内「结交」按钮验证真实交互
+      await click('#ladder-board .lb-tab[data-lb-tab="youth"]');
+      await sleep(140);
+      const youthActive = await client.eval('document.querySelector("#ladder-board .lb-tab.is-active")?.dataset?.lbTab');
+      if (youthActive !== 'youth') throw new Error('榜单 Tab 切换失败: ' + youthActive);
+      await click('#ladder-board [data-lb-befriend]');
+      await sleep(150);
+      const dynCount = await client.eval('Object.keys(window.__game.state.dynamicFriends || {}).length');
+      if (dynCount < 1) throw new Error('榜单行内结交按钮未生效');
+      await client.eval('window.__game.act_openTianji({ params: { board: "youth" } }); window.__render();');
+      await sleep(120);
+      const hasVisitBtn = await client.eval('Boolean(document.querySelector("#ladder-board [data-lb-visit]")) && Boolean(document.querySelector("#ladder-board .lb-fexp"))');
+      if (!hasVisitBtn) throw new Error('已结交榜单 NPC 未展示「拜访」按钮与成长进度条');
       await click('#subhub-bar .subhub-back');
       await sleep(120);
 

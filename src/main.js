@@ -123,6 +123,7 @@ function boot() {
   wireTopbar();
   wireMobileNav();
   wireOverlays();
+  wireLadderBoard();
   wireKeyboard();
   exposeDebug();
   syncPreferenceButtons();
@@ -1374,25 +1375,189 @@ function renderStory(deltas = []) {
     .join('');
 
   renderLifeReview(node);
+  const hasLadder = renderLadderBoard(node);
   const el = $('scene-text');
+  el.hidden = hasLadder;
   // 按段落排：段与段之间留半行，不再用整行空白隔开
   const rawText = String(text || '');
-  el.innerHTML = rawText.split(/\n{2,}/).filter((para) => para.trim()).map((para) => `<p>${escapeHtml(para)}</p>`).join('');
+  el.innerHTML = hasLadder
+    ? ''
+    : rawText.split(/\n{2,}/).filter((para) => para.trim()).map((para) => `<p>${escapeHtml(para)}</p>`).join('');
   // 子菜单没有正文时不留空框（标题已在上方导航条里）
-  const empty = !rawText.trim() && !(game.state.scene.result?.lines || []).length && !deltas.length;
+  const empty = !hasLadder && !rawText.trim() && !(game.state.scene.result?.lines || []).length && !deltas.length;
   $('story-scroll').classList.toggle('is-empty', empty);
   // 剧情/事件/结果阅读态：压缩上方横幅并限制选项区高度，把充足视野留给正文阅读
-  const isReading = !empty && (
+  const isReading = !empty && !hasLadder && (
     Boolean(game.state.scene.result)
     || (!node?.hub && !node?.subhub && (rawText.length >= 80 || node?.id === 'faceSlap' || node?.id === 'combat'))
     || (node?.id === 'cave' && rawText.length >= 140)
   );
   document.querySelector('.story')?.classList.toggle('is-reading', isReading);
   document.querySelector('.story')?.classList.toggle('is-ending', node?.id === 'ending' && !game.state.scene.result);
-  el.classList.remove('is-reveal');
-  void el.offsetWidth;
-  el.classList.add('is-reveal');
+  document.querySelector('.story')?.classList.toggle('is-ladder', hasLadder);
+  if (!hasLadder) {
+    el.classList.remove('is-reveal');
+    void el.offsetWidth;
+    el.classList.add('is-reveal');
+  }
   renderChoices();
+}
+
+/** v9.4 榜单一体化界面事件委托（顶部 Tab 切榜 + 行内挑战/守榜/结交/拜访）。 */
+function wireLadderBoard() {
+  const box = $('ladder-board');
+  if (!box) return;
+  box.addEventListener('click', (e) => {
+    const tabBtn = e.target.closest('[data-lb-tab]');
+    if (tabBtn) {
+      const prev = snapshotChar();
+      const res = game.act_openTianji({ params: { board: tabBtn.dataset.lbTab } });
+      handleResult(res, prev);
+      return;
+    }
+    const defBtn = e.target.closest('[data-lb-defend]');
+    if (defBtn && !defBtn.disabled) {
+      const prev = snapshotChar();
+      const res = game.act_ladderDefend();
+      handleResult(res, prev);
+      return;
+    }
+    const chBtn = e.target.closest('[data-lb-challenge]');
+    if (chBtn && !chBtn.disabled) {
+      const prev = snapshotChar();
+      const params = JSON.parse(chBtn.dataset.lbChallenge || '{}');
+      const res = game.act_ladderChallenge({ params });
+      handleResult(res, prev);
+      return;
+    }
+    const bfBtn = e.target.closest('[data-lb-befriend]');
+    if (bfBtn && !bfBtn.disabled) {
+      const prev = snapshotChar();
+      const params = JSON.parse(bfBtn.dataset.lbBefriend || '{}');
+      const res = game.act_befriendRival({ params });
+      handleResult(res, prev);
+      return;
+    }
+    const visBtn = e.target.closest('[data-lb-visit]');
+    if (visBtn) {
+      const prev = snapshotChar();
+      const res = game.act_openNpc({ params: { npcId: visBtn.dataset.lbVisit } });
+      handleResult(res, prev);
+    }
+  });
+}
+
+/** 渲染五域榜单一体化界面：顶部 Tab 切换 + 排名卡片 + 每行独立挑战/结交/拜访与人物实时成长。 */
+function renderLadderBoard(node) {
+  const box = $('ladder-board');
+  if (!box) return false;
+  const lv = node?.id === 'tianji' && !game.state.scene.result ? node.ladderView : null;
+  if (!lv) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return false;
+  }
+  box.hidden = false;
+
+  const tabsHtml = lv.tabs.map((t) => `
+    <button type="button" class="lb-tab${t.active ? ' is-active' : ''}" data-lb-tab="${escapeHtml(t.id)}" role="tab" aria-selected="${t.active ? 'true' : 'false'}">
+      <span>${escapeHtml(t.label)}</span>
+      ${t.badge ? `<em class="lb-tab-badge${t.badgeDanger ? ' is-danger' : ''}">${escapeHtml(t.badge)}</em>` : ''}
+    </button>
+  `).join('');
+
+  const defendHtml = lv.summary.defendAction
+    ? `<button type="button" class="lb-btn is-gold" data-lb-defend="1" ${lv.summary.defendAction.disabled ? 'disabled' : ''} title="${escapeHtml(lv.summary.defendAction.hint)}">${escapeHtml(lv.summary.defendAction.label)}</button>`
+    : '';
+
+  const rowsHtml = lv.rows.length
+    ? lv.rows.map((row) => {
+      const rankCls = row.isPlayer
+        ? 'is-player'
+        : row.isBounty
+          ? 'is-bounty'
+          : row.rankNum === 1
+            ? 'is-gold'
+            : row.rankNum <= 3
+              ? 'is-silver'
+              : '';
+      const rowCls = [
+        'lb-row',
+        row.isPlayer ? 'is-player' : '',
+        row.isFriend ? 'is-friend' : '',
+        row.isLegacy ? 'is-legacy' : '',
+      ].filter(Boolean).join(' ');
+
+      const pills = [];
+      if (row.ageText) pills.push(`<span class="lb-pill">${escapeHtml(row.ageText)}</span>`);
+      if (row.realmStr) pills.push(`<span class="lb-pill is-realm">${escapeHtml(row.realmStr)}</span>`);
+      if (row.tag) {
+        const tagCls = row.isLegacy ? 'is-legacy' : row.tag.includes('破境') ? 'is-grow' : '';
+        pills.push(`<span class="lb-pill ${tagCls}">${escapeHtml(row.tag)}</span>`);
+      }
+      if (row.statusBadge && !row.isPlayer) {
+        const stCls = row.isFriend ? 'is-friend' : (row.statusBadge.includes('已') ? 'is-done' : 'is-warn');
+        pills.push(`<span class="lb-pill ${stCls}">${escapeHtml(row.statusBadge)}</span>`);
+      }
+
+      const expBar = row.isFriend && row.friendExpPct != null
+        ? `<div class="lb-fexp" title="好友当前小境进境 ${row.friendExpPct}%"><span class="lb-fexp-lbl">成长 ${row.friendExpPct}%</span><span class="lb-fexp-bar"><i style="width:${Math.min(100, Math.max(4, row.friendExpPct))}%"></i></span></div>`
+        : '';
+
+      const actions = [];
+      if (!row.isPlayer) {
+        if (row.canChallenge) {
+          actions.push(`<button type="button" class="lb-btn${row.challengeDanger ? ' is-danger' : ' is-gold'}" data-lb-challenge="${escapeHtml(JSON.stringify(row.challengeParams))}" ${row.challengeDisabled ? 'disabled' : ''} title="${escapeHtml(row.challengeHint || '')}">${escapeHtml(row.challengeLabel)}</button>`);
+        }
+        if (row.isFriend && row.friendId) {
+          actions.push(`<button type="button" class="lb-btn is-jade" data-lb-visit="${escapeHtml(row.friendId)}" title="前往故人页面拜访、论道、助破或并肩探秘">拜访</button>`);
+        } else if (row.canBefriend) {
+          actions.push(`<button type="button" class="lb-btn is-ghost-jade" data-lb-befriend="${escapeHtml(JSON.stringify(row.befriendParams))}" title="一月 · 互留玉简收入「故人」，持续演算年岁与修为成长">结交</button>`);
+        }
+      }
+
+      return `
+        <div class="${rowCls}">
+          <div class="lb-rank ${rankCls}">${escapeHtml(row.rankLabel)}</div>
+          <div class="lb-info">
+            <div class="lb-name-line">
+              <strong class="lb-name">${escapeHtml(row.name)}</strong>
+              <span class="lb-sect">${escapeHtml(row.sectName || '')}</span>
+            </div>
+            <div class="lb-pills">${pills.join('')}</div>
+            ${row.extraLine ? `<div class="lb-extra">${escapeHtml(row.extraLine)}</div>` : ''}
+            ${expBar}
+          </div>
+          ${actions.length ? `<div class="lb-acts">${actions.join('')}</div>` : ''}
+        </div>
+      `;
+    }).join('')
+    : '<p class="lb-empty">此榜眼下暂无可挑战席位。</p>';
+
+  const archiveHtml = lv.archive?.length
+    ? `<div class="lb-sub-card"><div class="lb-sub-title">历代骨龄封碑录</div><ul>${lv.archive.map((a) => `<li>${escapeHtml(a)}</li>`).join('')}</ul></div>`
+    : '';
+  const rumorsHtml = lv.rumors?.length
+    ? `<div class="lb-sub-card"><div class="lb-sub-title">近期五域风闻</div><ul>${lv.rumors.map((rm) => `<li>${escapeHtml(rm.replace(/^·\s*/, ''))}</li>`).join('')}</ul></div>`
+    : '';
+
+  box.innerHTML = `
+    <div class="lb-tabs" role="tablist" aria-label="五域榜单分类">${tabsHtml}</div>
+    <div class="lb-head">
+      <div class="lb-head-main">
+        <div class="lb-rank-now"><b>${escapeHtml(lv.summary.myRankText)}</b><span>${escapeHtml(lv.summary.subtitle)}</span></div>
+        <div class="lb-power">${escapeHtml(lv.summary.powerText)}</div>
+      </div>
+      ${defendHtml ? `<div class="lb-head-act">${defendHtml}</div>` : ''}
+    </div>
+    ${lv.summary.scopeNote ? `<div class="lb-notice is-legacy">${escapeHtml(lv.summary.scopeNote)}</div>` : ''}
+    ${lv.summary.alertText ? `<div class="lb-notice is-alert">${escapeHtml(lv.summary.alertText)}</div>` : ''}
+    <div class="lb-list">${rowsHtml}</div>
+    ${lv.quote ? `<div class="lb-quote">${escapeHtml(lv.quote)}</div>` : ''}
+    ${archiveHtml}
+    ${rumorsHtml}
+  `;
+  return true;
 }
 
 /** 结局画面上方的一世评定：评等、总分、七项分、死因、生平、总评。数据在 finishEnding 时就已算好。 */
@@ -1502,6 +1667,12 @@ function renderChoices() {
   const wrap = $('choices');
   wrap.innerHTML = '';
   let list = game.choices();
+  const curNode = game.currentNode();
+  const isLadderUi = Boolean(curNode?.id === 'tianji' && curNode?.ladderView && !game.state.scene.result);
+  if (isLadderUi) {
+    // 一体化榜单界面已在正文区承载全部切榜/挑战/结交操作，底栏只保留简洁返回键
+    list = list.filter((ch) => ch.action === 'openCity');
+  }
   const gridScenes = new Set(['hub', 'cave', 'regionHub', 'sectHall', 'cityHub', 'npcHub', 'recruit', 'combat']);
   // 上方导航条已有「← 主界」时，列表里重复的「回主界 / 出洞府」不再显示
   const backOnBar = !game.state.scene.result && $('subhub-bar')?.querySelector('[data-subhub-back="hub"]');

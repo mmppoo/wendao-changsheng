@@ -1,7 +1,7 @@
 {
   "name": "wendao-changsheng",
-  "version": "9.3.0",
-  "description": "《这仙我修定了》v9.3.0 三年之约与全伏笔兑现、全九境细分品阶（五等筑基/五等结丹/全九境品阶与天劫跌品）及高难打磨版。",
+  "version": "9.4.0",
+  "description": "《这仙我修定了》v9.4.0 一体化五域榜单面板版（顶部 Tab 切榜、排位名录、逐行挑战/结交/拜访与人物实时成长联动）。",
   "type": "module",
   "private": false,
   "scripts": {

@@ -21,6 +21,7 @@ import { goldenFingerVoice, breakthroughSpectacle, formatCombatAttackLine } from
 import {
   buildLadderNode, startLadderChallenge, startLadderDefend, boardNameForRealm, tickYouthBoard,
   applyBoardRankShift, applyBoardUsurp, formatSubRealm, ensureLadder, ensureYouthBoard,
+  ensureWeaponBoard, ensureUpsetBoard,
 } from './ladder.js';
 import { applyEffects } from './effects.js';
 import {
@@ -2799,16 +2800,25 @@ export class Game {
     return startLadderDefend(this);
   }
 
-  /** v9.2：从五域榜单将交手过或敬重的天骄「结交为友」，收入活人好友名录持续演算年岁与修为！ */
+  /** v9.2/v9.4：从五域任一榜单（天骄/骨龄/试剑/越阶）将NPC「结交为友」，收入活人好友名录持续演算年岁与修为！ */
   act_befriendRival(ch = {}) {
     const s = this.state;
-    const { board = 'prodigy', rank, name } = ch.params || {};
+    const { board = 'prodigy', rank, tier, name } = ch.params || {};
     let rival = null;
     let boardName = '五域榜单';
     if (board === 'youth') {
       const { bracket, cur } = ensureYouthBoard(this);
       boardName = bracket.name;
       rival = cur.rivals.find((rv) => (name && rv.name === name) || rv.rank === rank) || null;
+    } else if (board === 'weapon') {
+      const wb = ensureWeaponBoard(this);
+      boardName = '神兵试剑榜';
+      rival = wb.rivals.find((rv) => (name && rv.name === name) || rv.rank === rank) || null;
+    } else if (board === 'upset') {
+      const up = ensureUpsetBoard(this);
+      boardName = '逆伐越阶榜';
+      const st = up.stages.find((x) => (name && x.name === name) || x.tier === tier) || null;
+      if (st) rival = { ...st, realm: st.targetRealm, layer: Math.min(2, (st.tier || 1) - 1) };
     } else {
       const lad = ensureLadder(this);
       boardName = lad.boardName || '同境天骄榜';

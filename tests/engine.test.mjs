@@ -2857,3 +2857,48 @@ test('v9.3 三年之约与全出身伏笔兑现、全九境细分品阶与天劫
   assert.ok(gFail.state.char.injuries >= 1, '大境冲关失败应添内伤');
   assert.ok(gFail.state.char.demon >= 5, '大境冲关失败应滋生较重心魔');
 });
+
+test('v9.4 一体化五域榜单视图（Tab/排位/逐行挑战与结交/活人好友实时成长联动）', async () => {
+  const { tickFriends } = await import('../src/engine/friends.js');
+  const g = fresh({ seed: 9401 });
+  g.state.char.realm = 1;
+  g.state.char.layer = 1;
+  recomputeDerived(g.state.char);
+
+  // 1. 打开天骄榜：应包含完整 ladderView（5 个 Tab、排位行、每行年龄/境界/挑战/结交能力）
+  g.act_openTianji({ params: { board: 'prodigy' } });
+  const nodeP = g.currentNode();
+  assert.ok(nodeP.ladderView, '榜单节点应提供 ladderView 一体化面板数据');
+  assert.equal(nodeP.ladderView.tabs.length, 5);
+  assert.equal(nodeP.ladderView.tabs.find((t) => t.active).id, 'prodigy');
+  assert.ok(nodeP.ladderView.rows.length >= 5);
+  const firstCand = nodeP.ladderView.rows.find((r) => r.canBefriend);
+  assert.ok(firstCand && firstCand.ageText.includes('岁'), '榜上人物应显示真实年龄且支持直接结交');
+
+  // 2. 直接在榜单上结交该 NPC -> 推进 10 年 -> 回到榜单应联动显示好友实时成长进境与「拜访」状态！
+  g.act_befriendRival({ params: firstCand.befriendParams });
+  g.proceed();
+  assert.equal(g.state.scene.id, 'npcDetail', '结交后点击继续应直达故人详情页');
+  g.state.char.age += 10 * 12;
+  tickFriends(g);
+  g.act_openTianji({ params: { board: 'prodigy' } });
+  const updatedRow = g.currentNode().ladderView.rows.find((r) => r.name === firstCand.name);
+  assert.equal(updatedRow.isFriend, true, '已结交的榜上 NPC 应标记为好友');
+  assert.equal(updatedRow.canBefriend, false);
+  assert.ok(updatedRow.friendId && updatedRow.friendExpPct != null, '应同步好友实时成长进境与拜访入口');
+
+  // 3. 切往试剑榜与越阶榜同样支持 Tab 切换与行内结交
+  g.act_openTianji({ params: { board: 'weapon' } });
+  const wRow = g.currentNode().ladderView.rows.find((r) => r.canBefriend);
+  assert.ok(wRow, '试剑榜 NPC 也应支持直接结交');
+  g.act_befriendRival({ params: wRow.befriendParams });
+  assert.equal(Object.keys(g.state.dynamicFriends || {}).length, 2);
+
+  g.act_openTianji({ params: { board: 'upset' } });
+  assert.equal(g.currentNode().ladderView.tabs.find((t) => t.active).id, 'upset');
+  assert.equal(g.currentNode().ladderView.rows.length, 3);
+
+  g.act_openTianji({ params: { board: 'bounty' } });
+  assert.equal(g.currentNode().ladderView.rows.length, 5);
+  assert.ok(g.currentNode().ladderView.rows.every((r) => !r.canBefriend && r.challengeDanger), '通缉黑榜凶徒不可结交且标记高危');
+});

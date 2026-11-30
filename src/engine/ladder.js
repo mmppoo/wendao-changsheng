@@ -24,6 +24,7 @@ import { REGIONS } from '../data/regions.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { PROVOKER_SURNAMES, PROVOKER_GIVENS } from '../data/faceSlapScenarios.js';
 import { advanceMonths, monthlyExp, realmCapByLingqi, yearOf, lingqiAt } from './state.js';
+import { liveNpcSnapshot } from './friends.js';
 
 const BOARD_NAMES = [
   '五域炼气百强榜', '五域筑基百强榜', '五域结丹七十二榜', '五域元婴三十六榜',
@@ -115,7 +116,7 @@ export const BOARD_TABS = [
   { id: 'youth', name: '骨龄天骄榜（烈）', short: '骨龄榜' },
   { id: 'upset', name: '逆伐越阶榜', short: '越阶榜' },
   { id: 'weapon', name: '神兵试剑榜', short: '试剑榜' },
-  { id: 'bounty', name: '五域通缉黑榜', short: '通缉黑榜' },
+  { id: 'bounty', name: '五域通缉黑榜', short: '通缉榜' },
 ];
 
 /**
@@ -605,6 +606,7 @@ export function ensureLadder(game) {
 
   const worldCapRealm = realmCapByLingqi(lingqiAt(yearOf(s)));
   const isLegacyBoard = r > worldCapRealm;
+  const yrNow = yearOf(s);
   const usedNames = new Set([c.name]);
   const rivals = [];
   for (const rank of scaleMeta.seats) {
@@ -624,6 +626,9 @@ export function ensureLadder(game) {
       sectId = sect.id;
       sectName = isLegacyBoard ? `${sect.name}·旧代遗老` : sect.name;
     }
+    const estAge = isLegacyBoard
+      ? Math.max(920, 880 + r * 95 + rng.int(10, 90))
+      : Math.max(19, Math.round(22 + r * 44 + (spec.layer || 0) * 4 + (rank <= 5 ? 8 : 0) + rng.int(-3, 6)));
     rivals.push({
       rank,
       name,
@@ -631,6 +636,9 @@ export function ensureLadder(game) {
       sectName,
       isNemesis,
       isAncientLegacy: isLegacyBoard,
+      realm: r,
+      age: estAge,
+      bornYear: yrNow - estAge,
       subRealmLabel: spec.label,
       pedigree: isLegacyBoard ? `旧纪元遗老·${spec.pedigree}` : spec.pedigree,
       layer: spec.layer,
@@ -904,10 +912,34 @@ export function tickYouthBoard(game) {
     if (canAdvance && rng.chance(btChance)) {
       rv.realm = nextRealm;
       rv.layer = nextLayer;
+      rv.lastBreakYear = yearOf(s);
       rv.subRealmLabel = formatSubRealm(rv.realm, rv.layer, rv.tierLabel || (rv.realm === 9 && rv.rank === 1));
       rv.scaleMult = youthScaleMult(rv.realm, rv.layer, rv.rank);
       if (notes.length === 0 && rv.rank <= 10) {
         notes.push(`【骨龄榜急报】${rv.age} 岁的${rv.sectName}天骄「${rv.name}」破入【${rv.subRealmLabel}】，稳居《${bracket.name}》第 ${rv.rank}！`);
+      }
+    }
+  }
+
+  // v9.4：同境天骄榜与神兵试剑榜上未大圆满的当代修士亦随岁月真实长岁、精进小层（严守榜位上限与灵气铁律）
+  const yrTick = yearOf(s);
+  for (const boardMap of [s.ladder, s.ladderWeapon]) {
+    const bObj = boardMap?.[c.realm];
+    if (!bObj || !Array.isArray(bObj.rivals)) continue;
+    for (let i = 0; i < bObj.rivals.length; i++) {
+      const rv = bObj.rivals[i];
+      if (rv.bornYear == null) rv.bornYear = yrTick - (rv.age || Math.max(22, 24 + (c.realm || 0) * 42));
+      rv.age = Math.max(18, yrTick - rv.bornYear);
+      if (rv.defeated || rv.isAncientLegacy) continue;
+      const rIdx = rv.realm ?? (c.realm || 0);
+      if (rIdx > worldCapRealm) continue;
+      const maxL = Math.max(0, (REALMS[rIdx]?.layers || 1) - 1);
+      const above = i > 0 ? bObj.rivals[i - 1] : null;
+      const ceilL = above ? Math.min(maxL, above.layer ?? maxL) : maxL;
+      if ((rv.layer || 0) < ceilL && rng.chance(Math.min(0.28, deltaYears * 0.035))) {
+        rv.layer = (rv.layer || 0) + 1;
+        rv.lastBreakYear = yrTick;
+        rv.subRealmLabel = formatSubRealm(rIdx, rv.layer);
       }
     }
   }
@@ -1030,12 +1062,18 @@ export function ensureUpsetBoard(game) {
     },
   ];
   const prevCleared = new Set((s.ladderUpset[r]?.stages || []).filter((x) => x.cleared).map((x) => x.tier));
+  const yrNow = yearOf(s);
   const stages = defs.map((d) => {
     const sect = d.tier === 1 ? null : rng.pick(sectPool);
+    const estAge = isLegacyTier
+      ? Math.max(920, 900 + (r + 1) * 110 + d.tier * 40)
+      : Math.max(28, 30 + (r + 1) * 52 + d.tier * 16 + rng.int(-4, 8));
     return {
       tier: d.tier,
       name: pickUniqueName(rng, used, `守关${d.tier}`),
       title: d.label,
+      age: estAge,
+      bornYear: yrNow - estAge,
       sectName: isLegacyTier ? (sect ? `${sect.name}·旧代遗老` : '上古遗老') : (sect ? sect.name : '散修名宿'),
       style: sect ? styleForSect(sect.id, rng) : rng.pick(SIGNATURE_STYLES),
       boast: d.boast,
@@ -1080,6 +1118,9 @@ export function ensureWeaponBoard(game) {
   const nurtureSpan = r <= 1 ? '数十载' : r <= 4 ? '数百年' : '千余载';
   const used = new Set([s.char.name]);
   const usedWeapons = new Set();
+  const yrW = yearOf(s);
+  const worldCapW = realmCapByLingqi(lingqiAt(yrW));
+  const isLegacyW = r > worldCapW;
   const rivals = [];
   for (const rank of scaleMeta.seats) {
     const spec = prodigySubRealmSpec(r, rank);
@@ -1087,13 +1128,20 @@ export function ensureWeaponBoard(game) {
     let wpn = rng.pick(wpnPool);
     for (let k = 0; k < 12 && usedWeapons.has(wpn); k++) wpn = rng.pick(wpnPool);
     usedWeapons.add(wpn);
+    const estAge = isLegacyW
+      ? Math.max(920, 880 + r * 95 + rng.int(10, 90))
+      : Math.max(20, Math.round(24 + r * 44 + (spec.layer || 0) * 4 + rng.int(-3, 6)));
     rivals.push({
       rank,
       name: pickUniqueName(rng, used, `器修${rank}`),
       sectId: sect.id,
-      sectName: sect.name,
+      sectName: isLegacyW ? `${sect.name}·旧代遗老` : sect.name,
+      realm: r,
+      age: estAge,
+      bornYear: yrW - estAge,
+      isAncientLegacy: isLegacyW,
       subRealmLabel: spec.label,
-      pedigree: spec.pedigree,
+      pedigree: isLegacyW ? `旧纪元遗老·${spec.pedigree}` : spec.pedigree,
       layer: spec.layer,
       weapon: wpn,
       boast: `「我以${spec.label}修为温养这口「${wpn}」${nurtureSpan}，且看你的法宝经不经得住一磕！」`,
@@ -1516,12 +1564,408 @@ export function buildLadderNode(game) {
   choices.push(...boardSwitchChoices(board, youthAlert));
   choices.push({ id: 'back_city', label: '离开榜单', hint: '回市集坊间', action: 'openCity' });
 
+  const ladderView = buildStructuredLadderView(game, {
+    board, title, cdLeft, youthCdLeft, defendCdLeft, bountyCdLeft, youthAlert, rumorLines,
+  });
+
   return {
     id: 'tianji',
     title,
     text: body,
     choices,
     subhub: true,
+    ladderView,
+  };
+}
+
+/**
+ * v9.4 榜单一体化面板数据：直接嵌入主文本框渲染（顶部 Tab + 排位名录 + 逐行挑战/结交/拜访 + 人物实时成长）。
+ * 凡是玩家已结交的榜上天骄，均直接同步 liveNpcSnapshot 的真实年岁、境界与修行进境！
+ */
+function buildStructuredLadderView(game, ctx) {
+  const s = game.state;
+  const c = s.char;
+  const r = c.realm || 0;
+  const yr = yearOf(s);
+  const pm = REALMS[r]?.powerMult || 1;
+  const playerAge = Math.max(16, Math.floor((c.age || 192) / 12));
+  const { board, cdLeft, youthCdLeft, defendCdLeft, bountyCdLeft, youthAlert, rumorLines } = ctx;
+
+  // 建立「角色名 -> 活人好友 ID」映射，榜单每行实时联动已结交好友的真实年龄、境界与进境
+  const friendByName = new Map();
+  for (const [fid, fdef] of Object.entries(s.dynamicFriends || {})) {
+    if (fdef?.name) friendByName.set(fdef.name, fid);
+  }
+  const friendOverlay = (rv) => {
+    const fid = friendByName.get(rv.name) || null;
+    if (!fid) return null;
+    const snap = liveNpcSnapshot(s, fid);
+    if (!snap) return null;
+    return {
+      friendId: fid,
+      age: snap.age,
+      realmStr: snap.realmStr,
+      bondLabel: snap.bondLabel,
+      expPct: snap.expPct,
+      activity: snap.activity,
+      deceased: snap.deceased,
+      stuck: snap.stuck,
+    };
+  };
+  const liveAgeOf = (rv, fallbackRealm = r) => {
+    if (rv.bornYear != null) return Math.max(16, yr - rv.bornYear);
+    if (rv.age != null) return rv.age;
+    return rv.isAncientLegacy ? Math.max(920, 880 + fallbackRealm * 95) : Math.max(20, 24 + fallbackRealm * 42 + (rv.layer || 0) * 4);
+  };
+
+  const bbForBadge = ensureBountyBoard(game);
+  const bountyAlive = (bbForBadge.targets || []).filter((t) => !t.slain).length;
+
+  const tabs = BOARD_TABS.map((t) => ({
+    id: t.id,
+    label: t.short,
+    active: t.id === board,
+    badge: t.id === 'youth' && youthAlert
+      ? '告急'
+      : t.id === 'bounty' && bountyAlive > 0
+        ? String(bountyAlive)
+        : null,
+    badgeDanger: t.id === 'youth' && youthAlert,
+  }));
+
+  const summary = {
+    title: ctx.title,
+    subtitle: '',
+    myRankText: '',
+    powerText: `攻 ${game.playerAtk().toLocaleString()} · 术 ${game.playerSpellAtk().toLocaleString()} · 防 ${game.playerDef().toLocaleString()}`,
+    scopeNote: '',
+    alertText: '',
+    defendAction: null,
+  };
+  const rows = [];
+  let quote = '';
+  let archive = [];
+
+  if (board === 'prodigy') {
+    const lad = ensureLadder(game);
+    const scaleMeta = realmBoardScale(r);
+    const cap = lad.boardCapacity || scaleMeta.capacity;
+    const worldCapNow = realmCapByLingqi(lingqiAt(yr));
+    summary.subtitle = `${scaleMeta.popLabel}角逐 ${cap} 席`;
+    summary.myRankText = lad.playerRank <= cap
+      ? `第 ${lad.playerRank} / ${cap} 名${lad.playerRank === 1 ? ' · 本境魁首' : ''}`
+      : `未入前 ${cap} 席（估位${estimateUnrankedStanding(c, scaleMeta)}）`;
+    if (r > worldCapNow) {
+      summary.scopeNote = `旧纪元隐世古谱：当世灵气未开${REALMS[r].name}，榜上皆为上古遗老，你竟逆天入列！`;
+    } else if (lad.replacedNote) {
+      summary.scopeNote = lad.replacedNote;
+    }
+    if (lad.playerRank === 1) {
+      const defendLeft = Math.max(0, 3 - (lad.defendWins || 0));
+      summary.defendAction = {
+        label: defendLeft > 0 ? `应战守榜（余 ${defendLeft} 次）` : '已稳坐第一',
+        hint: defendLeft <= 0 ? '本境群雄已服' : defendCdLeft > 0 ? `还需 ${defendCdLeft} 月` : '迎战本境绝顶踢馆者',
+        disabled: defendLeft <= 0 || defendCdLeft > 0,
+      };
+    }
+
+    const unbeatenAsc = lad.rivals.filter((rv) => !rv.defeated && !rv.bypassed && rv.rank < lad.playerRank).sort((a, b) => b.rank - a.rank);
+    const firstUnbeaten = unbeatenAsc[0] || null;
+    if (firstUnbeaten) quote = `【第 ${firstUnbeaten.rank} 名 · ${firstUnbeaten.name}】${firstUnbeaten.boast}`;
+
+    let insertedPlayer = false;
+    const makePlayerRow = (rk) => ({
+      key: 'player',
+      rankLabel: `第 ${rk} 名`,
+      rankNum: rk,
+      isPlayer: true,
+      name: c.name,
+      ageText: `${playerAge}岁`,
+      realmStr: realmLabel(c),
+      sectName: game.currentSectName(),
+      tag: rk === 1 ? '本境第一人' : '当前坐镇',
+      extraLine: summary.powerText,
+      statusBadge: '你',
+    });
+
+    for (const rv of lad.rivals) {
+      if (!insertedPlayer && lad.playerRank <= cap && lad.playerRank < rv.rank) {
+        rows.push(makePlayerRow(lad.playerRank));
+        insertedPlayer = true;
+      }
+      if (lad.playerRank === rv.rank) {
+        rows.push(makePlayerRow(lad.playerRank));
+        insertedPlayer = true;
+        continue;
+      }
+      const fo = friendOverlay(rv);
+      const canCh = !rv.defeated && !rv.bypassed && rv.rank < lad.playerRank;
+      const isJump = canCh && firstUnbeaten && rv.rank < firstUnbeaten.rank;
+      const tierWeight = Math.max(1, lad.rivals.length - lad.rivals.findIndex((x) => x.rank === rv.rank));
+      const prize = prodigyPrizeStones(tierWeight, pm);
+      const grewRecent = rv.lastBreakYear != null && yr - rv.lastBreakYear <= 10;
+      rows.push({
+        key: `p_${rv.rank}_${rv.name}`,
+        rankLabel: `第 ${rv.rank} 名`,
+        rankNum: rv.rank,
+        isPlayer: false,
+        name: rv.name,
+        ageText: fo ? (fo.deceased ? '已故' : `${fo.age}岁`) : `${liveAgeOf(rv, r)}岁`,
+        realmStr: fo ? fo.realmStr : rv.subRealmLabel,
+        sectName: rv.sectName,
+        tag: rv.isAncientLegacy ? '旧纪元遗老' : grewRecent ? '近期破境' : (rv.pedigree || ''),
+        extraLine: fo
+          ? `${fo.bondLabel} · ${fo.activity}`
+          : `擅${rv.style}${canCh ? ` · 彩头 ${prize.toLocaleString()} 石` : ''}`,
+        statusBadge: rv.defeated ? '已击败' : rv.bypassed ? '已越位' : (fo ? fo.bondLabel : null),
+        isLegacy: Boolean(rv.isAncientLegacy),
+        isNemesis: Boolean(rv.isNemesis),
+        isFriend: Boolean(fo),
+        friendId: fo?.friendId || null,
+        friendExpPct: fo && !fo.deceased ? fo.expPct : null,
+        canChallenge: canCh,
+        challengeLabel: isJump ? '越位挑' : '挑战',
+        challengeDisabled: cdLeft > 0,
+        challengeHint: cdLeft > 0 ? `冷却余 ${cdLeft} 月` : `三月 · 彩头 ${prize.toLocaleString()} 石`,
+        challengeParams: { board: 'prodigy', rank: rv.rank },
+        canBefriend: !rv.isNemesis && !fo,
+        befriendParams: { board: 'prodigy', rank: rv.rank, name: rv.name },
+      });
+    }
+    if (!insertedPlayer && lad.playerRank <= cap) rows.push(makePlayerRow(lad.playerRank));
+  } else if (board === 'youth') {
+    const { yb, bracket, cur, ageYears } = ensureYouthBoard(game);
+    const cap = cur.boardCapacity || bracket.capacity;
+    const yearsLeft = bracket.maxAge < 999999 ? Math.max(0, bracket.maxAge - ageYears) : null;
+    summary.subtitle = `${bracket.popLabel} · 录 ${cap} 席${yearsLeft != null ? ` · 距超龄封碑余 ${yearsLeft} 年` : ''}`;
+    summary.myRankText = cur.playerRank <= cap
+      ? `第 ${cur.playerRank} / ${cap} 名${cur.playerRank === 1 ? ` · ${bracket.crownTitle}` : ''}`
+      : `未入前 ${cap} 席（${estimateYouthUnrankedStanding(c, bracket)}）`;
+    if (yb.overtakenAlert) summary.alertText = yb.overtakenAlert;
+
+    const unbeatenAsc = cur.rivals.filter((rv) => rv.rank < cur.playerRank && !rv.defeated && !rv.bypassed).sort((a, b) => b.rank - a.rank);
+    const firstUnbeaten = unbeatenAsc[0] || null;
+    if (firstUnbeaten) quote = `【第 ${firstUnbeaten.rank} 名 · ${firstUnbeaten.name}（${firstUnbeaten.age}岁）】${firstUnbeaten.boast}`;
+
+    let insertedPlayer = false;
+    const makePlayerRow = (rk) => ({
+      key: 'player',
+      rankLabel: `第 ${rk} 名`,
+      rankNum: rk,
+      isPlayer: true,
+      name: c.name,
+      ageText: `${ageYears}岁`,
+      realmStr: realmLabel(c),
+      sectName: game.currentSectName(),
+      tag: rk === 1 ? bracket.crownTitle : '当前坐镇',
+      extraLine: summary.powerText,
+      statusBadge: '你',
+    });
+
+    for (const rv of cur.rivals) {
+      if (!insertedPlayer && cur.playerRank <= cap && cur.playerRank < rv.rank) {
+        rows.push(makePlayerRow(cur.playerRank));
+        insertedPlayer = true;
+      }
+      if (cur.playerRank === rv.rank) {
+        rows.push(makePlayerRow(cur.playerRank));
+        insertedPlayer = true;
+        continue;
+      }
+      const fo = friendOverlay(rv);
+      const canCh = rv.rank < cur.playerRank && !rv.defeated && !rv.bypassed;
+      const isJump = canCh && firstUnbeaten && rv.rank < firstUnbeaten.rank;
+      const gap = (rv.realm || 0) - r;
+      const grewRecent = rv.lastBreakYear != null && yr - rv.lastBreakYear <= 10;
+      rows.push({
+        key: `y_${rv.rank}_${rv.name}`,
+        rankLabel: `第 ${rv.rank} 名`,
+        rankNum: rv.rank,
+        isPlayer: false,
+        name: rv.name,
+        ageText: fo ? (fo.deceased ? '已故' : `${fo.age}岁`) : `${rv.age}岁`,
+        realmStr: fo ? fo.realmStr : rv.subRealmLabel,
+        sectName: rv.sectName,
+        tag: rv.isAncientLegacy ? '旧纪元遗老' : grewRecent ? '近期破境!' : (rv.tag || ''),
+        extraLine: fo
+          ? `${fo.bondLabel} · ${fo.activity}`
+          : `${gap > 0 ? `高你 ${gap} 大境 · ` : ''}擅${rv.style}${ageYears < rv.age ? ' · 以幼伐长重赏' : ''}`,
+        statusBadge: rv.defeated ? '曾败于你' : rv.bypassed ? '已越位' : (fo ? fo.bondLabel : null),
+        isLegacy: Boolean(rv.isAncientLegacy),
+        isFriend: Boolean(fo),
+        friendId: fo?.friendId || null,
+        friendExpPct: fo && !fo.deceased ? fo.expPct : null,
+        canChallenge: canCh,
+        challengeLabel: isJump ? '越位死磕' : '争锋',
+        challengeDisabled: youthCdLeft > 0,
+        challengeDanger: gap > 0,
+        challengeHint: youthCdLeft > 0 ? `冷却余 ${youthCdLeft} 月` : (gap > 0 ? `二月 · 越 ${gap} 大境极险` : '二月 · 骨龄榜争锋'),
+        challengeParams: { board: 'youth', rank: rv.rank },
+        canBefriend: !fo,
+        befriendParams: { board: 'youth', rank: rv.rank, name: rv.name },
+      });
+    }
+    if (!insertedPlayer && cur.playerRank <= cap) rows.push(makePlayerRow(cur.playerRank));
+
+    archive = Object.values(yb.archive || {}).map((ar) => (
+      ar.crowned
+        ? `${ar.name}（≤${ar.maxAge}岁）：登顶第 1 · 称号「${ar.crownTitle}」`
+        : ar.bestRank <= (ar.capacity || 100)
+          ? `${ar.name}（≤${ar.maxAge}岁）：最高第 ${ar.bestRank} 名${ar.bestAge ? `（${ar.bestAge}岁）` : ''}`
+          : `${ar.name}（≤${ar.maxAge}岁）：未入前 ${ar.capacity || 100} 强`
+    ));
+  } else if (board === 'upset') {
+    const up = ensureUpsetBoard(game);
+    if (up.maxed) {
+      summary.subtitle = '已证真仙绝巅，世间再无高你一境的守关之人';
+      summary.myRankText = '真仙绝巅';
+    } else {
+      const clearedCnt = up.stages.filter((x) => x.cleared).length;
+      summary.subtitle = `以【${REALMS[r].name}】硬撼【${up.nextRealmName}】三关 · 通关赐「${UPSET_TITLES[r] || '逆伐天下'}」`;
+      summary.myRankText = `已逆伐 ${clearedCnt} / 3 关`;
+      if (up.isLegacyTier) {
+        summary.scopeNote = `旧纪元遗老守关：当世灵气尚不足以自然诞生${up.nextRealmName}，三关守关者皆为上古遗老！`;
+      }
+      const nextSt = up.stages.find((x) => !x.cleared);
+      if (nextSt) quote = `【${nextSt.name}】${nextSt.boast}`;
+      for (const st of up.stages) {
+        const fo = friendOverlay(st);
+        const prize = Math.round((200 + st.tier * 140) * Math.pow(pm, 0.62));
+        rows.push({
+          key: `u_${st.tier}_${st.name}`,
+          rankLabel: `第 ${st.tier} 关`,
+          rankNum: st.tier,
+          isPlayer: false,
+          name: st.name,
+          ageText: fo ? (fo.deceased ? '已故' : `${fo.age}岁`) : `${liveAgeOf(st, st.targetRealm)}岁`,
+          realmStr: fo ? fo.realmStr : st.title,
+          sectName: st.sectName,
+          tag: st.isAncientLegacy ? '旧纪元遗老' : `${up.nextRealmName}守关`,
+          extraLine: fo ? `${fo.bondLabel} · ${fo.activity}` : `擅${st.style} · 实吃跨大境威压 · 彩头 ${prize.toLocaleString()} 石`,
+          statusBadge: st.cleared ? '已逆伐' : (fo ? fo.bondLabel : null),
+          isLegacy: Boolean(st.isAncientLegacy),
+          isFriend: Boolean(fo),
+          friendId: fo?.friendId || null,
+          friendExpPct: fo && !fo.deceased ? fo.expPct : null,
+          canChallenge: !st.cleared,
+          challengeLabel: '逆伐',
+          challengeDisabled: cdLeft > 0,
+          challengeDanger: true,
+          challengeHint: cdLeft > 0 ? `冷却余 ${cdLeft} 月` : `三月 · 越境死磕，彩头 ${prize.toLocaleString()} 石`,
+          challengeParams: { board: 'upset', tier: st.tier },
+          canBefriend: !fo,
+          befriendParams: { board: 'upset', tier: st.tier, name: st.name },
+        });
+      }
+    }
+  } else if (board === 'weapon') {
+    const wb = ensureWeaponBoard(game);
+    const scaleMeta = realmBoardScale(r);
+    const cap = wb.boardCapacity || scaleMeta.capacity;
+    const ready = hasWeaponReady(c);
+    const matName = ITEM_BY_ID[WEAPON_MATS[Math.min(WEAPON_MATS.length - 1, r)]]?.name || '灵材';
+    summary.subtitle = `当前佩兵：${playerWeaponLabel(c)} · 胜赠「${matName}」与灵石`;
+    summary.myRankText = wb.playerRank <= cap ? `器榜第 ${wb.playerRank} / ${cap} 名` : `未入前 ${cap} 席`;
+    if (!ready) summary.alertText = '尚未祭炼本命法宝或装备攻击法器，无法递帖试剑（先到洞府祭炼或市集购兵）。';
+
+    const unbeatenAsc = wb.rivals.filter((rv) => !rv.defeated && !rv.bypassed && rv.rank < wb.playerRank).sort((a, b) => b.rank - a.rank);
+    const firstUnbeaten = unbeatenAsc[0] || null;
+    if (firstUnbeaten) quote = `【器榜第 ${firstUnbeaten.rank} · ${firstUnbeaten.name}】${firstUnbeaten.boast}`;
+
+    let insertedPlayer = false;
+    const makePlayerRow = (rk) => ({
+      key: 'player',
+      rankLabel: `器榜第 ${rk}`,
+      rankNum: rk,
+      isPlayer: true,
+      name: c.name,
+      ageText: `${playerAge}岁`,
+      realmStr: realmLabel(c),
+      sectName: game.currentSectName(),
+      tag: `持${playerWeaponLabel(c)}`,
+      extraLine: summary.powerText,
+      statusBadge: '你',
+    });
+
+    for (const rv of wb.rivals) {
+      if (!insertedPlayer && wb.playerRank <= cap && wb.playerRank < rv.rank) {
+        rows.push(makePlayerRow(wb.playerRank));
+        insertedPlayer = true;
+      }
+      if (wb.playerRank === rv.rank) {
+        rows.push(makePlayerRow(wb.playerRank));
+        insertedPlayer = true;
+        continue;
+      }
+      const fo = friendOverlay(rv);
+      const canCh = !rv.defeated && !rv.bypassed && rv.rank < wb.playerRank;
+      const isJump = canCh && firstUnbeaten && rv.rank < firstUnbeaten.rank;
+      rows.push({
+        key: `w_${rv.rank}_${rv.name}`,
+        rankLabel: `器榜第 ${rv.rank}`,
+        rankNum: rv.rank,
+        isPlayer: false,
+        name: rv.name,
+        ageText: fo ? (fo.deceased ? '已故' : `${fo.age}岁`) : `${liveAgeOf(rv, r)}岁`,
+        realmStr: fo ? fo.realmStr : rv.subRealmLabel,
+        sectName: rv.sectName,
+        tag: `持「${rv.weapon}」`,
+        extraLine: fo ? `${fo.bondLabel} · ${fo.activity}` : `${rv.pedigree || '本境器修'} · 胜赠「${matName}」`,
+        statusBadge: rv.defeated ? '已折锋' : rv.bypassed ? '已越位' : (fo ? fo.bondLabel : null),
+        isLegacy: Boolean(rv.isAncientLegacy),
+        isFriend: Boolean(fo),
+        friendId: fo?.friendId || null,
+        friendExpPct: fo && !fo.deceased ? fo.expPct : null,
+        canChallenge: canCh,
+        challengeLabel: isJump ? '越位问剑' : '试剑',
+        challengeDisabled: !ready || cdLeft > 0,
+        challengeHint: !ready ? '需先祭炼本命法宝或备佩兵' : cdLeft > 0 ? `冷却余 ${cdLeft} 月` : `三月 · 胜赠${matName}`,
+        challengeParams: { board: 'weapon', rank: rv.rank },
+        canBefriend: !fo,
+        befriendParams: { board: 'weapon', rank: rv.rank, name: rv.name },
+      });
+    }
+    if (!insertedPlayer && wb.playerRank <= cap) rows.push(makePlayerRow(wb.playerRank));
+  } else {
+    const bb = ensureBountyBoard(game);
+    const alive = bb.targets.filter((t) => !t.slain);
+    summary.subtitle = '生死悬赏 · 败即身死道消，量力而行！';
+    summary.myRankText = `在逃凶徒 ${alive.length} / 5 名`;
+    for (const tg of bb.targets) {
+      const rewardStones = Math.round((140 + tg.idx * 80) * Math.pow(pm, 0.62));
+      const gap = (tg.layer || 0) - (c.layer || 0);
+      rows.push({
+        key: `b_${tg.idx}_${tg.name}`,
+        rankLabel: `通缉 ${tg.idx + 1}`,
+        rankNum: tg.idx + 1,
+        isPlayer: false,
+        name: `${tg.epithet}·${tg.name}`,
+        ageText: tg.regionName,
+        realmStr: tg.subRealmLabel,
+        sectName: '五域黑榜恶修',
+        tag: gap >= 3 ? `高你 ${gap} 阶·极危` : gap >= 1 ? `高你 ${gap} 阶` : '同阶恶修',
+        extraLine: `${tg.crime}（赏银 ${rewardStones.toLocaleString()} 石）`,
+        statusBadge: tg.slain ? '已伏诛' : '生死悬赏',
+        isBounty: true,
+        canChallenge: !tg.slain,
+        challengeLabel: '揭榜追凶',
+        challengeDisabled: bountyCdLeft > 0,
+        challengeDanger: true,
+        challengeHint: bountyCdLeft > 0 ? `冷却余 ${bountyCdLeft} 月` : `二月 · 生死斗法，赏 ${rewardStones.toLocaleString()} 石`,
+        challengeParams: { board: 'bounty', idx: tg.idx },
+        canBefriend: false,
+      });
+    }
+  }
+
+  return {
+    board,
+    tabs,
+    summary,
+    rows,
+    quote,
+    archive,
+    rumors: rumorLines,
   };
 }
 
