@@ -15,6 +15,7 @@ import { ITEM_BY_ID } from '../data/items.js';
 import { PROVOKER_SURNAMES, PROVOKER_GIVENS } from '../data/faceSlapScenarios.js';
 import {
   advanceMonths, addItem, gainExp, gainLawExp, monthlyExp, perceivedRealmLabel, maxLawLevel,
+  isGoldenFingerActive,
 } from './state.js';
 import { bumpFaceSlapAttr, foundationScore } from './faceSlap.js';
 
@@ -40,7 +41,8 @@ export function buildFairHubNode(game) {
   const cdCraft = cooldownLeftMonths(s, 'craft');
   const cdSalon = cooldownLeftMonths(s, 'salon');
 
-  const isAppraiser = c.originId === 'merchant' || c.originId === 'artifact_spirit' || c.goldenFingerId === 'gf_karma_mirror' || c.originId === 'outsider';
+  const mirrorSense = isGoldenFingerActive(s, 'gf_karma_mirror') || Boolean(s.flags?.['金手指_因果融魂']);
+  const isAppraiser = c.originId === 'merchant' || c.originId === 'artifact_spirit' || mirrorSense || c.originId === 'outsider';
   const isHide = (c.auraStance || 'normal') === 'hide' && (c.realm > 0 || (c.layer || 0) > 0);
 
   const choices = [
@@ -129,7 +131,9 @@ export function resolveFairPlay(game, params = {}) {
 
   // ==================== 一、赌石鉴宝 ====================
   if (kind === 'stone') {
-    const mirror = c.goldenFingerId === 'gf_karma_mirror';
+    const mirrorActive = isGoldenFingerActive(s, 'gf_karma_mirror');
+    const mirrorSoul = !mirrorActive && Boolean(s.flags?.['金手指_因果融魂']);
+    const mirror = mirrorActive || mirrorSoul;
     const merchant = c.originId === 'merchant';
     const spirit = c.originId === 'artifact_spirit';
     const outsider = c.originId === 'outsider';
@@ -147,9 +151,11 @@ export function resolveFairPlay(game, params = {}) {
         s.counters.fair_stone_wins = (s.counters.fair_stone_wins || 0) + 1;
         s.counters.faceslap_wins = (s.counters.faceslap_wins || 0) + 1;
         bumpFaceSlapAttr(game, '神识', 1);
-        const clueText = mirror
+        const clueText = mirrorActive
           ? '袖中天机因果镜忽地发烫，引着你的目光落到废料堆底一块布满裂纹的灰石上。'
-          : merchant
+          : mirrorSoul
+            ? '融入真灵的因果直觉微微一动，你一眼便锁定了废料堆底一块布满裂纹的灰石。'
+            : merchant
             ? '三代商行练出的眼力没骗你，你一眼瞧出石皮下暗藏灵脉，伸手点了那块无人问津的边角废料。'
             : spirit
               ? '你指尖拂过废料堆，识海深处忽地传来一声清脆器鸣。'
@@ -210,7 +216,7 @@ export function resolveFairPlay(game, params = {}) {
     const forgeSkill = Math.min(30, (c.artifactLevel || 0) * 5);
     const sectBoost = (c.sectId === 'danxia' || c.sectId === 'jiguan' || c.sectId === 'lingyun_dan') ? 16 : 0;
     const rootBoost = c.rootId === 'huo' ? 14 : 0;
-    const gfBoost = c.goldenFingerId === 'gf_bottle' ? 18 : c.originId === 'artifact_spirit' ? 16 : 0;
+    const gfBoost = isGoldenFingerActive(s, 'gf_bottle') ? 18 : c.originId === 'artifact_spirit' ? 16 : 0;
     const mastery = Math.max(alchemySkill, forgeSkill) + sectBoost + rootBoost + gfBoost + (c.attrs.悟性 || 10) * 0.6;
     const p = clamp(0.18 + mastery * 0.011, 0.15, 0.94);
 

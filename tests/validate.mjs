@@ -7,12 +7,14 @@ import { ENEMY_BY_ID } from '../src/data/enemies.js';
 import { ROOTS } from '../src/data/roots.js';
 import { ORIGINS } from '../src/data/origins.js';
 import { GOLDEN_FINGERS } from '../src/data/golden_fingers.js';
+import { EXPEDITION_ZONES, EXPEDITION_PATROL_EVENTS, EXPEDITION_SHOP } from '../src/data/expeditions.js';
+import { MULTIVERSE_PRODIGIES } from '../src/data/multiverse_board.js';
 import {
   FACESLAP_SCENARIOS, BACKING_FACTIONS, ORIGIN_COUNTERS, GF_COUNTERS,
 } from '../src/data/faceSlapScenarios.js';
 import { SECTS } from '../src/data/sects.js';
 import { REGIONS, REGION_BY_ID } from '../src/data/regions.js';
-import { LAW_BY_ID } from '../src/data/realms.js';
+import { LAW_BY_ID, REALMS } from '../src/data/realms.js';
 import { SECT_LIBRARIES, SECT_TREASURY, SECT_MISSIONS, SECT_PROMOTION_TRIALS } from '../src/data/sectContent.js';
 import { WORLD_TECHNIQUES, ALL_TECHNIQUES, WORLD_TECH_BY_ID } from '../src/data/techniques.js';
 import { NPCS } from '../src/data/npcs.js';
@@ -64,7 +66,7 @@ function checkEffects(effects, where) {
   }
   if (effects.counters) warns.push(`${where} effects.counters 不是有效字段（应为 counter）`);
   if (effects.sect && !SECTS.some((s) => s.id === effects.sect)) errors.push(`${where} 宗门不存在: ${effects.sect}`);
-  if (effects.realmSet != null && (effects.realmSet < 0 || effects.realmSet > 9)) errors.push(`${where} 境界越界`);
+  if (effects.realmSet != null && (effects.realmSet < 0 || effects.realmSet >= REALMS.length)) errors.push(`${where} 境界越界`);
   for (const t of effects.techniques || []) if (!t.id || !t.name) errors.push(`${where} 功法缺字段`);
 }
 
@@ -184,6 +186,28 @@ for (const o of ORIGINS) {
 }
 for (const g of GOLDEN_FINGERS) {
   if (!GF_COUNTERS[g.id]) errors.push(`金手指 ${g.id} 缺少打脸专属应对 GF_COUNTERS`);
+  if (g.lawId && !LAW_BY_ID[g.lawId]) errors.push(`金手指 ${g.id} lawId 不存在: ${g.lawId}`);
+}
+
+// v9.5：校验金手指、域外征战战区/巡查/军需阁与诸天万界榜引用完整性及零旧世界禁用词
+const v95Json = JSON.stringify({ GOLDEN_FINGERS, EXPEDITION_ZONES, EXPEDITION_PATROL_EVENTS, EXPEDITION_SHOP, MULTIVERSE_PRODIGIES });
+for (const term of [...LEGACY_TERMS, '金丹']) {
+  if (v95Json.includes(term)) errors.push(`v9.5 新增数据含旧世界禁用词: ${term}`);
+}
+for (const z of EXPEDITION_ZONES) {
+  if (!ENEMY_BY_ID[z.bossEnemyId]) errors.push(`域外战区 ${z.id} bossEnemyId 不存在: ${z.bossEnemyId}`);
+  for (const it of [...(z.clearItems || []), ...(z.dropPool || [])]) {
+    if (!ITEM_BY_ID[it]) errors.push(`域外战区 ${z.id} item 不存在: ${it}`);
+  }
+}
+for (const it of EXPEDITION_SHOP) {
+  if (it.type === 'item' && !ITEM_BY_ID[it.itemId]) errors.push(`军需阁 ${it.id} itemId 不存在: ${it.itemId}`);
+}
+for (const p of MULTIVERSE_PRODIGIES) {
+  if (!ENEMY_BY_ID[p.enemyId]) errors.push(`诸天榜第${p.rank}尊 ${p.id} enemyId 不存在: ${p.enemyId}`);
+  for (const it of p.rewardItems || []) {
+    if (!ITEM_BY_ID[it]) errors.push(`诸天榜第${p.rank}尊 ${p.id} rewardItem 不存在: ${it}`);
+  }
 }
 
 // v8.4：校验所有活跃可达事件不会 goto 进 LEGACY_EVENT_IDS，且全部 21 宗门均有炼气外门可接的差事

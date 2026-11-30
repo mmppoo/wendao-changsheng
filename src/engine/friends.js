@@ -41,9 +41,9 @@ export const CANON_NPC_CULT = {
 };
 
 /** 各境界基础寿元（年），道友破入新大境后真实延寿！ */
-export const NPC_REALM_LIFESPAN = [125, 235, 480, 960, 2100, 4200, 7200, 12000, 20000, 99999];
+export const NPC_REALM_LIFESPAN = [125, 235, 480, 960, 2100, 4200, 7200, 12000, 20000, 60000, 120000, 250000, 500000];
 
-/** 助友破境所需的对应丹药（覆盖凡人至渡劫全十境，化神以上严禁以廉价破障丹充数）。 */
+/** 助友破境所需的对应丹药（覆盖凡人至太乙全十三境，化神以上严禁以廉价破障丹充数）。 */
 export const FRIEND_BREAK_PILLS = {
   '-1': ['yinqi_dan', 'juling_dan', 'peiyuan_dan'],   // 凡人引气点化 -> 炼气一层
   '0':  ['zhuji_dan', 'pozhang_dan'],                 // 炼气大圆满 -> 筑基初期
@@ -54,7 +54,10 @@ export const FRIEND_BREAK_PILLS = {
   '5':  ['dao_fruit', 'heti_dan'],                    // 炼虚大圆满 -> 合体初期
   '6':  ['tiandao_lotus', 'dacheng_dan'],             // 合体大圆满 -> 大乘初期
   '7':  ['tianjie_dan', 'dacheng_dan'],               // 大乘大圆满 -> 渡劫一劫
-  '8':  ['dujie_shengdan', 'tianjie_dan'],            // 渡劫三劫圆满 -> 真仙
+  '8':  ['dujie_shengdan', 'tianjie_dan'],            // 渡劫三劫圆满 -> 真仙初期
+  '9':  ['jiuzhuan_jinxian_dan'],                     // 真仙大圆满 -> 金仙初期
+  '10': ['taiyi_hunyuan_guo'],                        // 金仙大圆满 -> 太乙初期
+  '11': ['hongmeng_ziqi'],                            // 太乙大圆满 -> 大罗极境
 };
 
 const FRIEND_LETTERS = [
@@ -224,8 +227,9 @@ function applyNpcAgingOut(state, def, st, yr, silent = false) {
     st.name = st.generation <= 2 ? baseSuccName : `${baseSuccName}（第${st.generation - 1}代传人）`;
     st.title = def.successor.title;
     st.bornYear = yr - 26;
-    // 后人继承衣钵，境界从先辈低一境或炼气中期起步，重新开始长岁与修炼！
-    const nextRealm = st.realm >= 2 ? st.realm - 1 : Math.max(0, st.realm);
+    // 后人继承衣钵，凡人仍为凡人，修士则从先辈低一境或炼气中期起步，重新开始长岁与修炼！
+    const isMortal = (st.realm != null && st.realm < 0) || Boolean(def.mortal);
+    const nextRealm = isMortal ? -1 : (st.realm >= 2 ? st.realm - 1 : Math.max(0, st.realm));
     st.realm = nextRealm;
     st.layer = nextRealm === 0 ? 3 : 0;
     st.expPct = 15;
@@ -301,6 +305,7 @@ export function liveNpcSnapshot(state, id, { persist = true } = {}) {
     deceased: Boolean(st.deceased),
     isSpouse: sp,
     isSworn: st.bond === 'sworn',
+    rel,
     bondLabel,
     statusTag: lifeTag,
     activity: st.activity,
@@ -491,7 +496,7 @@ export function tickFriends(game) {
 
       // 修士道友按真实年限与灵气推进修为
       if (st.realm < REALMS.length - 1) {
-        const yearsPerLayer = [4.5, 16, 48, 120, 260, 480, 760, 1100, 1600][st.realm] || 600;
+        const yearsPerLayer = [4.5, 16, 48, 120, 260, 480, 760, 1100, 1600, 2600, 4200, 6800][st.realm] || 6800;
         const gainPct = (stepYears / yearsPerLayer) * 100 * (st.talent || 1) * qiSpeed * (sp ? 1.25 : 1);
         const rawExp = (st.expPct || 0) + gainPct;
 
@@ -515,8 +520,12 @@ export function tickFriends(game) {
             st.stuck = true;
             const nextRealm = st.realm + 1;
             if (nextRealm > sliceCapRealm) {
-              st.stuckReason = `当世灵气${lingqiWord(sliceL)}，天地灵机撑不起${REALMS[nextRealm]?.name}`;
-              st.activity = `修至${formatFriendRealm(st.realm, st.layer)}，受当世灵气掣肘暂难破入${REALMS[nextRealm]?.name}，只得静候灵潮（或借你的高阶洞府聚灵阵护法）`;
+              st.stuckReason = nextRealm >= 10
+                ? `常世天地灵机难支${REALMS[nextRealm]?.name}，须借高阶聚灵大阵与福地护法`
+                : `当世灵气${lingqiWord(sliceL)}，天地灵机撑不起${REALMS[nextRealm]?.name}`;
+              st.activity = nextRealm >= 10
+                ? `修至${formatFriendRealm(st.realm, st.layer)}，冲击${REALMS[nextRealm]?.name}超越常世灵机极限，须借你的高阶洞府聚灵阵与福地护法`
+                : `修至${formatFriendRealm(st.realm, st.layer)}，受当世灵气掣肘暂难破入${REALMS[nextRealm]?.name}，只得静候灵潮（或借你的高阶洞府聚灵阵护法）`;
             } else {
               st.stuckReason = '';
               // 允许在灵气达标时尝试自然破境（每 5 年检定一次，绝不违背灵气上限）
@@ -555,8 +564,14 @@ export function tickFriends(game) {
     // 3. 高好感挚友/道侣主动飞剑传书（每 ≥8 年至多触发一封，不刷屏、极有温度）
     if (isClose && (yr - (st.lastLetterYear || 0)) >= 8 && rng && rng.chance(0.28) && notes.length < 2) {
       st.lastLetterYear = yr;
+      const hasTopCave = (c.caveLevel || 1) >= 9;
       const tpl = (st.stuck && st.stuckReason)
-        ? { text: `我已卡在${formatFriendRealm(st.realm, st.layer)}多载，苦于当世灵气撑不起破境。听闻高阶聚灵大阵可逆天引灵，不知你洞府如今可曾筑成？`, lawExp: 18 }
+        ? {
+          text: hasTopCave
+            ? `我已卡在${formatFriendRealm(st.realm, st.layer)}多载，闻道友九阶洞府聚灵大阵早已大成，他日若得便，盼能借宝地一护！`
+            : `我已卡在${formatFriendRealm(st.realm, st.layer)}多载，苦于当世灵气撑不起破境。听闻高阶聚灵大阵可逆天引灵，不知你洞府如今可曾筑成？`,
+          lawExp: 18,
+        }
         : rng.pick(FRIEND_LETTERS);
       let extra = '';
       if (tpl.gift) {
@@ -673,14 +688,21 @@ export function friendBreakthroughHelpInfo(state, id, { persist = true } = {}) {
   }
 
   if (needArrayHelp && !canBorrowArray) {
+    const needLvl = plan.neededCaveLevel;
+    const hintMsg = needLvl
+      ? `当世灵气尚不足${nextName}，需你将洞府聚灵阵升至 ${needLvl} 阶以上方可借阵替其护法强冲`
+      : `当前所在地域灵脉与九阶聚灵阵相加仍不足以撑起${nextName}（可移步赤霞旧府/玉门沙州等高灵福地、扩建宗门大阵或待灵潮更盛时再护法）`;
+    const reasonMsg = needLvl
+      ? `灵气不足且洞府聚灵阵阶位不够（需 ${needLvl} 阶）`
+      : '当前灵气与局部聚灵尚不足（需高灵福地/宗门大阵或灵潮更盛）';
     return {
       available: true,
       kind: 'assist',
-      label: `护法助破${nextName}（需更高聚灵阵）`,
-      hint: `当世灵气尚不足${nextName}，需你将洞府聚灵阵升至 ${plan.neededCaveLevel || 9} 阶以上方可借阵替其护法强冲`,
+      label: needLvl ? `护法助破${nextName}（需 ${needLvl} 阶聚灵阵）` : `护法助破${nextName}（局部灵机尚不足）`,
+      hint: hintMsg,
       pillId: ownedPill,
       canExecute: false,
-      reason: `灵气不足且洞府聚灵阵阶位不够（需 ${plan.neededCaveLevel || 9} 阶）`,
+      reason: reasonMsg,
       nextRealm,
       borrowedArray: true,
     };
@@ -721,7 +743,7 @@ export function executeFriendBreakthroughHelp(game, id) {
   const oldRealmStr = snap.realmStr;
   st.realm = info.nextRealm;
   st.layer = 0;
-  st.expPct = 15;
+  st.expPct = st.realm >= REALMS.length - 1 ? 100 : 15;
   st.stuck = false;
   st.stuckReason = '';
   st.warnedOldAge = false;

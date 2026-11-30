@@ -17,12 +17,15 @@ export const AD_REROLL_MAX_PER_CREATE = 2;
 export const AD_DOUBLE_MAX_PER_RUN = 1;
 export const AD_DAILY_KARMA_LIMIT = 3;
 export const AD_DAILY_KARMA_AMOUNT = 5;
+export const AD_LIFESPAN_MAX_PER_RUN = 1;
+export const AD_BREAK_BLESS_MAX_PER_RUN = 2;
+export const AD_TRIB_SHIELD_MAX_PER_RUN = 1;
 
 export const AD_PLACEMENTS = {
   revive: {
     id: 'revive',
     title: '逆天改命 · 原地复活',
-    rewardDesc: '满血满蓝复原、清伤压魔，保住本世全部修为与家当',
+    rewardDesc: '满血满蓝复原、清伤压魔、至少续命五载；渡劫陨落更退还仙丹并赐「劫后余生」护道',
   },
   trial_origin: {
     id: 'trial_origin',
@@ -36,8 +39,8 @@ export const AD_PLACEMENTS = {
   },
   reroll_root: {
     id: 'reroll_root',
-    title: '八卦重测 · 额外测灵',
-    rewardDesc: '额外重新测一次五行灵根（叠加灵脉祈福权重）',
+    title: '天机吉测 · 必定除凡',
+    rewardDesc: '剔除全部凡品灵根（伪/五/四灵根），地/天/仙品权重额外 +50% 并叠加灵脉祈福！',
   },
   double_karma: {
     id: 'double_karma',
@@ -48,6 +51,21 @@ export const AD_PLACEMENTS = {
     id: 'daily_karma',
     title: '轮回赐福 · 免费领积分',
     rewardDesc: `立即获得 +${AD_DAILY_KARMA_AMOUNT} 轮回点（每日限 ${AD_DAILY_KARMA_LIMIT} 次）`,
+  },
+  lifespan_extend: {
+    id: 'lifespan_extend',
+    title: '向天借寿 · 燃魂续命',
+    rewardDesc: '大限告急之际强夺一线生机，永久续命（至少 +25 年、高境最高 +300 年）并满血愈伤（每世限 1 次）',
+  },
+  breakthrough_bless: {
+    id: 'breakthrough_bless',
+    title: '天机护道 · 稳固叩关',
+    rewardDesc: '本次大境冲关成算 +15%、品阶底蕴 +10 分、首两重天劫雷威 -15%（每世限 2 次，不绕过硬门槛）',
+  },
+  tribulation_shield: {
+    id: 'tribulation_shield',
+    title: '紫霄护道 · 临劫庇佑',
+    rewardDesc: '劫中立复 45% 气血与 35% 灵力，下重雷劫稳住把握 +25%、雷威 -30%（每世限 1 次）',
   },
 };
 

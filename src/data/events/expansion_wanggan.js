@@ -507,7 +507,7 @@ export const WANGGAN_EVENTS = [
     weight: 9,
     once: true,
     minRealm: 3,
-    maxRealm: 9,
+    maxRealm: 12,
     text: '五域大宗与州府联合设宴，昔日你连门槛都够不着的高台主位，如今竟有执事亲自捧着烫金请柬登门相邀。\n\n你步入会场时，席间原本喧闹的数十位筑基、结丹修士齐齐停声起身行礼，主座旁那张空置的紫檀太师椅，正明明白白为你留着。',
     choices: [
       {
@@ -561,8 +561,8 @@ export const WANGGAN_EVENTS = [
       {
         label: '【龟息藏锋 / 天机因果镜】早已识破尾随，反手把州府巡卫引过来',
         hint: '机缘专属 · 不费吹灰之力看劫修落网',
-        require: 'flag("金手指_苟道") || flag("金手指_天机镜")',
-        requireHint: '需龟息藏锋诀或天机因果镜',
+        require: '(flag("金手指_苟道") && !flag("金手指_已落幕")) || (flag("金手指_天机镜") && (!flag("金手指_已落幕") || flag("金手指_因果融魂")))',
+        requireHint: '需未落幕的龟息藏锋诀或天机因果镜（含因果融魂）',
         outcome: {
           text: '你早在出门前便察觉异动，故意绕进州府巡夜必经的暗街。那几名劫修才亮出兵刃，巷口火把齐明，巡城修士瞬间将他们堵个正着！你趁乱安然离去，拍品分毫无损，还白赚了一桩举报赏银。',
           effects: { stones: 320, reputation: 40, attrs: { 道心: 1 } },

@@ -182,13 +182,14 @@ export function seclusionChoice(state, { inCave = false, ...extra } = {}) {
   if (c.realm >= REALMS.length - 1) {
     return {
       id: 'seclusion', label: '闭关静坐',
-      hint: '已是此世极境，修为不会再涨；闭关只为静心，遇到大事、心魔过重会自动出关（最长一百年）',
+      hint: '已是此世极境，修为不会再涨；闭关只为静心，遇到大事、心魔过重会自动出关（最长三百年）',
       action: 'seclusion', effect: 'quiet', ...extra,
     };
   }
+  const capText = c.realm >= 9 ? '最长三百年' : '最长一百年';
   return {
     id: 'seclusion', label: '闭关到修为满',
-    hint: '一直修到这一层修为满（最长一百年）；遇到大事、心魔过重或寿元不多会自动出关',
+    hint: `一直修到这一层修为满（${capText}）；遇到大事、心魔过重或大限告急会自动出关`,
     action: 'seclusion', effect: 'quiet', ...extra,
   };
 }
@@ -227,6 +228,19 @@ export function buildHub(game) {
       effect: 'quick',
     },
   );
+  const lifeWarn = lifespanAlert(c);
+  if (lifeWarn.level === 'critical' && !state.flags?.adLifespanExtended && (!game?.isAdReady || game.isAdReady())) {
+    const remYrs = Math.max(0, Math.floor((c.lifespan - c.age) / 12));
+    const extendYrs = Math.max(25, Math.min(300, Math.round((REALMS[c.realm]?.lifespan || 120) * 0.25)));
+    choices.push({
+      id: 'ad_lifespan_extend',
+      label: `向天借寿 · 燃魂续命（+${extendYrs}年）`,
+      hint: `大限仅余约 ${remYrs} 年！看视频借天地残阳续命 ${extendYrs} 年并保底余寿（每世限 1 次）`,
+      action: 'adLifespanExtend',
+      effect: 'primary',
+      urgent: true,
+    });
+  }
   choices.push(
     {
       id: 'open_cave',

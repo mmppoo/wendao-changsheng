@@ -1,6 +1,6 @@
 import {
   addItem, removeItem, gainExp, needExp, recomputeDerived, advanceMonths, gainLawExp,
-  maxTechSlots, titleBonuses, currentWorldEra,
+  maxTechSlots, titleBonuses, currentWorldEra, isGoldenFingerActive, isGoldenFingerAscended,
 } from './state.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { SECT_BY_ID } from '../data/sects.js';
@@ -20,19 +20,40 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   if (!effects) return out;
   state.stats = state.stats || {};
 
-  if (effects.exp) {
-    const gained = gainExp(state, effects.exp);
-    if (gained) out.push(`修为 +${gained}`);
-  }
-  if (effects.expPct) {
-    let pct = effects.expPct;
+  if (effects.exp || effects.expPct) {
+    let wantExp = Math.max(0, Math.round(effects.exp || 0));
     let diluted = false;
-    if (effects._effRealm != null && (c.realm || 0) > effects._effRealm) {
-      pct = pct / Math.pow(2.5, c.realm - effects._effRealm);
-      diluted = true;
+    if (effects.expPct) {
+      let pct = effects.expPct;
+      if (effects._effRealm != null && (c.realm || 0) > effects._effRealm) {
+        pct = pct / Math.pow(4.0, c.realm - effects._effRealm);
+        diluted = true;
+      }
+      wantExp += Math.max(1, Math.round(needExp(c) * pct));
     }
-    const gained = gainExp(state, Math.max(1, Math.round(needExp(c) * pct)));
-    if (gained) out.push(`修为 +${gained}${diluted ? '（丹药阶位偏低，药力对本境已大幅衰减）' : ''}`);
+    let pillCapped = false;
+    if (effects._fromPill && c.realm < REALMS.length - 1) {
+      const layerKey = `${c.realm}:${c.layer}`;
+      if (c._pillExpKey !== layerKey) {
+        c._pillExpKey = layerKey;
+        c._pillExpUsed = 0;
+      }
+      const cap = Math.max(50, Math.round(needExp(c) * 0.45));
+      const room = Math.max(0, cap - (c._pillExpUsed || 0));
+      if (wantExp > room) {
+        wantExp = room;
+        pillCapped = true;
+      }
+      c._pillExpUsed = (c._pillExpUsed || 0) + wantExp;
+    }
+    if (wantExp > 0) {
+      const gained = gainExp(state, wantExp);
+      if (gained) {
+        out.push(`修为 +${gained}${diluted ? '（丹药阶位偏低，药力大幅衰减）' : ''}${pillCapped ? '（本层丹毒渐满，余下须靠苦修或征战打磨）' : ''}`);
+      }
+    } else if (pillCapped) {
+      out.push('本小层服丹所得修为已至上限（45%），再服难以炼化，须靠闭关或征战打磨破层');
+    }
   }
   if (effects.stones) {
     if (effects.stones < 0) {
@@ -55,7 +76,13 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     if (raw) out.push(`灵力 ${raw > 0 ? '+' : ''}${raw}`);
   }
   if (effects.lawExp) {
-    out.push(...gainLawExp(state, effects.lawExp, effects.lawId || null));
+    const targetLaw = effects.lawId || null;
+    if (effects._lawMaxLevel != null && targetLaw && (c.laws?.[targetLaw] || 0) >= effects._lawMaxLevel) {
+      out.push('此符仅限入门启蒙，更高法则造诣须凭参悟、道碑或仙材精进');
+    } else {
+      const allowCascade = !(effects._fromItem && targetLaw);
+      out.push(...gainLawExp(state, effects.lawExp, targetLaw, { allowCascade }));
+    }
   }
   if (effects.attrs) {
     for (const [k, v] of Object.entries(effects.attrs)) {
@@ -65,21 +92,29 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     recomputeDerived(c);
   }
   if (effects.lifespan) {
+    let addYears = effects.lifespan;
+    let lifeDiluted = false;
+    if (addYears > 0 && effects._fromItem && effects._effRealm != null && (c.realm || 0) > effects._effRealm + 2) {
+      addYears = Math.max(1, Math.round(addYears * 0.45));
+      lifeDiluted = true;
+    }
     const before = c.lifespan;
-    c.bonusLifespan = (c.bonusLifespan || 0) + effects.lifespan * 12;
+    c.bonusLifespan = (c.bonusLifespan || 0) + addYears * 12;
     recomputeDerived(c);
     const actualYears = Math.round((c.lifespan - before) / 12);
-    if (effects.lifespan > 0 && actualYears < effects.lifespan) {
+    if (addYears > 0 && actualYears < addYears) {
       out.push(`寿元 +${Math.max(0, actualYears)} 年（已触及当前境界外延寿元上限）`);
     } else {
-      out.push(`寿元 ${effects.lifespan > 0 ? '+' : ''}${effects.lifespan} 年`);
+      out.push(`寿元 ${addYears > 0 ? '+' : ''}${addYears} 年${lifeDiluted ? '（低阶灵药对高境仙躯延寿减半）' : ''}`);
     }
   }
   if (effects.reputation) {
     let rep = effects.reputation;
     if (rep > 0 && c.rootId === 'taiyang') rep = Math.round(rep * 1.5);
     if (rep > 0 && c.rootId === 'an') rep = Math.max(1, Math.round(rep * 0.5));
-    if (rep > 0 && c.goldenFingerId === 'gf_none') rep = Math.round(rep * 1.25);
+    if (rep > 0 && c.goldenFingerId === 'gf_none') {
+      rep = Math.round(rep * (isGoldenFingerAscended(state, 'gf_none') ? 1.35 : 1.25));
+    }
     const tRep = titleBonuses(c).repBonus || 0;
     const eraRep = currentWorldEra(state).repMult || 1;
     if (rep > 0 && (tRep > 0 || eraRep > 1)) rep = Math.round(rep * (1 + tRep) * eraRep);
@@ -99,7 +134,7 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   }
   if (effects.demon) {
     let dm = effects.demon;
-    if (dm > 0 && c.goldenFingerId === 'gf_stealth') dm = Math.max(1, Math.round(dm * 0.5));
+    if (dm > 0 && isGoldenFingerActive(state, 'gf_stealth')) dm = Math.max(1, Math.round(dm * 0.5));
     c.demon = clamp(c.demon + dm, 0, 100);
     out.push(`心魔 ${dm > 0 ? '+' : ''}${dm}`);
   }
@@ -109,9 +144,23 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     out.push(`伴生灵兽「${PET_BY_ID[effects.pet].name}」认主`);
   }
   if (effects.artifactLevel) {
-    c.artifactLevel = Math.min(8, Math.max(0, (c.artifactLevel || 0) + effects.artifactLevel));
+    const ART_NAMES = [
+      '凡铁胚', '下品灵剑', '中品法宝', '上品通灵剑', '极品法宝',
+      '地阶灵宝', '天阶灵宝', '后天仙宝', '先天至宝', '太古混沌仙剑', '太初问道仙兵',
+    ];
+    const prevLvl = c.artifactLevel || 0;
+    const nextLvl = Math.min(ART_NAMES.length - 1, Math.max(0, prevLvl + effects.artifactLevel));
+    // 绝不因正增益反而倒降高阶法宝
+    c.artifactLevel = effects.artifactLevel > 0 ? Math.max(prevLvl, nextLvl) : nextLvl;
+    c.artifactName = ART_NAMES[c.artifactLevel] || c.artifactName || '无名青锋';
     recomputeDerived(c);
-    out.push(`本命法宝「${c.artifactName || '无名青锋'}」阶位 +${effects.artifactLevel}（当前 ${c.artifactLevel} 阶）`);
+    const delta = c.artifactLevel - prevLvl;
+    if (effects.artifactLevel > 0 && delta === 0) {
+      out.push(`本命法宝「${c.artifactName}」已臻十阶顶峰，余韵化入剑道法则`);
+      out.push(...gainLawExp(state, 80, 'sword'));
+    } else {
+      out.push(`本命法宝「${c.artifactName}」阶位 ${delta >= 0 ? '+' : ''}${delta}（当前 ${c.artifactLevel} 阶）`);
+    }
   }
   if (effects.injury) {
     c.injuries = Math.max(0, (c.injuries || 0) + effects.injury);
@@ -173,6 +222,10 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   }
   if (effects.flag) {
     for (const [k, v] of Object.entries(effects.flag)) state.flags[k] = v;
+    let gfChanged = false;
+    if (state.flags['金手指_已落幕'] && !c.gfConcluded) { c.gfConcluded = true; gfChanged = true; }
+    if (state.flags['金手指_已升华'] && !c.gfAscended) { c.gfAscended = true; gfChanged = true; }
+    if (gfChanged) recomputeDerived(c);
   }
   // v8 大历史：改动世界指标（粮储天数、路运、组织、号令等）与世界印记
   if (effects.world) {

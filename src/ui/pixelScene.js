@@ -8,6 +8,7 @@ import { REGION_BY_ID } from '../data/regions.js';
 
 const PX_ASCEND_ENDINGS = new Set([
   'e_ascend', 'e_sword_ascend', 'e_dan_ascend', 'e_lover_ascend', 'e_ascend_demon', 'e_outsider',
+  'e_daluo_world', 'e_daluo_eternal', 'e_taiyi_mofa', 'e_jinxian_immortal',
 ]);
 
 /** 22 枚 16×16 锐利 16-bit 像素 SVG 图标（零抗锯齿，纯整数像素块） */
@@ -362,7 +363,12 @@ export function sceneThemeFor(node, state) {
   const id = node.id || state.scene?.id;
   if (id === 'combat') return SCENE_THEMES.combat;
   if (id === 'tribulation') return SCENE_THEMES.tribulation;
-  if (id === 'breakthrough' || id === 'cave' || id === 'techEquip' || id === 'alchemy') return SCENE_THEMES.breakthrough;
+  if (id === 'breakthrough' || id === 'cave' || id === 'techEquip' || id === 'alchemy' || id === 'lawFocus') return SCENE_THEMES.breakthrough;
+  if (id === 'immortalTrials') return SCENE_THEMES.tribulation;
+  if (id === 'expedition') {
+    if (state.scene?.expView === 'shop') return SCENE_THEMES.market;
+    return state.scene?.zoneId === 'exp_north_pass' ? SCENE_THEMES.beihuang : SCENE_THEMES.kunlun;
+  }
   if (id === 'auction') return SCENE_THEMES.auction;
   if (id === 'arena') return SCENE_THEMES.combat;
   if (id === 'market' || id === 'sell' || id === 'cityHub' || id === 'tianji' || id === 'techShop' || id === 'fairHub' || id === 'grudgeBook') {

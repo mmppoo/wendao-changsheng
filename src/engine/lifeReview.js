@@ -54,6 +54,21 @@ export function trackLife(state) {
     t.kaizong = true;
     t.nodes.push({ year, kind: 'kaizong', text: `开宗立派${c.playerSectName ? `，立「${c.playerSectName}」` : ''}` });
   }
+  if (!t.expeditionAll && state.flags?.['踏平五大域外战区']) {
+    t.expeditionAll = true;
+    t.nodes.push({ year, kind: 'feat', text: '踏平五大域外战区' });
+  }
+  const mvBest = state.multiverseBoard?.bestRank;
+  if (mvBest != null && mvBest <= 12) {
+    if (!t.mvEntered) {
+      t.mvEntered = true;
+      t.nodes.push({ year, kind: 'feat', text: `跻身诸天万界天骄榜第 ${mvBest} 尊` });
+    }
+    if (mvBest === 1 && !t.mvFirst) {
+      t.mvFirst = true;
+      t.nodes.push({ year, kind: 'feat', text: '横压十二尊，登临诸天万界榜第一' });
+    }
+  }
   const tn = (c.titles || []).length;
   if (tn > t.titles) {
     const fresh = c.titles.slice(t.titles);
@@ -98,7 +113,7 @@ export function scoreLife(state, cause = null) {
   const rewrites = (s.rewrites || []).length;
   const kills = s.stats?.kills || 0;
   const arena = s.counters?.arena_win || 0;
-  const ladderWins = (s.counters?.ladder_wins || 0) + (s.counters?.youth_ladder_wins || 0);
+  const ladderWins = Math.max(s.counters?.ladder_wins || 0, s.counters?.youth_ladder_wins || 0);
   const bountyKills = s.counters?.bounty_kills || 0;
   const fsWins = s.counters?.faceslap_wins || 0;
   const yuejie = s.counters?.yuejie_kills || 0;
@@ -159,7 +174,7 @@ function epithetOf(lines, state, total, cause) {
   const realm = state.char.realm || 0;
   if (best) {
     return {
-      realm: realm >= 9 ? '证得真仙' : realm >= 6 ? '一方大能' : '修为精深',
+      realm: realm >= 12 ? '证得大罗' : realm === 11 ? '证得太乙' : realm === 10 ? '证得金仙' : realm >= 9 ? '证得真仙' : realm >= 6 ? '一方大能' : '修为精深',
       fame: '名动五域', heart: karma > 0 ? '心存仁善' : '心如止水',
       fight: '战功赫赫', world: '亲历兴亡', bond: '桃李满门',
     }[best.key];
@@ -220,6 +235,11 @@ function summaryText(state, review) {
   const deeds = [];
   if (witnessed) deeds.push(`亲历大事 ${witnessed} 件${rewrites ? `，其中 ${rewrites} 件因你改了结局` : ''}`);
   if (state.stats?.kills) deeds.push(`斩敌 ${state.stats.kills}`);
+  if (state.flags?.['踏平五大域外战区']) deeds.push('踏平五大域外战区');
+  else if ((state.expedition?.clearedZones?.length || 0) > 0) deeds.push(`克复域外战区 ${state.expedition.clearedZones.length} 处`);
+  const mvRank = state.multiverseBoard?.bestRank;
+  if (mvRank === 1) deeds.push('登临诸天万界天骄榜第一尊');
+  else if (mvRank != null && mvRank <= 12) deeds.push(`名列诸天万界天骄榜第 ${mvRank} 尊`);
   if (deeds.length) parts.push(`${deeds.join('；')}。`);
   const eff = effectiveRealmChar(state, review.cause);
   const maxReached = Math.max(eff.realm || 0, ...Object.keys(t.realmYears || {}).map(Number));
@@ -250,7 +270,7 @@ export function buildLifeReview(state, cause) {
   let rw = 0;
   const pri = (n) => {
     if (n.kind === 'rewrite') return rw++ < 3 ? 0 : 2;
-    if (n.kind === 'dao' || n.kind === 'kaizong' || keyRealm.has(n)) return 0;
+    if (n.kind === 'dao' || n.kind === 'kaizong' || n.kind === 'feat' || keyRealm.has(n)) return 0;
     if (n.kind === 'realm') return 1;
     if (n.kind === 'sect') return /^离开/.test(n.text) ? 3 : 2;
     return 3;

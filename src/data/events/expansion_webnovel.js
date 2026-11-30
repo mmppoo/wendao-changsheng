@@ -183,7 +183,7 @@ export const WEBNOVEL_EXPANSION = [
       },
       {
         label: '【天机镜/剑老】看穿它的底细，再压价', hint: '需天机镜或剑老',
-        require: 'flag("金手指_天机镜") || flag("金手指_剑老")', requireHint: '需天机镜或残剑老祖魂',
+        require: '(flag("金手指_天机镜") && (!flag("金手指_已落幕") || flag("金手指_因果融魂"))) || (flag("金手指_剑老") && !flag("金手指_已落幕"))', requireHint: '需未落幕的天机镜（含因果融魂）或残剑老祖魂',
         cost: { stones: 10 },
         outcome: {
           text: '你一眼照出铁片内蕴的太古星金，面不改色地嫌弃它「铁质太脆」，十块灵石便将其拿下。摊主还暗自庆幸宰了只肥羊。',

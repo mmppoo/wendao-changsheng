@@ -63,11 +63,55 @@ const MORTAL = 'realm == 0 && layer == 0';
 
 export const ENDINGS = [
   // =========================================================================
-  // 一、证道篇：修到真仙，人还在五域；这一世终有了结
+  // 一、证道篇：大罗 / 太乙 / 金仙 / 真仙一世的了结，按道途区分
   // =========================================================================
   {
+    id: 'e_daluo_world', name: '一证永证·重定五域', priority: 125, tier: '仙', hidden: true,
+    condition: 'realm >= 12 && !flag("渡劫失败") && count("history_rewrites") >= 3',
+    summary: '斩纪元劫主、渡九重大罗无量劫，以大罗之身亲手改写万载五域命途。',
+    text: (s) => `九重大罗无量劫散去的那一日，五域每一条干涸过又复苏的灵脉同时低鸣。你站在时光长河边回望：从第一年青石镇河湾渡的一叶孤舟，到东岭矿脉、宁朝易代、域外天魔、大末法寒冬，再到苍穹尽头的纪元劫主——无数原本注定倾覆的史册，都因你一剑一念改了写。
+
+大罗一证永证。你没有离去，只是把第一纪元的余烬与新生的火种轻轻按回五域大地。
+
+${endLine(s)}
+
+此后万年，无论灵气再起再落，凡世书院与山门秘典的第一页，都只刻着你的名姓。`,
+  },
+  {
+    id: 'e_daluo_eternal', name: '大罗道祖·万古独尊', priority: 124, tier: '仙', hidden: true,
+    condition: 'realm >= 12 && !flag("渡劫失败")',
+    summary: '踏破金仙、太乙重重天堑，证就大罗极境，超脱万载纪元兴衰。',
+    text: (s) => `真仙之上还有金仙，金仙之上还有太乙，而当你跨过九重大罗无量劫、睁开双眼的一刻，天地间再无更高一步可走。
+
+五域的王朝、宗门、灵潮与末法，在你眼里都成了一幅徐徐展开的画卷。你想走便走，想留便留，连时光长河都在你脚下放慢了脚步。
+
+${endLine(s)}
+
+${BACK}`,
+  },
+  {
+    id: 'e_taiyi_mofa', name: '太乙道尊·独抗末法', priority: 123, tier: '仙', hidden: true,
+    condition: 'realm >= 11 && !flag("渡劫失败")',
+    summary: '历经大末法绝灵寒冬并镇压上古金仙遗老，证就太乙道尊之位。',
+    text: (s) => `三千载大末法埋葬了几乎整整一代古修，唯独你在绝灵之世里把道心淬炼得比玄铁更硬，又在灵潮再兴之际亲手压服复生的上古遗老。
+
+七重天人五衰劫过，你证得太乙果位，三道圆满法则在指尖流转不息。五域新世的万民与修士，尊称你为这一纪的「太乙道尊」。
+
+${endLine(s)}`,
+  },
+  {
+    id: 'e_jinxian_immortal', name: '不朽金仙·斩尸长存', priority: 122, tier: '仙', hidden: true,
+    condition: 'realm >= 10 && !flag("渡劫失败")',
+    summary: '斩去三尸执念、渡过六重不朽金仙劫，一点真灵跨纪不灭。',
+    text: (s) => `许多修士止步于真仙，以为长生便到了头。唯独你没有停下脚步：斩执念镜像、退域外天魔、炼九转金仙丹，硬生生扛下六重不朽金仙劫。
+
+自此你的一点真灵染上不朽金性，纵使沧海变作桑田，五域之中仍有你一道不灭的身影。
+
+${endLine(s)}`,
+  },
+  {
     id: 'e_chaos_ascend', name: '混沌证道', priority: 115, tier: '仙', hidden: true,
-    condition: 'realm >= 9 && (root() == "hundun" || law("chaos") >= 5)',
+    condition: 'realm >= 9 && !flag("渡劫失败") && (root() == "hundun" || law("chaos") >= 5)',
     summary: '混沌一脉修成真仙，天地也认不出你是什么。',
     text: (s) => `渡劫那日，雷云在你头顶停了很久，最后散了。天道认不出你身上的东西，只好放你过去。
 
@@ -79,7 +123,7 @@ ${endLine(s)}
   },
   {
     id: 'e_ten_laws_ascend', name: '万法朝宗', priority: 114, tier: '仙', hidden: true,
-    condition: 'realm >= 9 && maxLaw() >= 5 && (law("sword") + law("pill") + law("array") + law("thunder") + law("space") + law("time") + law("star") + law("karma") + law("blood") + law("chaos")) >= 12',
+    condition: 'realm >= 9 && !flag("渡劫失败") && maxLaw() >= 5 && (law("sword") + law("pill") + law("array") + law("thunder") + law("space") + law("time") + law("star") + law("karma") + law("blood") + law("chaos")) >= 12',
     summary: '十道法则在一人身上收拢，渡劫成了顺理成章的事。',
     text: (s) => `你成就真仙那年，五域各地都出了怪事：铜谷的炉火自己旺了三刻，玄衡群峰的护脉大阵亮了一夜，观星台的罗盘指针同时转向东岭。
 
@@ -91,7 +135,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_body_saint_ascend', name: '肉身成圣', priority: 113, tier: '仙', hidden: true,
-    condition: 'realm >= 9 && root() == "wulinggen"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && root() == "wulinggen"',
     summary: '无灵根，硬是用一副凡骨扛过了九重雷劫。',
     text: (s) => `十六岁那年，测灵的人看了你一眼，说回家种田吧。
 
@@ -103,7 +147,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_perfect_foundation_ascend', name: '无瑕道体', priority: 112, tier: '仙',
-    condition: 'realm >= 9 && char.daoBaseQuality == "tiandao" && char.goldenCoreQuality == "jiuwen"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && char.daoBaseQuality == "tiandao" && char.goldenCoreQuality == "jiuwen"',
     summary: '天道筑基，九纹结丹，一路走来没有欠下一笔账。',
     text: (s) => `许多人修到渡劫，要把早年仓促破境留下的暗伤一并还给天劫。
 
@@ -115,7 +159,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_star_emperor_ascend', name: '观星证道', priority: 111, tier: '仙',
-    condition: 'realm >= 9 && (root() == "xingchen" || law("star") >= 5)',
+    condition: 'realm >= 9 && !flag("渡劫失败") && (root() == "xingchen" || law("star") >= 5)',
     summary: '周天星辰你一颗颗数过，渡劫选在了子夜。',
     text: (s) => `渡劫选在子夜，天上没有云。
 
@@ -127,7 +171,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_time_sovereign_ascend', name: '光阴证道', priority: 110, tier: '仙',
-    condition: 'realm >= 9 && law("time") >= 5',
+    condition: 'realm >= 9 && !flag("渡劫失败") && law("time") >= 5',
     summary: '你在一刹那里坐完千年，又在千年之后回看那一刹那。',
     text: (s) => `最后一道劫雷停在你眉心三寸。你把那一瞬拉长了一万年，借着雷光，把此生的路一段段看过去：青石镇的炊烟，临河的大水，雁门的雪。
 
@@ -139,7 +183,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_artifact_ascend', name: '器道通玄', priority: 109, tier: '仙',
-    condition: 'realm >= 9 && char.artifactLevel >= 5',
+    condition: 'realm >= 9 && !flag("渡劫失败") && char.artifactLevel >= 5',
     summary: '一件本命法宝陪你温养了一生，最后替你吃下了八成劫火。',
     text: (s) => `「${s.char.artifactName || '无名青锋'}」本来是一块凡铁，被你拿灵石、砂料和心血一寸寸祭炼到今天。
 
@@ -151,7 +195,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_pure_mortal_ascend', name: '赤手证道', priority: 108, tier: '仙', hidden: true,
-    condition: 'realm >= 9 && char.goldenFingerId == "gf_none"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && char.goldenFingerId == "gf_none"',
     summary: '无异宝，无残魂，没有半点天降的机缘。',
     text: (s) => `世人都说，能修到真仙的，身上必有古宝，背后必有高人。
 
@@ -163,7 +207,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_karma_ascend', name: '功德证道', priority: 107, tier: '仙',
-    condition: 'realm >= 9 && karma >= 500 && demon == 0',
+    condition: 'realm >= 9 && !flag("渡劫失败") && karma >= 500 && demon == 0',
     summary: '救下的人太多，天劫落到你头上时也轻些。',
     text: (s) => `你渡劫那天，青石祠庙的香火一夜没断。来烧香的人里，有你从大水里拉上来的，有吃过你粥的，有被你从黑风寨赎回来的。
 
@@ -175,7 +219,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_sword_ascend', name: '一剑长存', priority: 106, tier: '仙',
-    condition: 'realm >= 9 && (sect() == "taixuan" || law("sword") >= 5)',
+    condition: 'realm >= 9 && !flag("渡劫失败") && (sect() == "taixuan" || law("sword") >= 5)',
     summary: '剑意或阵纹，最后都收进了一柄剑里。',
     text: (s) => `${s.char.sectId === 'taixuan'
       ? '你是玄衡宗出来的人。玄衡宗以符阵立宗，你却把护脉大阵的阵纹一笔笔刻进了剑脊。渡劫那天，剑出鞘三寸，九重雷劫被它引进了群峰的地脉里。'
@@ -187,7 +231,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_dan_ascend', name: '丹道证道', priority: 105, tier: '仙',
-    condition: 'realm >= 9 && count("alchemy") >= 100',
+    condition: 'realm >= 9 && !flag("渡劫失败") && count("alchemy") >= 100',
     summary: '炉火烧了一辈子，你把自己也炼成了一炉丹。',
     text: (s) => `你一生开炉上百次。渡劫那天，你把丹炉架在了身前，九重雷劫被炉火一道道吞进去，炉盖跳了九下。
 
@@ -199,7 +243,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_lover_ascend', name: '双修长生', priority: 104, tier: '天',
-    condition: 'realm >= 9 && flag("道侣") && rel("道侣") >= 35',
+    condition: 'realm >= 9 && !flag("渡劫失败") && flag("道侣") && rel("道侣") >= 35',
     summary: '劫雷落下时，有一只手按在你后背上。',
     text: (s) => `渡劫那天，道侣站在你身后，一只手按在你背上。第九道雷落下来，你们一起往前迈了一步。
 
@@ -211,7 +255,7 @@ ${endLine(s)}
   },
   {
     id: 'e_ascend_demon', name: '魔念证道', priority: 103, tier: '仙', hidden: true,
-    condition: 'realm >= 9 && demon >= 50',
+    condition: 'realm >= 9 && !flag("渡劫失败") && demon >= 50',
     summary: '你带着半身魔念过了天劫，天道没能拦住你。',
     text: (s) => `雷劫落下时，你身上的魔念比雷更黑。天道拦了九次，九次都没拦住。
 
@@ -223,7 +267,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_ascend_refuse', name: '看山还是山', priority: 102, tier: '天', hidden: true,
-    condition: 'realm >= 9 && flag("bingjie") && region() == "qingniu"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && flag("bingjie") && region() == "qingniu"',
     summary: '修到真仙，你回到青石镇河湾渡，亲手了结了这一世。',
     text: (s) => `成了真仙以后，你走过五域很多地方，最后还是回到了青石镇。
 
@@ -237,7 +281,7 @@ ${BACK}
   },
   {
     id: 'e_qingyun_ascend', name: '星台长明', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "qingyun"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "qingyun"',
     summary: '观星台出了一位真仙，大观星台的灯从此不灭。',
     text: (s) => `你在观星台从一个记天象的小吏做起，测过灵气，修过罗盘，推过大劫。
 
@@ -247,7 +291,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_danxia_ascend', name: '药田千顷', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "danxia"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "danxia"',
     summary: '青崖宗出了一位真仙，七十二涧的水一直是清的。',
     text: (s) => `青崖宗守的是下游清流。你在宗里种了一辈子药，守了一辈子水。
 
@@ -257,7 +301,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_tianyin_ascend', name: '祠火不熄', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "tianyin"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "tianyin"',
     summary: '青石祠庙的一个守庙人，修成了真仙。',
     text: (s) => `你在青石祠庙守过香火，管过义仓，大水那年在祠里煮过三个月的粥。
 
@@ -267,7 +311,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_wanxiang_ascend', name: '客卿不老', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "wanxiang"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "wanxiang"',
     summary: '宁京客卿里出了一位真仙，户部的账册翻过了几百本。',
     text: (s) => `你替宁京内廷和户部办了一辈子差：清过实亩，押过军饷，在河洛门阀的庄园里吃过闭门羹。
 
@@ -277,7 +321,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_hanshan_ascend', name: '雁门不倒', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "hanshan"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "hanshan"',
     summary: '北境边军里出了一位真仙，雁门关此后再没破过。',
     text: (s) => `你在雁门关修过关符，押过粮车，在外堡里熬过断粮的冬天。
 
@@ -287,7 +331,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_wanbao_ascend', name: '会票通天', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "wanbao"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "wanbao"',
     summary: '通远商会里出了一位真仙，商路一走就是几千年。',
     text: (s) => `你在通远商会从押驼做起，算过井价，签过盟约，在沙州茶棚里跟耶律祁讨过过路钱。
 
@@ -297,7 +341,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_wanshou_ascend', name: '朔川鹰影', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "wanshou"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "wanshou"',
     summary: '朔部里出了一位真仙，草滩上的鹰一代代都认得你。',
     text: (s) => `你跟着朔部在草滩上转场，驯过马，放过鹰，跟阿史那岚一起截过粮道，也放过粮车。
 
@@ -307,7 +351,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_jiguan_ascend', name: '炉火传世', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "jiguan"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "jiguan"',
     summary: '东岭炉坊里出了一位真仙，后来的机巧都从这炉火里来。',
     text: (s) => `你在铜谷秦铸的炉坊里拉过风箱，改过农具，接过军令。
 
@@ -317,7 +361,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_xuemo_ascend', name: '赤霞余烬', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "xuemo"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "xuemo"',
     summary: '赤霞旧府掠灵之法，在你身上修到了头。',
     text: (s) => `赤霞旧府当年为了地心磁砂，把千里沃土烧成了流沙。你从废墟里捡起了那门掠灵之法。
 
@@ -329,7 +373,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_hehuan_ascend', name: '井主万年', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "hehuan"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "hehuan"',
     summary: '沙道上出了一位真仙，十三大井的水由你说了算。',
     text: (s) => `你跟着耶律祁在流沙里控井收钱，也跟玉门守军打过几场。
 
@@ -339,7 +383,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_youming_ascend', name: '旧闸长夜', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "youming"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "youming"',
     summary: '芦洲旧河闸上的水寇，修成了真仙。',
     text: (s) => `你在黑风寨跟着韩彪据闸收钱，夜里在芦荡里撑船，见过官军围剿，也见过大水把旧闸冲开。
 
@@ -349,7 +393,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_sanxiu_ascend', name: '独行真仙', priority: 101, tier: '仙',
-    condition: 'realm >= 9 && sect() == "sanxiu"',
+    condition: 'realm >= 9 && !flag("渡劫失败") && sect() == "sanxiu"',
     summary: '不入任何门户，一个人修到了真仙。',
     text: (s) => `你没有拜过山门，也没有领过谁的差事。引气诀残篇是在旧书摊上买的，第一颗辟谷丹是拿三天的工钱换的。
 
@@ -359,7 +403,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_ascend', name: '真仙在世', priority: 100, tier: '仙',
-    condition: 'realm >= 9',
+    condition: 'realm >= 9 && !flag("渡劫失败")',
     summary: '渡过天劫，成就真仙。人还在这片天地里。',
     text: (s) => `九重天劫过去，雷云散了。没有接引，也无处可去，你还站在原地，脚下是五域的土。
 
@@ -1118,8 +1162,18 @@ ${endLine(s)}`,
   // 六、陨落与无常篇
   // =========================================================================
   {
+    id: 'e_tribulation_immortal', name: '仙劫陨落', priority: 84, tier: '仙', hidden: true,
+    condition: 'flag("渡劫失败") && realm >= 10',
+    summary: '你已成真仙，却在冲击更高仙境的浩瀚劫雷下形神俱灭。',
+    text: (s) => `真仙之上，步步皆是与天地争命的生死大劫。
+
+${s.char?.realm >= 12 ? '九重大罗无量劫' : s.char?.realm === 11 ? '七重天人五衰劫' : '六重不朽金仙劫'}倾泻而下的一刻，连五域山河都为之震颤。你燃尽一身大道法则硬撼最后一道劫光，终究差了半步。
+
+${BACK}`,
+  },
+  {
     id: 'e_tribulation_dacheng', name: '一步之遥', priority: 83, tier: '天',
-    condition: 'flag("渡劫失败") && realm >= 7',
+    condition: 'flag("渡劫失败") && realm >= 7 && realm <= 9',
     summary: '你离真仙只差一步，倒在了最后一道雷下。',
     text: (s) => `你修到了大乘，离真仙只差一步。
 

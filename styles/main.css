@@ -925,7 +925,9 @@ button { cursor: pointer; }
 .combat-hud-row b { font-family: var(--font-kai); font-weight: 400; font-size: 0.94rem; color: #f7b8a8; }
 .combat-hud-row span { font-family: var(--font-mono); font-size: 0.7rem; color: var(--paper-dim); }
 
-.trib-steps { display: flex; gap: 0.35rem; }
+.trib-steps { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.trib-steps.is-compact { gap: 0.25rem; }
+.trib-steps.is-compact .trib-orb { flex: 1 1 calc(33.33% - 0.25rem); font-size: 0.64rem; padding: 0.18rem 0.2rem; }
 .trib-orb {
   flex: 1;
   min-width: 0;
@@ -2423,7 +2425,7 @@ button { cursor: pointer; }
 }
 .lb-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.28rem;
 }
 .lb-tab {
@@ -2431,17 +2433,19 @@ button { cursor: pointer; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
-  padding: 0.42rem 0.2rem;
+  gap: 0.2rem;
+  padding: 0.42rem 0.16rem;
   background: rgba(17, 23, 36, 0.9);
   border: 1px solid var(--line);
   color: var(--paper-dim);
   font-family: var(--font-serif);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   cursor: pointer;
   transition: border-color 0.14s, color 0.14s, background 0.14s;
   min-width: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .lb-tab:hover {
   border-color: var(--line-strong);
@@ -2455,14 +2459,18 @@ button { cursor: pointer; }
   box-shadow: inset 0 -2px 0 var(--gold);
 }
 .lb-tab-badge {
+  position: absolute;
+  top: 1px;
+  right: 2px;
   font-style: normal;
   font-family: var(--font-mono);
-  font-size: 0.64rem;
-  padding: 0.02rem 0.26rem;
-  background: rgba(88, 185, 138, 0.22);
-  border: 1px solid rgba(88, 185, 138, 0.5);
+  font-size: 0.56rem;
+  padding: 0 0.18rem;
+  background: rgba(88, 185, 138, 0.26);
+  border: 1px solid rgba(88, 185, 138, 0.55);
   color: var(--jade);
-  line-height: 1.2;
+  line-height: 1.15;
+  pointer-events: none;
 }
 .lb-tab-badge.is-danger {
   background: rgba(212, 77, 56, 0.26);
@@ -2554,12 +2562,13 @@ button { cursor: pointer; }
 }
 
 .lb-rank {
-  flex: 0 0 3.7rem;
+  flex: 0 0 4.45rem;
   text-align: center;
   padding: 0.26rem 0.2rem;
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 700;
+  white-space: nowrap;
   color: var(--paper-dim);
   background: rgba(10, 14, 22, 0.8);
   border: 1px solid rgba(230, 185, 92, 0.25);
@@ -2758,12 +2767,26 @@ button { cursor: pointer; }
   padding: 1rem 0;
 }
 
+@media (max-width: 1280px) {
+  .lb-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.24rem; }
+}
+
 @media (max-width: 640px) {
   .story.is-ladder .scene-banner { height: 42px !important; min-height: 42px !important; }
-  .lb-tab { font-size: 0.7rem; padding: 0.42rem 0.08rem; gap: 0.1rem; }
+  .lb-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.24rem; }
+  .lb-tab { font-size: 0.72rem; padding: 0.42rem 0.14rem; gap: 0.14rem; }
   .lb-tab-badge { position: absolute; top: 1px; right: 2px; font-size: 0.54rem; padding: 0 0.16rem; pointer-events: none; }
   .lb-row { flex-wrap: wrap; align-items: flex-start; gap: 0.42rem; padding: 0.44rem 0.48rem; }
   .lb-rank { flex: 0 0 auto; padding: 0.16rem 0.4rem; }
   .lb-acts { flex-direction: row; width: 100%; justify-content: flex-end; }
   .lb-btn { min-height: 32px; padding: 0.28rem 0.68rem; }
+}
+
+/* 激励视频加载/播放期间全局防误触锁定（保留模拟弹窗与提示可交互） */
+body.is-ad-loading > *:not(#ad-sim-overlay):not(#toast-stack) {
+  pointer-events: none;
+  user-select: none;
+}
+body.is-ad-loading #ad-sim-overlay {
+  pointer-events: auto;
 }

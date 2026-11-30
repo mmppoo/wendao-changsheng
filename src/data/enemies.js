@@ -88,7 +88,7 @@ export const ENEMIES = [
   },
   {
     id: 'blood_bat', name: '废矿血蝠', realm: 1, hp: 450, atk: 48, def: 15, exp: 460, stones: 185,
-    trait: '血煞', isDemon: true,
+    trait: '血海', isDemon: true,
     desc: '倒挂在铜谷废矿洞顶的赤蝠，翼展一丈，叫声能震裂石头，吸了血越打越凶。',
   },
   {
@@ -115,7 +115,7 @@ export const ENEMIES = [
   },
   {
     id: 'blood_cult', name: '赤霞遗脉门人', realm: 2, hp: 1150, atk: 124, def: 42, exp: 1900, stones: 560,
-    trait: '血煞', isDemon: true,
+    trait: '血海', isDemon: true,
     desc: '他在笑。笑的时候牙齿是红的。赤霞遗脉的掠灵法门，靠吸别人的血气养自己。',
   },
   {
@@ -162,7 +162,7 @@ export const ENEMIES = [
   },
   {
     id: 'blood_elder', name: '掠灵血修', realm: 3, hp: 3800, atk: 360, def: 135, exp: 12000, stones: 2550,
-    trait: '血煞', isDemon: true,
+    trait: '血海', isDemon: true,
     desc: '把掠灵邪法修到元婴的老人，周身缠着血气，杀意重得压人。传说他的法门出自赤霞遗脉。',
   },
   {
@@ -209,7 +209,7 @@ export const ENEMIES = [
   },
   {
     id: 'blood_fiend_king', name: '血祭邪主', realm: 4, hp: 9400, atk: 995, def: 335, exp: 52500, stones: 5800,
-    trait: '血煞', isDemon: true,
+    trait: '血海', isDemon: true,
     desc: '古籍里记过的一种邪修，借血祭撕开裂缝吸取灵气，吞人生机如喝水。',
   },
   {
@@ -273,7 +273,7 @@ export const ENEMIES = [
   },
   {
     id: 'crimson_asura', name: '白骨井魔', realm: 6, hp: 76000, atk: 7850, def: 2650, exp: 1180000, stones: 25500,
-    trait: '血煞', isDemon: true,
+    trait: '血海', isDemon: true,
     desc: '十三大井争水那些年，死在井边的人白骨露于野。白骨堆里聚出了这东西，浴血不休。',
   },
   {
@@ -305,7 +305,7 @@ export const ENEMIES = [
   },
   {
     id: 'blood_ocean_lord', name: '赤霞掠灵祖', realm: 7, hp: 242000, atk: 21800, def: 8200, exp: 5600000, stones: 48000,
-    trait: '血煞', isDemon: true,
+    trait: '血海', isDemon: true,
     desc: '赤霞遗脉奉为祖师的古修。传说他掠尽一方灵气养出一片血海，血海不干，他就不死。',
   },
   {
@@ -361,6 +361,42 @@ export const ENEMIES = [
     id: 'abyssal_immortal_demon', name: '磁砂元精之灵', realm: 9, hp: 1980000, atk: 178000, def: 74000, exp: 115000000, stones: 156000,
     trait: '虚空', isDemon: true,
     desc: '赤霞诸派当年争夺的那团地心磁砂元精，灵根崩毁之后有了灵性，虚实不定，一个念头就能毁掉一片绿洲。',
+  },
+  {
+    id: 'immortal_mirror_demon', name: '真仙执念镜像', realm: 9, hp: 3350000, atk: 295000, def: 122000, exp: 180000000, stones: 180000,
+    trait: '心魔', isDemon: true, bossOnly: true,
+    desc: '斩三尸试炼中自你识海照出的另一个自己，携你历世未尽的执念与遗憾而来，招招直指道心破绽。',
+  },
+  {
+    id: 'outer_demon_general', name: '域外天魔将', realm: 9, hp: 3850000, atk: 325000, def: 135000, exp: 240000000, stones: 260000,
+    trait: '虚空', isDemon: true, bossOnly: true,
+    desc: '撕开五域苍穹界壁降临的域外魔将，身披漆黑星铠，挥戟间连灵脉都为之黯淡。',
+  },
+
+  // ==================== 金仙境 (realm 10, powerMult 32000) ====================
+  {
+    id: 'void_mofa_warden', name: '末法枯劫使', realm: 10, hp: 9600000, atk: 880000, def: 360000, exp: 920000000, stones: 420000,
+    trait: '虚空', isDemon: true,
+    desc: '游荡于灵气枯竭地脉深处的末法劫灵，所过之处百里灵机尽散，专噬高阶修士真元。',
+  },
+  {
+    id: 'ancient_jinxian_elder', name: '上古金仙遗老', realm: 10, hp: 12800000, atk: 1080000, def: 460000, exp: 1350000000, stones: 680000,
+    trait: '天威', bossOnly: true,
+    desc: '沉睡于旧纪元遗迹深处的不朽金仙，灵潮再兴之际破封而出，举手投足皆带古法威压。',
+  },
+
+  // ==================== 太乙境 (realm 11, powerMult 110000) ====================
+  {
+    id: 'epoch_tribulation_lord', name: '纪元劫主', realm: 11, hp: 46500000, atk: 3850000, def: 1680000, exp: 6500000000, stones: 1800000,
+    trait: '天威', isDemon: true, bossOnly: true,
+    desc: '万载第一纪元将尽时由天地因果凝聚的劫难化身，唯有收束万道、道心无漏的太乙道尊方能与其一战。',
+  },
+
+  // ==================== 大罗境 (realm 12, powerMult 400000) ====================
+  {
+    id: 'daluo_echo', name: '太初道影', realm: 12, hp: 185000000, atk: 14800000, def: 6600000, exp: 0, stones: 3600000,
+    trait: '剑意', bossOnly: true,
+    desc: '镌刻在时光长河尽头的一缕太初道影，不属任何宗门与纪元，只迎击踏入大罗之境的万古第一人。',
   },
 
   // ==================== 特殊：心魔（动态同步玩家当前境界 powerMult） ====================

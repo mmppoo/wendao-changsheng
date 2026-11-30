@@ -16,7 +16,7 @@ import { REALMS } from '../data/realms.js';
 
 export const TALENT_MAX_LEVEL = 5;
 export const JIESHU_MAX = 12;
-export const META_VERSION = 9;
+export const META_VERSION = 10;
 export const FREE_ATTR_SINGLE_CAP = 12;
 
 /* ------------------------------ 轮回特权（商业化长线强化） ------------------------------ */
@@ -27,7 +27,7 @@ export const META_UPGRADES = [
     name: '先天自由点',
     tag: '开局加点',
     maxLevel: 5,
-    costs: [3, 6, 10, 15, 22],
+    costs: [5, 10, 16, 24, 34],
     values: [0, 3, 6, 10, 15, 20],
     desc: '开局建角可自由分配至六维属性（悟性/根骨/神识/道心/气运/魅力），单项至多 +12。',
     effectText: (lv) => (lv <= 0 ? '未开启（0 点）' : `开局自由属性点 +${[0, 3, 6, 10, 15, 20][lv]} 点`),
@@ -37,7 +37,7 @@ export const META_UPGRADES = [
     name: '八卦重测',
     tag: '测灵特权',
     maxLevel: 3,
-    costs: [4, 9, 16],
+    costs: [6, 13, 22],
     values: [1, 2, 3, 4],
     desc: '提升测灵阵重测灵根的次数，便于挑选趁手灵根开局。',
     effectText: (lv) => `每世可重测 ${[1, 2, 3, 4][lv] || 1} 次`,
@@ -47,7 +47,7 @@ export const META_UPGRADES = [
     name: '灵脉祈福',
     tag: '测灵保底',
     maxLevel: 4,
-    costs: [5, 10, 18, 28],
+    costs: [8, 15, 25, 38],
     values: [1, 1.25, 1.55, 1.95, 2.4],
     desc: '测灵阵运转时，玄品、地品、天品与仙品灵根的出现权重显著提高。',
     effectText: (lv) => (lv <= 0 ? '常世概率' : `玄品及以上灵根权重 +${Math.round(([1, 1.25, 1.55, 1.95, 2.4][lv] - 1) * 100)}%`),
@@ -57,7 +57,7 @@ export const META_UPGRADES = [
     name: '轮回印记',
     tag: '积分增幅',
     maxLevel: 4,
-    costs: [6, 12, 20, 30],
+    costs: [10, 18, 30, 45],
     values: [1, 1.15, 1.3, 1.5, 1.75],
     desc: '每世终局结算获得的轮回积分按比例提高，加速后续解锁与天赋修行。',
     effectText: (lv) => (lv <= 0 ? '无加成' : `轮回积分结算 +${Math.round(([1, 1.15, 1.3, 1.5, 1.75][lv] - 1) * 100)}%`),
@@ -67,7 +67,7 @@ export const META_UPGRADES = [
     name: '轮回渡囊',
     tag: '遗泽扩槽',
     maxLevel: 2,
-    costs: [12, 25],
+    costs: [16, 32],
     values: [0, 1, 2],
     desc: '一世终了可额外多携一件功法、宝物、家财或道韵带入来世（与劫数名额叠加）。',
     effectText: (lv) => (lv <= 0 ? '无额外名额' : `轮回遗泽额外 +${lv} 槽位`),
@@ -261,46 +261,46 @@ export const ORIGIN_UNLOCKS = {
 };
 
 /**
- * 金手指解锁规则（未列出的 3 项初始开放：神秘绿瓶、戒中老祖、凡骨无奇）。
- * 每一项均支持「轮回点直接解锁」或「历世里程碑免费解锁」。
+ * 金手指解锁规则（v9.6 品阶梯队：初始开放 B 级戒中老祖、B 级龟息藏锋诀、M 级凡骨；
+ * B 级御兽、A 级三宝与 S 级掌天小绿瓶/修仙面板均支持「轮回点买断」「里程碑免费解锁」或「建角看视频本世免费试用」）。
  */
 export const GF_UNLOCKS = {
-  gf_stealth: {
-    cost: 5,
-    test: (m) => (m.maxAge || 0) >= 60,
-    hint: '单世享年达 60 岁',
-  },
-  gf_panel: {
-    cost: 6,
-    test: (m) => (m.maxRealm || 0) >= 1,
-    hint: '任一世修至筑基期',
-  },
   gf_beast: {
     cost: 8,
     test: (m) => (m.maxRegions || 0) >= 3,
     hint: '单世踏足 3 处地域',
   },
   gf_karma_mirror: {
-    cost: 10,
+    cost: 14,
     test: (m) => (m.maxRealm || 0) >= 2 || endingCount(m) >= 3,
     hint: '修至结丹期，或收录 3 个结局',
   },
   gf_signin: {
-    cost: 12,
+    cost: 16,
     test: (m) => (m.maxRegions || 0) >= 5,
     hint: '单世踏足 5 处地域',
   },
   gf_devour: {
-    cost: 14,
+    cost: 18,
     test: (m) => (m.maxRealm || 0) >= 2 && (m.totalKills || 0) >= 15,
     hint: '修至结丹期且累计斩敌 15 次',
+  },
+  gf_panel: {
+    cost: 22,
+    test: (m) => (m.maxRealm || 0) >= 3 || (m.maxYear || 0) >= 300,
+    hint: '修至元婴期，或单世活过第 300 年',
+  },
+  gf_bottle: {
+    cost: 26,
+    test: (m) => (m.maxRealm || 0) >= 3 || endingCount(m) >= 4,
+    hint: '修至元婴期，或收录 4 个不同结局',
   },
 };
 
 /** 旧存档（v9 之前）已经玩过至少一世的老玩家，保留其此前已全部开放的出身与机缘，不收回。 */
 function legacyOpen(meta) {
   const v = meta?.metaVersion || 0;
-  return v < META_VERSION && (meta?.runs || 0) >= 1;
+  return v < 9 && (meta?.runs || 0) >= 1;
 }
 
 export function originUnlocked(meta, id) {
@@ -431,7 +431,7 @@ function gradeBonusKarma(score = 0) {
  * 再乘「劫数倍率 × 轮回印记倍率」，返回逐项明细 items 供结局页展示。
  */
 export function endingKarma({
-  ending, firstTime, realm = 0, jieshu = 0, pureMortal = false,
+  ending, firstTime, realm = 0, jieshu = 0, pureMortal = false, pureMortalAscended = false,
   lifeScore = 0, years = 0, rewrites = 0, meta = null,
   earlyBingjie = false, repeatRun = false,
 }) {
@@ -461,8 +461,8 @@ export function endingKarma({
 
     if (first > 0) items.push({ label: `首见${ending?.tier ? `${ending.tier}阶` : ''}结局`, pts: first });
 
-    const mortalPts = pureMortal ? 4 : 0;
-    if (mortalPts > 0) items.push({ label: '赤手凡骨挑战', pts: mortalPts });
+    const mortalPts = pureMortal ? (pureMortalAscended ? 10 : 4) : 0;
+    if (mortalPts > 0) items.push({ label: pureMortalAscended ? '无垢道骨·赤手金仙' : '赤手凡骨挑战', pts: mortalPts });
   }
 
   const subtotal = items.reduce((a, x) => a + x.pts, 0);
@@ -487,6 +487,9 @@ export function recordLifeStats(meta, state) {
   meta.maxYear = Math.max(meta.maxYear || 0, year);
   const j = c.jieshu || 0;
   if (year >= CLEAR_YEAR) meta.jieshuCleared = Math.max(meta.jieshuCleared ?? -1, j);
+  if (meta.metaVersion === 9) {
+    meta.unlockedGF = Array.from(new Set([...(meta.unlockedGF || []), 'gf_bottle', 'gf_sword_elder', 'gf_none']));
+  }
   meta.metaVersion = META_VERSION;
 }
 
@@ -536,10 +539,16 @@ export function setLegacy(meta, picks) {
 
 export function migrateMeta(meta) {
   if (!meta) return meta;
-  // 旧存档（v9 之前）已玩过至少一世的老玩家：保留全部已开放的出身与机缘，不收回（不计为积分花费）
+  const v = meta.metaVersion || 0;
+  // 旧存档迁移（严格不计入 purchased*，保障 spentTotalKarma 绝对守恒）：
+  // 1. v8 及之前已玩过至少一世的老玩家：保留全部 11 出身与 9 机缘，不收回
   if (legacyOpen(meta)) {
     meta.unlockedOrigins = Array.from(new Set([...(meta.unlockedOrigins || []), ...ORIGINS.map((o) => o.id)]));
     meta.unlockedGF = Array.from(new Set([...(meta.unlockedGF || []), ...GOLDEN_FINGERS.map((g) => g.id)]));
+    meta.metaVersion = META_VERSION;
+  } else if (v === 9 && (meta.runs || 0) >= 1) {
+    // 2. v9 已开过局的老玩家：永久保留原 v9 初始免费开放的「掌天小绿瓶」等机缘，绝不收回
+    meta.unlockedGF = Array.from(new Set([...(meta.unlockedGF || []), 'gf_bottle', 'gf_sword_elder', 'gf_none']));
     meta.metaVersion = META_VERSION;
   }
   if (!meta.talentLevels) {

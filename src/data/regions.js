@@ -191,7 +191,7 @@ export const REGIONS = [
       'abyssal_immortal_demon',
     ],
     secretRealms: ['wrh_jx_gate_1', 'wrh_jx_fallen_1', 'wrh_jx_omen_1'],
-    veinYield: { stones: 32000, expPct: 0.18, items: ['tiandao_lotus', 'jiuxiao_leijie', 'hundun_lingye'], label: '磁砂残脉引气' },
+    veinYield: { stones: 32000, expPct: 0.18, items: ['tiandao_lotus', 'jiuxiao_leijie', 'hundun_lingye', 'yuwaixinghe'], label: '磁砂残脉引气' },
     marketItems: [
       'tianjie_dan', 'dujie_shengdan', 'tiandao_lotus', 'xianling_dan', 'changsheng_guo',
       'hundun_lingye', 'dao_fruit', 'jiuzhuan_dan', 'jiuxiao_leijie', 'taiyi_hudaofu',
@@ -199,7 +199,7 @@ export const REGIONS = [
     ],
     exploreRewards: [
       'tiandao_lotus', 'xianling_dan', 'tianjie_dan', 'dujie_shengdan',
-      'jiuxiao_leijie', 'hundun_lingye', 'changsheng_guo', 'faze_canpian',
+      'jiuxiao_leijie', 'hundun_lingye', 'changsheng_guo', 'faze_canpian', 'yuwaixinghe',
     ],
   },
 ];

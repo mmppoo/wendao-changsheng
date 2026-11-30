@@ -26,6 +26,9 @@ export const REALM_STANDARD = [
   { realm: 7, atk: 240, spell: 226, def: 105, hp: 1790 }, // 大乘
   { realm: 8, atk: 258, spell: 245, def: 113, hp: 1920 }, // 渡劫
   { realm: 9, atk: 272, spell: 258, def: 120, hp: 2030 }, // 真仙
+  { realm: 10, atk: 295, spell: 282, def: 132, hp: 2220 }, // 金仙
+  { realm: 11, atk: 325, spell: 312, def: 148, hp: 2480 }, // 太乙
+  { realm: 12, atk: 365, spell: 350, def: 168, hp: 2800 }, // 大罗
 ].map((row) => {
   // 表里写的是「每单位境界倍率」的值，这里乘回 powerMult 得到实际数值
   const pm = REALMS[row.realm]?.powerMult || 1;
@@ -65,11 +68,11 @@ export function enemyGrowth(realm) {
  * 境界压制：对手每高你一个大境界，你出手的伤害打折、他打你的伤害加重。
  * 前期压得重（炼气、筑基越阶很难），越往后越轻（中后期天骄越阶更常见）。
  */
-// 按「你」的境界取：炼气、筑基压得最重；结丹、元婴最轻（天骄辈出的年纪）；化神以后境界越深越难越阶
-const SUPPRESS = [0.3, 0.18, 0.06, 0.0, 0.1, 0.25, 0.28, 0.45, 0.55, 0.55];
+// 按「你」的境界取：炼气、筑基压得最重；结丹、元婴最轻（天骄辈出的年纪）；化神以后境界越深越难越阶，仙境更是天堑
+const SUPPRESS = [0.3, 0.18, 0.06, 0.0, 0.1, 0.25, 0.28, 0.45, 0.55, 0.55, 0.62, 0.70, 0.75];
 export function realmSuppression(playerRealm, enemyRealm) {
   const gap = (enemyRealm | 0) - (playerRealm | 0);
   if (gap <= 0) return { dealt: 1, taken: 1 };
-  const per = SUPPRESS[Math.max(0, Math.min(9, playerRealm | 0))];
+  const per = SUPPRESS[Math.max(0, Math.min(SUPPRESS.length - 1, playerRealm | 0))];
   return { dealt: 1 / (1 + per * gap), taken: 1 + per * gap };
 }

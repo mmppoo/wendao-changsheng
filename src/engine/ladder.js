@@ -23,27 +23,34 @@ import { SECTS, SECT_BY_ID } from '../data/sects.js';
 import { REGIONS } from '../data/regions.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { PROVOKER_SURNAMES, PROVOKER_GIVENS } from '../data/faceSlapScenarios.js';
-import { advanceMonths, monthlyExp, realmCapByLingqi, yearOf, lingqiAt } from './state.js';
+import {
+  MULTIVERSE_PRODIGIES, MULTIVERSE_BY_RANK, computeTheoreticalCeiling, diagnoseMultiverseGap,
+} from '../data/multiverse_board.js';
+import { advanceMonths, monthlyExp, realmCapByLingqi, yearOf, lingqiAt, isDead } from './state.js';
 import { liveNpcSnapshot, NPC_REALM_LIFESPAN } from './friends.js';
 
 const BOARD_NAMES = [
   '五域炼气百强榜', '五域筑基百强榜', '五域结丹七十二榜', '五域元婴三十六榜',
   '五域化神十八榜', '五域炼虚十二榜', '五域合体九尊榜', '五域大乘六尊录', '五域渡劫五劫谱', '万古真仙三尊谱',
+  '古今金仙录', '太乙道尊谱', '大罗万古碑',
 ];
 
 const CROWN_TITLES = [
   '炼气魁首', '潜龙第一', '结丹第一人', '元婴独尊',
   '化神榜首', '炼虚魁首', '合体至尊', '大乘魁首', '渡劫第一人', '万古仙尊',
+  '金仙绝巅', '太乙道主', '大罗道祖',
 ];
 
 const UPSET_TITLES = [
   '逆伐筑基', '跨境斩丹', '逆伐元婴', '越阶撼化神',
   '逆伐炼虚', '越阶压合体', '跨境战大乘', '逆伐渡劫', '半步逆仙',
+  '真仙撼金', '金仙叩乙', '太乙问大罗',
 ];
 
 const WEAPON_CROWN_TITLES = [
   '铁锋初鸣', '利刃魁首', '灵兵第一', '玄器独尊',
   '器榜尊者', '神兵巨擘', '山海器首', '大乘剑魁', '绝世神兵主', '万兵共尊',
+  '不朽仙兵主', '太乙道器尊', '太初万兵祖',
 ];
 
 const SIGNATURE_STYLES = [
@@ -75,8 +82,8 @@ const SECT_STYLES = {
 /** 兵器谱按境界分三档，不再让真仙手执凡铁「玄铁重刀」温养「数十载」。 */
 const WEAPONS_BY_TIER = [
   ['玄铁重刀', '青霜法剑', '寒铁长戈', '碎玉双环', '墨竹判官笔', '流云折扇', '赤焰铁枪'],
-  ['紫霄灵剑', '赤焰龙枪', '紫雷古戟', '玄星宝印', '金乌宝轮', '青莲法戟', '碧玉降魔杵'],
-  ['太虚仙剑', '混元造化钟', '九霄雷神戟', '星河万象印', '诛仙残锋', '太初玄金刀', '乾坤定海轮'],
+  ['紫霄灵剑', '赤焰龙枪', '紫雷古戟', '玄星宝印', '金乌宝轮', '青荷法戟', '碧玉降魔杵'],
+  ['太虚仙剑', '混元造化钟', '紫极雷神戟', '星河周天印', '诛仙残锋', '太初玄金刀', '乾坤定海轮'],
 ];
 
 /** 通缉黑榜罪状按境界分三档：炼气不杀筑基护卫，真仙不劫商队伤州府巡差！ */
@@ -109,7 +116,7 @@ const OUTLAW_EPITHETS = [
   '噬骨狂徒', '裂喉恶修', '夺魄散人', '铁钩悍匪', '枯木邪道',
 ];
 
-const WEAPON_MATS = ['chiyang_shi', 'xuantie', 'leimu', 'leimu', 'xingchen_sha', 'xingchen_sha', 'longxue_jing', 'longxue_jing', 'kunlun_shenmu', 'hundun_muqi'];
+const WEAPON_MATS = ['chiyang_shi', 'xuantie', 'leimu', 'leimu', 'xingchen_sha', 'xingchen_sha', 'longxue_jing', 'longxue_jing', 'kunlun_shenmu', 'hundun_muqi', 'yuwaixinghe', 'yuwaixinghe', 'yuwaixinghe'];
 
 export const BOARD_TABS = [
   { id: 'prodigy', name: '同境天骄榜', short: '天骄榜' },
@@ -117,6 +124,7 @@ export const BOARD_TABS = [
   { id: 'upset', name: '逆伐越阶榜', short: '越阶榜' },
   { id: 'weapon', name: '神兵试剑榜', short: '试剑榜' },
   { id: 'bounty', name: '五域通缉黑榜', short: '通缉榜' },
+  { id: 'multiverse', name: '诸天万界天骄榜', short: '诸天榜' },
 ];
 
 /**
@@ -136,6 +144,13 @@ export const REALM_BOARD_SCALE = [
   { realm: 9, capacity: 3, population: 6, popLabel: '古今仅存六位真仙', seats: [3, 2, 1] },
 ];
 
+/** v9.5 真仙之上超脱五域四万六千在册名籍的古今仙尊录（金仙 / 太乙 / 大罗）。 */
+export const IMMORTAL_BOARD_SCALE = [
+  { realm: 10, capacity: 3, population: 4, popLabel: '跨纪元仅存四位金仙', seats: [3, 2, 1] },
+  { realm: 11, capacity: 2, population: 2, popLabel: '万古仅见两位太乙遗尊', seats: [2, 1] },
+  { realm: 12, capacity: 1, population: 1, popLabel: '万古纪元唯独一席大罗', seats: [1] },
+];
+
 /** 各境界大圆满前排的底蕴词条（说明同为大圆满为何战力天差地别）。 */
 const PEAK_PEDIGREE = {
   0: { 10: '宗门精英', 5: '玄品绝学', 3: '地品灵根·杀伐无双', 1: '极境压修·同境无敌' },
@@ -148,6 +163,9 @@ const PEAK_PEDIGREE = {
   7: { 5: '大乘圆满', 3: '极道大乘·万法归宗', 2: '极道巅峰·半步渡劫', 1: '极道大乘·绝世魁首' },
   8: { 4: '三劫初满', 3: '抗雷金身·法则登极', 2: '半步真仙·威压五域', 1: '渡劫绝巅·只差临门' },
   9: { 3: '真仙初成·执掌一脉', 2: '真仙高阶·古今少见', 1: '真仙大圆满·万古第一' },
+  10: { 3: '不朽金身·双法圆满', 2: '紫微金仙·跨纪不灭', 1: '混元金仙·半步太乙' },
+  11: { 2: '无极太乙·历劫不枯', 1: '太乙道尊·执掌万道' },
+  12: { 1: '大罗道祖·一证永证' },
 };
 
 /**
@@ -177,7 +195,7 @@ export const YOUTH_BRACKETS = [
     ],
   },
   {
-    id: 'b120', name: '两甲子青云百强榜', maxAge: 120, minAge: 51,
+    id: 'b120', name: '两甲子五域百强榜', maxAge: 120, minAge: 51,
     capacity: 100, population: 16500, popLabel: '约一万六千五百名百廿岁以内修士',
     ceilingRealm: 3, ceilingLayer: 0,
     crownTitle: '甲子无双', crownAttrs: { 道心: 3, 悟性: 2, 根骨: 2 },
@@ -227,7 +245,7 @@ export const YOUTH_BRACKETS = [
   {
     id: 'b99999', name: '万古神话榜', maxAge: 999999, minAge: 1201,
     capacity: 12, population: 140, popLabel: '百四十位历代活化石与绝世巨擘',
-    ceilingRealm: 9, ceilingLayer: 0,
+    ceilingRealm: 9, ceilingLayer: 3,
     crownTitle: '万古第一骄', crownAttrs: { 道心: 5, 悟性: 3, 根骨: 3 },
     desc: '古今百四十位隐世活化石与绝代神话共争十二尊位！合体大圆满仅列末席，非大乘、渡劫三劫乃至真仙绝顶者无缘问鼎！',
     slots: [
@@ -236,8 +254,8 @@ export const YOUTH_BRACKETS = [
       { rank: 5, age: 2350, realm: 7, layer: 3, enemyId: 'blade_rogue', tag: '大乘大圆满' },
       { rank: 4, age: 2900, realm: 8, layer: 1, enemyId: 'sword_rogue', tag: '二劫老怪' },
       { rank: 3, age: 3400, realm: 8, layer: 2, enemyId: 'sword_rogue', tag: '三劫圆满' },
-      { rank: 2, age: 4200, realm: 9, layer: 0, tierLabel: '真仙高阶', enemyId: 'crimson_sword', tag: '古今少见' },
-      { rank: 1, age: 5600, realm: 9, layer: 0, tierLabel: '真仙大圆满·绝顶', enemyId: 'jindan_elder', tag: '万古第一' },
+      { rank: 2, age: 4200, realm: 9, layer: 2, tierLabel: '真仙高阶', enemyId: 'primordial_sword_immortal', tag: '古今少见' },
+      { rank: 1, age: 5600, realm: 9, layer: 3, tierLabel: '真仙大圆满·绝顶', enemyId: 'outer_demon_general', tag: '万古第一' },
     ],
   },
 ];
@@ -247,10 +265,12 @@ export function boardNameForRealm(realm = 0) {
 }
 
 export function realmBoardScale(realm = 0) {
-  return REALM_BOARD_SCALE[Math.max(0, Math.min(REALM_BOARD_SCALE.length - 1, realm | 0))];
+  const r = Math.max(0, Math.min(REALMS.length - 1, realm | 0));
+  if (r >= 10) return IMMORTAL_BOARD_SCALE[Math.min(IMMORTAL_BOARD_SCALE.length - 1, r - 10)];
+  return REALM_BOARD_SCALE[r];
 }
 
-/** 连续累计小境界序号（炼气 0..8, 筑基 9..12, ..., 渡劫 37..39, 真仙 40），消除 realm*10 断崖。 */
+/** 连续累计小境界序号（炼气 0..8, 筑基 9..12, ..., 渡劫 37..39, 真仙 40..43, 金仙 44..47, 太乙 48..51, 大罗 52），消除 realm*10 断崖。 */
 export function cumulativeSubLayer(realm = 0, layer = 0) {
   const r = Math.max(0, Math.min(REALMS.length - 1, realm | 0));
   let total = 0;
@@ -259,13 +279,14 @@ export function cumulativeSubLayer(realm = 0, layer = 0) {
   return total + Math.max(0, Math.min(maxL, layer | 0));
 }
 
-/** 通用小境界称谓：严格读取 REALMS[r].layers - 1（渡劫三劫、真仙分档、其余圆满即大圆满）。 */
+/** 通用小境界称谓：严格读取 REALMS[r].layers - 1（渡劫三劫、大罗极境、真仙/金仙/太乙四层圆满即大圆满）。 */
 export function formatSubRealm(realm, layer = 0, tierOverride = null) {
   const r = Math.max(0, Math.min(REALMS.length - 1, realm | 0));
   const def = REALMS[r];
-  if (r === 9) {
-    if (typeof tierOverride === 'string' && tierOverride) return tierOverride;
-    return tierOverride === true ? '真仙大圆满·绝顶' : '真仙初成';
+  if (r === 12) return typeof tierOverride === 'string' && tierOverride ? tierOverride : '大罗极境';
+  if (r === 9 && tierOverride) {
+    if (typeof tierOverride === 'string') return tierOverride;
+    return '真仙大圆满·绝顶';
   }
   const maxL = Math.max(0, (def.layers || 4) - 1);
   const l = Math.max(0, Math.min(maxL, layer | 0));
@@ -296,9 +317,24 @@ export function prodigySubRealmSpec(realm, rank) {
   }
 
   if (r === 9) {
-    if (rk >= 3) return { label: '真仙初成', pedigree: ped[3] || '执掌一脉', layer: 0, scaleMult: 1.24, enemyId: 'cultivator' };
-    if (rk === 2) return { label: '真仙高阶', pedigree: ped[2] || '古今少见', layer: 0, scaleMult: 1.48, enemyId: 'crimson_sword' };
-    return { label: '真仙大圆满·绝顶', pedigree: ped[1] || '万古第一', layer: 0, scaleMult: 1.72, enemyId: 'jindan_elder' };
+    if (rk >= 3) return { label: '真仙初成', pedigree: ped[3] || '执掌一脉', layer: 0, scaleMult: 1.24, enemyId: 'celestial_warden' };
+    if (rk === 2) return { label: '真仙高阶', pedigree: ped[2] || '古今少见', layer: 2, scaleMult: 1.48, enemyId: 'primordial_sword_immortal' };
+    return { label: '真仙大圆满·绝顶', pedigree: ped[1] || '万古第一', layer: 3, scaleMult: 1.72, enemyId: 'outer_demon_general' };
+  }
+
+  if (r === 10) {
+    if (rk >= 3) return { label: '金仙中期', pedigree: ped[3] || '不朽金身', layer: 1, scaleMult: 1.32, enemyId: 'void_mofa_warden' };
+    if (rk === 2) return { label: '金仙后期', pedigree: ped[2] || '紫微金仙', layer: 2, scaleMult: 1.54, enemyId: 'ancient_jinxian_elder' };
+    return { label: '金仙大圆满', pedigree: ped[1] || '混元金仙', layer: 3, scaleMult: 1.78, enemyId: 'ancient_jinxian_elder' };
+  }
+
+  if (r === 11) {
+    if (rk >= 2) return { label: '太乙后期', pedigree: ped[2] || '无极太乙', layer: 2, scaleMult: 1.50, enemyId: 'epoch_tribulation_lord' };
+    return { label: '太乙大圆满', pedigree: ped[1] || '太乙道尊', layer: 3, scaleMult: 1.82, enemyId: 'epoch_tribulation_lord' };
+  }
+
+  if (r === 12) {
+    return { label: '大罗极境', pedigree: ped[1] || '大罗道祖', layer: 0, scaleMult: 1.90, enemyId: 'daluo_echo' };
   }
 
   if (r === 8) {
@@ -344,7 +380,7 @@ export function prodigySubRealmSpec(realm, rank) {
 export function youthScaleMult(realm, layer = 0, rank = 50) {
   const r = Math.max(0, Math.min(REALMS.length - 1, realm | 0));
   const l = Math.max(0, layer | 0);
-  const layerFactor = r === 0 ? (1 + l * 0.11) : (r === 9 ? (rank === 1 ? 1.62 : 1.38) : (1 + l * 0.14));
+  const layerFactor = r === 0 ? (1 + l * 0.11) : r === 12 ? 1.42 : (1 + l * 0.14);
   const rankBonus = rank === 1 ? 0.24 : rank <= 3 ? 0.14 : rank <= 5 ? 0.08 : rank <= 10 ? 0.03 : 0;
   return Number((layerFactor + rankBonus).toFixed(2));
 }
@@ -387,7 +423,7 @@ function estimateUnrankedStanding(char, scaleMeta) {
   const cap = scaleMeta.capacity;
   if (pop <= cap) return `榜外候补（本境共 ${pop} 位，可随时叩关争席）`;
   const maxL = Math.max(1, (REALMS[r]?.layers || 1) - 1);
-  const ratio = r === 9 ? 0.45 : Math.min(1, (char.layer || 0) / maxL);
+  const ratio = r >= 12 ? 0.5 : Math.min(1, (char.layer || 0) / maxL);
   const span = pop - cap;
   const rawEst = Math.round(cap + 1 + (span - 1) * 0.84 * Math.pow(1 - ratio * 0.9, 1.7));
   const est = Math.min(pop, Math.max(cap + 1, rawEst));
@@ -885,7 +921,8 @@ function buildYouthRoster(game, bracket) {
       }
     }
 
-    const subRealmLabel = formatSubRealm(realm, layer, slot.tierLabel || (realm === 9 && slot.rank === 1));
+    const keptTierLabel = (realm === slot.realm && layer === slot.layer) ? (slot.tierLabel || null) : null;
+    const subRealmLabel = formatSubRealm(realm, layer, keptTierLabel || (realm === 9 && layer >= 3 && slot.rank === 1));
     return {
       rivalId: nextRivalId(s, `y_${bracket.id}`),
       rank: slot.rank,
@@ -896,7 +933,7 @@ function buildYouthRoster(game, bracket) {
       sectName: sect.name,
       realm,
       layer,
-      tierLabel: slot.tierLabel || null,
+      tierLabel: keptTierLabel,
       subRealmLabel,
       tag,
       isAncientLegacy,
@@ -1022,8 +1059,8 @@ export function ensureYouthBoard(game) {
         rv.layer = cappedLayer;
         rv.isAncientLegacy = false;
         rv.tag = cappedRealm < slot.realm ? `${REALMS[cappedRealm]?.name}绝巅·候灵潮` : (slot.tag || '');
-        rv.tierLabel = slot.tierLabel || null;
-        rv.subRealmLabel = formatSubRealm(rv.realm, rv.layer, rv.tierLabel || (rv.realm === 9 && rv.rank === 1));
+        rv.tierLabel = (cappedRealm === slot.realm && cappedLayer === slot.layer) ? (slot.tierLabel || null) : null;
+        rv.subRealmLabel = formatSubRealm(rv.realm, rv.layer, rv.tierLabel || (rv.realm === 9 && rv.layer >= 3 && rv.rank === 1));
         rv.style = styleForSect(sect.id, rng);
         rv.boast = dynamicYouthBoast(bracket, rv.rank);
         rv.scaleMult = youthScaleMult(rv.realm, rv.layer, rv.rank);
@@ -1114,8 +1151,8 @@ export function tickYouthBoard(game) {
       rv.layer = cappedLayer;
       rv.isAncientLegacy = false;
       rv.tag = cappedRealm < slot.realm ? `${REALMS[cappedRealm]?.name}绝巅·候灵潮` : (slot.tag || '');
-      rv.tierLabel = slot.tierLabel || null;
-      rv.subRealmLabel = formatSubRealm(rv.realm, rv.layer, rv.tierLabel || (rv.realm === 9 && rv.rank === 1));
+      rv.tierLabel = (cappedRealm === slot.realm && cappedLayer === slot.layer) ? (slot.tierLabel || null) : null;
+      rv.subRealmLabel = formatSubRealm(rv.realm, rv.layer, rv.tierLabel || (rv.realm === 9 && rv.layer >= 3 && rv.rank === 1));
       rv.style = styleForSect(sect.id, rng);
       rv.boast = dynamicYouthBoast(bracket, rv.rank);
       rv.scaleMult = youthScaleMult(rv.realm, rv.layer, rv.rank);
@@ -1159,7 +1196,8 @@ export function tickYouthBoard(game) {
       rv.realm = nextRealm;
       rv.layer = nextLayer;
       rv.lastBreakYear = yrTick;
-      rv.subRealmLabel = formatSubRealm(rv.realm, rv.layer, rv.tierLabel || (rv.realm === 9 && rv.rank === 1));
+      rv.tierLabel = (rv.realm === 9 && rv.layer >= 3 && rv.rank === 1) ? '真仙大圆满·绝顶' : null;
+      rv.subRealmLabel = formatSubRealm(rv.realm, rv.layer, rv.tierLabel);
       rv.scaleMult = youthScaleMult(rv.realm, rv.layer, rv.rank);
       if (notes.length === 0 && rv.rank <= 10) {
         notes.push(`【骨龄榜急报】${rv.age} 岁的${rv.sectName}天骄「${rv.name}」破入【${rv.subRealmLabel}】，稳居《${bracket.name}》第 ${rv.rank}！`);
@@ -1238,8 +1276,13 @@ export function tickYouthBoard(game) {
           sectName: sect.name,
           realm: uRealm,
           layer: uLayer,
-          tierLabel: seatSlot.tierLabel || null,
-          subRealmLabel: formatSubRealm(uRealm, uLayer, seatSlot.tierLabel || (uRealm === 9 && oldRank === 1)),
+          tierLabel: (uRealm === seatSlot.realm && uLayer === seatSlot.layer) ? (seatSlot.tierLabel || null) : null,
+          subRealmLabel: formatSubRealm(
+            uRealm,
+            uLayer,
+            ((uRealm === seatSlot.realm && uLayer === seatSlot.layer) ? (seatSlot.tierLabel || null) : null)
+              || (uRealm === 9 && uLayer >= 3 && oldRank === 1),
+          ),
           tag: '新锐黑马',
           style: styleForSect(sect.id, rng),
           boast: `「${bracket.popLabel}日夜苦修，你原地踏步这些年，这第 ${oldRank} 的位子该换人来坐了！」`,
@@ -1282,34 +1325,38 @@ export function ensureUpsetBoard(game) {
   const sectPool = boardSectPool(r + 1);
   const nextRealmName = REALMS[r + 1]?.name || '高境';
   const used = collectUsedWorldNames(s);
-  const tier2Role = r + 1 <= 2 ? '门户执事' : r + 1 <= 4 ? '宗门长老' : r + 1 <= 6 ? '太上长老' : r + 1 === 9 ? '古仙尊者' : '隐世巨擘';
-  const tier3Role = r + 1 <= 2 ? '成名宿老' : r + 1 <= 5 ? '镇宗老祖' : r + 1 === 9 ? '万古仙尊' : '绝代老怪';
-  const stageLabels = isLegacyTier
-    ? [
-      `旧纪元${nextRealmName}初期遗老`,
-      `古洞自封·旧纪元${nextRealmName}中期老怪`,
-      `上古存世·旧纪元${nextRealmName}后期巨擘`,
-    ]
-    : r + 1 === 9
-      ? ['初成真仙散修', `真仙中阶${tier2Role}`, `真仙高阶${tier3Role}`]
-      : r + 1 === 8
-        ? ['渡劫一劫散修', `渡劫二劫${tier2Role}`, `渡劫三劫${tier3Role}`]
-        : [`新晋${nextRealmName}初期散修`, `${nextRealmName}中期${tier2Role}`, `${nextRealmName}后期${tier3Role}`];
+  const tier2Role = r + 1 <= 2 ? '门户执事' : r + 1 <= 4 ? '宗门长老' : r + 1 <= 6 ? '太上长老' : r + 1 >= 9 ? '古仙尊者' : '隐世巨擘';
+  const tier3Role = r + 1 <= 2 ? '成名宿老' : r + 1 <= 5 ? '镇宗老祖' : r + 1 >= 9 ? '万古仙尊' : '绝代老怪';
+  const stageLabels = r + 1 === 12
+    ? ['大罗初影', `太古遗尊·${tier2Role}`, `太初大罗道影·${tier3Role}`]
+    : isLegacyTier
+      ? r + 1 === 8
+        ? ['旧纪元渡劫一劫遗老', '古洞自封·旧纪元渡劫二劫老怪', '上古存世·旧纪元渡劫三劫巨擘']
+        : [
+          `旧纪元${nextRealmName}初期遗老`,
+          `古洞自封·旧纪元${nextRealmName}中期老怪`,
+          `上古存世·旧纪元${nextRealmName}后期巨擘`,
+        ]
+      : r + 1 >= 9
+        ? [`初成${nextRealmName}散修`, `${nextRealmName}中阶${tier2Role}`, `${nextRealmName}高阶${tier3Role}`]
+        : r + 1 === 8
+          ? ['渡劫一劫散修', `渡劫二劫${tier2Role}`, `渡劫三劫${tier3Role}`]
+          : [`新晋${nextRealmName}初期散修`, `${nextRealmName}中期${tier2Role}`, `${nextRealmName}后期${tier3Role}`];
   const defs = [
     {
-      tier: 1, label: stageLabels[0], enemyId: 'cultivator', scaleMult: 0.78,
+      tier: 1, label: stageLabels[0], enemyId: r + 1 >= 9 ? 'celestial_warden' : 'cultivator', scaleMult: 0.78,
       boast: isLegacyTier
         ? `「老夫乃上个灵盛纪元便已破入${nextRealmName}的旧代遗老，此世灵气稀薄，你一介${REALMS[r].name}后辈竟敢叩门？」`
         : `「刚破${nextRealmName}也是高你一整个大境，岂容下境小辈挑衅！」`,
     },
     {
-      tier: 2, label: stageLabels[1], enemyId: 'sword_rogue', scaleMult: 0.94,
+      tier: 2, label: stageLabels[1], enemyId: r + 1 >= 9 ? 'primordial_sword_immortal' : 'sword_rogue', scaleMult: 0.94,
       boast: isLegacyTier
         ? `「自封古洞数百年静候灵潮，没想到先等来个不怕死的${REALMS[r].name}小辈！」`
         : `「境界鸿沟如天堑，你真以为靠些奇遇就能跨过来？」`,
     },
     {
-      tier: 3, label: stageLabels[2], enemyId: 'jindan_elder', scaleMult: 1.12,
+      tier: 3, label: stageLabels[2], enemyId: r + 1 === 12 ? 'daluo_echo' : r + 1 >= 9 ? 'void_mofa_warden' : 'jindan_elder', scaleMult: 1.12,
       boast: `「若能以${REALMS[r].name}之身正面胜过老夫，五域从此记你之名！」`,
     },
   ];
@@ -1438,13 +1485,15 @@ export function ensureBountyBoard(game) {
   const rng = game.rng;
   const used = collectUsedWorldNames(s);
   const usedEp = new Set();
-  const bountyEnemies = ['rogue', 'blade_rogue', 'crimson_sword', 'blood_elder', 'jindan_elder'];
-  const bountyMults = r === 0 ? [1.08, 1.30, 1.52, 1.72, 1.94] : [1.06, 1.18, 1.32, 1.46, 1.62];
+  const bountyEnemies = r >= 9
+    ? ['celestial_warden', 'primordial_sword_immortal', 'void_mofa_warden', 'celestial_warden', 'primordial_sword_immortal']
+    : ['rogue', 'blade_rogue', 'crimson_sword', 'blood_elder', 'jindan_elder'];
+  const bountyMults = r === 0 ? [1.08, 1.30, 1.52, 1.72, 1.94] : [1.08, 1.24, 1.44, 1.65, 1.88];
   const bountyLayers = r === 0
     ? [2, 4, 6, 7, 8]
     : r === 8
       ? [0, 0, 1, 1, 2]
-      : r === 9
+      : r === 12
         ? [0, 0, 0, 0, 0]
         : [0, 1, 2, 2, 3];
   const crimeTier = r <= 1 ? 0 : r <= 4 ? 1 : 2;
@@ -1459,7 +1508,7 @@ export function ensureBountyBoard(game) {
     for (let k = 0; k < 12 && usedEp.has(ep); k++) ep = rng.pick(OUTLAW_EPITHETS);
     usedEp.add(ep);
     const region = rng.pick(regPool);
-    const subTier = r === 9 ? ['真仙初成', '真仙初成', '真仙中阶', '真仙高阶', '真仙巅峰'][i] : null;
+    const subTier = r === 12 ? '大罗极境' : null;
     targets.push({
       idx: i,
       epithet: ep,
@@ -1482,7 +1531,19 @@ function bountyBonusItem(realm, idx) {
   if (realm === 1) return idx >= 3 ? 'pozhang_dan' : 'juling_dan';
   if (realm <= 3) return idx >= 3 ? 'dahuan_dan' : 'pozhang_dan';
   if (realm <= 5) return idx >= 3 ? 'faze_canpian' : 'yuanying_dan';
+  if (realm >= 9) return idx >= 3 ? 'yuwaixinghe' : 'dujie_shengdan';
   return idx >= 3 ? 'xukong_jing' : 'faze_canpian';
+}
+
+export function ensureMultiverseBoard(game) {
+  const s = game.state;
+  if (!s.multiverseBoard || typeof s.multiverseBoard !== 'object') {
+    s.multiverseBoard = { bestRank: 13, defeated: [] };
+  }
+  const mb = s.multiverseBoard;
+  if (!Array.isArray(mb.defeated)) mb.defeated = [];
+  if (typeof mb.bestRank !== 'number') mb.bestRank = 13;
+  return mb;
 }
 
 function boardSwitchChoices(currentBoard, youthAlert = false) {
@@ -1497,7 +1558,9 @@ function boardSwitchChoices(currentBoard, youthAlert = false) {
           ? '跨大境挑战高一境守关名宿'
           : t.id === 'weapon'
             ? '以本命法宝/佩兵问剑本境兵器谱'
-            : '查看本境金字塔排位、踢榜或守榜',
+            : t.id === 'multiverse'
+              ? '诸天十二尊理论数值上限绝世妖孽总榜（极难！）'
+              : '查看本境金字塔排位、踢榜或守榜',
     action: 'openTianji',
     params: { board: t.id },
     effect: t.id === 'youth' && youthAlert ? 'primary' : '',
@@ -1603,13 +1666,15 @@ export function buildLadderNode(game) {
     const headRankText = lad.playerRank <= cap
       ? `当前名次：【${lad.boardName} · 第 ${lad.playerRank} 名 / 录 ${cap} 席】${lad.playerRank === 1 ? '（本境第一人）' : ''}`
       : `当前名次：未入前 ${cap} 席（${scaleMeta.popLabel}中，估位${estimateUnrankedStanding(c, scaleMeta)}）`;
-    const tierRuleDesc = r === 9
-      ? '三尊按仙道造诣分高下'
-      : cap >= 36
-        ? '前十清一色本境大圆满，以灵根、绝学与根基分高低'
-        : cap >= 12
-          ? '前五清一色本境大圆满，以法则与神通分高下'
-          : '榜上诸尊皆为本境巅峰老怪，寸步必争';
+    const tierRuleDesc = r >= 12
+      ? '大罗极境唯独一席，自太古岁月长河道影中争锋'
+      : r >= 9
+        ? '诸仙按仙道造诣分高下'
+        : cap >= 36
+          ? '前十清一色本境大圆满，以灵根、绝学与根基分高低'
+          : cap >= 12
+            ? '前五清一色本境大圆满，以法则与神通分高下'
+            : '榜上诸尊皆为本境巅峰老怪，寸步必争';
     const taunt = nextTarget
       ? `\n\n【第 ${nextTarget.rank} 名 · ${nextTarget.name}（${nextTarget.subRealmLabel}${nextTarget.pedigree ? `·${nextTarget.pedigree}` : ''}）】${nextTarget.boast}`
       : '\n\n五域茶肆与隐世道场皆传你稳坐本境第一，仍有无数强手暗中磨剑欲踩你上位。';
@@ -1713,7 +1778,7 @@ export function buildLadderNode(game) {
     const up = ensureUpsetBoard(game);
     title = `五域逆伐越阶榜 · ${REALMS[r].name}境`;
     if (up.maxed) {
-      body = `你已证得【真仙】果位，立于五域绝巅，世间再无高你一境的守关之人。\n\n可前往「万古真仙三尊谱」「万古神话榜」「神兵试剑榜」或「五域通缉黑榜」继续试锋。`;
+      body = `你已证得【大罗】极境，立于五域岁月绝巅，世间再无高你一境的守关之人。\n\n可前往「诸天万界天骄榜」挑战十二尊理论极限妖孽，或于「大罗万古碑」「万古神话榜」「神兵试剑榜」继续试锋。`;
     } else {
       const stageLines = up.stages.map((st) => (
         st.cleared
@@ -1779,9 +1844,37 @@ export function buildLadderNode(game) {
         effect: ready && rv === pickTargets[0] ? 'primary' : '',
       });
     }
-    const weaponTierNote = r === 9 ? '三尊神兵各显仙道绝威' : cap >= 36 ? '前十清一色本境大圆满器修' : '榜上皆为本境绝顶器修';
+    const weaponTierNote = r >= 12 ? '大罗道兵镇压古今' : r >= 9 ? '诸仙神兵各显仙道绝威' : cap >= 36 ? '前十清一色本境大圆满器修' : '榜上皆为本境绝顶器修';
     title = `五域兵器谱 · 神兵试剑榜（${REALMS[r].name}境 · 录 ${cap} 席）`;
     body = `当前佩兵：${playerWeaponLabel(c)}\n当前器榜排位：${wb.playerRank <= cap ? `第 ${wb.playerRank} / ${cap} 名` : `未入前 ${cap} 席`}\n\n【本境器榜关键席位（${weaponTierNote}）】\n${rosterLines.join('\n')}\n\n${pickTargets.length ? `【器榜第 ${pickTargets[0].rank} · ${pickTargets[0].name}（${pickTargets[0].subRealmLabel}）】${pickTargets[0].boast}` : '你已压服本境全部神兵名家，锋芒独绝！'}`;
+  } else if (board === 'multiverse') {
+    const mb = ensureMultiverseBoard(game);
+    const canChallengeMV = r >= 8;
+    const mvLines = [...MULTIVERSE_PRODIGIES].reverse().map((p) => {
+      const won = mb.defeated.includes(p.rank);
+      const ceil = computeTheoreticalCeiling(p.realm, p.layer, p.ceilingRatio);
+      return `第 ${p.rank} 尊：${p.name}（${p.world} · ${p.realmTitle} · 理论战力 ${ceil.powerIndex.toLocaleString()}）${won ? ' — 【已击败】' : ''}`;
+    });
+    const nextMv = MULTIVERSE_PRODIGIES.find((p) => !mb.defeated.includes(p.rank));
+    if (nextMv) {
+      const gaps = diagnoseMultiverseGap(c, nextMv);
+      choices.push({
+        id: `mv_ch_${nextMv.rank}`,
+        label: `神念挑战 · 诸天第 ${nextMv.rank} 尊「${nextMv.name}」（${nextMv.realmTitle}）`,
+        hint: !canChallengeMV
+          ? '需踏入渡劫境方可引动诸天星碑神念投影'
+          : cdLeft > 0
+            ? `刚交锋过一场，还需 ${cdLeft} 月`
+            : `半年 · 理论数值上限级怪物（非致死，可反复钻研配装）${gaps.length ? ` · 差距：${gaps.join(' / ')}` : ''}`,
+        action: 'ladderChallenge',
+        params: { board: 'multiverse', rank: nextMv.rank },
+        disabled: !canChallengeMV || cdLeft > 0,
+        reason: !canChallengeMV ? '需渡劫境' : `还需 ${cdLeft} 月`,
+        effect: canChallengeMV && cdLeft === 0 ? 'primary' : '',
+      });
+    }
+    title = '诸天万界天骄榜（理论上限十二尊）';
+    body = `此碑映照诸天万界、亿万纪元间将养成推至【理论数值上限】的十二尊绝世怪物——全境绝巅道果、十阶仙兵、满槽仙功与多道法则圆满俱全！\n\n你的诸天排位：${mb.bestRank <= 12 ? `【诸天第 ${mb.bestRank} 尊】` : '尚未上榜（需正面击败至少一尊）'}${!canChallengeMV ? '\n（当前境界尚低，可提前瞻仰诸天十二尊履历；踏入渡劫境即可引动跨界神念交锋）' : ''}\n\n【诸天十二尊名录】\n${mvLines.join('\n')}${nextMv ? `\n\n【第 ${nextMv.rank} 尊 · ${nextMv.name}】${nextMv.boast}` : '\n\n你已横压诸天十二尊，登临万界第一！'}`;
   } else {
     // board === 'bounty'
     const bb = ensureBountyBoard(game);
@@ -1897,7 +1990,7 @@ function buildStructuredLadderView(game, ctx) {
     subtitle: '',
     myRankText: '',
     powerText: `攻 ${game.playerAtk().toLocaleString()} · 术 ${game.playerSpellAtk().toLocaleString()} · 防 ${game.playerDef().toLocaleString()}`,
-    friendSlotText: `榜单道友 ${activeDynCount}/8`,
+    friendSlotText: (board === 'bounty' || board === 'multiverse') ? '' : `榜单道友 ${activeDynCount}/8`,
     scopeNote: '',
     alertText: '',
     defendAction: null,
@@ -1983,7 +2076,7 @@ function buildStructuredLadderView(game, ctx) {
         isFriend: Boolean(fo),
         friendId: fo?.friendId || null,
         friendDeceased: Boolean(fo?.deceased),
-        friendExpPct: fo && !fo.deceased ? fo.expPct : null,
+        friendExpPct: fo && !fo.deceased && (fo.realm ?? 0) < REALMS.length - 1 ? fo.expPct : null,
         canChallenge: canCh,
         challengeLabel: cdLeft > 0 ? `冷却(${cdLeft}月)` : (isJump ? '越位挑' : '挑战'),
         challengeDisabled: cdLeft > 0,
@@ -2059,7 +2152,7 @@ function buildStructuredLadderView(game, ctx) {
         isFriend: Boolean(fo),
         friendId: fo?.friendId || null,
         friendDeceased: Boolean(fo?.deceased),
-        friendExpPct: fo && !fo.deceased ? fo.expPct : null,
+        friendExpPct: fo && !fo.deceased && (fo.realm ?? 0) < REALMS.length - 1 ? fo.expPct : null,
         canChallenge: canCh,
         challengeLabel: youthCdLeft > 0 ? `冷却(${youthCdLeft}月)` : (isJump ? '越位死磕' : '争锋'),
         challengeDisabled: youthCdLeft > 0,
@@ -2084,8 +2177,8 @@ function buildStructuredLadderView(game, ctx) {
   } else if (board === 'upset') {
     const up = ensureUpsetBoard(game);
     if (up.maxed) {
-      summary.subtitle = '已证真仙绝巅，世间再无高你一境的守关之人';
-      summary.myRankText = '真仙绝巅';
+      summary.subtitle = '已证大罗极境，世间再无高你一境的守关之人（可转战「诸天榜」挑战理论上限十二尊）';
+      summary.myRankText = '大罗极境';
     } else {
       const clearedCnt = up.stages.filter((x) => x.cleared).length;
       summary.subtitle = `以【${REALMS[r].name}】硬撼【${up.nextRealmName}】三关 · 通关赐「${UPSET_TITLES[r] || '逆伐天下'}」`;
@@ -2114,7 +2207,7 @@ function buildStructuredLadderView(game, ctx) {
           isFriend: Boolean(fo),
           friendId: fo?.friendId || null,
           friendDeceased: Boolean(fo?.deceased),
-          friendExpPct: fo && !fo.deceased ? fo.expPct : null,
+          friendExpPct: fo && !fo.deceased && (fo.realm ?? 0) < REALMS.length - 1 ? fo.expPct : null,
           canChallenge: !st.cleared && !fo?.deceased,
           challengeLabel: cdLeft > 0 ? `冷却(${cdLeft}月)` : '逆伐',
           challengeDisabled: cdLeft > 0,
@@ -2187,7 +2280,7 @@ function buildStructuredLadderView(game, ctx) {
         isFriend: Boolean(fo),
         friendId: fo?.friendId || null,
         friendDeceased: Boolean(fo?.deceased),
-        friendExpPct: fo && !fo.deceased ? fo.expPct : null,
+        friendExpPct: fo && !fo.deceased && (fo.realm ?? 0) < REALMS.length - 1 ? fo.expPct : null,
         canChallenge: canCh,
         challengeLabel: !ready ? '需佩兵' : cdLeft > 0 ? `冷却(${cdLeft}月)` : (isJump ? '越位问剑' : '试剑'),
         challengeDisabled: !ready || cdLeft > 0,
@@ -2200,6 +2293,53 @@ function buildStructuredLadderView(game, ctx) {
       });
     }
     if (!insertedPlayer && wb.playerRank <= cap) rows.push(makePlayerRow(wb.playerRank));
+  } else if (board === 'multiverse') {
+    const mb = ensureMultiverseBoard(game);
+    const canChallengeMV = r >= 8;
+    summary.subtitle = '诸天万界亿万纪元理论数值上限十二尊 · 跨界神念交锋（非致死 · 极难！）';
+    summary.myRankText = mb.bestRank <= 12
+      ? `诸天第 ${mb.bestRank} 尊${mb.bestRank === 1 ? ' · 万界绝巅' : ''}`
+      : '未登诸天榜（共录 12 尊）';
+    if (!canChallengeMV) {
+      summary.scopeNote = '当前境界尚浅，仅可仰望诸天星碑；踏入「渡劫境」后可引动跨界神念投影挑战！';
+    } else {
+      summary.scopeNote = '此榜皆为理论满配数值怪物：需极品道果、高阶仙兵、圆满法则与战术防反/领域/仙符方有一线胜机！';
+    }
+    const nextMv = MULTIVERSE_PRODIGIES.find((p) => !mb.defeated.includes(p.rank));
+    if (nextMv && (mb.bestRank || 13) > 1) quote = `【诸天第 ${nextMv.rank} 尊 · ${nextMv.name}（${nextMv.world}）】${nextMv.boast}`;
+    // 从第 1 尊排到第 12 尊展示，一览众山小
+    for (const p of [...MULTIVERSE_PRODIGIES].reverse()) {
+      const won = mb.defeated.includes(p.rank);
+      const ceil = computeTheoreticalCeiling(p.realm, p.layer, p.ceilingRatio);
+      const gaps = diagnoseMultiverseGap(c, p);
+      rows.push({
+        key: `mv_${p.rank}_${p.id}`,
+        rankLabel: `诸天第 ${p.rank}`,
+        rankNum: p.rank,
+        isPlayer: false,
+        name: p.name,
+        ageText: p.world,
+        realmStr: p.realmTitle,
+        sectName: p.weapon,
+        tag: `理论战力 ${ceil.powerIndex.toLocaleString()}`,
+        extraLine: `${p.buildSummary}${!won && gaps.length ? ` · 差距：${gaps[0]}` : ''}`,
+        statusBadge: won ? '已击败' : `上限 ${Math.round(p.ceilingRatio * 100)}%`,
+        isLegacy: true,
+        canChallenge: true,
+        challengeLabel: !canChallengeMV ? '需渡劫' : cdLeft > 0 ? `冷却(${cdLeft}月)` : (won ? '再战' : '神念挑战'),
+        challengeDisabled: !canChallengeMV || cdLeft > 0,
+        challengeDanger: !won,
+        challengeHint: !canChallengeMV
+          ? '踏入渡劫境后方可跨界神念交锋'
+          : cdLeft > 0
+            ? `冷却余 ${cdLeft} 月`
+            : won
+              ? '半年 · 与已败之诸天尊者神念切磋（非致死 · 获少量灵石与感悟，不再重复发放军功与仙珍）'
+              : `半年 · 理论上限极难斗法（非致死 · 首胜赠军功 +${p.rewardMerit}、灵石与仙珍）`,
+        challengeParams: { board: 'multiverse', rank: p.rank },
+        canBefriend: false,
+      });
+    }
   } else {
     const bb = ensureBountyBoard(game);
     const alive = bb.targets.filter((t) => !t.slain);
@@ -2572,6 +2712,7 @@ export function startLadderChallenge(game, params = {}) {
     if (!tg) return { error: '该通缉要犯已伏诛' };
 
     const lines = advanceMonths(s, 2, game.rng);
+    if (isDead(s) || (c.demon || 0) >= 100) { game.afterAction(); game.emit(); return {}; }
     s.bountyCdUntil = c.age + 3;
     const evilPc = SECT_BY_ID[c.sectId]?.align === '邪';
     const rewardStones = Math.round((140 + tg.idx * 80) * Math.pow(pm, 0.62));
@@ -2586,6 +2727,7 @@ export function startLadderChallenge(game, params = {}) {
       scaleMult: tg.scaleMult,
       realmLabel: tg.subRealmLabel,
       isDemon: true,
+      fleePenalty: 0.20,
       displayName: `黑榜凶徒·${tg.epithet}${tg.name}`,
       desc: `窜扰${tg.regionName}的通缉恶修（${tg.subRealmLabel} · ${tg.crime}），见你揭榜而来，二话不说便下死手！`,
       returnToOnFlee: 'tianji',
@@ -2612,6 +2754,86 @@ export function startLadderChallenge(game, params = {}) {
     });
   }
 
+  // ==================== 6. 诸天万界天骄榜（理论数值上限十二尊） ====================
+  if (board === 'multiverse') {
+    if (r < 8) return { error: '需踏入渡劫境方可引动诸天星碑跨界神念交锋' };
+    if ((s.ladderCdUntil || 0) > c.age) return { error: `刚比过一场，还需 ${s.ladderCdUntil - c.age} 月` };
+    const rank = Number(params.rank);
+    const target = MULTIVERSE_BY_RANK[rank];
+    if (!target) return { error: '未找到该诸天席位' };
+    const mb = ensureMultiverseBoard(game);
+    const firstWin = !mb.defeated.includes(rank);
+    const improvesRank = rank < (mb.bestRank || 13);
+    const ceil = computeTheoreticalCeiling(target.realm, target.layer, target.ceilingRatio);
+    const lines = advanceMonths(s, 6, game.rng);
+    if (isDead(s) || (c.demon || 0) >= 100) { game.afterAction(); game.emit(); return {}; }
+    s.ladderCdUntil = c.age + 6;
+    const rewardItems = firstWin ? target.rewardItems.filter((id) => ITEM_BY_ID[id]) : [];
+    const rewardStones = Math.round((firstWin ? 260000 : 40000) * Math.pow(REALMS[target.realm]?.powerMult || 10000, 0.22));
+    const rewardExp = (firstWin && r < REALMS.length - 1) ? Math.round(monthlyExp(s) * 16) : 0;
+
+    return game.startCombat({
+      enemy: target.enemyId,
+      matchRealm: target.realm,
+      realmLabel: target.realmTitle,
+      ignoreJieshu: true,
+      overrideStats: {
+        hp: ceil.hp,
+        atk: ceil.atk,
+        def: ceil.def,
+      },
+      isDemon: false,
+      nonLethal: true,
+      displayName: `诸天第${rank}尊·${target.name}`,
+      desc: `来自【${target.world}】的理论极限绝世妖孽，持「${target.weapon}」，擅「${target.style}」。${target.buildSummary}。`,
+      returnToOnFlee: 'tianji',
+      returnMetaOnFlee: { board: 'multiverse' },
+      win: {
+        text: firstWin
+          ? (improvesRank
+            ? `诸天星碑剧震！你竟正面击碎了来自【${target.world}】的理论极限妖孽「${target.name}」的跨界神念投影！亿万星海刻下你的道号——你正式跻身【诸天万界天骄榜 · 第 ${rank} 尊】，获封「${target.titleReward}」！`
+            : `诸天星碑泛起星澜！你以诸天第 ${mb.bestRank} 尊之威横扫【${target.world}】第 ${rank} 尊「${target.name}」的神念投影，顺手摘下称号「${target.titleReward}」与首胜奇珍！`)
+          : `你再度正面压服【${target.world}】「${target.name}」的神念投影，于切磋间略有所得。`,
+        ladderWin: {
+          board: 'multiverse',
+          rank,
+          targetName: target.name,
+          world: target.world,
+          firstWin,
+          titleReward: target.titleReward,
+          rewardMerit: firstWin ? target.rewardMerit : 0,
+        },
+        effects: {
+          stones: rewardStones,
+          ...(rewardExp > 0 ? { exp: rewardExp } : {}),
+          reputation: firstWin ? 800 + (13 - rank) * 200 : 80,
+          lawExp: firstWin ? target.rewardLawExp : 50,
+          attrs: firstWin ? (rank === 1 ? { 道心: 8, 悟性: 6, 根骨: 6, 神识: 6 } : { 道心: 2, 悟性: 2 }) : {},
+          ...(firstWin && target.titleReward ? { title: target.titleReward } : {}),
+          items: rewardItems,
+          ...(firstWin ? { counter: { faceslap_wins: 1 } } : {}),
+        },
+        returnTo: 'tianji',
+        returnMeta: { board: 'multiverse' },
+        fx: 'breakthrough',
+        log: `诸天万界榜正面击败第${rank}尊「${target.name}」（${target.world}）`,
+      },
+      lose: {
+        text: `理论上限级妖孽的威压令人窒息！「${target.name}」的「${target.style}」横扫星海，直接震散了你的神念投影。对方淡淡留音：「差得还远——把道果、十阶仙兵与圆满法则全部打磨到极限，再来叩我的碑吧！」`,
+        effects: {
+          hpPct: -0.05,
+          injury: 1,
+          lawExp: 45,
+          ...(r < REALMS.length - 1 ? { exp: Math.round(monthlyExp(s) * 2.5) } : {}),
+        },
+        returnTo: 'tianji',
+        returnMeta: { board: 'multiverse' },
+      },
+    }, {
+      lines: [...lines, `【诸天交锋】你引动诸天星碑，与【${target.world}】第 ${rank} 尊「${target.name}」（${target.realmTitle}）展开理论极限神念对决！`],
+    });
+  }
+
   return { error: '未知榜单类型' };
 }
 
@@ -2630,7 +2852,11 @@ export function startLadderDefend(game) {
   const used = collectUsedWorldNames(s);
   const peakSpec = prodigySubRealmSpec(r, 1);
   const yrDef = yearOf(s);
-  const estAge = Math.max(22, Math.round(24 + r * 44 + (peakSpec.layer || 0) * 4 + rng.int(-2, 6)));
+  const worldCapDef = realmCapByLingqi(lingqiAt(yrDef));
+  const isLegacyDef = r > worldCapDef;
+  const estAge = isLegacyDef
+    ? legacyEstAge(r, rng)
+    : Math.max(22, Math.round(24 + r * 44 + (peakSpec.layer || 0) * 4 + rng.int(-2, 6)));
   const challenger = {
     rivalId: nextRivalId(s, `ld${r}`),
     name: pickUniqueName(rng, used, '踢馆新秀'),
@@ -2645,10 +2871,13 @@ export function startLadderDefend(game) {
     layer: peakSpec.layer,
     enemyId: peakSpec.enemyId || 'jindan_elder',
     scaleMult: Number((peakSpec.scaleMult + (lad.defendWins || 0) * 0.06).toFixed(2)),
+    isAncientLegacy: isLegacyDef,
     isNemesis: false,
     defeated: false,
     bypassed: false,
-    boast: '「昔日魁首亦不过如此，这榜首宝座我便笑纳了！」',
+    boast: r === 12
+      ? '「岁月长河尽头唯有一尊，你这大罗之位，容我一试成色！」'
+      : '「昔日魁首亦不过如此，这榜首宝座我便笑纳了！」',
   };
 
   const lines = advanceMonths(s, 3, rng);
@@ -2658,14 +2887,16 @@ export function startLadderDefend(game) {
   const prizeRep = 90 + r * 18;
 
   return game.startCombat({
-    enemy: 'jindan_elder',
+    enemy: challenger.enemyId,
     matchRealm: r,
     scaleMult: Number((peakSpec.scaleMult + (lad.defendWins || 0) * 0.06).toFixed(2)),
     realmLabel: peakSpec.label,
     isDemon: false,
     nonLethal: true,
-    displayName: `踢馆天骄·${challenger.name}`,
-    desc: `${challenger.sectName}新崛起的【${peakSpec.label}·${peakSpec.pedigree}】妖孽，专程携战帖上门挑战你的「${lad.boardName}」第一宝座，擅使${challenger.style}。`,
+    displayName: r === 12 ? `时光长河道影·${challenger.name}` : `踢馆天骄·${challenger.name}`,
+    desc: r === 12
+      ? `自太古岁月长河逆流显化的一道【${peakSpec.label}·${peakSpec.pedigree}】绝代道影，专程叩关试你「${lad.boardName}」独尊之位，擅使${challenger.style}。`
+      : `${challenger.sectName}新崛起的【${peakSpec.label}·${peakSpec.pedigree}】妖孽，专程携战帖上门挑战你的「${lad.boardName}」第一宝座，擅使${challenger.style}。`,
     returnToOnFlee: 'tianji',
     returnMetaOnFlee: { board: 'prodigy' },
     onFleeLoseDefend: { realm: r, challenger },
