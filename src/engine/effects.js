@@ -229,7 +229,7 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   if (effects.flag) {
     for (const [k, v] of Object.entries(effects.flag)) state.flags[k] = v;
     if (effects.flag['道侣已故']) {
-      const spouseId = c.spouseNpcId || ((state.flags['道侣'] && !state.flags['道侣_同船']) ? 'npc_su' : null);
+      const spouseId = c.spouseNpcId || ((state.flags['道侣'] && !state.flags['道侣_同船'] && !state.flags['道侣名_苏晚晴']) ? 'npc_su' : null);
       if (spouseId) {
         state.npcStates = state.npcStates || {};
         const st = state.npcStates[spouseId] || { v: 1, id: spouseId, history: [] };

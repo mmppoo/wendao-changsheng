@@ -125,13 +125,13 @@ export function npcGenderOf(npc) {
 export function isSpouseNpc(state, id) {
   const c = state?.char;
   if (!c || state.flags?.['道侣已故']) return false;
-  return c.spouseNpcId === id || (id === 'npc_su' && Boolean(state.flags?.['道侣']) && !c.spouseNpcId && !state.flags?.['道侣_同船']);
+  return c.spouseNpcId === id || (id === 'npc_su' && Boolean(state.flags?.['道侣']) && !c.spouseNpcId && !state.flags?.['道侣_同船'] && !state.flags?.['道侣名_苏晚晴']);
 }
 
 function isFormerDeceasedSpouse(state, id) {
   const c = state?.char;
   if (!c || !state?.flags?.['道侣已故']) return false;
-  return c.spouseNpcId === id || (id === 'npc_su' && Boolean(state.flags?.['道侣']) && !c.spouseNpcId && !state.flags?.['道侣_同船']);
+  return c.spouseNpcId === id || (id === 'npc_su' && Boolean(state.flags?.['道侣']) && !c.spouseNpcId && !state.flags?.['道侣_同船'] && !state.flags?.['道侣名_苏晚晴']);
 }
 
 export function pushHistory(st, year, text) {

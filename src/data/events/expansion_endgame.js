@@ -201,7 +201,7 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_lover_illness', require: 'flag("道侣") && !flag("道侣已故")', title: '道侣旧疾', pool: 'world', tier: 5, weight: 5, minRealm: 4, once: true,
+    id: 'ev_e_lover_illness', require: 'flag("道侣") && !flag("道侣已故") && spouseGender == "女"', title: '道侣旧疾', pool: 'world', tier: 5, weight: 5, minRealm: 4, once: true,
     text: '她咳了半年，咳到第七个月开始咳血。青崖宗的丹师说这不是病，是道基上的一道旧裂，裂开的时候她自己都不知道。\n\n她把手缩进袖子，说：「别看。」袖子口有一点红，被她压住了。',
     choices: [
       {
@@ -254,7 +254,7 @@ export const ENDGAME_EXPANSION = [
       },
       {
         label: '带道侣住一夜再走', hint: '',
-        require: 'flag("道侣") && !flag("道侣已故")', requireHint: '没有道侣同行',
+        require: 'flag("道侣") && !flag("道侣已故") && spouseGender == "女"', requireHint: '没有道侣同行',
         cost: { month: 1 },
         outcome: { text: '你们在村口的祠堂借宿。她替你缝补衣角，村里的妇人隔着窗看她，说仙师的道侣真好看。她听见了，低头笑，针脚歪了一针。', effects: { relation: { 道侣: 25 }, flag: { 道侣: true, 还乡: true }, attrs: { 道心: 3 }, demon: -6 } },
       },
@@ -315,7 +315,7 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_eve_ascension', require: 'flag("道侣") && !flag("道侣已故")', once: true, title: '渡仙前夜', pool: 'world', tier: 5, weight: 3, minRealm: 7, maxRealm: 8,
+    id: 'ev_e_eve_ascension', require: 'flag("道侣") && !flag("道侣已故") && spouseGender == "女"', once: true, title: '渡仙前夜', pool: 'world', tier: 5, weight: 3, minRealm: 7, maxRealm: 8,
     text: '明天卯时，九重仙劫就要压顶了。该交代的都交代完了，该还的因果都还了。屋子里只剩一张桌子，两盏灯，一盏是你的，一盏不是。\n\n她坐在对面，没有说话，也没有走。灯芯爆了一下，她的影子晃了晃。',
     choices: [
       {
@@ -647,7 +647,7 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_last_herb', require: 'flag("道侣") && !flag("道侣已故")', title: '最后一株药', pool: 'wild', tier: 4, weight: 5, minRealm: 5, once: true,
+    id: 'ev_e_last_herb', require: 'flag("道侣") && !flag("道侣已故") && spouseGender == "女"', title: '最后一株药', pool: 'wild', tier: 4, weight: 5, minRealm: 5, once: true,
     text: '整座山只剩这一株药。它长在崖缝里，叶子很小，边缘有点焦。山下的药师说，等它开花还要三十年。\n\n你的道侣只剩三年。风把崖缝里的土吹出来一点，落在你手背上。你碰了碰叶子，它把叶子卷起来，卷得很慢。',
     choices: [
       {
@@ -837,7 +837,7 @@ export const ENDGAME_EXPANSION = [
     ],
   },
   {
-    id: 'ev_e_affection', require: 'flag("道侣") && !flag("道侣已故")', title: '情之一字', pool: 'inner', tier: 4, weight: 6, minRealm: 2,
+    id: 'ev_e_affection', require: 'flag("道侣") && !flag("道侣已故") && spouseGender == "女"', title: '情之一字', pool: 'inner', tier: 4, weight: 6, minRealm: 2,
     text: '她替你把袖子上的线头剪了，剪完抬头，等你说话。你张了张嘴，说了一句关于天气的话。\n\n她低下头继续剪，剪得很慢，剪了很久。窗外有风，把她的头发吹起来一缕，她没有去理。',
     choices: [
       {
@@ -929,7 +929,7 @@ export const ENDGAME_EXPANSION = [
       },
       {
         label: '答「回去」', hint: '有个人在等',
-        require: 'flag("道侣") && !flag("道侣已故")', requireHint: '没有可以回去的地方',
+        require: 'flag("道侣") && !flag("道侣已故") && spouseGender == "女"', requireHint: '没有可以回去的地方',
         outcome: { text: '你说完，那个声音笑了一下：「回去做什么？」你说：「她一个人。」笑声停了。劫云散开一线，露出一条很窄的路，是往山下走的。', effects: { flag: { 证道抉择: true, 道侣: true }, relation: { 道侣: 60 }, attrs: { 道心: 8 }, lifespan: 30, karma: 25 } },
       },
       {

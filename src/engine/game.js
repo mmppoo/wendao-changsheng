@@ -422,7 +422,7 @@ export class Game {
       const fit = this.fitEventEnemy(combatSpec);
       const specObj = typeof fit === 'string' ? { enemy: fit } : { ...fit };
       const curNode = this.registry.get(s.scene.id);
-      if (curNode?.pool === 'story' && /^(nem_|payoff_|cb_)/.test(curNode.id)) specObj.storySceneId = curNode.id;
+      if (curNode?.pool === 'story' && /^(nem_|payoff_|cb_|fate_)/.test(curNode.id)) specObj.storySceneId = curNode.id;
       return this.startCombat(specObj, { lines: preLines });
     }
 

@@ -308,7 +308,7 @@ export const INK_EXPANSION = [
     choices: [
       {
         label: '接过玉佩，结为道侣', hint: '定契偕行',
-        require: '!flag("道侣")', requireHint: '你已与他人结为道侣',
+        require: '!flag("道侣") && gender == "男"', requireHint: '你已与他人结为道侣，或同为女子只宜结为知己',
         outcome: {
           text: '你们在梅树下交换了玉佩。没有宾客，没有钟鼓，只有山风替你们作证。\n\n从此你的丹田里多了一份牵挂，也多了一份不怕天劫的底气。',
           effects: { flag: { 道侣: true, 道侣名_苏晚晴: true }, relation: { 道侣: 40, 苏晚晴: 30 }, attrs: { 道心: 8 }, demon: -15, title: '梅下同行' },

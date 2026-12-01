@@ -1174,11 +1174,11 @@ export function migrateStateInPlace(state) {
   }
   recomputeDerived(c);
   // 审计修复：仅当「版本更新重算导致寿元比旧档实际缩短且跌破安全线」时才兜底补齐，持久化 lifespanFloor 防止下次重算暴毙
-  if (wasAlive && oldLifespan != null && c.lifespan < oldLifespan && c.lifespan <= c.age + 12) {
-    const gap = (c.age + 24) - c.lifespan;
+  // v9.8.1：版本更新若把寿元算短了（如 9.8 下调凡境基础寿元），老存档按读档前的寿元原样保留，不让老玩家一更新就面临大限
+  if (wasAlive && oldLifespan != null && c.lifespan < oldLifespan) {
+    const gap = oldLifespan - c.lifespan;
     const denom = Math.max(0.25, Math.max(0.4, c.mofaMult || 1) * (jieshuMods(c.jieshu || 0).lifespanMult || 1));
     c.bonusLifespan = (c.bonusLifespan || 0) + Math.ceil(gap / denom);
-    c.lifespanFloor = Math.max(c.lifespanFloor || 0, c.age + 24);
     recomputeDerived(c);
   }
   if (wasAlive && c.hp <= 0) c.hp = Math.max(1, Math.round(c.maxHp * 0.2));

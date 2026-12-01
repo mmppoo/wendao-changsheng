@@ -1000,7 +1000,7 @@ ${endLine(s)}`,
 ${endLine(s)}`,
   },
   {
-    id: 'e_red_dust_immortal', name: '红尘自在仙', priority: 77, tier: '仙', hidden: true,
+    id: 'e_red_dust_immortal', name: '红尘自在仙', priority: 117, tier: '仙', hidden: true,
     condition: 'flag("红尘三问圆满") && realm >= 9 && !flag("渡劫失败")',
     summary: '渡劫三逆苍穹旧禁，不绝七情、不斩因果，在五域人间修成了自在真仙。',
     text: (s) => `渡劫那三场拷问，要你绝七情、断旧债、厌弃这片终会枯竭的尘世。你三次都没有低头，最后一拳轰塌了悬在五域头顶数千年的苍穹旧禁。
@@ -1012,7 +1012,7 @@ ${endLine(s)}`,
 ${endLine(s)}`,
   },
   {
-    id: 'e_mother_reborn', name: '慈母重逢', priority: 76, tier: '仙', hidden: true,
+    id: 'e_mother_reborn', name: '慈母重逢', priority: 116, tier: '仙', hidden: true,
     condition: 'flag("慈母重光") && realm >= 7 && !flag("渡劫失败")',
     summary: '九品天道莲重塑慈母道躯，两代魔裔沉冤昭雪，母子重逢于五域晴空之下。',
     text: (s) => `十六岁那年，青石镇的人见了你都绕道走，说你是魔头的种。只有怀里那块血玉牌偶尔发烫，像有人隔着很远的岁月护着你。

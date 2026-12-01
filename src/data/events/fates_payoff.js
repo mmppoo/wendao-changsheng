@@ -218,11 +218,12 @@ export const FATES_PAYOFF_EVENTS = [
             log: '独入赤霞深渊斩灭千年蚀脉血海胎，完成双亲遗志',
           },
           lose: {
-            text: '血海胎积蓄千年的凶威震塌半边地窟，你仗着父亲断剑护住心脉冲出流沙。虽受震伤，但古孽已被你斩裂一角根基，心头执念反倒愈发澄明坚定。',
+            text: '血海胎积蓄千年的凶威震塌半边地窟，你仗着父亲断剑护住心脉冲出流沙。古孽未灭，地底的搏动声隔着百丈黄沙仍隐约可闻。你知道自己还会再来。',
             effects: {
               hpPct: -0.12,
               injury: 1,
               attrs: { 道心: 3 },
+              flag: { 'story:fate_mother_rebirth': false },
             },
           },
         },
@@ -351,13 +352,13 @@ export const FATES_PAYOFF_EVENTS = [
             log: '于渡劫关头反杀夺舍真凶「写牌古修」，彻底破除九代替死契',
           },
           lose: {
-            text: '古修苟活数千年的保命禁术极为歹毒，你拼着震碎半枚玉牌将其重创轰回裂隙深处！虽受反噬内伤，但替死契已被强行扯断，他再也休想借牌夺你道躯。',
+            text: '古修苟活数千年的保命禁术极为歹毒，你拼着震碎半枚玉牌，才把他逼回裂隙深处。玉牌上的黑线没有断，只是暂时缩了回去。他还会再来。',
             effects: {
               hpPct: -0.15,
               injury: 1,
               demon: 6,
               attrs: { 道心: 4 },
-              flag: { 斩灭写牌人: true },
+              flag: { 'story:fate_jade_showdown': false },
             },
           },
         },

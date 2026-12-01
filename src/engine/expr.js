@@ -1,3 +1,4 @@
+import { NPC_BY_ID } from '../data/npcs.js';
 /**
  * ink 风格的极简表达式求值器。
  * 支持：数字 / 字符串 / 布尔 / 标识符路径 / 比较 / 四则 / 与或非 / 括号 / 函数调用。
@@ -263,6 +264,14 @@ export function buildContext(state, helpers = {}) {
       karma: (c) => c.state.char.karma,
       demon: (c) => c.state.char.demon,
       gender: (c) => c.state.char.gender,
+      // 道侣性别：优先看实际绑定的道侣；旧档（只有「道侣」标记、未记录对象）一律视为女道侣
+      spouseGender: (c) => {
+        const ch = c.state.char;
+        const id = ch.spouseNpcId;
+        const def = id ? (NPC_BY_ID[id] || c.state.dynamicFriends?.[id]) : null;
+        if (def?.gender === '男' || def?.gender === '女') return def.gender;
+        return c.state.flags?.['道侣'] ? '女' : '';
+      },
       origin: (c) => c.state.char.originId ?? '',
       auraStance: (c) => c.state.char.auraStance || 'normal',
       caveLevel: (c) => Number(c.state.char.caveLevel) || 1,
