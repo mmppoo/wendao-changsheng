@@ -2,16 +2,42 @@ import { SAVE_VERSION } from './state.js';
 import { realmLabel } from '../data/realms.js';
 import { spentTotalKarma, migrateMeta, META_VERSION } from './meta.js';
 
-/** 存档：localStorage 四个手动槽 + 自动槽；支持导入导出 JSON。 */
+/** 存档：localStorage 四个手动槽 + 自动槽；支持导入导出 JSON；无痕模式自动回退内存 Map。 */
 const PREFIX = 'wendao.v3.';
 const META_KEY = `${PREFIX}meta`;
+const CREATE_DRAFT_KEY = `${PREFIX}create_draft`;
 const SLOT_KEY = (n) => `${PREFIX}slot.${n}`;
 
+function isPlainObject(v) {
+  return Boolean(v && typeof v === 'object' && !Array.isArray(v));
+}
+
+function isValidCharState(state) {
+  if (!isPlainObject(state) || !isPlainObject(state.char)) return false;
+  const c = state.char;
+  if (typeof c.name !== 'string') return false;
+  if (!isPlainObject(c.attrs)) return false;
+  if (!Array.isArray(c.inventory)) return false;
+  if (!isPlainObject(state.scene) || typeof state.scene.id !== 'string') return false;
+  if (!Number.isFinite(Number(c.realm)) || !Number.isFinite(Number(c.hp))) return false;
+  return true;
+}
+
+function createMemoryStorage() {
+  const mem = new Map();
+  return {
+    __ephemeral: true,
+    getItem(k) { return mem.has(String(k)) ? mem.get(String(k)) : null; },
+    setItem(k, v) { mem.set(String(k), String(v)); },
+    removeItem(k) { mem.delete(String(k)); },
+  };
+}
+
 export function mergeMeta(primary = {}, secondary = {}) {
-  const a = primary ? { ...primary } : {};
-  const b = secondary ? { ...secondary } : {};
-  if ((a.metaVersion || 0) < META_VERSION && (a.runs || 0) >= 1) migrateMeta(a);
-  if ((b.metaVersion || 0) < META_VERSION && (b.runs || 0) >= 1) migrateMeta(b);
+  const a = (primary && typeof primary === 'object' && !Array.isArray(primary)) ? { ...primary } : {};
+  const b = (secondary && typeof secondary === 'object' && !Array.isArray(secondary)) ? { ...secondary } : {};
+  migrateMeta(a);
+  migrateMeta(b);
   const achievements = { ...(b.achievements || {}), ...(a.achievements || {}) };
   for (const [k, v] of Object.entries(b.achievements || {})) {
     if (achievements[k] && v) achievements[k] = Math.min(Number(achievements[k]) || v, Number(v) || achievements[k]);
@@ -60,6 +86,13 @@ export function mergeMeta(primary = {}, secondary = {}) {
     ? a.pendingLegacy
     : (Array.isArray(b.pendingLegacy) ? b.pendingLegacy : []);
   const settledRuns = Array.from(new Set([...(b.settledRuns || []), ...(a.settledRuns || [])])).slice(-64);
+  const settledRunKarma = {};
+  if (b.settledRunKarma && typeof b.settledRunKarma === 'object' && !Array.isArray(b.settledRunKarma)) {
+    for (const [k, v] of Object.entries(b.settledRunKarma)) settledRunKarma[k] = Math.max(settledRunKarma[k] || 0, Number(v) || 0);
+  }
+  if (a.settledRunKarma && typeof a.settledRunKarma === 'object' && !Array.isArray(a.settledRunKarma)) {
+    for (const [k, v] of Object.entries(a.settledRunKarma)) settledRunKarma[k] = Math.max(settledRunKarma[k] || 0, Number(v) || 0);
+  }
   const doubledRuns = Array.from(new Set([...(b.doubledRuns || []), ...(a.doubledRuns || [])])).slice(-64);
   // 每日激励视频赐福次数合并：取最新日期；同一天取较大已领次数，防读档重置每日上限
   const dbA = a.adDailyBonus;
@@ -81,6 +114,7 @@ export function mergeMeta(primary = {}, secondary = {}) {
     purchasedOrigins,
     purchasedGF,
     settledRuns,
+    settledRunKarma,
     doubledRuns,
     adDailyBonus,
     handbook,
@@ -124,28 +158,52 @@ function safeStorage() {
 
 export class SaveStore {
   constructor(storage = safeStorage()) {
-    this.storage = storage;
+    if (storage) {
+      this.storage = storage;
+      this.ephemeral = Boolean(storage.__ephemeral);
+    } else {
+      this.storage = createMemoryStorage();
+      this.ephemeral = true;
+    }
     this.slots = [0, 1, 2, 3, 4];
   }
 
-  available() { return Boolean(this.storage); }
+  available() { return Boolean(this.storage) && !this.ephemeral; }
 
   key(slot) { return SLOT_KEY(slot); }
 
   save(slot, game) {
-    if (!this.storage) return false;
+    if (!this.storage || !game?.state) return false;
     try {
       const mergedMeta = mergeMeta(game.state.meta, this.meta());
       game.state.meta = mergedMeta;
       game.meta = mergedMeta;
+      // 先落盘小体积跨世进度，确保配额吃紧时绝不丢失轮回积分与手札
+      this.storage.setItem(META_KEY, JSON.stringify(mergedMeta));
       const payload = {
         version: SAVE_VERSION,
         savedAt: Date.now(),
         state: game.serialize(),
         meta: mergedMeta,
       };
-      this.storage.setItem(this.key(slot), JSON.stringify(payload));
-      this.storage.setItem(META_KEY, JSON.stringify(mergedMeta));
+      try {
+        this.storage.setItem(this.key(slot), JSON.stringify(payload));
+      } catch (slotErr) {
+        const isQuota = slotErr?.name === 'QuotaExceededError'
+          || slotErr?.name === 'NS_ERROR_DOM_QUOTA_REACHED'
+          || slotErr?.code === 22
+          || slotErr?.code === 1014
+          || /quota/i.test(String(slotErr?.message || ''));
+        if (isQuota && Array.isArray(payload.state?.log)) {
+          payload.state.log = payload.state.log.slice(-80);
+          if (Array.isArray(game.state?.log) && game.state.log.length > 80) {
+            game.state.log = game.state.log.slice(-80);
+          }
+          this.storage.setItem(this.key(slot), JSON.stringify(payload));
+        } else {
+          throw slotErr;
+        }
+      }
       return true;
     } catch {
       return false;
@@ -154,11 +212,12 @@ export class SaveStore {
 
   load(slot) {
     if (!this.storage) return null;
-    const raw = this.storage.getItem(this.key(slot));
+    let raw = null;
+    try { raw = this.storage.getItem(this.key(slot)); } catch { return null; }
     if (!raw) return null;
     try {
       const data = JSON.parse(raw);
-      if (!data?.state?.char) return null;
+      if (!isPlainObject(data) || !isValidCharState(data.state)) return null;
       // v8：旧世界（九州）的进行中存档不能载入新世界；跨世进度（meta）另存，不受影响
       if ((data.version || data.state.version || 0) < SAVE_VERSION) return null;
       return data;
@@ -186,17 +245,47 @@ export class SaveStore {
 
   meta() {
     if (!this.storage) return null;
-    try { return JSON.parse(this.storage.getItem(META_KEY) || 'null'); } catch { return null; }
+    try {
+      const parsed = JSON.parse(this.storage.getItem(META_KEY) || 'null');
+      return isPlainObject(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
   }
 
   saveMeta(meta) {
-    if (!this.storage) return false;
+    if (!this.storage || !isPlainObject(meta)) return false;
     try {
       this.storage.setItem(META_KEY, JSON.stringify(meta));
       return true;
     } catch {
       return false;
     }
+  }
+
+  loadCreateDraft() {
+    if (!this.storage) return null;
+    try {
+      const parsed = JSON.parse(this.storage.getItem(CREATE_DRAFT_KEY) || 'null');
+      return isPlainObject(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  saveCreateDraft(draft) {
+    if (!this.storage || !isPlainObject(draft)) return false;
+    try {
+      this.storage.setItem(CREATE_DRAFT_KEY, JSON.stringify(draft));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  clearCreateDraft() {
+    if (!this.storage) return;
+    try { this.storage.removeItem(CREATE_DRAFT_KEY); } catch { /* ignore */ }
   }
 
   exportToFile(game) {
@@ -212,17 +301,21 @@ export class SaveStore {
 
   importFromText(text) {
     const data = JSON.parse(text);
-    if (!data?.state?.char) throw new Error('存档格式不对');
+    if (!isPlainObject(data) || !isPlainObject(data?.state?.char)) throw new Error('存档格式不对');
     if ((data.version || data.state.version || 0) < SAVE_VERSION) throw new Error('旧世界存档无法载入当前版本');
+    if (!isValidCharState(data.state)) throw new Error('存档数据不完整或已损坏');
     return data;
   }
 }
 
 function describe(state) {
   const c = state.char || {};
+  const realmStr = state.tribulation
+    ? `${realmLabel({ realm: Math.max(0, (c.realm || 0) - 1), layer: 0 })}·渡劫中`
+    : realmLabel({ realm: c.realm || 0, layer: c.layer || 0 });
   return {
     name: c.name || '无名',
-    realm: realmLabel({ realm: c.realm || 0, layer: c.layer || 0 }),
+    realm: realmStr,
     age: Math.floor((c.age || 192) / 12),
     turn: state.turn || 0,
     location: c.location || '人间',

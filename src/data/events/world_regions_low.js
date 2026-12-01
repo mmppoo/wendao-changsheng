@@ -11,7 +11,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 链一：古将荒冢（4 段） ---------- */
   {
     id: 'wrl_qn_tomb_1',
-    title: '青牛 · 荒原断碑',
+    title: '青石 · 荒原断碑',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
@@ -19,7 +19,7 @@ export const WORLD_REGIONS_LOW = [
     minRealm: 0,
     maxRealm: 2,
     once: true,
-    text: '秋雨初霁，青牛山西麓一处塌陷的黄土坡下露出半截青铜戟尖。泥水中歪斜着一方无字石碣，碑侧压着几枝被山民插下的枯艾草。\n\n你俯身细看，断戟虽已生满铜绿，戟刃却仍透出一股久经沙场的金铁煞气，令腰间灵器隐隐作响。土坡裂缝深处，传来极淡的松脂与旧甲气味。',
+    text: '秋雨初霁，青石坡西麓一处塌陷的黄土坡下露出半截青铜戟尖。泥水中歪斜着一方无字石碣，碑侧压着几枝被山民插下的枯艾草。\n\n你俯身细看，断戟虽已生满铜绿，戟刃却仍透出一股久经沙场的金铁煞气，令腰间灵器隐隐作响。土坡裂缝深处，传来极淡的松脂与旧甲气味。',
     choices: [
       {
         label: '拔出断戟，顺着裂缝挖开墓道',
@@ -30,7 +30,7 @@ export const WORLD_REGIONS_LOW = [
           attrs: { 根骨: 0.014, 气运: 0.01 },
           success: {
             text: '你运足气力起出断戟，土石轰然坠落，现出一条仅容一人弯腰通过的青砖甬道。壁上长明油灯早已干涸，却隐约留着昔年军阵刻痕。',
-            effects: { exp: 55, flag: { 青牛古冢掘道: true } },
+            effects: { exp: 55, flag: { 青石古冢掘道: true } },
             goto: 'wrl_qn_tomb_2',
           },
           fail: {
@@ -48,7 +48,7 @@ export const WORLD_REGIONS_LOW = [
           attrs: { 神识: 0.015, 悟性: 0.008 },
           success: {
             text: '神识掠过荆棘丛，果真在老槐树根下发现一处被藤蔓遮掩的狭口。洞壁光滑，显是早年曾有散修来过，却仓皇退走。',
-            effects: { attrs: { 神识: 1 }, flag: { 青牛古冢盗洞: true } },
+            effects: { attrs: { 神识: 1 }, flag: { 青石古冢盗洞: true } },
             goto: 'wrl_qn_tomb_2',
           },
           fail: {
@@ -80,14 +80,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_tomb_2',
-    title: '青牛 · 兵俑残廊',
+    title: '青石 · 兵俑残廊',
     region: 'qingniu',
     pool: 'branch',
     tier: 2,
     weight: 0,
     minRealm: 0,
     maxRealm: 2,
-    text: (s) => `甬道尽头豁然开朗，乃是一座以青条石砌就的前殿。${s.flags['青牛古冢盗洞'] ? '耳室墙角遗落着一只破损药囊，显是先前闯入者慌忙逃命时丢下的。' : '正门石阶上积满厚灰，几支断箭斜插在梁柱之间，箭羽早已腐朽。'}\n\n殿中列着十二尊半人高的陶土兵俑，唯独居中那尊披铁甲的校尉俑眼眶里渗着微弱青火，拦在通往主棺室的石门前。`,
+    text: (s) => `甬道尽头豁然开朗，乃是一座以青条石砌就的前殿。${s.flags['青石古冢盗洞'] ? '耳室墙角遗落着一只破损药囊，显是先前闯入者慌忙逃命时丢下的。' : '正门石阶上积满厚灰，几支断箭斜插在梁柱之间，箭羽早已腐朽。'}\n\n殿中列着十二尊半人高的陶土兵俑，唯独居中那尊披铁甲的校尉俑眼眶里渗着微弱青火，拦在通往主棺室的石门前。`,
     choices: [
       {
         label: '顺着兵俑阵的空当走过去',
@@ -97,7 +97,7 @@ export const WORLD_REGIONS_LOW = [
           attrs: { 悟性: 0.016, 神识: 0.01 },
           success: {
             text: '你默念古阵生门方位，足尖连点七步，竟从陶俑刀戈缝隙间安然穿过。那校尉俑眼眶青火微微一晃，复归沉寂。',
-            effects: { lawExp: 8, lawId: 'array', exp: 65, flag: { 青牛破阵入室: true } },
+            effects: { lawExp: 8, lawId: 'array', exp: 65, flag: { 青石破阵入室: true } },
             goto: 'wrl_qn_tomb_3',
           },
           fail: {
@@ -123,7 +123,7 @@ export const WORLD_REGIONS_LOW = [
         cost: { item: 'chiyang_shi' },
         outcome: {
           text: '赤阳炎石一掷而出，炽热火光映红整座残廊。陶俑身上积蓄百年的阴晦之气滋滋作响，顷刻化作青烟，石门机括随之松动。',
-          effects: { exp: 80, karma: 6, flag: { 青牛火破古冢: true } },
+          effects: { exp: 80, karma: 6, flag: { 青石火破古冢: true } },
           goto: 'wrl_qn_tomb_3',
         },
       },
@@ -139,7 +139,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_tomb_3',
-    title: '青牛 · 铁甲石棺',
+    title: '青石 · 铁甲石棺',
     region: 'qingniu',
     pool: 'branch',
     tier: 2,
@@ -155,7 +155,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'herb_thief',
           win: {
             text: '数合交锋，黑修短匕脱手飞出，捂胸倒地毙命。你从其怀中摸出几块带血的灵石，转身再望石棺，只觉棺中将躯威严更甚。',
-            effects: { stones: 65, karma: 10, flag: { 青牛冢斩黑修: true } },
+            effects: { stones: 65, karma: 10, flag: { 青石冢斩黑修: true } },
             goto: 'wrl_qn_tomb_4',
           },
           lose: {
@@ -176,7 +176,7 @@ export const WORLD_REGIONS_LOW = [
             goto: 'wrl_qn_tomb_4',
           },
           fail: {
-            text: '黑修冷哼一声：「修仙界哪来的平分？」话音未落已挥刃扑来！',
+            text: '黑修冷哼一声：「修行界哪来的平分？」话音未落已挥刃扑来！',
             combat: {
               enemy: 'bandit',
               win: {
@@ -206,14 +206,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_tomb_4',
-    title: '青牛 · 残将遗志',
+    title: '青石 · 残将遗志',
     region: 'qingniu',
     pool: 'branch',
     tier: 3,
     weight: 0,
     minRealm: 0,
     maxRealm: 2,
-    text: (s) => `主室重归寂静，唯有你掌中灵火映照着枯槁将躯。${s.flags['青牛冢斩黑修'] ? '棺中残将胸前那枚锈迹斑斑的虎符忽然轻颤，似在赞许你肃清宵小。' : '你走近石棺，才发觉石壁刻着一行铁画银钩的遗言：「生不能封狼居胥，死愿以残剑镇山妖。」'}\n\n石棺内侧暗格微开，露出玄钢长剑、一卷泛黄的炼体拓本，以及两块灵气充沛的玄铁。`,
+    text: (s) => `主室重归寂静，唯有你掌中灵火映照着枯槁将躯。${s.flags['青石冢斩黑修'] ? '棺中残将胸前那枚锈迹斑斑的虎符忽然轻颤，似在赞许你肃清宵小。' : '你走近石棺，才发觉石壁刻着一行铁画银钩的遗言：「生不能封狼居胥，死愿以残剑镇山妖。」'}\n\n石棺内侧暗格微开，露出玄钢长剑、一卷泛黄的炼体拓本，以及两块灵气充沛的玄铁。`,
     choices: [
       {
         label: '拜三拜，取走长剑和拓本',
@@ -254,7 +254,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 链二：幽篁鬼谷（4 段） ---------- */
   {
     id: 'wrl_qn_bamboo_1',
-    title: '青牛 · 雾锁幽篁',
+    title: '青石 · 雾锁幽篁',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
@@ -262,7 +262,7 @@ export const WORLD_REGIONS_LOW = [
     minRealm: 0,
     maxRealm: 2,
     once: true,
-    text: '青牛山东南有一片十里墨竹林，白日里也常年笼着灰白冷雾。山脚樵夫皆称林中有「竹鬼哭嫁」，凡入林深处者十有八九迷失归途。\n\n此刻薄暮将至，林间却飘出一段清越断续的玉箫声，箫音婉转凄切，竟隐隐牵动你丹田灵气自主流转。',
+    text: '青石坡东南有一片十里墨竹林，白日里也常年笼着灰白冷雾。山脚樵夫皆称林中有「竹鬼哭嫁」，凡入林深处者十有八九迷失归途。\n\n此刻薄暮将至，林间却飘出一段清越断续的玉箫声，箫音婉转凄切，竟隐隐牵动你丹田灵气自主流转。',
     choices: [
       {
         label: '顺着箫声走进竹林',
@@ -306,14 +306,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_bamboo_2',
-    title: '青牛 · 竹庐灯影',
+    title: '青石 · 竹庐灯影',
     region: 'qingniu',
     pool: 'branch',
     tier: 2,
     weight: 0,
     minRealm: 0,
     maxRealm: 2,
-    text: '竹篱小院清幽异常，石桌上放着一盏昏黄油灯与半壶尚温的竹叶青。一名青衣女子背对着你坐在竹阶上，指间握着半截裂开的碧玉箫。\n\n她并未回头，声音如竹叶摩挲：「百年无人踏足此谷。道友既能穿过雾林，是来替青牛山除祟的，还是来寻旧人遗物的？」',
+    text: '竹篱小院清幽异常，石桌上放着一盏昏黄油灯与半壶尚温的竹叶青。一名青衣女子背对着你坐在竹阶上，指间握着半截裂开的碧玉箫。\n\n她并未回头，声音如竹叶摩挲：「百年无人踏足此谷。道友既能穿过雾林，是来替青石坡除祟的，还是来寻旧人遗物的？」',
     choices: [
       {
         label: '行礼，问她为何困在这里',
@@ -366,7 +366,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_bamboo_3',
-    title: '青牛 · 寒潭邪祭',
+    title: '青石 · 寒潭邪祭',
     region: 'qingniu',
     pool: 'branch',
     tier: 2,
@@ -439,7 +439,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_bamboo_4',
-    title: '青牛 · 碧竹赠经',
+    title: '青石 · 碧竹赠经',
     region: 'qingniu',
     pool: 'branch',
     tier: 3,
@@ -485,7 +485,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 链三：雨夜山驿（3 段） ---------- */
   {
     id: 'wrl_qn_inn_1',
-    title: '青牛 · 雨夜野驿',
+    title: '青石 · 雨夜野驿',
     region: 'qingniu',
     pool: 'world',
     tier: 2,
@@ -493,7 +493,7 @@ export const WORLD_REGIONS_LOW = [
     minRealm: 0,
     maxRealm: 2,
     once: true,
-    text: '瓢泼暴雨倾泻在青牛古道上，你推开半掩的「听松驿」木门。大堂仅点着三支昏暗牛油烛，灶边坐着个瘸腿掌柜，靠窗一桌围着三名佩刀汉子，角落里还有位抱着漆黑木匣、始终低垂斗笠的瘦削书生。\n\n你刚抖落蓑衣雨水，便觉堂中茶香里夹着一丝极淡的迷魂散气味。',
+    text: '瓢泼暴雨倾泻在青石古道上，你推开半掩的「听松驿」木门。大堂仅点着三支昏暗牛油烛，灶边坐着个瘸腿掌柜，靠窗一桌围着三名佩刀汉子，角落里还有位抱着漆黑木匣、始终低垂斗笠的瘦削书生。\n\n你刚抖落蓑衣雨水，便觉堂中茶香里夹着一丝极淡的迷魂散气味。',
     choices: [
       {
         label: '坐下装作喝茶，暗中运功防毒',
@@ -543,14 +543,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_inn_2',
-    title: '青牛 · 黑匣真伪',
+    title: '青石 · 黑匣真伪',
     region: 'qingniu',
     pool: 'branch',
     tier: 2,
     weight: 0,
     minRealm: 0,
     maxRealm: 2,
-    text: (s) => `惊雷劈亮驿站窗纸。${s.flags['雨驿先手制贼'] ? '余下两名贼人见头领毙命，正欲夺门而逃，却被书生袖中甩出的一张符箓定在门槛。' : '三名佩刀汉子果然暴起发难，直扑斗笠书生，瘸腿掌柜竟也抄起铁火钳封住了退路。'}\n\n混乱间，黑木匣盖震开一缝，竟透出淡淡檀香与赤色灵光——里面藏的并非金银，而是一枚残缺的丹霞古印！斗笠书生沉声道：「道友若助我保住此印，明日天亮必有厚报。」`,
+    text: (s) => `惊雷劈亮驿站窗纸。${s.flags['雨驿先手制贼'] ? '余下两名贼人见头领毙命，正欲夺门而逃，却被书生袖中甩出的一张符箓定在门槛。' : '三名佩刀汉子果然暴起发难，直扑斗笠书生，瘸腿掌柜竟也抄起铁火钳封住了退路。'}\n\n混乱间，黑木匣盖震开一缝，竟透出淡淡檀香与赤色灵光——里面藏的并非金银，而是一枚残缺的青崖古印！斗笠书生沉声道：「道友若助我保住此印，明日天亮必有厚报。」`,
     choices: [
       {
         label: '拔剑护住书生，打退贼人',
@@ -600,7 +600,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_inn_3',
-    title: '青牛 · 晨钟赠符',
+    title: '青石 · 晨钟赠符',
     region: 'qingniu',
     pool: 'branch',
     tier: 3,
@@ -608,15 +608,15 @@ export const WORLD_REGIONS_LOW = [
     minRealm: 0,
     maxRealm: 2,
     text: (s) => s.flags['雨驿夺黑匣']
-      ? '你在山洞中撬开黑木匣，却见里面所谓的「丹霞古印」不过是块涂了灵粉的赤阳炎石，唯独匣底暗层夹着两张保命符箓与一封密信——原来那书生本就是替落霞坊市设局捉贼的密探。'
-      : '雨歇天明，檐角滴水如珠。斗笠书生摘下斗笠，原是落霞城派来的密探，专以假印为饵清剿青牛古道黑店。他向你郑重作揖：「昨夜若非道友相助，险些折在这老邪修手里。这点微薄谢礼，请务必收下。」',
+      ? '你在山洞中撬开黑木匣，却见里面所谓的「青崖古印」不过是块涂了灵粉的赤阳炎石，唯独匣底暗层夹着两张保命符箓与一封密信——原来那书生本就是替临河东市设局捉贼的密探。'
+      : '雨歇天明，檐角滴水如珠。斗笠书生摘下斗笠，原是临河城派来的密探，专以假印为饵清剿青石古道黑店。他向你郑重作揖：「昨夜若非道友相助，险些折在这老邪修手里。这点微薄谢礼，请务必收下。」',
     choices: [
       {
         label: '收下谢礼，和书生交个朋友',
         hideIf: 'flag("雨驿夺黑匣")',
         hint: '得凝气丹、护心符与声望',
         outcome: {
-          text: '书生赠你一瓶凝气丹、一张护心符与五十灵石，又留下一枚落霞城通行玉牌。此后你行走青州坊市，倒多了几分耳目照应。',
+          text: '书生赠你一瓶凝气丹、一张护心符与五十灵石，又留下一枚临河城通行玉牌。此后你行走青州坊市，倒多了几分耳目照应。',
           effects: { items: ['ningqi_dan', 'huxin_fu'], stones: 50, reputation: 14, karma: 10 },
         },
       },
@@ -651,14 +651,14 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 青牛山脉 独立奇遇 01–14 ---------- */
   {
     id: 'wrl_qn_s01',
-    title: '青牛 · 旱村求雨',
+    title: '青石 · 旱村求雨',
     region: 'qingniu',
     pool: 'world',
     tier: 1,
     weight: 4,
     minRealm: 0,
     maxRealm: 2,
-    text: '大旱三月，青牛山南坡的柳树屯田地龟裂如网。十余名白发村老正抬着一尊泥塑龙王绕村哭祈，烈日炙烤得尘土滚烫。\n\n村口老槐树下，你察觉地下三丈竟压着一块赤阳矿脉残石，正不断蒸干附近水气。',
+    text: '大旱三月，青石坡南坡的柳树屯田地龟裂如网。十余名白发村老正抬着一尊泥塑龙王绕村哭祈，烈日炙烤得尘土滚烫。\n\n村口老槐树下，你察觉地下三丈竟压着一块赤阳矿脉残石，正不断蒸干附近水气。',
     choices: [
       {
         label: '挖出地下的赤阳炎石，引出泉水',
@@ -690,7 +690,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s02',
-    title: '青牛 · 采药老翁',
+    title: '青石 · 采药老翁',
     region: 'qingniu',
     pool: 'wild',
     tier: 1,
@@ -719,7 +719,7 @@ export const WORLD_REGIONS_LOW = [
         hint: '耗 30 灵石 · 公平交易结善缘',
         cost: { stones: 30 },
         outcome: {
-          text: '你轻施灵力替老翁正骨止痛，又按市价付足灵石。老翁感动不已，临别时悄悄附耳告之青牛山脉辨识毒草的诀窍。',
+          text: '你轻施灵力替老翁正骨止痛，又按市价付足灵石。老翁感动不已，临别时悄悄附耳告之青石坡脉辨识毒草的诀窍。',
           effects: { items: ['lingcao', 'peiyuan_dan'], karma: 10, attrs: { 悟性: 1 } },
         },
       },
@@ -743,14 +743,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s03',
-    title: '青牛 · 废庙狐龛',
+    title: '青石 · 废庙狐龛',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '青牛岭背阴处藏着一座半塌的山神小庙，神像早已倾倒，供桌上却有人摆着三枚鲜红野果与一碟清泉。一只断尾白狐正蹲在神龛里对着月光吐纳，见你推门而入，竟不逃走，反而人立起前爪朝你作了一揖。',
+    text: '青石岭背阴处藏着一座半塌的山神小庙，神像早已倾倒，供桌上却有人摆着三枚鲜红野果与一碟清泉。一只断尾白狐正蹲在神龛里对着月光吐纳，见你推门而入，竟不逃走，反而人立起前爪朝你作了一揖。',
     choices: [
       {
         label: '送白狐一枚引气丹',
@@ -790,7 +790,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s04',
-    title: '青牛 · 古井龙吟',
+    title: '青石 · 古井龙吟',
     region: 'qingniu',
     pool: 'world',
     tier: 2,
@@ -909,7 +909,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s06',
-    title: '青牛 · 断桥神龛',
+    title: '青石 · 断桥神龛',
     region: 'qingniu',
     pool: 'wild',
     tier: 1,
@@ -954,7 +954,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s07',
-    title: '青牛 · 炭窑怪火',
+    title: '青石 · 炭窑怪火',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
@@ -1001,14 +1001,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s08',
-    title: '青牛 · 狼群围猎',
+    title: '青石 · 狼群围猎',
     region: 'qingniu',
     pool: 'wild',
     tier: 1,
     weight: 4,
     minRealm: 0,
     maxRealm: 2,
-    text: '夕阳沉入山脊，林间骤然响起此起彼伏的凄厉狼嚎。七八头青背妖狼正将一匹驮着药箱的青骡逼至悬崖边，赶骡的落霞商行伙计已吓得面无人色，死死抱住药箱不放。',
+    text: '夕阳沉入山脊，林间骤然响起此起彼伏的凄厉狼嚎。七八头青背妖狼正将一匹驮着药箱的青骡逼至悬崖边，赶骡的临河商行伙计已吓得面无人色，死死抱住药箱不放。',
     choices: [
       {
         label: '拔剑冲进狼群，先杀头狼',
@@ -1016,7 +1016,7 @@ export const WORLD_REGIONS_LOW = [
         combat: {
           enemy: 'wolf',
           win: {
-            text: '头狼毙命，群狼夹尾四散。商行伙计千恩万谢，打开药箱取出疗伤丹与灵石酬谢，并称回到落霞城定为你扬名。',
+            text: '头狼毙命，群狼夹尾四散。商行伙计千恩万谢，打开药箱取出疗伤丹与灵石酬谢，并称回到临河城定为你扬名。',
             effects: { items: ['liaoshang_dan', 'peiyuan_dan'], stones: 45, reputation: 12, karma: 12 },
           },
           lose: {
@@ -1046,14 +1046,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s09',
-    title: '青牛 · 悬崖野茶',
+    title: '青石 · 悬崖野茶',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '云海翻涌的青牛绝壁石缝间，孤零零长着一株老态龙钟的石茶树。叶片翠若碧玉，叶脉间隐隐凝着清晨紫露，隔着十丈便闻到沁人心脾的清苦幽香。\n\n然而石壁上方栖着一窝阴山骨鸦，正虎视眈眈盯着任何靠近树冠的活物。',
+    text: '云海翻涌的青石绝壁石缝间，孤零零长着一株老态龙钟的石茶树。叶片翠若碧玉，叶脉间隐隐凝着清晨紫露，隔着十丈便闻到沁人心脾的清苦幽香。\n\n然而石壁上方栖着一窝阴山骨鸦，正虎视眈眈盯着任何靠近树冠的活物。',
     choices: [
       {
         label: '杀了骨鸦，爬上去采茶',
@@ -1099,7 +1099,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s10',
-    title: '青牛 · 盲翁古渡',
+    title: '青石 · 盲翁古渡',
     region: 'qingniu',
     pool: 'world',
     tier: 2,
@@ -1152,18 +1152,18 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s11',
-    title: '青牛 · 纸伞夜行',
+    title: '青石 · 纸伞夜行',
     region: 'qingniu',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '细雨霏霏的青石山阶上，迎面走来一位撑着红油纸伞的素服少女。奇的是雨珠落到伞沿三寸外便自行滑开，她鞋底一尘不染，经过你身旁时，淡淡问道：「道友可知前头青牛村的旧祠堂，如今还供着姓林的牌位么？」',
+    text: '细雨霏霏的青石山阶上，迎面走来一位撑着红油纸伞的素服少女。奇的是雨珠落到伞沿三寸外便自行滑开，她鞋底一尘不染，经过你身旁时，淡淡问道：「道友可知前头青石镇的旧祠堂，如今还供着姓林的牌位么？」',
     choices: [
       {
         label: '告诉她祠堂已塌，愿替她上香',
-        hint: '心存悲悯 · 结幽冥善因',
+        hint: '心存悲悯 · 结玄阴善因',
         outcome: {
           text: '少女闻言默然良久，自腕间褪下一枚微凉玉环放入你掌心：「如此，便多谢道友了。」话音未落，油纸伞化作数片飘零红枫，散入细雨。',
           effects: { items: ['biling_jie'], karma: 15, attrs: { 魅力: 1 } },
@@ -1197,14 +1197,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s12',
-    title: '青牛 · 雷劈古松',
+    title: '青石 · 雷劈古松',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '昨夜一场春雷劈中了青牛顶上的千年迎客松。半边树冠焦黑冒烟，劈裂的树心却竟流淌出琥珀般的金色松脂，隐隐缠绕着细碎紫电弧光。',
+    text: '昨夜一场春雷劈中了青石顶上的千年迎客松。半边树冠焦黑冒烟，劈裂的树心却竟流淌出琥珀般的金色松脂，隐隐缠绕着细碎紫电弧光。',
     choices: [
       {
         label: '用灵力护住手，取一截树心',
@@ -1251,7 +1251,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s13',
-    title: '青牛 · 荒窑石磨',
+    title: '青石 · 荒窑石磨',
     region: 'qingniu',
     pool: 'wild',
     tier: 1,
@@ -1298,14 +1298,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s14',
-    title: '青牛 · 牧童竹笛',
+    title: '青石 · 牧童竹笛',
     region: 'qingniu',
     pool: 'world',
     tier: 1,
     weight: 4,
     minRealm: 0,
     maxRealm: 2,
-    text: '夕照漫山，青牛坡上骑着老黄牛归家的牧童横吹短笛。那笛声不成章法，却偏偏和山间风声莫名合拍，连老黄牛眼角都泛着一丝淡淡灵光。\n\n见你驻足倾听，牧童咧嘴一笑：「哥哥也是山里找仙人的么？我爹说，这笛子是从后山石缝里捡的。」',
+    text: '夕照漫山，青石坡上骑着老黄牛归家的牧童横吹短笛。那笛声不成章法，却偏偏和山间风声莫名合拍，连老黄牛眼角都泛着一丝淡淡灵光。\n\n见你驻足倾听，牧童咧嘴一笑：「哥哥也是山里找仙人的么？我爹说，这笛子是从后山石缝里捡的。」',
     choices: [
       {
         label: '给牧童几个铜钱，借笛子看看',
@@ -1344,14 +1344,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s15',
-    title: '青牛 · 蜂崖石蜜',
+    title: '青石 · 蜂崖石蜜',
     region: 'qingniu',
     pool: 'wild',
     tier: 1,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '向阳花谷的赤岩壁上挂着一座水缸大小的野生金蜂巢，蜜蜡滴落青石，引得百步外蜂蝶盘旋。这群青牛金蜂常年采食山间灵花，酿出的石崖灵蜜最宜炼气修士滋补气血。',
+    text: '向阳花谷的赤岩壁上挂着一座水缸大小的野生金蜂巢，蜜蜡滴落青石，引得百步外蜂蝶盘旋。这群青石金蜂常年采食山间灵花，酿出的石崖灵蜜最宜炼气修士滋补气血。',
     choices: [
       {
         label: '用烟熏走蜜蜂，割一块蜂蜜',
@@ -1398,14 +1398,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s16',
-    title: '青牛 · 孤峰烽燧',
+    title: '青石 · 孤峰烽燧',
     region: 'qingniu',
     pool: 'wild',
     tier: 1,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '青牛脉北巅残存着一座前朝乱世所筑的石砌烽火台，砖缝间长满枯黄狗尾草。台顶箭垛下竟刻着一行仓促剑字：「妖潮将至，吾守此三日，后来者勿忘收骨。」石垛角落靠着一副早已风化的白骨与半囊生锈铁箭。',
+    text: '青石脉北巅残存着一座前朝乱世所筑的石砌烽火台，砖缝间长满枯黄狗尾草。台顶箭垛下竟刻着一行仓促剑字：「妖潮将至，吾守此三日，后来者勿忘收骨。」石垛角落靠着一副早已风化的白骨与半囊生锈铁箭。',
     choices: [
       {
         label: '把遗骨埋在松下，立块碑',
@@ -1423,7 +1423,7 @@ export const WORLD_REGIONS_LOW = [
           p: 0.58,
           attrs: { 悟性: 0.016 },
           success: {
-            text: '俯瞰青牛山七道隘口，昔年守将依山就势的奇正之道历历在目，竟令你对天地阵势生出几分豁然开朗之感。',
+            text: '俯瞰青石坡七道隘口，昔年守将依山就势的奇正之道历历在目，竟令你对天地阵势生出几分豁然开朗之感。',
             effects: { lawExp: 10, lawId: 'array', exp: 70, attrs: { 悟性: 1 } },
           },
           fail: {
@@ -1436,7 +1436,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s17',
-    title: '青牛 · 冰瀑灵鲤',
+    title: '青石 · 冰瀑灵鲤',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
@@ -1482,7 +1482,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s18',
-    title: '青牛 · 苔碑负屃',
+    title: '青石 · 苔碑负屃',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
@@ -1537,7 +1537,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s19',
-    title: '青牛 · 猎户铁夹',
+    title: '青石 · 猎户铁夹',
     region: 'qingniu',
     pool: 'wild',
     tier: 1,
@@ -1575,14 +1575,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s20',
-    title: '青牛 · 路畔茶棚',
+    title: '青石 · 路畔茶棚',
     region: 'qingniu',
     pool: 'world',
     tier: 1,
     weight: 4,
     minRealm: 0,
     maxRealm: 2,
-    text: '官道岔口搭着一间茅草茶棚，三两赶路散修正围着缺口大碗高谈阔论，说的是青牛山深处近日现出古修洞府异象。棚角坐着个衣衫褴褛的瘦道人，自顾自啃着冷馍，桌上却摆着一面裂了角的旧铜镜。',
+    text: '官道岔口搭着一间茅草茶棚，三两赶路散修正围着缺口大碗高谈阔论，说的是青石坡深处近日现出古修洞府异象。棚角坐着个衣衫褴褛的瘦道人，自顾自啃着冷馍，桌上却摆着一面裂了角的旧铜镜。',
     choices: [
       {
         label: '请瘦道人吃顿饭，向他请教',
@@ -1622,7 +1622,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s21',
-    title: '青牛 · 破刹残钟',
+    title: '青石 · 破刹残钟',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
@@ -1667,14 +1667,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s22',
-    title: '青牛 · 伤鹤栖松',
+    title: '青石 · 伤鹤栖松',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '青牛云崖老松枝头，落着一只羽翼染血的白羽灵鹤。它腿上系着半截刻有青云符纹的铜环，左翅插着一枚泛蓝的淬毒弩箭，此刻正警惕地缩颈盯着你，喉间发出清越而虚弱的哀鸣。',
+    text: '青石云崖老松枝头，落着一只羽翼染血的白羽灵鹤。它腿上系着半截刻有观星台符纹的铜环，左翅插着一枚泛蓝的淬毒弩箭，此刻正警惕地缩颈盯着你，喉间发出清越而虚弱的哀鸣。',
     choices: [
       {
         label: '给灵鹤拔箭上药，再放走',
@@ -1721,14 +1721,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s23',
-    title: '青牛 · 雾市野笋',
+    title: '青石 · 雾市野笋',
     region: 'qingniu',
     pool: 'world',
     tier: 1,
     weight: 4,
     minRealm: 0,
     maxRealm: 2,
-    text: '春雨过后，青牛镇集市一早便飘满清甜泥土气。几名山民挑着沾露的新鲜春笋叫卖，其中一只破竹筐角落里，混着两根通体泛着淡玉光泽、根须如银丝的「灵玉笋」——山民只当是长得怪些的嫩笋，标价不过数枚铜钱。',
+    text: '春雨过后，青石镇集市一早便飘满清甜泥土气。几名山民挑着沾露的新鲜春笋叫卖，其中一只破竹筐角落里，混着两根通体泛着淡玉光泽、根须如银丝的「灵玉笋」——山民只当是长得怪些的嫩笋，标价不过数枚铜钱。',
     choices: [
       {
         label: '按实价付二十灵石买下灵笋',
@@ -1751,7 +1751,7 @@ export const WORLD_REGIONS_LOW = [
         label: '告诉山民这笋值钱，让他去药铺卖',
         hint: '济贫扬善 · 得功德与好名声',
         outcome: {
-          text: '山民千恩万谢，逢人便夸青牛山来了位活菩萨仙师。数日后你途经镇口，竟有热心乡绅赠你一瓶上好回灵丹。',
+          text: '山民千恩万谢，逢人便夸青石坡来了位活菩萨仙师。数日后你途经镇口，竟有热心乡绅赠你一瓶上好回灵丹。',
           effects: { items: ['huiling_dan'], karma: 18, reputation: 12 },
         },
       },
@@ -1759,7 +1759,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s24',
-    title: '青牛 · 红土古窑',
+    title: '青石 · 红土古窑',
     region: 'qingniu',
     pool: 'wild',
     tier: 1,
@@ -1797,7 +1797,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s25',
-    title: '青牛 · 山洪漂棺',
+    title: '青石 · 山洪漂棺',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
@@ -1842,14 +1842,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s26',
-    title: '青牛 · 荒岭嫁女',
+    title: '青石 · 荒岭嫁女',
     region: 'qingniu',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '晦朔无月之夜，青牛荒岭小径竟吹吹打打走来一支八人抬的朱红花轿队。唢呐声高亢凄厉，纸扎灯笼泛着惨绿微光，轿夫脚步轻飘如踏棉花。行至路口，纸人媒婆尖声笑道：「前头好俊的郎君，可愿讨一杯喜酒喝？」',
+    text: '晦朔无月之夜，青石荒岭小径竟吹吹打打走来一支八人抬的朱红花轿队。唢呐声高亢凄厉，纸扎灯笼泛着惨绿微光，轿夫脚步轻飘如踏棉花。行至路口，纸人媒婆尖声笑道：「前头好俊的郎君，可愿讨一杯喜酒喝？」',
     choices: [
       {
         label: '拔剑砍向这支花轿队',
@@ -1898,7 +1898,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s27',
-    title: '青牛 · 参娃遁土',
+    title: '青石 · 参娃遁土',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
@@ -1935,14 +1935,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s28',
-    title: '青牛 · 荒野试剑',
+    title: '青石 · 荒野试剑',
     region: 'qingniu',
     pool: 'wild',
     tier: 1,
     weight: 4,
     minRealm: 0,
     maxRealm: 2,
-    text: '青牛岭平石坪上，一名身着洗得发白青衫的年轻散修正在晨风中反复演练一式平刺，汗透重衣。见你腰佩灵器路过，他收剑抱拳，眼中满是切磋之意：「山野寂寥，道友可愿与在下拆上十招，彼此印证剑路？」',
+    text: '青石岭平石坪上，一名身着洗得发白青衫的年轻散修正在晨风中反复演练一式平刺，汗透重衣。见你腰佩灵器路过，他收剑抱拳，眼中满是切磋之意：「山野寂寥，道友可愿与在下拆上十招，彼此印证剑路？」',
     choices: [
       {
         label: '拔剑跟他比试',
@@ -1979,14 +1979,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s29',
-    title: '青牛 · 落星枯松',
+    title: '青石 · 落星枯松',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '青牛山深处一处浅坑冒着微弱青烟，坑心焦土里嵌着一块拳头大小的暗银陨石，表面遍布蜂窝状纹路，在星光下竟隐隐散发清冷微芒。坑边已有一头赤眼山猪伏低身躯，似乎贪恋陨石温热，不肯离去。',
+    text: '青石坡深处一处浅坑冒着微弱青烟，坑心焦土里嵌着一块拳头大小的暗银陨石，表面遍布蜂窝状纹路，在星光下竟隐隐散发清冷微芒。坑边已有一头赤眼山猪伏低身躯，似乎贪恋陨石温热，不肯离去。',
     choices: [
       {
         label: '杀了山猪，挖出陨石',
@@ -2023,7 +2023,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s30',
-    title: '青牛 · 药篓孤童',
+    title: '青石 · 药篓孤童',
     region: 'qingniu',
     pool: 'world',
     tier: 1,
@@ -2033,7 +2033,7 @@ export const WORLD_REGIONS_LOW = [
     text: '暮色四合，山坳破柴房里缩着一个八九岁的瘦弱孤童，正就着干草啃半块生山药。你仔细一看，竟发觉这孩子眉心藏着一丝极淡的草木灵气，虽不足以惊动大宗，却也是难得的修道苗子。',
     choices: [
       {
-        label: '给他些灵石，指点他去落霞拜师',
+        label: '给他些灵石，指点他去临河拜师',
         hint: '耗 25 灵石 · 种下善果',
         cost: { stones: 25 },
         outcome: {
@@ -2053,14 +2053,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s31',
-    title: '青牛 · 腐泽拾遗',
+    title: '青石 · 腐泽拾遗',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '青牛山低洼处有一片终年冒着硫磺气泡的泥沼，枯枝间挂着半片染血的青色道袍，泥水中隐约露出一只鼓囊囊的皮革法囊。沼泽水面平静得诡异，唯有几处水草不自然地微微晃动。',
+    text: '青石坡低洼处有一片终年冒着硫磺气泡的泥沼，枯枝间挂着半片染血的青色道袍，泥水中隐约露出一只鼓囊囊的皮革法囊。沼泽水面平静得诡异，唯有几处水草不自然地微微晃动。',
     choices: [
       {
         label: '挑起法囊，提防水里的东西',
@@ -2097,7 +2097,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s32',
-    title: '青牛 · 溪石洗剑',
+    title: '青石 · 溪石洗剑',
     region: 'qingniu',
     pool: 'wild',
     tier: 1,
@@ -2135,7 +2135,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s33',
-    title: '青牛 · 破屋借宿',
+    title: '青石 · 破屋借宿',
     region: 'qingniu',
     pool: 'world',
     tier: 1,
@@ -2165,14 +2165,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_qn_s34',
-    title: '青牛 · 霞光石缝',
+    title: '青石 · 霞光石缝',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 2,
-    text: '清晨日出东岭，一束朝霞恰好斜射进青牛峰半腰一处狭窄石隙。刹那间石隙里折射出七彩微光，似有灵玉生辉，然缝隙幽深曲折，仅容一臂探入。',
+    text: '清晨日出东岭，一束朝霞恰好斜射进青石峰半腰一处狭窄石隙。刹那间石隙里折射出七彩微光，似有灵玉生辉，然缝隙幽深曲折，仅容一臂探入。',
     choices: [
       {
         label: '先用神识探路，再把东西吸出来',
@@ -2208,7 +2208,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 链一：地下鬼市（4 段） ---------- */
   {
     id: 'wrl_lx_ghost_1',
-    title: '落霞 · 鬼市提灯',
+    title: '临河 · 鬼市提灯',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -2216,7 +2216,7 @@ export const WORLD_REGIONS_LOW = [
     minRealm: 0,
     maxRealm: 3,
     once: true,
-    text: '落霞仙城西坊有条终年潮湿的「无影巷」，白日里不过是几间卖粗瓷香烛的破铺子，唯有子夜打更声过，墙角枯井旁才会亮起一盏糊着青纸的竹骨灯笼。\n\n提灯人戴着青铜无面假面，哑着嗓子冲你伸出三根手指：「三十块灵石买张入场竹筹，里头卖的都是白日坊市见不得光的好东西。道友可敢下去瞧瞧？」',
+    text: '临河大城西坊有条终年潮湿的「无影巷」，白日里不过是几间卖粗瓷香烛的破铺子，唯有子夜打更声过，墙角枯井旁才会亮起一盏糊着青纸的竹骨灯笼。\n\n提灯人戴着青铜无面假面，哑着嗓子冲你伸出三根手指：「三十块灵石买张入场竹筹，里头卖的都是白日坊市见不得光的好东西。道友可敢下去瞧瞧？」',
     choices: [
       {
         label: '付三十灵石买竹筹，下井进去',
@@ -2224,7 +2224,7 @@ export const WORLD_REGIONS_LOW = [
         cost: { stones: 30 },
         outcome: {
           text: '青竹筹入手冰凉。枯井侧壁无声滑开一道青石暗梯，往下十丈，竟是一座灯火昏黄、人影幢幢的地下集市。',
-          effects: { exp: 50, flag: { 落霞鬼市正入: true } },
+          effects: { exp: 50, flag: { 临河鬼市正入: true } },
           goto: 'wrl_lx_ghost_2',
         },
       },
@@ -2236,7 +2236,7 @@ export const WORLD_REGIONS_LOW = [
           attrs: { 神识: 0.015, 魅力: 0.01 },
           success: {
             text: '提灯人面具下微不可察地一震，只当你是什么隐姓埋名的宗门老怪，忙躬身递过竹筹，分文不敢索取。',
-            effects: { reputation: 6, flag: { 落霞鬼市威压入: true } },
+            effects: { reputation: 6, flag: { 临河鬼市威压入: true } },
             goto: 'wrl_lx_ghost_2',
           },
           fail: {
@@ -2268,7 +2268,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_ghost_2',
-    title: '落霞 · 哑摊赌玉',
+    title: '临河 · 哑摊赌玉',
     region: 'luoxia',
     pool: 'branch',
     tier: 2,
@@ -2320,7 +2320,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_ghost_3',
-    title: '落霞 · 暗渠截杀',
+    title: '临河 · 暗渠截杀',
     region: 'luoxia',
     pool: 'branch',
     tier: 3,
@@ -2370,7 +2370,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_ghost_4',
-    title: '落霞 · 冥灯主事',
+    title: '临河 · 冥灯主事',
     region: 'luoxia',
     pool: 'branch',
     tier: 3,
@@ -2383,15 +2383,15 @@ export const WORLD_REGIONS_LOW = [
         label: '收下厚礼，做鬼市的贵客',
         hint: '得筑基丹、掌心五雷符与百余灵石',
         outcome: {
-          text: '黑玉盘缓缓推来，其上放着一枚圆润筑基丹、一张掌心五雷符与百余灵石。自此落霞地下黑市对你敞开暗门，只是正道清誉略沾尘埃。',
-          effects: { items: ['zhuji_dan', 'zhangxin_leifu'], stones: 120, karma: -8, flag: { 落霞鬼市贵客: true } },
+          text: '黑玉盘缓缓推来，其上放着一枚圆润筑基丹、一张掌心五雷符与百余灵石。自此临河地下黑市对你敞开暗门，只是正道清誉略沾尘埃。',
+          effects: { items: ['zhuji_dan', 'zhangxin_leifu'], stones: 120, karma: -8, flag: { 临河鬼市贵客: true } },
         },
       },
       {
         label: '不要重礼，只要那本《五行杂气功》',
         hint: '不染黑道因果 · 习得黄阶混沌秘典',
         outcome: {
-          text: '屏风后传来一声意味深长的轻笑。旧抄本轻飘飘飞落你手中，走出枯井时东方已白，晨霞洒满落霞长街。',
+          text: '屏风后传来一声意味深长的轻笑。旧抄本轻飘飘飞落你手中，走出枯井时东方已白，晨霞洒满临河长街。',
           effects: {
             expPct: 0.22,
             attrs: { 道心: 2 },
@@ -2406,7 +2406,7 @@ export const WORLD_REGIONS_LOW = [
         label: '记下暗渠位置，报给城卫去剿',
         hint: '替天行道 · 获高额声望与城主府嘉奖',
         outcome: {
-          text: '三日后落霞城卫雷霆出动，虽让鬼市主事闻风远遁，却将盘踞暗渠的劫修一网打尽。城主府悬赏发下，青州坊市皆传你义举。',
+          text: '三日后临河城卫雷霆出动，虽让鬼市主事闻风远遁，却将盘踞暗渠的劫修一网打尽。城主府悬赏发下，青州坊市皆传你义举。',
           effects: { stones: 180, reputation: 28, karma: 22, items: ['huxin_fu'] },
         },
       },
@@ -2416,7 +2416,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 链二：旧族遗玉（4 段） ---------- */
   {
     id: 'wrl_lx_clan_1',
-    title: '落霞 · 典当残佩',
+    title: '临河 · 典当残佩',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -2424,7 +2424,7 @@ export const WORLD_REGIONS_LOW = [
     minRealm: 0,
     maxRealm: 3,
     once: true,
-    text: '落霞城南门「聚宝当铺」门前一阵喧哗。一名身着洗白锦缎的少年正死死攥着半块刻有「霜岳」古篆的青玉佩，与两名趾高气昂的赵家管事争执不休。\n\n原来林氏旧族十年前遭逢大变没落，少年为救病重老母不得不典当传家玉佩，赵家管事却故意将百石灵玉压价至十块碎石，还冷笑要强抢。',
+    text: '临河城南门「聚宝当铺」门前一阵喧哗。一名身着洗白锦缎的少年正死死攥着半块刻有「霜岳」古篆的青玉佩，与两名趾高气昂的赵家管事争执不休。\n\n原来林氏旧族十年前遭逢大变没落，少年为救病重老母不得不典当传家玉佩，赵家管事却故意将百石灵玉压价至十块碎石，还冷笑要强抢。',
     choices: [
       {
         label: '喝退赵家人，花一百灵石买下玉佩',
@@ -2432,7 +2432,7 @@ export const WORLD_REGIONS_LOW = [
         cost: { stones: 100 },
         outcome: {
           text: '赵家管事忌惮你气度不凡，撂下狠话灰溜溜离去。少年含泪拜谢，临走前低声道：「恩公，这半块玉佩曾是我林氏藏剑阁的钥匙，若他日凑齐另一半，必有惊天机缘。」',
-          effects: { karma: 18, reputation: 12, flag: { 落霞仗义买玉: true } },
+          effects: { karma: 18, reputation: 12, flag: { 临河仗义买玉: true } },
           goto: 'wrl_lx_clan_2',
         },
       },
@@ -2443,7 +2443,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'bandit',
           win: {
             text: '几名护院打手被你三招扫出十步外，街坊哄然叫好。林氏少年感动莫名，执意将半块残佩塞入你怀中，只求你护其母子逃离赵家耳目。',
-            effects: { karma: 22, reputation: 16, flag: { 落霞怒打赵奴: true } },
+            effects: { karma: 22, reputation: 16, flag: { 临河怒打赵奴: true } },
             goto: 'wrl_lx_clan_2',
           },
           lose: {
@@ -2457,7 +2457,7 @@ export const WORLD_REGIONS_LOW = [
         hint: '袖手旁观 · 坐山观虎斗',
         outcome: {
           text: '你隐入巷角暗影。半炷香后赵家管事揣着玉佩大摇大摆转入僻静小巷，正撞上你冰冷的目光。',
-          effects: { karma: -12, flag: { 落霞暗尾夺玉: true } },
+          effects: { karma: -12, flag: { 临河暗尾夺玉: true } },
           goto: 'wrl_lx_clan_2',
         },
       },
@@ -2465,16 +2465,16 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_clan_2',
-    title: '落霞 · 霜岳故宅',
+    title: '临河 · 霜岳故宅',
     region: 'luoxia',
     pool: 'branch',
     tier: 2,
     weight: 0,
     minRealm: 0,
     maxRealm: 3,
-    text: (s) => s.flags['落霞暗尾夺玉']
-      ? '你在暗巷中一掌震晕赵家管事，摸出那半块「霜岳」玉佩，还顺手翻出一张标注着落霞城西荒废林氏老宅地窖的地形图。深夜踏入荒宅，枯井旁竟隐隐泛起剑气寒芒。'
-      : '夜深人静，林氏少年领你来到落霞城西早已查封的林家旧宅。荒草齐腰的练武场尽头，半块残佩与石碑凹槽骤然发出清越共鸣，青石地砖向两侧滑开，露出一条冰霜凝结的密道。',
+    text: (s) => s.flags['临河暗尾夺玉']
+      ? '你在暗巷中一掌震晕赵家管事，摸出那半块「霜岳」玉佩，还顺手翻出一张标注着临河城西荒废林氏老宅地窖的地形图。深夜踏入荒宅，枯井旁竟隐隐泛起剑气寒芒。'
+      : '夜深人静，林氏少年领你来到临河城西早已查封的林家旧宅。荒草齐腰的练武场尽头，半块残佩与石碑凹槽骤然发出清越共鸣，青石地砖向两侧滑开，露出一条冰霜凝结的密道。',
     choices: [
       {
         label: '走进密道，破掉门上的剑阵',
@@ -2501,7 +2501,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'cultivator',
           win: {
             text: '原来赵家早已派筑基供奉暗中盯梢！你抢先发难将其斩于荒院之中，搜出另半块「霜岳」玉佩，双佩合璧，密道禁制不攻自破！',
-            effects: { stones: 145, items: ['juling_dan'], flag: { 落霞双佩合璧: true } },
+            effects: { stones: 145, items: ['juling_dan'], flag: { 临河双佩合璧: true } },
             goto: 'wrl_lx_clan_3',
           },
           lose: {
@@ -2514,7 +2514,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_clan_3',
-    title: '落霞 · 藏剑密阁',
+    title: '临河 · 藏剑密阁',
     region: 'luoxia',
     pool: 'branch',
     tier: 3,
@@ -2530,7 +2530,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'cultivator',
           win: {
             text: '寒霜剑在手如臂使指，狭道内一剑冻彻敌锋！赵家精锐死伤惨重，家主见势不可为，惊怒交加喝令退兵。',
-            effects: { exp: 120, reputation: 20, karma: 12, flag: { 落霞守阁退赵: true } },
+            effects: { exp: 120, reputation: 20, karma: 12, flag: { 临河守阁退赵: true } },
             goto: 'wrl_lx_clan_4',
           },
           lose: {
@@ -2547,7 +2547,7 @@ export const WORLD_REGIONS_LOW = [
           attrs: { 神识: 0.015, 气运: 0.012 },
           success: {
             text: '轰隆巨响中，冰霜剑阵将密道彻底封死，挡住赵家众人。你带着林氏秘藏顺着地下暗河从容遁出城外。',
-            effects: { exp: 95, flag: { 落霞智遁藏剑: true } },
+            effects: { exp: 95, flag: { 临河智遁藏剑: true } },
             goto: 'wrl_lx_clan_4',
           },
           fail: {
@@ -2561,20 +2561,20 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_clan_4',
-    title: '落霞 · 霜剑归宿',
+    title: '临河 · 霜剑归宿',
     region: 'luoxia',
     pool: 'branch',
     tier: 3,
     weight: 0,
     minRealm: 0,
     maxRealm: 3,
-    text: (s) => s.flags['落霞暗尾夺玉']
+    text: (s) => s.flags['临河暗尾夺玉']
       ? '晨雾弥漫城外松林，你摊开林氏藏剑阁遗宝——寒霜古剑、《青霜破岳诀》与灵丹俱在手中。林家孤儿寡母此后命运如何，已与你渐行渐远。'
       : '城外竹亭中，林氏少年见你安然带出先祖遗宝，双膝跪地：「家母重病初愈，我资质愚钝守不住这泼天机缘。请恩公收下镇族剑典，只求留一两瓶丹药与几块灵石，容我母子隐姓埋名度日。」',
     choices: [
       {
         label: '给少年六十灵石送他走，剑典自留',
-        hideIf: 'flag("落霞暗尾夺玉")',
+        hideIf: 'flag("临河暗尾夺玉")',
         hint: '耗 60 灵石 · 仁义两全获玄阶剑典',
         cost: { stones: 60 },
         outcome: {
@@ -2592,7 +2592,7 @@ export const WORLD_REGIONS_LOW = [
       },
       {
         label: '剑还给少年，只抄剑典、拿丹药',
-        hideIf: 'flag("落霞暗尾夺玉")',
+        hideIf: 'flag("临河暗尾夺玉")',
         hint: '君子不夺人所爱 · 获剑典与聚灵丹',
         outcome: {
           text: '少年捧剑痛哭，发誓永世铭记大恩。你手握拓本剑典与灵药，顿觉心胸坦荡，剑道之路豁然开朗。',
@@ -2610,10 +2610,10 @@ export const WORLD_REGIONS_LOW = [
       },
       {
         label: '剑和剑典都拿走，悄悄离开',
-        require: 'flag("落霞暗尾夺玉")',
+        require: 'flag("临河暗尾夺玉")',
         hint: '唯利是图 · 尽收旧族遗宝',
         outcome: {
-          text: '修仙界弱肉强食，宝物唯德者居之——抑或唯强者居之。你收剑入鞘，将玄阶剑典牢记于心，转身融入茫茫人海。',
+          text: '修行界弱肉强食，宝物唯德者居之——抑或唯强者居之。你收剑入鞘，将玄阶剑典牢记于心，转身融入茫茫人海。',
           effects: {
             karma: -20,
             demon: 8,
@@ -2631,7 +2631,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 链三：茶楼说书人（3 段） ---------- */
   {
     id: 'wrl_lx_tea_1',
-    title: '落霞 · 听雨茶肆',
+    title: '临河 · 听雨茶肆',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -2639,14 +2639,14 @@ export const WORLD_REGIONS_LOW = [
     minRealm: 0,
     maxRealm: 3,
     once: true,
-    text: '落霞城「听雨轩」茶楼高朋满座。醒木一拍，台上那位双鬓斑白、摇着破折扇的说书先生清了清嗓子，开口讲的竟不是凡朝演义，而是三百年前一位落霞金丹剑修孤身镇压城外赤蛟的旧闻。\n\n话到兴处，老先生忽然停扇望向你这一桌，似笑非笑添了一句：「可惜那枚镇蛟剑印至今还埋在落霞河底石龟口中，世人只当是戏言呢。」',
+    text: '临河城「听雨轩」茶楼高朋满座。醒木一拍，台上那位双鬓斑白、摇着破折扇的说书先生清了清嗓子，开口讲的竟不是凡朝演义，而是三百年前一位临河结丹剑修孤身镇压城外赤蛟的旧闻。\n\n话到兴处，老先生忽然停扇望向你这一桌，似笑非笑添了一句：「可惜那枚镇蛟剑印至今还埋在临河河底石龟口中，世人只当是戏言呢。」',
     choices: [
       {
         label: '打赏二十灵石，散场后约先生细谈',
         hint: '耗 20 灵石 · 探寻秘闻真假',
         cost: { stones: 20 },
         outcome: {
-          text: '茶客散尽，老先生慢悠悠斟满一杯雨前龙井，压低嗓音道：「满堂数十修士，唯有道友眼皮跳了一下。今夜亥时落霞桥头，我带你去瞧一桩真假难辨的旧案。」',
+          text: '茶客散尽，老先生慢悠悠斟满一杯雨前龙井，压低嗓音道：「满堂数十修士，唯有道友眼皮跳了一下。今夜亥时临河桥头，我带你去瞧一桩真假难辨的旧案。」',
           effects: { exp: 45, attrs: { 悟性: 1 }, flag: { 茶楼邀约夜探: true } },
           goto: 'wrl_lx_tea_2',
         },
@@ -2681,14 +2681,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_tea_2',
-    title: '落霞 · 河堤残碑',
+    title: '临河 · 河堤残碑',
     region: 'luoxia',
     pool: 'branch',
     tier: 2,
     weight: 0,
     minRealm: 0,
     maxRealm: 3,
-    text: '夜色浓重，落霞河水拍打着废弃旧堤。说书先生已在石栏边等候多时，指着浑浊浪涛下若隐若现的一尊巨石赑屃：「三百年前我先祖亲眼见过那剑修沉印镇妖。只是近年河水阴煞渐重，怕是有邪修动了河底阵脚。」\n\n话音未落，河面轰然炸开水花，三道黑影破浪而出，为首者浑身湿漉漉冒着黑烟，竟是一名勾结水煞的邪修！',
+    text: '夜色浓重，临河河水拍打着废弃旧堤。说书先生已在石栏边等候多时，指着浑浊浪涛下若隐若现的一尊巨石赑屃：「三百年前我先祖亲眼见过那剑修沉印镇妖。只是近年河水阴煞渐重，怕是有邪修动了河底阵脚。」\n\n话音未落，河面轰然炸开水花，三道黑影破浪而出，为首者浑身湿漉漉冒着黑烟，竟是一名勾结水煞的邪修！',
     choices: [
       {
         label: '护住先生，跳下河滩杀邪修',
@@ -2697,7 +2697,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'rogue',
           win: {
             text: '剑光撕裂河雾，邪修惨呼坠水。你顺势潜入浅滩扶正石龟口中偏斜的镇水剑印，河面阴气顿消，一道清越剑意自石碑涌入你眉心。',
-            effects: { exp: 95, karma: 16, lawExp: 12, lawId: 'sword', flag: { 落霞重镇河印: true } },
+            effects: { exp: 95, karma: 16, lawExp: 12, lawId: 'sword', flag: { 临河重镇河印: true } },
             goto: 'wrl_lx_tea_3',
           },
           lose: {
@@ -2711,8 +2711,8 @@ export const WORLD_REGIONS_LOW = [
         hint: '消耗掌心五雷符 · 雷霆破邪不费血力',
         cost: { item: 'zhangxin_leifu' },
         outcome: {
-          text: '一道紫白雷光劈落河心，照亮半座落霞城！邪修与水煞在雷威下灰飞烟灭，石龟口中残印嗡鸣回应，绽出璀璨霞光。',
-          effects: { exp: 110, karma: 20, reputation: 16, lawExp: 14, lawId: 'thunder', flag: { 落霞雷镇河印: true } },
+          text: '一道紫白雷光劈落河心，照亮半座临河城！邪修与水煞在雷威下灰飞烟灭，石龟口中残印嗡鸣回应，绽出璀璨霞光。',
+          effects: { exp: 110, karma: 20, reputation: 16, lawExp: 14, lawId: 'thunder', flag: { 临河雷镇河印: true } },
           goto: 'wrl_lx_tea_3',
         },
       },
@@ -2737,14 +2737,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_tea_3',
-    title: '落霞 · 折扇遗篇',
+    title: '临河 · 折扇遗篇',
     region: 'luoxia',
     pool: 'branch',
     tier: 3,
     weight: 0,
     minRealm: 0,
     maxRealm: 3,
-    text: '河风拂晓，落霞城轮廓在朝雾中渐明。说书先生将那柄摇了半生的破纸折扇双手奉上：「老朽寿元无多，先祖托付看守河印的担子总算有了交代。这扇骨夹层里藏着当年那位剑修留下的《红尘问心诀》与一幅落霞剑谱，今日便托付给道友了。」',
+    text: '河风拂晓，临河城轮廓在朝雾中渐明。说书先生将那柄摇了半生的破纸折扇双手奉上：「老朽寿元无多，先祖托付看守河印的担子总算有了交代。这扇骨夹层里藏着当年那位剑修留下的《红尘问心诀》与一幅临河剑谱，今日便托付给道友了。」',
     choices: [
       {
         label: '收下折扇，学《红尘问心诀》',
@@ -2763,18 +2763,18 @@ export const WORLD_REGIONS_LOW = [
         },
       },
       {
-        label: '琢磨扇面上的画，学《落霞分光剑》',
+        label: '琢磨扇面上的画，学《临河分光剑》',
         hint: '习得黄阶剑诀 · 霞光分影',
         outcome: {
-          text: '扇面绘着落霞映江之景，细看之下每道云纹皆是剑路！你闭目体悟半日，挥剑竟已能化出三道霞光虚影。',
+          text: '扇面绘着临河映江之景，细看之下每道云纹皆是剑路！你闭目体悟半日，挥剑竟已能化出三道霞光虚影。',
           effects: {
             expPct: 0.22,
             lawExp: 14,
             lawId: 'sword',
             items: ['jianqi_fu'],
             techniques: [{
-              id: 'wt_luoxia_jian', name: '《落霞分光剑》', grade: '黄',
-              speed: 0.07, atk: 0.11, def: 0.04, lifespan: 5, lawId: 'sword', artName: '落霞孤鹜斩',
+              id: 'wt_luoxia_jian', name: '《临河分光剑》', grade: '黄',
+              speed: 0.07, atk: 0.11, def: 0.04, lifespan: 5, lawId: 'sword', artName: '临河孤鹜斩',
             }],
           },
         },
@@ -2785,7 +2785,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 落霞仙城 独立奇遇 01–14 ---------- */
   {
     id: 'wrl_lx_s01',
-    title: '落霞 · 丹坊炸炉',
+    title: '临河 · 丹坊炸炉',
     region: 'luoxia',
     pool: 'world',
     tier: 1,
@@ -2832,7 +2832,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s02',
-    title: '落霞 · 赝品玉简',
+    title: '临河 · 赝品玉简',
     region: 'luoxia',
     pool: 'world',
     tier: 1,
@@ -2870,7 +2870,7 @@ export const WORLD_REGIONS_LOW = [
         label: '在旁看着，记下造假的手法',
         hint: '长一分世故 · 增神识悟性',
         outcome: {
-          text: '人心险恶甚于妖森毒瘴。你看完整出双簧戏码，嘴角微扬，转身离去。',
+          text: '人心险恶甚于东岭山林毒瘴。你看完整出双簧戏码，嘴角微扬，转身离去。',
           effects: { exp: 50, attrs: { 神识: 1 } },
         },
       },
@@ -2878,14 +2878,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s03',
-    title: '落霞 · 悬赏石榜',
+    title: '临河 · 悬赏石榜',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 4,
     minRealm: 0,
     maxRealm: 3,
-    text: '城门瓮城石壁上新贴出一张朱砂悬赏令：近日有一名擅长使快刀的采药黑修屡屡在落霞城外十里官道劫杀孤身散修，万宝阁出价百余灵石与一枚丹药，悬赏其首级或擒拿归案。',
+    text: '城门瓮城石壁上新贴出一张朱砂悬赏令：近日有一名擅长使快刀的采药黑修屡屡在临河城外十里官道劫杀孤身散修，通远商会出价百余灵石与一枚丹药，悬赏其首级或擒拿归案。',
     choices: [
       {
         label: '接下悬赏，出城引他出来',
@@ -2915,14 +2915,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s04',
-    title: '落霞 · 屋檐夜追',
+    title: '临河 · 屋檐夜追',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 3,
-    text: '皓月当空，落霞城万家灯火渐熄。你正在客栈窗畔打坐，忽见两道黑影踏瓦疾驰而过——前头那名身形纤瘦的夜行人怀抱一只描金锦盒，后头紧追不舍的却是城中世家护卫，箭矢呼啸擦瓦而过。\n\n恰在此时，那夜行人足下一滑，竟将锦盒顺手抛进了你敞开的窗棂，眨眼没入夜色！',
+    text: '皓月当空，临河城万家灯火渐熄。你正在客栈窗畔打坐，忽见两道黑影踏瓦疾驰而过——前头那名身形纤瘦的夜行人怀抱一只描金锦盒，后头紧追不舍的却是城中世家护卫，箭矢呼啸擦瓦而过。\n\n恰在此时，那夜行人足下一滑，竟将锦盒顺手抛进了你敞开的窗棂，眨眼没入夜色！',
     choices: [
       {
         label: '关窗藏好，等护卫走了再看盒子',
@@ -2962,7 +2962,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s05',
-    title: '落霞 · 符斋老笔',
+    title: '临河 · 符斋老笔',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -3001,14 +3001,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s06',
-    title: '落霞 · 灵酿地窖',
+    title: '临河 · 灵酿地窖',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 3,
-    text: '落霞城有家百年老字号「醉仙楼」，掌柜正悬赏招募能耐住寒毒的修士下地窖取出一坛埋了八十年的「寒梅灵酒」——据说酒窖阴脉近日生变，连去两名伙计都冻僵着抬了出来。',
+    text: '临河城有家百年老字号「醉仙楼」，掌柜正悬赏招募能耐住寒毒的修士下地窖取出一坛埋了八十年的「寒梅灵酒」——据说酒窖阴脉近日生变，连去两名伙计都冻僵着抬了出来。',
     choices: [
       {
         label: '下地窖把酒坛抱上来',
@@ -3031,7 +3031,7 @@ export const WORLD_REGIONS_LOW = [
         hint: '耗 15 灵石 · 放松心神涤心魔',
         cost: { stones: 15 },
         outcome: {
-          text: '酒香清冽，听着邻桌商旅海阔天空地闲谈九州奇闻，你紧绷许久的心弦松弛下来，心魔暗退。',
+          text: '酒香清冽，听着邻桌商旅海阔天空地闲谈五域奇闻，你紧绷许久的心弦松弛下来，心魔暗退。',
           effects: { demon: -10, exp: 55, attrs: { 魅力: 1 } },
         },
       },
@@ -3039,7 +3039,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s07',
-    title: '落霞 · 磨剑窄巷',
+    title: '临河 · 磨剑窄巷',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -3077,7 +3077,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s08',
-    title: '落霞 · 测字瞎仙',
+    title: '临河 · 测字瞎仙',
     region: 'luoxia',
     pool: 'world',
     tier: 1,
@@ -3124,14 +3124,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s09',
-    title: '落霞 · 镖车遇伏',
+    title: '临河 · 镖车遇伏',
     region: 'luoxia',
     pool: 'wild',
     tier: 2,
     weight: 4,
     minRealm: 0,
     maxRealm: 3,
-    text: '落霞城外十里官道烟尘大起！三辆插着「镇远镖局」青旗的灵马镖车被数名蒙面劫修截在密林口，总镖头左肩中箭，正苦苦死守中间那口贴满封灵符的紫檀货箱。',
+    text: '临河城外十里官道烟尘大起！三辆插着「镇远镖局」青旗的灵马镖车被数名蒙面劫修截在密林口，总镖头左肩中箭，正苦苦死守中间那口贴满封灵符的紫檀货箱。',
     choices: [
       {
         label: '冲上去帮镖局打劫匪',
@@ -3139,7 +3139,7 @@ export const WORLD_REGIONS_LOW = [
         combat: {
           enemy: 'bandit',
           win: {
-            text: '你斩落两名劫匪头目，余众作鸟兽散。总镖头捂伤抱拳，当场奉上百块灵石与一枚疗伤宝丹，承诺此后镇远镖局在落霞城唯你马首是瞻。',
+            text: '你斩落两名劫匪头目，余众作鸟兽散。总镖头捂伤抱拳，当场奉上百块灵石与一枚疗伤宝丹，承诺此后镇远镖局在临河城唯你马首是瞻。',
             effects: { stones: 105, items: ['bixue_dan'], reputation: 18, karma: 16 },
           },
           lose: {
@@ -3168,7 +3168,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s10',
-    title: '落霞 · 傀儡戏台',
+    title: '临河 · 傀儡戏台',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -3182,7 +3182,7 @@ export const WORLD_REGIONS_LOW = [
         hint: '耗 50 灵石 · 精进神识微操',
         cost: { stones: 50 },
         outcome: {
-          text: '老匠人原是机关城流落青州的退役弟子。见你出手大方且眼神识货，便将如何以神识分缕御物的心得倾囊相授。',
+          text: '老匠人原是东岭炉坊流落青州的退役弟子。见你出手大方且眼神识货，便将如何以神识分缕御物的心得倾囊相授。',
           effects: { attrs: { 神识: 2, 悟性: 1 }, lawExp: 10, lawId: 'array', exp: 70 },
         },
       },
@@ -3206,14 +3206,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s11',
-    title: '落霞 · 赌石青坊',
+    title: '临河 · 赌石青坊',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 4,
     minRealm: 0,
     maxRealm: 3,
-    text: '万宝阁偏巷开着一间「开天赌石坊」，案台上堆满自深山开采出来的原矿石皮。人群围着切石刀叫好连连，刚有一名散修切出半块价值连城的赤阳炎石。摊主指着案角三块沾泥原石吆喝：「八十灵石一刀切，神仙难断寸玉！」',
+    text: '通远商会偏巷开着一间「开天赌石坊」，案台上堆满自深山开采出来的原矿石皮。人群围着切石刀叫好连连，刚有一名散修切出半块价值连城的赤阳炎石。摊主指着案角三块沾泥原石吆喝：「八十灵石一刀切，神仙难断寸玉！」',
     choices: [
       {
         label: '花八十灵石切最沉的那块',
@@ -3297,14 +3297,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s13',
-    title: '落霞 · 桥头灯谜',
+    title: '临河 · 桥头灯谜',
     region: 'luoxia',
     pool: 'world',
     tier: 1,
     weight: 4,
     minRealm: 0,
     maxRealm: 3,
-    text: '上元灯会，落霞河拱桥挂满千盏琉璃彩灯。桥心最高处悬着一盏三层走马宫灯，灯面上题着一则修仙界丹道谜题：「炉中无火偏生焰，水底藏金不沾尘，九转未成先破壳，打一炼丹要诀。」奖品是一枚筑基期亦眼热的清心丹。',
+    text: '上元灯会，临河河拱桥挂满千盏琉璃彩灯。桥心最高处悬着一盏三层走马宫灯，灯面上题着一则修行界丹道谜题：「炉中无火偏生焰，水底藏金不沾尘，九转未成先破壳，打一炼丹要诀。」奖品是一枚筑基期亦眼热的清心丹。',
     choices: [
       {
         label: '写下谜底「真阳引汞」',
@@ -3313,7 +3313,7 @@ export const WORLD_REGIONS_LOW = [
           p: 0.58,
           attrs: { 悟性: 0.016, 神识: 0.01 },
           success: {
-            text: '满桥掌声雷动！灯会执事笑眯眯摘下彩头奉上，更有一位丹霞谷游历弟子朝你举杯致意，与你论道半夜。',
+            text: '满桥掌声雷动！灯会执事笑眯眯摘下彩头奉上，更有一位青崖宗游历弟子朝你举杯致意，与你论道半夜。',
             effects: { items: ['qingxin_dan'], lawExp: 10, lawId: 'pill', reputation: 12, exp: 65 },
           },
           fail: {
@@ -3334,7 +3334,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s14',
-    title: '落霞 · 败剑武夫',
+    title: '临河 · 败剑武夫',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -3427,14 +3427,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s16',
-    title: '落霞 · 漕船走私',
+    title: '临河 · 漕船走私',
     region: 'luoxia',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 3,
-    text: '午夜雾锁落霞河码头，一艘熄了灯火的黑篷漕船正悄悄靠岸。几名蒙面散修抬下数只贴着血红封条的铁木箱，箱缝间竟渗出刺鼻的妖兽腥气与微弱灵光。',
+    text: '午夜雾锁临河河码头，一艘熄了灯火的黑篷漕船正悄悄靠岸。几名蒙面散修抬下数只贴着血红封条的铁木箱，箱缝间竟渗出刺鼻的妖兽腥气与微弱灵光。',
     choices: [
       {
         label: '跳上船，跟走私的人动手',
@@ -3442,7 +3442,7 @@ export const WORLD_REGIONS_LOW = [
         combat: {
           enemy: 'cultivator',
           win: {
-            text: '领头走私修士毙命，余人跳水遁走。你撬开铁木箱，里头竟是从妖森偷运进城的妖兽内丹与百余灵石！',
+            text: '领头走私修士毙命，余人跳水遁走。你撬开铁木箱，里头竟是从东岭山林偷运进城的妖兽内丹与百余灵石！',
             effects: { items: ['yaoshou_neidan', 'bixue_dan'], stones: 130, karma: 8 },
           },
           lose: {
@@ -3452,17 +3452,17 @@ export const WORLD_REGIONS_LOW = [
         },
       },
       {
-        label: '记下接货商号，第二天去万宝阁报信',
+        label: '记下接货商号，第二天去通远商会报信',
         hint: '神识检定 · 智取线报厚利',
         roll: {
           p: 0.62,
           attrs: { 神识: 0.015, 气运: 0.01 },
           success: {
-            text: '你凭着好眼力记清船头暗纹。次日万宝阁管事闻讯大喜，爽快赏你九十灵石与一张护心符。',
+            text: '你凭着好眼力记清船头暗纹。次日通远商会管事闻讯大喜，爽快赏你九十灵石与一张护心符。',
             effects: { stones: 90, items: ['huxin_fu'], reputation: 10 },
           },
           fail: {
-            text: '河雾太浓，看岔了商号徽记，万宝阁管事只给了你些许茶水费便打发出来。',
+            text: '河雾太浓，看岔了商号徽记，通远商会管事只给了你些许茶水费便打发出来。',
             effects: { stones: 20, exp: 35 },
           },
         },
@@ -3471,7 +3471,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s17',
-    title: '落霞 · 古钟旧铺',
+    title: '临河 · 古钟旧铺',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -3509,14 +3509,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s18',
-    title: '落霞 · 夕阳擂台',
+    title: '临河 · 夕阳擂台',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 4,
     minRealm: 0,
     maxRealm: 3,
-    text: '落霞广场东侧立着一座青石比武擂台，每逢残阳西下，总有各宗外门弟子与城中散修上台打擂赌彩。此刻台上一名身负双刀的狂傲散修已连胜三场，扬言：「落霞城炼气筑基辈，难道尽是缩头乌龟不成？」',
+    text: '临河广场东侧立着一座青石比武擂台，每逢残阳西下，总有各宗外门弟子与城中散修上台打擂赌彩。此刻台上一名身负双刀的狂傲散修已连胜三场，扬言：「临河城炼气筑基辈，难道尽是缩头乌龟不成？」',
     choices: [
       {
         label: '交三十灵石，上台跟他打',
@@ -3546,14 +3546,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s19',
-    title: '落霞 · 暗街断阵',
+    title: '临河 · 暗街断阵',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 3,
-    text: '暴雨冲塌了城西一条青石老巷的地砖，露出半截刻满古阵灵纹的玉柱——原是落霞仙城护城大阵的一处百年辅眼，如今灵石槽已裂，灵气正丝丝外泄，引得周边几家商铺阵法频频失灵。',
+    text: '暴雨冲塌了城西一条青石老巷的地砖，露出半截刻满古阵灵纹的玉柱——原是临河大城护城大阵的一处百年辅眼，如今灵石槽已裂，灵气正丝丝外泄，引得周边几家商铺阵法频频失灵。',
     choices: [
       {
         label: '花四十灵石把裂开的阵眼修好',
@@ -3576,7 +3576,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s20',
-    title: '落霞 · 乞丐奇人',
+    title: '临河 · 乞丐奇人',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -3614,7 +3614,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s21',
-    title: '落霞 · 戏班魅影',
+    title: '临河 · 戏班魅影',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -3652,14 +3652,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s22',
-    title: '落霞 · 屋顶对月',
+    title: '临河 · 屋顶对月',
     region: 'luoxia',
     pool: 'world',
     tier: 1,
     weight: 4,
     minRealm: 0,
     maxRealm: 3,
-    text: '中秋之夜，你提壶独登落霞城最高的一座飞檐阁楼赏月。不料琉璃瓦脊上已坐着一位青衫束发的冷峻剑客，正对着一轮明月自斟自饮，腰间长剑嗡嗡轻鸣，似是刚刚突破瓶颈、剑意难平。',
+    text: '中秋之夜，你提壶独登临河城最高的一座飞檐阁楼赏月。不料琉璃瓦脊上已坐着一位青衫束发的冷峻剑客，正对着一轮明月自斟自饮，腰间长剑嗡嗡轻鸣，似是刚刚突破瓶颈、剑意难平。',
     choices: [
       {
         label: '举壶请剑客喝酒，聊聊剑法',
@@ -3689,14 +3689,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s23',
-    title: '落霞 · 暗拍漏网',
+    title: '临河 · 暗拍漏网',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 4,
     minRealm: 0,
     maxRealm: 3,
-    text: '万宝阁小拍刚刚散场，门外廊柱下却站着个神色焦急的散修，怀里抱着一件刚刚流拍的古旧铜镜，正压低嗓门向过往修士兜售：「八十五灵石！我师妹等着买筑基丹救命，这面镜子真是古墓里挖出来的！」',
+    text: '通远商会小拍刚刚散场，门外廊柱下却站着个神色焦急的散修，怀里抱着一件刚刚流拍的古旧铜镜，正压低嗓门向过往修士兜售：「八十五灵石！我师妹等着买筑基丹救命，这面镜子真是古墓里挖出来的！」',
     choices: [
       {
         label: '花八十五灵石买下铜镜',
@@ -3728,7 +3728,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s24',
-    title: '落霞 · 丹师试药',
+    title: '临河 · 丹师试药',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -3767,14 +3767,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s25',
-    title: '落霞 · 城门税吏',
+    title: '临河 · 城门税吏',
     region: 'luoxia',
     pool: 'world',
     tier: 1,
     weight: 4,
     minRealm: 0,
     maxRealm: 3,
-    text: '暮春细雨，落霞城东门排起长龙。一名新上任的刻薄税吏正刁难几位背着山货进城的青牛山药农，硬说他们筐里的普通草药属于「灵材」，非要勒索十块灵石入城税，否则便没收全部货物。',
+    text: '暮春细雨，临河城东门排起长龙。一名新上任的刻薄税吏正刁难几位背着山货进城的青石坡药农，硬说他们筐里的普通草药属于「灵材」，非要勒索十块灵石入城税，否则便没收全部货物。',
     choices: [
       {
         label: '亮出修士身份，喝斥税吏',
@@ -3797,26 +3797,26 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s26',
-    title: '落霞 · 飞贼遗囊',
+    title: '临河 · 飞贼遗囊',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 3,
-    text: '深更半夜，一条黑影从万宝阁高墙翻出，被护阁剑光削落半截衣袖，慌不择路窜入你所在的僻静客栈小院，顺手把一只沉甸甸的锦囊塞进了假山石缝里便翻墙逃远。',
+    text: '深更半夜，一条黑影从通远商会高墙翻出，被护阁剑光削落半截衣袖，慌不择路窜入你所在的僻静客栈小院，顺手把一只沉甸甸的锦囊塞进了假山石缝里便翻墙逃远。',
     choices: [
       {
-        label: '把锦囊原样还给万宝阁',
+        label: '把锦囊原样还给通远商会',
         hint: '拾金不昧 · 得声望与贵宾回礼',
         outcome: {
-          text: '万宝阁大掌柜验明失物分毫未少，抚须赞叹你品行端方，当场回赠百块灵石与一张护心符，并录名贵宾册。',
+          text: '通远商会大掌柜验明失物分毫未少，抚须赞叹你品行端方，当场回赠百块灵石与一张护心符，并录名贵宾册。',
           effects: { stones: 100, items: ['huxin_fu'], karma: 20, reputation: 20 },
         },
       },
       {
         label: '偷偷留下锦囊，装作不知道',
-        hint: '气运检定 · 谨防万宝阁追踪印记',
+        hint: '气运检定 · 谨防通远商会追踪印记',
         roll: {
           p: 0.56,
           attrs: { 神识: 0.015, 气运: 0.012 },
@@ -3825,7 +3825,7 @@ export const WORLD_REGIONS_LOW = [
             effects: { items: ['zhuji_dan'], stones: 110, karma: -15, demon: 5 },
           },
           fail: {
-            text: '未曾察觉囊底追踪粉，次日便被万宝阁供奉寻上门来，无奈交出失物还赔了五十灵石和解费。',
+            text: '未曾察觉囊底追踪粉，次日便被通远商会供奉寻上门来，无奈交出失物还赔了五十灵石和解费。',
             effects: { stones: -50, reputation: -12, karma: -10 },
           },
         },
@@ -3834,7 +3834,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s27',
-    title: '落霞 · 密信错投',
+    title: '临河 · 密信错投',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -3870,14 +3870,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s28',
-    title: '落霞 · 寒门考校',
+    title: '临河 · 寒门考校',
     region: 'luoxia',
     pool: 'world',
     tier: 1,
     weight: 4,
     minRealm: 0,
     maxRealm: 3,
-    text: '落霞书院外石阶上，几名寒门出身的炼气小修正在苦苦演练基础御气诀，准备参加三日后的仙门外门选拔，却因无人指点屡屡岔气，愁眉苦脸。',
+    text: '临河书院外石阶上，几名寒门出身的炼气小修正在苦苦演练基础御气诀，准备参加三日后的仙门外门选拔，却因无人指点屡屡岔气，愁眉苦脸。',
     choices: [
       {
         label: '停下半天，一个个指点他们',
@@ -3900,30 +3900,30 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s29',
-    title: '落霞 · 异域灵商',
+    title: '临河 · 异域灵商',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 3,
-    text: '西市胡商客栈前，一位裹着海蓝头巾的东海行商正高声兜售几匣沾着海盐气息的奇物：半截晶莹珊瑚、一瓶海冰凝露，以及几张绘着怪异潮汐星图的残破羊皮。',
+    text: '西市胡商客栈前，一位裹着海蓝头巾的南泽大泽行商正高声兜售几匣沾着海盐气息的奇物：半截晶莹珊瑚、一瓶海冰凝露，以及几张绘着怪异潮汐星图的残破羊皮。',
     choices: [
       {
         label: '花九十五灵石买星图和凝露',
-        hint: '耗 95 灵石 · 提前结缘东海奇珍',
+        hint: '耗 95 灵石 · 提前结缘南泽大泽奇珍',
         cost: { stones: 95 },
         outcome: {
-          text: '海冰凝露清凉沁脾，行商又搭送你一枚清心丹与一枚回灵丹！残图上更勾勒着几条东海归墟暗流走向，令你眼界大开。',
+          text: '海冰凝露清凉沁脾，行商又搭送你一枚清心丹与一枚回灵丹！残图上更勾勒着几条南泽大泽玄衡深涧暗流走向，令你眼界大开。',
           effects: { items: ['qingxin_dan', 'huiling_dan'], lawExp: 10, lawId: 'star', exp: 70 },
         },
       },
       {
-        label: '请行商喝酒，打听东海和妖森的事',
+        label: '请行商喝酒，打听南泽大泽和东岭山林的事',
         hint: '耗 15 灵石 · 广闻博识',
         cost: { stones: 15 },
         outcome: {
-          text: '行商酒酣耳热，绘声绘色讲述了东海海眼潮汐与妖森古庙传闻，听得你心驰神往。',
+          text: '行商酒酣耳热，绘声绘色讲述了南泽大泽海眼潮汐与东岭山林古庙传闻，听得你心驰神往。',
           effects: { exp: 65, attrs: { 悟性: 1, 神识: 1 } },
         },
       },
@@ -3931,7 +3931,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s30',
-    title: '落霞 · 世家联姻',
+    title: '临河 · 世家联姻',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
@@ -3967,7 +3967,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s31',
-    title: '落霞 · 灵宠逃逸',
+    title: '临河 · 灵宠逃逸',
     region: 'luoxia',
     pool: 'world',
     tier: 1,
@@ -4005,14 +4005,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s32',
-    title: '落霞 · 残碑书摊',
+    title: '临河 · 残碑书摊',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 3,
-    text: '落霞旧书肆屋檐下，落魄老秀才守着一摞发霉线装书打盹。你随手翻动几本修仙游记，忽然在一册《青州风物杂谈》的夹页里摸到一张质感奇异的薄兽皮，上面以极细银线绘着人体经脉行气图。',
+    text: '临河旧书肆屋檐下，落魄老秀才守着一摞发霉线装书打盹。你随手翻动几本修仙游记，忽然在一册《青州风物杂谈》的夹页里摸到一张质感奇异的薄兽皮，上面以极细银线绘着人体经脉行气图。',
     choices: [
       {
         label: '花三十灵石买下整摞旧书',
@@ -4036,7 +4036,7 @@ export const WORLD_REGIONS_LOW = [
         hint: '耗 5 灵石 · 博闻强识',
         cost: { stones: 5 },
         outcome: {
-          text: '书肆茶香袅袅，你半日翻遍九州山海志异，神识与见闻俱有长进。',
+          text: '书肆茶香袅袅，你半日翻遍五域山海志异，神识与见闻俱有长进。',
           effects: { exp: 60, attrs: { 神识: 1 } },
         },
       },
@@ -4044,14 +4044,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s33',
-    title: '落霞 · 暗巷伤修',
+    title: '临河 · 暗巷伤修',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 0,
     maxRealm: 3,
-    text: '雨夜归客栈途中，你在窄巷墙角撞见一名胸口插着半截飞刀的黑衣女修，鲜血顺着雨水淌了一地。她强撑着最后一口气抬眼望你，沙哑低语：「救我一命……这枚秘藏玉佩与半数家当归你……城外血煞帮正在搜我……」',
+    text: '雨夜归客栈途中，你在窄巷墙角撞见一名胸口插着半截飞刀的黑衣女修，鲜血顺着雨水淌了一地。她强撑着最后一口气抬眼望你，沙哑低语：「救我一命……这枚秘藏玉佩与半数家当归你……城外赤血凶戾帮正在搜我……」',
     choices: [
       {
         label: '用疗伤丹救她，把她藏起来',
@@ -4082,14 +4082,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_lx_s34',
-    title: '落霞 · 晚霞悟剑',
+    title: '临河 · 晚霞悟剑',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 4,
     minRealm: 0,
     maxRealm: 3,
-    text: '每逢秋分，落霞仙城西城墙皆被万丈火烧云映照得宛若仙境。数百名低阶散修齐聚城头迎霞吐纳，忽有一道剑虹自中州方向破云掠过，在晚霞中留下一道久久不散的金色剑痕。',
+    text: '每逢秋分，临河大城西城墙皆被万丈火烧云映照得宛若仙境。数百名低阶散修齐聚城头迎霞吐纳，忽有一道剑虹自中州方向破云掠过，在晚霞中留下一道久久不散的金色剑痕。',
     choices: [
       {
         label: '盯着天上的剑痕看',
@@ -4125,7 +4125,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 链一：沉渊碧庙（4 段） ---------- */
   {
     id: 'wrl_ys_temple_1',
-    title: '妖森 · 沉潭碧瓦',
+    title: '东岭山林 · 沉潭碧瓦',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -4133,7 +4133,7 @@ export const WORLD_REGIONS_LOW = [
     minRealm: 1,
     maxRealm: 4,
     once: true,
-    text: '苍茫妖森腹地浓雾终年不散，古藤如巨蟒缠绕着参天铁桦。你拨开半人高的毒蕨，脚下忽然一空——眼前是一片方圆百丈的碧绿沉渊，潭水清澈诡异，水底竟隐隐可见一座飞檐斗拱、铺满翡翠琉璃瓦的古修神庙！\n\n潭畔青石上盘踞着一条十丈长的碧磷毒蟒，猩红信子吞吐间，毒雾令周围草木尽数枯萎。',
+    text: '苍茫东岭腹地浓雾终年不散，古藤如巨蟒缠绕着参天铁桦。你拨开半人高的毒蕨，脚下忽然一空——眼前是一片方圆百丈的碧绿沉渊，潭水清澈诡异，水底竟隐隐可见一座飞檐斗拱、铺满翡翠琉璃瓦的古修神庙！\n\n潭畔青石上盘踞着一条十丈长的碧磷毒蟒，猩红信子吞吐间，毒雾令周围草木尽数枯萎。',
     choices: [
       {
         label: '拔剑杀掉守潭的毒蟒',
@@ -4142,7 +4142,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'poison_python',
           win: {
             text: '剑锋划开墨绿蛇鳞，毒蟒翻滚坠潭，腥血染红水面。你顺手剖出一枚温热骨鳞蟒胆，潭底古庙石门恰于此时缓缓开启一线微光。',
-            effects: { items: ['biling_yu'], exp: 180, flag: { 妖森斩蟒入庙: true } },
+            effects: { items: ['biling_yu'], exp: 180, flag: { 东岭山林斩蟒入庙: true } },
             goto: 'wrl_ys_temple_2',
           },
           lose: {
@@ -4157,7 +4157,7 @@ export const WORLD_REGIONS_LOW = [
         cost: { item: 'jiexin_dan' },
         outcome: {
           text: '丹力护住心脉，你如游鱼无声滑入碧潭暗流。毒蟒在岸上吐信巡视，浑然未觉你已穿过水幕，落足于古庙干燥的回廊石阶之上。',
-          effects: { exp: 140, attrs: { 神识: 1 }, flag: { 妖森潜渊入庙: true } },
+          effects: { exp: 140, attrs: { 神识: 1 }, flag: { 东岭山林潜渊入庙: true } },
           goto: 'wrl_ys_temple_2',
         },
       },
@@ -4173,7 +4173,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_temple_2',
-    title: '妖森 · 翡翠丹廊',
+    title: '东岭山林 · 翡翠丹廊',
     region: 'yaosen',
     pool: 'branch',
     tier: 3,
@@ -4230,7 +4230,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_temple_3',
-    title: '妖森 · 七花药鼎',
+    title: '东岭山林 · 七花药鼎',
     region: 'yaosen',
     pool: 'branch',
     tier: 3,
@@ -4287,7 +4287,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_temple_4',
-    title: '妖森 · 碧庙真传',
+    title: '东岭山林 · 碧庙真传',
     region: 'yaosen',
     pool: 'branch',
     tier: 4,
@@ -4327,7 +4327,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 链二：妖王旧巢（4 段） ---------- */
   {
     id: 'wrl_ys_nest_1',
-    title: '妖森 · 骨风峡谷',
+    title: '东岭山林 · 骨风峡谷',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -4335,7 +4335,7 @@ export const WORLD_REGIONS_LOW = [
     minRealm: 1,
     maxRealm: 4,
     once: true,
-    text: '苍茫妖森深处，风声穿过百丈高的巨大兽肋骨架构，发出如号角般的呜咽。此地曾是一尊陨落妖王的盘踞旧巢，虽已空置百年，残留妖威仍令寻常低阶妖兽不敢越雷池半步。\n\n峡谷入口碎石堆里，三名背刀猎妖散修正鬼鬼祟祟架设困兽索，显是盯上了巢穴深处的异宝。',
+    text: '苍茫青崖深谷，风声穿过百丈高的巨大兽肋骨架构，发出如号角般的呜咽。此地曾是一尊陨落妖王的盘踞旧巢，虽已空置百年，残留妖威仍令寻常低阶妖兽不敢越雷池半步。\n\n峡谷入口碎石堆里，三名背刀猎妖散修正鬼鬼祟祟架设困兽索，显是盯上了巢穴深处的异宝。',
     choices: [
       {
         label: '趁他们布置绳索，抢先溜进去',
@@ -4405,7 +4405,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_nest_2',
-    title: '妖森 · 蝠窟血厅',
+    title: '东岭山林 · 蝠窟血厅',
     region: 'yaosen',
     pool: 'branch',
     tier: 3,
@@ -4444,7 +4444,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_nest_3',
-    title: '妖森 · 铁甲守王',
+    title: '东岭山林 · 铁甲守王',
     region: 'yaosen',
     pool: 'branch',
     tier: 3,
@@ -4501,7 +4501,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_nest_4',
-    title: '妖森 · 古棺炼体',
+    title: '东岭山林 · 古棺炼体',
     region: 'yaosen',
     pool: 'branch',
     tier: 4,
@@ -4541,7 +4541,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 链三：迷林孤徒（3 段） ---------- */
   {
     id: 'wrl_ys_rescue_1',
-    title: '妖森 · 断剑求救',
+    title: '东岭山林 · 断剑求救',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -4549,7 +4549,7 @@ export const WORLD_REGIONS_LOW = [
     minRealm: 1,
     maxRealm: 4,
     once: true,
-    text: '苍茫妖森骤起血雾，林间传来三声短促凄厉的求救鹤哨。你循声疾掠三里，只见一株千年银杏树干上靠着一名浑身浴血的青袍宗门女弟子，断剑斜插脚畔，不远处一头双臂过膝的通臂灵猿正拍胸狂啸，一步步逼近！',
+    text: '苍茫东岭山林骤起血雾，林间传来三声短促凄厉的求救鹤哨。你循声疾掠三里，只见一株千年银杏树干上靠着一名浑身浴血的青袍宗门女弟子，断剑斜插脚畔，不远处一头双臂过膝的通臂灵猿正拍胸狂啸，一步步逼近！',
     choices: [
       {
         label: '拔剑打灵猿，救下女弟子',
@@ -4558,7 +4558,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'spirit_ape',
           win: {
             text: '灵猿双臂虽猛，终不敌你连绵剑势，哀嚎着跃入古树冠逃遁。青袍女弟子松了口气，勉强抱拳：「多谢道友救命之恩……我同门师兄还在前头毒沼被魔修围困！」',
-            effects: { karma: 18, reputation: 12, exp: 165, flag: { 妖森救女修: true } },
+            effects: { karma: 18, reputation: 12, exp: 165, flag: { 东岭山林救女修: true } },
             goto: 'wrl_ys_rescue_2',
           },
           lose: {
@@ -4576,7 +4576,7 @@ export const WORLD_REGIONS_LOW = [
           attrs: { 气运: 0.014, 根骨: 0.012 },
           success: {
             text: '巨响炸开，灵猿惊疑退避三步。你趁瞬息空当挟起女弟子疾驰出两里外，成功脱险。',
-            effects: { karma: 14, exp: 135, flag: { 妖森智救女修: true } },
+            effects: { karma: 14, exp: 135, flag: { 东岭山林智救女修: true } },
             goto: 'wrl_ys_rescue_2',
           },
           fail: {
@@ -4608,7 +4608,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_rescue_2',
-    title: '妖森 · 毒沼围猎',
+    title: '东岭山林 · 毒沼围猎',
     region: 'yaosen',
     pool: 'branch',
     tier: 3,
@@ -4624,7 +4624,7 @@ export const WORLD_REGIONS_LOW = [
           enemy: 'cultivator',
           win: {
             text: '匪首措手不及被你一剑穿肩，沼泽匪帮见势大乱四散溃逃！断臂师兄长舒一口气，与师妹一同向你深深一礼。',
-            effects: { stones: 210, karma: 22, reputation: 18, exp: 210, flag: { 妖森破匪救师兄: true } },
+            effects: { stones: 210, karma: 22, reputation: 18, exp: 210, flag: { 东岭山林破匪救师兄: true } },
             goto: 'wrl_ys_rescue_3',
           },
           lose: {
@@ -4641,7 +4641,7 @@ export const WORLD_REGIONS_LOW = [
           attrs: { 神识: 0.015, 悟性: 0.012 },
           success: {
             text: '你精准挑断三处藏于泥下的阵旗，困雾骤散！断臂师兄趁机御剑破围，三人汇合一处顺利摆脱追兵。',
-            effects: { lawExp: 12, lawId: 'array', karma: 18, exp: 175, flag: { 妖森破阵救人: true } },
+            effects: { lawExp: 12, lawId: 'array', karma: 18, exp: 175, flag: { 东岭山林破阵救人: true } },
             goto: 'wrl_ys_rescue_3',
           },
           fail: {
@@ -4665,14 +4665,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_rescue_3',
-    title: '妖森 · 宗门重谢',
+    title: '东岭山林 · 宗门重谢',
     region: 'yaosen',
     pool: 'branch',
     tier: 3,
     weight: 0,
     minRealm: 1,
     maxRealm: 4,
-    text: '护送两名伤疲弟子抵达妖森边缘的宗门接引哨所，坐镇哨所的筑基执事闻听前因后果，脸色肃然，向你郑重抱拳：「若非道友孤身仗义援手，我宗两位英才今日必葬身妖腹！这份情义，宗门绝不亏待。」',
+    text: '护送两名伤疲弟子抵达东岭山林边缘的宗门接引哨所，坐镇哨所的筑基执事闻听前因后果，脸色肃然，向你郑重抱拳：「若非道友孤身仗义援手，我宗两位英才今日必葬身妖腹！这份情义，宗门绝不亏待。」',
     choices: [
       {
         label: '收下丹药和灵石谢礼',
@@ -4705,7 +4705,7 @@ export const WORLD_REGIONS_LOW = [
   /* ---------- 苍茫妖森 独立奇遇 01–14 ---------- */
   {
     id: 'wrl_ys_s01',
-    title: '妖森 · 千年灵木',
+    title: '东岭山林 · 千年灵木',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -4743,14 +4743,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s02',
-    title: '妖森 · 兽潮前兆',
+    title: '东岭山林 · 兽潮前兆',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
     weight: 4,
     minRealm: 1,
     maxRealm: 4,
-    text: '林海深处大地微微颤抖，无数飞鸟惊啼冲天！远处烟尘蔽日，数十头赤目妖兽正漫无目的地朝东狂奔——这是苍茫妖森十年一遇的小型兽潮！一头落单发狂的铁甲妖猪正顺着山坡朝你直冲而来！',
+    text: '林海深处大地微微颤抖，无数飞鸟惊啼冲天！远处烟尘蔽日，数十头赤目妖兽正漫无目的地朝东狂奔——这是苍茫东岭山林十年一遇的小型兽潮！一头落单发狂的铁甲妖猪正顺着山坡朝你直冲而来！',
     choices: [
       {
         label: '迎上去杀了这头妖猪',
@@ -4787,14 +4787,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s03',
-    title: '妖森 · 狐影茶宴',
+    title: '东岭山林 · 狐影茶宴',
     region: 'yaosen',
     pool: 'world',
     tier: 3,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '月光穿透古林枝桠，照出一片铺满银白落花的空地。三名身披素白狐裘的俊美男女正围坐石桌品茗赏月，酒壶无火自沸，丝竹之声空灵缥缈。为首白衣女修含笑举杯：「妖森夜寒，人族道友可愿共饮一盏青丘月华茶？」',
+    text: '月光穿透古林枝桠，照出一片铺满银白落花的空地。三名身披素白狐裘的俊美男女正围坐石桌品茗赏月，酒壶无火自沸，丝竹之声空灵缥缈。为首白衣女修含笑举杯：「东岭山林夜寒，人族道友可愿共饮一盏青丘月华茶？」',
     choices: [
       {
         label: '坐下喝茶，和狐族聊天',
@@ -4832,7 +4832,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s04',
-    title: '妖森 · 毒瘴丹墟',
+    title: '东岭山林 · 毒瘴丹墟',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -4880,7 +4880,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s05',
-    title: '妖森 · 蛛丝峡谷',
+    title: '东岭山林 · 蛛丝峡谷',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -4927,14 +4927,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s06',
-    title: '妖森 · 荧光菌沼',
+    title: '东岭山林 · 荧光菌沼',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
     weight: 4,
     minRealm: 1,
     maxRealm: 4,
-    text: '夜幕降临，妖森低谷大片荧光蓝蘑菇次第亮起，宛如星河坠落腐泽。幽蓝孢子在林间缓缓飘荡，吸入一丝便令人昏昏欲睡，却偏偏在菌丛最中央长着一朵巴掌大的雪白「冰心菌王」。',
+    text: '夜幕降临，东岭山林低谷大片荧光蓝蘑菇次第亮起，宛如星河坠落腐泽。幽蓝孢子在林间缓缓飘荡，吸入一丝便令人昏昏欲睡，却偏偏在菌丛最中央长着一朵巴掌大的雪白「冰心菌王」。',
     choices: [
       {
         label: '屏住呼吸，进去摘菌王',
@@ -4964,7 +4964,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s07',
-    title: '妖森 · 雷击铁木',
+    title: '东岭山林 · 雷击铁木',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -5004,7 +5004,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s08',
-    title: '妖森 · 灵猿酿窟',
+    title: '东岭山林 · 灵猿酿窟',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -5041,7 +5041,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s09',
-    title: '妖森 · 苍狼遗骨',
+    title: '东岭山林 · 苍狼遗骨',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -5077,7 +5077,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s10',
-    title: '妖森 · 骨铃界线',
+    title: '东岭山林 · 骨铃界线',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -5124,7 +5124,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s11',
-    title: '妖森 · 食人藤桥',
+    title: '东岭山林 · 食人藤桥',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -5161,7 +5161,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s12',
-    title: '妖森 · 孤峰古洞',
+    title: '东岭山林 · 孤峰古洞',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -5198,7 +5198,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s13',
-    title: '妖森 · 绯雾猎场',
+    title: '东岭山林 · 绯雾猎场',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -5242,7 +5242,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s14',
-    title: '妖森 · 碧茧古林',
+    title: '东岭山林 · 碧茧古林',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -5279,14 +5279,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s15',
-    title: '妖森 · 垂柳听风',
+    title: '东岭山林 · 垂柳听风',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '妖森深处一泓碧绿野湖旁，一株万条垂丝如翡翠帘幕的古柳无风自舞。细看水面倒影，垂柳下竟坐着个身着翠绿罗裙的赤足少女，正对着湖心梳头，每一根柳条轻拂水面便荡起一圈圈灵气波纹。',
+    text: '青崖深谷一泓碧绿野湖旁，一株万条垂丝如翡翠帘幕的古柳无风自舞。细看水面倒影，垂柳下竟坐着个身着翠绿罗裙的赤足少女，正对着湖心梳头，每一根柳条轻拂水面便荡起一圈圈灵气波纹。',
     choices: [
       {
         label: '打些泉水浇柳树根，向她行礼',
@@ -5316,14 +5316,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s16',
-    title: '妖森 · 荒废哨塔',
+    title: '东岭山林 · 荒废哨塔',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
     weight: 4,
     minRealm: 1,
     maxRealm: 4,
-    text: '藤蔓覆盖着一座百年前某大宗深入妖森建立的前哨石塔，塔门石匾已裂作两半。塔顶了望台仍残存着半座传讯灵台，底层兵器架上零散堆着几件锈蚀甲胄与一只上锁的精铁补给箱。',
+    text: '藤蔓覆盖着一座百年前某大宗深入东岭山林建立的前哨石塔，塔门石匾已裂作两半。塔顶了望台仍残存着半座传讯灵台，底层兵器架上零散堆着几件锈蚀甲胄与一只上锁的精铁补给箱。',
     choices: [
       {
         label: '打开铁箱，赶走塔里的阴魂',
@@ -5360,7 +5360,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s17',
-    title: '妖森 · 傀儡残坊',
+    title: '东岭山林 · 傀儡残坊',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -5405,7 +5405,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s18',
-    title: '妖森 · 巨兽陨骨',
+    title: '东岭山林 · 巨兽陨骨',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -5443,7 +5443,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s19',
-    title: '妖森 · 毒花谷涧',
+    title: '东岭山林 · 毒花谷涧',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -5481,14 +5481,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s20',
-    title: '妖森 · 雷雨古松匣',
+    title: '东岭山林 · 雷雨古松匣',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '乌云压顶，苍茫妖森忽降倾盆雷雨。一道粗如水桶的青雷轰然劈裂百步外的悬崖老松，焦黑树根竟被炸出一只通体缠绕雷纹的紫铜石匣！',
+    text: '乌云压顶，苍茫东岭山林忽降倾盆雷雨。一道粗如水桶的青雷轰然劈裂百步外的悬崖老松，焦黑树根竟被炸出一只通体缠绕雷纹的紫铜石匣！',
     choices: [
       {
         label: '冒着雷雨冲过去抢石匣',
@@ -5526,7 +5526,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s21',
-    title: '妖森 · 溶洞回音',
+    title: '东岭山林 · 溶洞回音',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -5562,7 +5562,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s22',
-    title: '妖森 · 蛇神朽坛',
+    title: '东岭山林 · 蛇神朽坛',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -5591,8 +5591,9 @@ export const WORLD_REGIONS_LOW = [
         hint: '悟性 ≥ 15 · 净坛积德',
         require: 'char.attrs.悟性 >= 15',
         requireHint: '悟性不足十五，难逆祭坛毒阵',
+        cost: { month: 1, hp: 25 },
         outcome: {
-          text: '你移开三块错位祭石，毒坛顷刻反转！守坛毒蟒不适清气惊逃而去，你沐浴纯净木灵清气，修为与业力齐升。',
+          text: '你顶着祭石蚀肤毒气移开三块错位阵石，毒坛顷刻反转！守坛毒蟒不适清气惊逃而去，你沐浴纯净木灵清气，修为与业力齐升。',
           effects: { expPct: 0.2, karma: 18, lawExp: 14, lawId: 'array', items: ['qiannian_lingcao'] },
         },
       },
@@ -5600,14 +5601,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s23',
-    title: '妖森 · 幽林竹筏',
+    title: '东岭山林 · 幽林竹筏',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '妖森横贯着一条漆黑无波的暗河，岸边系着一叶老旧青竹筏。河心漂浮着几具发光的浮木灵芝，水中却隐约划过几道巨大的黑影，水花翻涌间透出筑基期水妖的凛冽寒意。',
+    text: '东岭山林横贯着一条漆黑无波的暗河，岸边系着一叶老旧青竹筏。河心漂浮着几具发光的浮木灵芝，水中却隐约划过几道巨大的黑影，水花翻涌间透出筑基期水妖的凛冽寒意。',
     choices: [
       {
         label: '撑筏冲过河心，顺手捞灵芝',
@@ -5638,7 +5639,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s24',
-    title: '妖森 · 双猿争王',
+    title: '东岭山林 · 双猿争王',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -5682,14 +5683,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s25',
-    title: '妖森 · 陨星浅坑',
+    title: '东岭山林 · 陨星浅坑',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '妖森西缘林海莫名空出一片焦土圆坑，方圆三十丈古木尽数向外倾倒。坑心微热未散，半埋着几粒闪烁银辉的西陲磁砂与一块烧焦的古旧铁牌，隐隐传来星辰灵力波动。',
+    text: '东岭山林西缘林海莫名空出一片焦土圆坑，方圆三十丈古木尽数向外倾倒。坑心微热未散，半埋着几粒闪烁银辉的西陲磁砂与一块烧焦的古旧铁牌，隐隐传来星辰灵力波动。',
     choices: [
       {
         label: '赶紧收集西陲磁砂，提防来抢的人',
@@ -5718,14 +5719,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s26',
-    title: '妖森 · 幽灯灵蛾',
+    title: '东岭山林 · 幽灯灵蛾',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '子夜密林忽起漫天金色流萤——细看竟是成千上万只尾生灯光的「寻灵蛾」，正排成一条璀璨光河朝林海深处迁徙。修仙界传闻，寻灵蛾所聚之地必有天材地宝即将成熟。',
+    text: '子夜密林忽起漫天金色流萤——细看竟是成千上万只尾生灯光的「寻灵蛾」，正排成一条璀璨光河朝林海深处迁徙。修行界传闻，寻灵蛾所聚之地必有天材地宝即将成熟。',
     choices: [
       {
         label: '藏好气息，跟着蛾群走',
@@ -5755,7 +5756,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s27',
-    title: '妖森 · 埋土铜鼎',
+    title: '东岭山林 · 埋土铜鼎',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
@@ -5793,14 +5794,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s28',
-    title: '妖森 · 幻境樵夫',
+    title: '东岭山林 · 幻境樵夫',
     region: 'yaosen',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '妖森腹地人迹罕至，浓雾里却忽然传来「叮叮当当」清脆伐木声。一名白发老樵夫正抡着生锈铁斧砍一棵参天古柏，奇的是斧刃落处木屑纷飞，树皮却瞬息愈合如初。老樵夫头也不抬：「年轻人，这棵树我砍了三百年，你替我砍一斧试试？」',
+    text: '东岭腹地人迹罕至，浓雾里却忽然传来「叮叮当当」清脆伐木声。一名白发老樵夫正抡着生锈铁斧砍一棵参天古柏，奇的是斧刃落处木屑纷飞，树皮却瞬息愈合如初。老樵夫头也不抬：「年轻人，这棵树我砍了三百年，你替我砍一斧试试？」',
     choices: [
       {
         label: '接过斧子，用全力砍一斧',
@@ -5830,7 +5831,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s29',
-    title: '妖森 · 刀客营地',
+    title: '东岭山林 · 刀客营地',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -5861,7 +5862,7 @@ export const WORLD_REGIONS_LOW = [
           p: 0.58,
           attrs: { 神识: 0.015, 气运: 0.012 },
           success: {
-            text: '毒瘴顺风飘散，片刻后三名刀客相继歪倒！你轻松缴获全部灵石与妖丹，又捆住恶徒挂上树梢留待妖森宗门巡使发落。',
+            text: '毒瘴顺风飘散，片刻后三名刀客相继歪倒！你轻松缴获全部灵石与妖丹，又捆住恶徒挂上树梢留待东岭山林宗门巡使发落。',
             effects: { items: ['yaoshou_neidan'], stones: 195, karma: 14, exp: 145 },
           },
           fail: {
@@ -5884,14 +5885,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s30',
-    title: '妖森 · 灵泉蛙鸣',
+    title: '东岭山林 · 灵泉蛙鸣',
     region: 'yaosen',
     pool: 'wild',
     tier: 2,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '月照幽谷，一汪乳白色温泉水汽氤氲。泉石上蹲着七只通体碧玉般的巴掌灵蛙，正一唱一和鼓腮齐鸣。奇异的是，蛙鸣声清脆如编钟玉磬，听在耳中竟能抚平妖森毒瘴引起的气血烦躁。',
+    text: '月照幽谷，一汪乳白色温泉水汽氤氲。泉石上蹲着七只通体碧玉般的巴掌灵蛙，正一唱一和鼓腮齐鸣。奇异的是，蛙鸣声清脆如编钟玉磬，听在耳中竟能抚平东岭山林毒瘴引起的气血烦躁。',
     choices: [
       {
         label: '泡在泉水里，听蛙声打坐一夜',
@@ -5914,14 +5915,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s31',
-    title: '妖森 · 断崖剑意',
+    title: '东岭山林 · 断崖剑意',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '云雾缭绕的妖森千仞绝壁上，不知哪位剑道大能昔年曾一剑劈开山崖、斩杀祸世大妖，留下一道宽逾三尺、深不见底的笔直剑壑。时隔数百年，剑壑边缘草木依然寸草不生，锋锐气息割面生疼。',
+    text: '云雾缭绕的东岭山林千仞绝壁上，不知哪位剑道大能昔年曾一剑劈开山崖、斩杀祸世大妖，留下一道宽逾三尺、深不见底的笔直剑壑。时隔数百年，剑壑边缘草木依然寸草不生，锋锐气息割面生疼。',
     choices: [
       {
         label: '站在剑痕边拔剑，跟残留剑意对练',
@@ -5952,20 +5953,20 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s32',
-    title: '妖森 · 药农迷途',
+    title: '东岭山林 · 药农迷途',
     region: 'yaosen',
     pool: 'world',
     tier: 2,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '妖森外缘毒雾骤起，三名结伴入林采药的散修误触天然迷阵，在方圆百丈的乱树丛里团团转了整整两日，灵力耗尽、面色发青，眼看便要撑不住倒在瘴气之中。',
+    text: '东岭山林外缘毒雾骤起，三名结伴入林采药的散修误触天然迷阵，在方圆百丈的乱树丛里团团转了整整两日，灵力耗尽、面色发青，眼看便要撑不住倒在瘴气之中。',
     choices: [
       {
         label: '带他们走出迷雾，分他们解毒药',
         hint: '救人一命 · 获谢礼与高额声望',
         outcome: {
-          text: '三人死里逃生激动不已，当场把冒死采到的一株千年灵草与九十块灵石双手奉上，称回到落霞城定广传你的恩德！',
+          text: '三人死里逃生激动不已，当场把冒死采到的一株千年灵草与九十块灵石双手奉上，称回到临河城定广传你的恩德！',
           effects: { items: ['qiannian_lingcao'], stones: 90, karma: 22, reputation: 18 },
         },
       },
@@ -5981,7 +5982,7 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s33',
-    title: '妖森 · 树冠星台',
+    title: '东岭山林 · 树冠星台',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -6019,14 +6020,14 @@ export const WORLD_REGIONS_LOW = [
   },
   {
     id: 'wrl_ys_s34',
-    title: '妖森 · 血池祭坛',
+    title: '东岭山林 · 血池祭坛',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
     weight: 3,
     minRealm: 1,
     maxRealm: 4,
-    text: '恶臭扑鼻的隐蔽山坳里，竟藏着一池翻滚冒泡的暗红妖血池！一名身披黑袍的筑基邪修正在池畔催动邪阵，准备将数头捕获的妖兽精血炼成一枚血煞邪丹，池底隐隐浮沉着几块血光闪耀的灵石。',
+    text: '恶臭扑鼻的隐蔽山坳里，竟藏着一池翻滚冒泡的暗红妖血池！一名身披黑袍的筑基邪修正在池畔催动邪阵，准备将数头捕获的妖兽精血炼成一枚赤血凶戾邪丹，池底隐隐浮沉着几块血光闪耀的灵石。',
     choices: [
       {
         label: '冲上去杀邪修，毁掉血池',

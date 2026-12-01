@@ -37,12 +37,12 @@ export const WORLD_EVENTS = [
     ],
   },
   {
-    id: 'ev_teahouse_story', title: '茶摊', pool: 'world', tier: 1, weight: 10, minRealm: 0,
-    text: '茶摊上有个说书人，正在讲三十年前的一场大战。\n\n「那魔头一剑劈开青云山，血流了三天三夜——」\n\n他说到一半，忽然看了你一眼。',
+    id: 'ev_teahouse_story', title: '茶摊', pool: 'world', tier: 1, weight: 10, minRealm: 0, maxRealm: 2,
+    text: '茶摊上有个说书人，正在讲三十年前的一场大战。\n\n「那魔头一剑劈开玄衡外峰，血染了三天三夜——」\n\n他说到一半，忽然看了你一眼。',
     choices: [
       {
-        label: '听完', hint: '',
-        outcome: { text: '故事讲完，说书人收了你一枚铜钱，低声说：「你身上有剑气，我闻得出来。」\n\n「你是修士吧？」他笑，「我年轻时候也想修，没修成。后来我想，能讲讲你们，也挺好。」', effects: { attrs: { 悟性: 2 }, reputation: 2, flag: { 听完故事: true }, achievements: ['a_tea'] } },
+        label: '听完，顺道替他给邻镇茶客捎句话', hint: '',
+        outcome: { text: '故事讲完，说书人收了你一枚铜钱，托你路过下个市集时替老友带句平安话，又压低声音说：「你身上有剑气，我闻得出来。」\n\n「你是修士吧？」他笑，「能讲讲你们，也挺好。」', effects: { attrs: { 悟性: 2 }, reputation: 2, counter: { 传话: 1 }, flag: { 听完故事: true }, achievements: ['a_tea'] } },
       },
       {
         label: '问他为什么看你', hint: '神识',
@@ -79,8 +79,8 @@ export const WORLD_EVENTS = [
     ],
   },
   {
-    id: 'ev_auction', title: '拍卖会', pool: 'world', tier: 3, weight: 6, minRealm: 1,
-    text: '万宝阁的拍卖会，凭请柬入场。你混在人群里，看见台上摆着一枚黑漆漆的珠子。\n\n「最后一件，来历不明，底价一千灵石。」',
+    id: 'ev_auction', title: '拍卖会', pool: 'world', tier: 3, weight: 6, minRealm: 1, maxRealm: 3,
+    text: '通远商会的拍卖会，凭请柬入场。你混在人群里，看见台上摆着一枚黑漆漆的珠子。\n\n「最后一件，来历不明，底价一千灵石。」',
     choices: [
       {
         label: '举牌', hint: '花费 1000 灵石',
@@ -97,13 +97,13 @@ export const WORLD_EVENTS = [
       },
       {
         label: '不出价，看看谁在出价', hint: '神识',
-        outcome: { text: '最后举牌的是个蒙面人。他付钱时，袖口露出一截黑色的刺青——血魔宗的标记。\n\n你记住了他的脸。', effects: { attrs: { 神识: 2 }, flag: { 血魔宗线索: true } } },
+        outcome: { text: '最后举牌的是个蒙面人。他付钱时，袖口露出一截暗红刺青——赤霞遗脉的标记。\n\n你记住了他的脸。', effects: { attrs: { 神识: 2 }, flag: { 赤霞线索: true } } },
       },
       {
         label: '偷', hint: '胆大包天',
         roll: {
           p: 0.25, attrs: { 气运: 0.01, 根骨: 0.005 },
-          success: { text: '你趁换场时摸走了珠子。走出三条街，才敢喘气。', effects: { items: ['xuantie'], stones: 200, karma: -15, flag: { 偷过万宝阁: true } } },
+          success: { text: '你趁换场时摸走了珠子。走出三条街，才敢喘气。', effects: { items: ['xuantie'], stones: 200, karma: -15, flag: { 偷过商会: true } } },
           fail: { text: '你的手刚碰到托盘，四道神识同时锁定了你。你被扔出大门，摔断了一根肋骨。', effects: { hp: -40, reputation: -20, injury: 1 } },
         },
       },
@@ -181,7 +181,7 @@ export const WORLD_EVENTS = [
     choices: [
       {
         label: '吃，顺便问路', hint: '',
-        outcome: { text: '肉很硬，但很香。独臂汉子说他这条胳膊是去年被沙匪砍的。\n\n「你要是往那边走，帮我带句话给沙匪头子：他欠我一条胳膊。」', effects: { attrs: { 根骨: 1 }, flag: { 沙匪口信: true } } },
+        outcome: { text: '肉很硬，但很香。独臂汉子说他这条胳膊是去年被沙匪砍的。\n\n「你要是往那边走，帮我带句话给沙匪头子：他欠我一条胳膊。」', effects: { attrs: { 根骨: 1 }, counter: { 传话: 1 }, flag: { 沙匪口信: true } } },
       },
       {
         label: '替他们守夜', hint: '一月 · 报酬',

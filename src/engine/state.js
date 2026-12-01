@@ -17,7 +17,8 @@ import { ERA1_CHAPTERS, chapterForYear } from '../data/history/chronicle.js';
 import { freshCentury1World } from '../data/history/index.js';
 import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
 import { REGIONS, REGION_BY_ID } from '../data/regions.js';
-import { toStandard } from '../data/powerCurve.js';
+import { toStandard, fromStandard } from '../data/powerCurve.js';
+export { fromStandard };
 
 export const SAVE_VERSION = 8; // v8：世界换成宁朝五域，v7 及以前的「进行中的一世」不再载入（跨世进度保留）
 export const START_AGE_MONTHS = 16 * 12;
@@ -75,11 +76,11 @@ export function perceivedRealmLabel(char) {
   return shown === 0 ? '炼气后期' : `${REALMS[shown].name}初期`;
 }
 
-/** 冲击某一大境所需的天地灵机（剧本：元婴以上须灵气鼎盛；真仙之上三仙境更超常世灵机上限，必借大阵、圆满法则或重大顿悟破关）。 */
-export const LINGQI_FOR_REALM = [0, 10, 30, 45, 70, 78, 82, 86, 88, 90, 92, 95, 98];
+/** 冲击某一大境所需的天地灵机（平滑化神与三仙境曲线，使灵潮峰值配合洞府/法则清晰可达）。 */
+export const LINGQI_FOR_REALM = [0, 10, 30, 45, 62, 72, 78, 82, 85, 86, 88, 90, 92];
 
-/** 洞府聚灵大阵各阶提供的冲关局部灵气补正（1~9阶）：6阶起即可强聚百里灵机在平常灵气之世冲击化神！ */
-export const CAVE_LINGQI_BONUS = [0, 0, 4, 8, 12, 16, 22, 28, 34, 42];
+/** 洞府聚灵大阵各阶提供的冲关局部灵气补正（凡间 1~9 阶，仙境开放 10~12 阶仙脉洞天）。 */
+export const CAVE_LINGQI_BONUS = [0, 0, 4, 8, 12, 16, 22, 28, 34, 42, 50, 58, 68];
 
 /** 各地界地脉福地提供的冲关局部灵机补正（严格对齐 REGIONS 8 域 ID）。 */
 export const REGION_LINGQI_BONUS = {
@@ -111,10 +112,11 @@ export function breakthroughLingqiPlan(state) {
   const nextRealm = Math.min(REALMS.length - 1, (c?.realm || 0) + 1);
   const worldLingqi = lingqiAt(yearOf(state));
   const needLingqi = atMaxRealm ? 0 : (LINGQI_FOR_REALM[nextRealm] ?? 0);
-  const caveLvl = clamp(Number(c?.caveLevel) || 1, 1, 9);
+  const maxCave = (c?.realm || 0) >= 9 ? 12 : 9;
+  const caveLvl = clamp(Number(c?.caveLevel) || 1, 1, maxCave);
   const caveBonus = CAVE_LINGQI_BONUS[caveLvl] || 0;
   const sectBonus = c?.sectId === 'player_sect'
-    ? clamp(Number(c?.playerSectLevel) || 1, 1, 5) * 2
+    ? clamp(Number(c?.playerSectLevel) || 1, 1, 8) * 2
     : (c?.sectId && c.sectId !== 'sanxiu' && (c.sectRank || 0) >= 3 ? 3 : 0);
   const regionBonus = REGION_LINGQI_BONUS[c?.regionId] || 0;
   const localBonus = caveBonus + sectBonus + regionBonus;
@@ -145,7 +147,7 @@ export function breakthroughLingqiPlan(state) {
   // 推算还需把洞府聚灵阵升到几阶才能达标（给玩家明确的目标指引）
   let neededCaveLevel = null;
   if (!naturalEnough && !arrayEnough) {
-    for (let lvl = caveLvl + 1; lvl <= 9; lvl++) {
+    for (let lvl = caveLvl + 1; lvl <= maxCave; lvl++) {
       if (worldLingqi + CAVE_LINGQI_BONUS[lvl] + sectBonus + regionBonus >= needLingqi && (worldLingqi > 10 || lvl >= 9)) {
         neededCaveLevel = lvl;
         break;
@@ -521,17 +523,21 @@ export function gfCurrentPerk(state) {
   if (!gf) return '';
   if (isGoldenFingerAscended(state, gf.id)) {
     const map = {
-      gf_bottle: '【先天岁华瓶·已升华】光阴法则 +45%、丹道法则 +30%；全类灵丹药效 +35%（修为/疗伤 +45%）；洞府「岁华仙露」不耗月数凝仙珍与光阴感悟，直通大罗！',
-      gf_panel: '【问道玉碟·已升华】全法则参悟 +30%；熟练度上限破至 +55%；每破一大境悟性 +4，直通大罗！',
-      gf_signin: '【星海行道碑·已升华】空间法则 +40%；域外征战军功 +30%；渡仙劫额外赐域外星核与仙品造化，直通大罗！',
-      gf_devour: '【血海极道·已升华】血海法则 +45%；斩敌及征战/试炼胜出皆可吞炼精元涨修为（+80%）并有几率吞得根骨/神识 +1，直通大罗！',
-      gf_none: '【无垢道骨·已升华】不借外物凭本心证金仙，全法则 +35%、修速 +25%、攻防 +15%、声望 +35%、免疫心魔滋生、本世额外轮回点升至 +10，直通大罗！',
+      gf_bottle: '【先天岁华瓶·已升华】光阴法则 +45%、丹道法则 +30%；独立战力 ×1.20；全类灵丹药效 +35%（抗药上限 60%）；洞府「岁华仙露」不耗月数凝仙珍与光阴感悟，直通大罗！',
+      gf_panel: '【问道玉碟·已升华】全法则参悟 +30%；独立战力 ×1.18、雷劫减伤 -12%；熟练度上限提至 +90%、圆满功法 ×1.35；每破一大境悟性 +4，直通大罗！',
+      gf_signin: '【星海行道碑·已升华】空间法则 +40%；独立战力 ×1.16（叠加各州/战区拓印道纹）；域外征战军功 +30%；渡仙劫赐域外星核与仙品造化，直通大罗！',
+      gf_devour: '【血海极道·已升华】血海法则 +45%；独立战力 ×1.16；心魔转化为正修炼增速加成；斩敌及征战胜出吞炼精元涨修为（+80%）并几率吞属性，直通大罗！',
+      gf_beast: '【万灵同寿印·已升华】造化法则 +40%；独立战力 ×1.14、寿元 +600 载；保留万灵兽契 1.5× 加成并开放十阶仙兽进化与天劫护道，直通大罗！',
+      gf_none: '【无垢道骨·已升华】不借外物凭本心证金仙，全法则 +35%、修速 +25%、攻防 +10%、声望 +35%、免疫心魔滋生、本世额外轮回点升至 +10，直通大罗！',
     };
     return map[gf.id] || gf.perk;
   }
   if (c.gfConcluded || state?.flags?.['金手指_已落幕']) {
     if (gf.id === 'gf_karma_mirror' && state?.flags?.['金手指_因果融魂']) {
       return '【镜碎归元·因果融魂】古铜镜已功成身退（坊市折扣与镜体失效），但因果法则 +35% 与奇遇/鉴宝直觉已永驻金仙真灵！';
+    }
+    if (gf.id === 'gf_beast') {
+      return '【御兽灵契·圆满落幕】已于金仙期化形解契并凝结「万灵同寿印」（永久独立战力 ×1.14），相伴千载之羁绊永驻道基！';
     }
     return `【${gf.name}·圆满落幕】已于金仙期化作永久道果、称号与法则底蕴，此后凭自身仙道底蕴纵横太乙大罗。`;
   }
@@ -559,46 +565,86 @@ export function gfLawGainMult(state, lawId) {
   return 1;
 }
 
+export function maxPetLevel(char) {
+  return char?.goldenFingerId === 'gf_beast' ? 10 : 5;
+}
+
 export function petBonuses(char) {
-  const zero = { atk: 0, def: 0, stones: 0, luck: 0, explore: 0, demonResist: 0, tribResist: 0, lifespan: 0 };
-  if (!char?.petId || !PET_BY_ID[char.petId]) return zero;
-  const lvl = clamp(Number(char.petLevel) || 1, 1, 5);
+  const zero = { atk: 0, def: 0, stones: 0, luck: 0, explore: 0, demonResist: 0, tribResist: 0, lifespan: 0, charm: 0 };
+  const pet = char?.petId ? PET_BY_ID[char.petId] : null;
+  if (!pet) return zero;
+  const lvl = clamp(Number(char.petLevel) || 1, 1, maxPetLevel(char));
   const beastBoost = (1 + (sectPerks(char).beast || 0)) * (char.goldenFingerId === 'gf_beast' && !char.gfConcluded ? 1.5 : 1);
-  const scale = (1 + (lvl - 1) * 0.35) * beastBoost;
-  switch (char.petId) {
-    case 'pet_turtle':
-      return {
-        ...zero,
-        def: Math.min(0.45, +(0.14 * scale).toFixed(3)),
-        tribResist: Math.min(0.25, +(0.05 * scale).toFixed(3)),
-        lifespan: Math.round(40 * (1 + (lvl - 1) * 0.25) * beastBoost),
-      };
-    case 'pet_bird':
-      return {
-        ...zero,
-        atk: +(0.14 * scale).toFixed(3),
-        luck: Math.round(5 * scale),
-        explore: Math.min(0.4, +(0.12 * scale).toFixed(3)),
-        tribResist: Math.min(0.18, +(0.03 * scale).toFixed(3)),
-      };
-    case 'pet_beetle':
-      return {
-        ...zero,
-        atk: +(0.2 * scale).toFixed(3),
-        stones: +(0.15 * scale).toFixed(3),
-        explore: +(0.06 * scale).toFixed(3),
-      };
-    case 'pet_fox':
-      return {
-        ...zero,
-        demonResist: Math.min(0.65, +(0.25 * scale).toFixed(3)),
-        luck: Math.round(3 * scale),
-        def: +(0.06 * scale).toFixed(3),
-        tribResist: Math.min(0.2, +(0.04 * scale).toFixed(3)),
-      };
-    default:
-      return zero;
+  const lvlScale = lvl <= 5 ? (1 + (lvl - 1) * 0.35) : (2.4 + (lvl - 5) * 0.42);
+  const scale = lvlScale * beastBoost;
+  return {
+    atk: +((pet.atkBonus || 0) * scale).toFixed(3),
+    def: Math.min(0.65, +((pet.defBonus || 0) * scale).toFixed(3)),
+    stones: +((pet.stonesBonus || 0) * scale).toFixed(3),
+    luck: Math.round((pet.luckBonus || 0) * scale),
+    explore: Math.min(0.6, +((pet.exploreBonus || 0) * scale).toFixed(3)),
+    demonResist: Math.min(0.75, +((pet.demonResist || 0) * scale).toFixed(3)),
+    tribResist: Math.min(0.35, +((pet.tribResist || 0) * scale).toFixed(3)),
+    lifespan: Math.round((pet.lifespan || 0) * (1 + (lvl - 1) * 0.25) * beastBoost),
+    charm: Math.round((pet.charm || 0) * scale),
+  };
+}
+
+/**
+ * 随身装备槽位系统（按「兵器 / 护甲 / 饰品」三槽各取最优 1 件生效）：
+ * 封堵囤积 24 件装备无限叠灵力/攻防漏洞，同时返回主武器法宝攻击供术法共享加成与魔器心魔值。
+ */
+export function equippedGearBonuses(char) {
+  const empty = { atk: 0, def: 0, mp: 0, crit: 0, demon: 0, weaponAtk: 0, slots: { weapon: null, armor: null, accessory: null } };
+  if (!char?.inventory?.length) return empty;
+  const best = { weapon: null, armor: null, accessory: null };
+  for (const it of char.inventory) {
+    if (!it || !(it.qty > 0)) continue;
+    const def = ITEM_BY_ID[it.id];
+    const eq = def?.equip;
+    if (!eq) continue;
+    let slot = eq.slot;
+    if (!slot) {
+      const name = String(def.name || '');
+      if ((eq.def || 0) > (eq.atk || 0) || /甲|袍|衣|盾|铠|裳|袈裟/.test(name)) {
+        slot = 'armor';
+      } else if ((eq.atk || 0) > 0 && !/戒|佩|珠|镜|坠|镯|令|盘|印/.test(name)) {
+        slot = 'weapon';
+      } else {
+        slot = 'accessory';
+      }
+    }
+    const score = (eq.atk || 0) * 1.2 + (eq.def || 0) * 1.2 + (eq.mp || 0) * 0.4 + (eq.crit || 0) * 400;
+    if (!best[slot] || score > best[slot].score) {
+      best[slot] = { id: it.id, name: def.name, eq, score };
+    }
   }
+  const out = { ...empty, slots: best };
+  for (const [slot, entry] of Object.entries(best)) {
+    if (!entry) continue;
+    const eq = entry.eq;
+    out.atk += eq.atk || 0;
+    out.def += eq.def || 0;
+    out.mp += eq.mp || 0;
+    out.crit += eq.crit || 0;
+    out.demon += eq.demon || 0;
+    if (slot === 'weapon') out.weaponAtk += eq.atk || 0;
+  }
+  return out;
+}
+
+export function effectiveAttr(char, key) {
+  if (!char) return 0;
+  const raw = Number(char.attrs?.[key]) || 0;
+  const sectAdd = Number(sectPerks(char).attrs?.[key]) || 0;
+  const petCharm = key === '魅力' ? (petBonuses(char).charm || 0) : 0;
+  return raw + sectAdd + petCharm;
+}
+
+export function effectiveAttrs(char) {
+  const out = {};
+  for (const k of ATTR_KEYS) out[k] = effectiveAttr(char, k);
+  return out;
 }
 
 export function lifespanAlert(char) {
@@ -756,15 +802,24 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
   }
   char.allocAttrs = appliedAlloc;
 
-  // v8：轮回遗泽
+  // v8：轮回遗泽（剥离 sectId 防叛宗误删前世传承功法）
   const legacyNotes = [];
   for (const lg of meta.pendingLegacy || []) {
-    if (lg.kind === 'tech' && lg.payload) { addStartingTech(lg.payload); legacyNotes.push(`上一轮功法 ${lg.payload.name}`); }
+    if (lg.kind === 'tech' && lg.payload) {
+      const { sectId: _dropSect, ...cleanTech } = lg.payload;
+      addStartingTech(cleanTech);
+      legacyNotes.push(`上一轮功法 ${lg.payload.name}`);
+    }
     if (lg.kind === 'item' && ITEM_BY_ID[lg.id]) { addItemRaw(char, lg.id, 1); legacyNotes.push(`上一轮遗宝 ${ITEM_BY_ID[lg.id].name}`); }
     if (lg.kind === 'stones') { char.stones += lg.payload?.stones || 0; legacyNotes.push(`上一轮遗财 ${(lg.payload?.stones || 0).toLocaleString()} 灵石`); }
     if (lg.kind === 'law' && lg.payload?.lawId) { char.laws = { ...(char.laws || {}), [lg.payload.lawId]: Math.max(1, char.laws?.[lg.payload.lawId] || 0) }; legacyNotes.push('上一轮道韵'); }
   }
   char.jieshu = Math.max(0, Math.min(12, jieshu | 0));
+  char.initAttrCapBonus = {};
+  for (const k of ATTR_KEYS) {
+    const baseCap = 40 + (char.talentAttrBonus?.[k] || 0);
+    if ((attrs[k] || 0) > baseCap) char.initAttrCapBonus[k] = attrs[k] - baseCap;
+  }
 
   recomputeDerived(char);
   char.hp = char.maxHp;
@@ -789,6 +844,7 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
       revenge_wins: 0, fair_stone_wins: 0, fair_craft_wins: 0, fair_salon_wins: 0, origin_comeback: 0,
     },
     recent: [],
+    recentByPool: { wild: [], world: [], sect: [], inner: [] },
     achievements: {},
     endings: {},
     buffs,
@@ -891,6 +947,10 @@ export function qualityMultiplier(char) {
     const qid = rq[r];
     if (qid) mult *= getRealmQualityDef(r, qid)?.mult || 1;
   }
+  if (maxR < 9) {
+    const knee = 2.15 + maxR * 0.08;
+    if (mult > knee) mult = knee + Math.pow(mult - knee, 0.55) * 0.85;
+  }
   return clamp(+mult.toFixed(4), 0.82, 12);
 }
 
@@ -933,20 +993,20 @@ export function evaluateRealmQuality(state, targetRealm, extraBonus = 0) {
 
   let rawScore;
   if (targetRealm === 1) {
-    rawScore = (c?.attrs?.道心 || 0)
-      + (c?.attrs?.根骨 || 0)
-      + (c?.attrs?.悟性 || 0) * 0.5
+    rawScore = effectiveAttr(c, '道心')
+      + effectiveAttr(c, '根骨')
+      + effectiveAttr(c, '悟性') * 0.5
       + extraBonus + rootBonus + artifactBonus + caveBonus + lawBonus + epiphanyBonus - penalty;
   } else if (targetRealm === 2) {
-    rawScore = (c?.attrs?.道心 || 0)
-      + (c?.attrs?.悟性 || 0) * 0.8
-      + (c?.attrs?.神识 || 0) * 0.6
+    rawScore = effectiveAttr(c, '道心')
+      + effectiveAttr(c, '悟性') * 0.8
+      + effectiveAttr(c, '神识') * 0.6
       + extraBonus + prevHeritage + Math.round(rootBonus * 0.5) + artifactBonus + caveBonus + lawBonus + epiphanyBonus - penalty;
   } else {
-    rawScore = (c?.attrs?.道心 || 0) * 0.95
-      + (c?.attrs?.悟性 || 0) * 0.75
-      + (c?.attrs?.神识 || 0) * 0.65
-      + (c?.attrs?.根骨 || 0) * 0.35
+    rawScore = effectiveAttr(c, '道心') * 0.95
+      + effectiveAttr(c, '悟性') * 0.75
+      + effectiveAttr(c, '神识') * 0.65
+      + effectiveAttr(c, '根骨') * 0.35
       + extraBonus + prevHeritage + priorTopCount * 5 + Math.round(rootBonus * 0.4)
       + artifactBonus + caveBonus + lawBonus + epiphanyBonus - penalty;
   }
@@ -1057,6 +1117,16 @@ export function migrateStateInPlace(state) {
   } else {
     c.exp = 0;
   }
+  if (!c.attrs || typeof c.attrs !== 'object') c.attrs = {};
+  for (const [ak, av] of Object.entries({ 悟性: 10, 根骨: 10, 神识: 10, 道心: 10, 气运: 5, 魅力: 5 })) {
+    if (!Number.isFinite(Number(c.attrs[ak]))) c.attrs[ak] = av;
+  }
+  if (!state.scene || typeof state.scene !== 'object' || !state.scene.id) {
+    state.scene = { id: 'hub', result: null };
+  }
+  if (!state.recentByPool || typeof state.recentByPool !== 'object') {
+    state.recentByPool = { wild: [], world: [], sect: [], inner: [] };
+  }
   if (!c.realmQualities || typeof c.realmQualities !== 'object') c.realmQualities = {};
   if (c.daoBaseQuality && !c.realmQualities[1]) c.realmQualities[1] = c.daoBaseQuality;
   if (c.goldenCoreQuality && !c.realmQualities[2]) c.realmQualities[2] = c.goldenCoreQuality;
@@ -1092,6 +1162,11 @@ export function migrateStateInPlace(state) {
   }
   if (state.counters.history_rewrites == null && state.rewrites.length > 0) {
     state.counters.history_rewrites = state.rewrites.length;
+  }
+  if (c.sectId === 'player_sect' || c.playerSectName) {
+    const syncDisc = Math.max(Number(c.playerSectDisciples) || 0, Number(state.counters.disciples) || 0);
+    c.playerSectDisciples = syncDisc;
+    state.counters.disciples = syncDisc;
   }
   recomputeDerived(c);
   // 审计修复：仅当「版本更新重算导致寿元比旧档实际缩短且跌破安全线」时才兜底补齐，持久化 lifespanFloor 防止下次重算暴毙
@@ -1187,8 +1262,9 @@ export function recomputeDerived(char) {
   if (char.attrs) {
     const cap = attrCap(char.realm);
     const tBonus = char.talentAttrBonus || {};
+    const initBonus = char.initAttrCapBonus || {};
     for (const k of ATTR_KEYS) {
-      const kCap = cap + (tBonus[k] || 0);
+      const kCap = cap + (tBonus[k] || 0) + (initBonus[k] || 0);
       if ((char.attrs[k] || 0) > kCap) char.attrs[k] = kCap;
     }
   }
@@ -1209,8 +1285,9 @@ export function recomputeDerived(char) {
   if (!char.realmQualities || typeof char.realmQualities !== 'object') char.realmQualities = {};
   if (char.daoBaseQuality && !char.realmQualities[1]) char.realmQualities[1] = char.daoBaseQuality;
   if (char.goldenCoreQuality && !char.realmQualities[2]) char.realmQualities[2] = char.goldenCoreQuality;
-  char.caveLevel = clamp(Number(char.caveLevel) || 1, 1, 9);
-  char.petLevel = clamp(Number(char.petLevel) || 1, 1, 5);
+  const maxCave = (char.realm || 0) >= 9 ? 12 : 9;
+  char.caveLevel = clamp(Number(char.caveLevel) || 1, 1, maxCave);
+  char.petLevel = clamp(Number(char.petLevel) || 1, 1, maxPetLevel(char));
 
   const active = activeTechniques(char);
   const root = ROOT_BY_ID[char.rootId];
@@ -1219,7 +1296,7 @@ export function recomputeDerived(char) {
   const layerMult = 1 + (char.layer || 0) * 0.1;
   const qMult = qualityMultiplier(char);
   const bodyBonus = root?.tags?.includes('体修') ? 1.55 : 1;
-  const equipMp = (char.inventory || []).reduce((acc, it) => acc + (ITEM_BY_ID[it.id]?.equip?.mp || 0), 0);
+  const equipMp = equippedGearBonuses(char).mp;
 
   const rawTechLifespan = active.reduce((acc, t) => acc + (t.lifespan || 0), 0);
   const techLifespan = clamp(rawTechLifespan, -50, 200);
@@ -1230,16 +1307,16 @@ export function recomputeDerived(char) {
   const lawHpMult = 1 + lawBonusSum(char, 'hp');
   const lawMpMult = 1 + lawBonusSum(char, 'mp');
 
-  char.maxHp = toStandard((120 + char.attrs.根骨 * 16) * pm * layerMult * qMult * bodyBonus * lawHpMult, char.realm, char.layer, 'hp');
-  char.maxMp = Math.round((80 + char.attrs.神识 * 14) * pm * layerMult * qMult * lawMpMult + equipMp * Math.sqrt(pm));
+  char.maxHp = toStandard((120 + effectiveAttr(char, '根骨') * 16) * pm * layerMult * qMult * bodyBonus * lawHpMult, char.realm, char.layer, 'hp');
+  char.maxMp = Math.round((80 + effectiveAttr(char, '神识') * 14) * pm * layerMult * qMult * lawMpMult + equipMp * Math.sqrt(pm));
 
   const baseYears = (realm?.lifespan || 120)
     + (root?.lifespan || 0)
     + techLifespan
     + lawLifespan
     + (tBonus.lifespan || 0)
-    + Math.min(100, pBonus.lifespan || 0)
-    + Math.min(50, sPerks.lifespan || 0);
+    + Math.min(240, pBonus.lifespan || 0)
+    + Math.min(240, sPerks.lifespan || 0);
   const bonusCapMonths = Math.round(baseYears * 0.5 * 12);
   const bonusMinMonths = -Math.round(baseYears * 0.4 * 12);
   char.bonusLifespan = clamp(char.bonusLifespan || 0, -60000, 120000);
@@ -1295,7 +1372,8 @@ export function bottleneckStatus(state) {
   const bn = REALMS[c.realm]?.bottleneck;
   if (!bn) return { ok: true, missing: [], bottleneck: null };
   const missing = [];
-  if (bn.minDaoxin && c.attrs.道心 < bn.minDaoxin) missing.push(`道心需达 ${bn.minDaoxin}（当前 ${Math.round(c.attrs.道心)}）`);
+  const effDaoxin = effectiveAttr(c, '道心');
+  if (bn.minDaoxin && effDaoxin < bn.minDaoxin) missing.push(`道心需达 ${bn.minDaoxin}（当前 ${Math.round(effDaoxin)}）`);
   if (bn.minFullLaws) {
     const fullCnt = fullLawCount(c);
     if (fullCnt < bn.minFullLaws) {
@@ -1363,8 +1441,8 @@ export function breakthroughChance(state) {
   const base = 0.84 - char.realm * 0.062;
   let p = base
     + (root?.breakBonus || 0) / 100
-    + Math.min(150, char.attrs.道心 + (tBonus.daoxin || 0)) * 0.0026
-    + Math.min(120, char.attrs.气运 + (pBonus.luck || 0)) * 0.0014
+    + Math.min(150, effectiveAttr(char, '道心') + (tBonus.daoxin || 0)) * 0.0026
+    + Math.min(120, effectiveAttr(char, '气运') + (pBonus.luck || 0)) * 0.0014
     + lawBonusSum(char, 'breakBonus') / 100
     + (state.buffs?.breakBonus || 0) / 100
     + (state.buffs?.majorEpiphany && isRealmMaxLayer(char) ? 0.12 : 0)
@@ -1376,7 +1454,6 @@ export function breakthroughChance(state) {
     - char.demon * 0.0055
     - jieshuMods(char.jieshu || 0).breakPenalty / 100
     - (char.injuries || 0) * 0.025;
-  if (canBreakthrough(char) && isRealmMaxLayer(char)) p -= 0.14;
   if (char.rootId === 'hundun') p -= 0.05;
   return clamp(p, 0.05, 0.96);
 }
@@ -1389,23 +1466,64 @@ export function rootSpeed(char) {
 export function sectPerks(char) {
   if (!char?.sectId) return {};
   if (char.sectId === 'player_sect') {
-    const lvl = clamp(Number(char.playerSectLevel) || 1, 1, 5);
+    const lvl = clamp(Number(char.playerSectLevel) || 1, 1, 8);
     return {
       ...PLAYER_SECT_TEMPLATE.perks,
-      speed: +(0.16 + lvl * 0.04).toFixed(2),
-      atk: +(0.12 + lvl * 0.04).toFixed(2),
-      def: +(0.1 + lvl * 0.03).toFixed(2),
-      stones: 100 * lvl,
+      speed: +(0.16 + lvl * 0.05).toFixed(2),
+      atk: +(0.12 + lvl * 0.045).toFixed(2),
+      def: +(0.1 + lvl * 0.035).toFixed(2),
+      stones: Math.round(120 * lvl * Math.pow(1.35, Math.max(0, lvl - 3))),
+      lifespan: 15 * lvl,
+      attrs: { 道心: 2 + lvl, 悟性: 2 + lvl },
     };
   }
-  return SECT_BY_ID[char.sectId]?.perks || {};
+  const base = SECT_BY_ID[char.sectId]?.perks || {};
+  return base;
 }
 
-/** 修仙面板：每活过一年熟练度 +1，最多 35（金仙升华「问道玉碟」后提至 55）。 */
+export function panelMasteryCap(char) {
+  if (char?.gfConcluded) return 0;
+  return char?.gfAscended ? 90 : 65;
+}
+
+/** 修仙面板：解除 35 岁增速封顶，随年岁与境阶平滑成长（未升华最高 +65%，金仙「问道玉碟」升至 +90%）。 */
 export function panelMastery(char) {
   if (char?.gfConcluded) return 0;
-  const cap = char?.gfAscended ? 55 : 35;
-  return Math.max(0, Math.min(cap, Math.floor(((char?.age || START_AGE_MONTHS) - START_AGE_MONTHS) / 12)));
+  const cap = panelMasteryCap(char);
+  const years = Math.max(0, Math.floor(((char?.age || START_AGE_MONTHS) - START_AGE_MONTHS) / 12));
+  const realmBonus = Math.max(0, Number(char?.realm) || 0) * (char?.gfAscended ? 4 : 2);
+  const raw = years <= 35
+    ? years + realmBonus
+    : 35 + Math.floor(Math.pow(years - 35, 0.55) * 1.6) + realmBonus;
+  return Math.max(0, Math.min(cap, raw));
+}
+
+export function techProficiencyOf(char, techId) {
+  return clamp(Number(char?.techProficiency?.[techId]) || 0, 0, 100);
+}
+
+export function techStatMult(char, techId) {
+  if (!char || char.goldenFingerId !== 'gf_panel' || char.gfConcluded) return 1;
+  const prof = techProficiencyOf(char, techId);
+  if (prof >= 100) return 1.35;
+  return 1 + Math.floor(prof / 25) * 0.06;
+}
+
+export function gainTechProficiency(state, delta = 4) {
+  const c = state?.char;
+  if (!c || !isGoldenFingerActive(state, 'gf_panel')) return [];
+  c.techProficiency = c.techProficiency || {};
+  const notes = [];
+  for (const t of activeTechniques(c)) {
+    const before = clamp(Number(c.techProficiency[t.id]) || 0, 0, 100);
+    if (before >= 100) continue;
+    const after = clamp(before + delta, 0, 100);
+    c.techProficiency[t.id] = after;
+    if (before < 100 && after >= 100) {
+      notes.push(`【修仙面板·功法圆满】${t.name}熟练度达 100% 圆满，全词条加成 ×1.35！`);
+    }
+  }
+  return notes;
 }
 
 export function monthlyExp(state) {
@@ -1414,21 +1532,20 @@ export function monthlyExp(state) {
   const realm = REALMS[char.realm];
   const perks = sectPerks(char);
   const era = currentWorldEra(state);
-  const activeTechSpeed = activeTechniques(char).reduce((acc, t) => acc + (t.speed || 0), 0);
+  const activeTechSpeed = activeTechniques(char).reduce((acc, t) => acc + (t.speed || 0) * techStatMult(char, t.id), 0);
   const collectionSpeed = techCollectionBonus(char);
   const alignInfo = techAlignmentConflict(char);
-  const caveMult = 1 + (clamp(char.caveLevel || 1, 1, 9) - 1) * 0.18;
+  const cLvl = clamp(char.caveLevel || 1, 1, (char.realm || 0) >= 9 ? 12 : 9);
+  const caveMult = cLvl <= 9 ? (1 + (cLvl - 1) * 0.18) : (2.44 + (cLvl - 9) * 0.32);
   const tBonus = titleBonuses(char);
   const techniques = activeTechSpeed + collectionSpeed + (alignInfo.evilMasteryBonus || 0);
   const lawSpd = lawBonusSum(char, 'speed');
-  const buff = state.buffs?.speed || 0;
-  // v9.5 节奏与分灵根分化：
-  // 1) 悟性/根骨 80 点以上边际递减；
-  // 2) 外物叠乘（功法×洞府×宗门×法则×称号）超 2.4 倍后平滑对数软上限（仍严格单调递增，不废任何养成）；
-  // 3) 灵根倍率 rootSpeed(char)（0.45× 伪灵根 → 3.0× 混沌灵根）保持 100% 纯粹拉开各品阶灵根真实成仙年份；
-  // 4) 天地灵气气象（大盛世 / 大末法）独立乘算；真仙保底 0.56×、金仙及以上不朽金性保底 0.72× 以便万载纪元内可证大罗。
-  const effWuxing = Math.min(80, char.attrs.悟性 || 0) + Math.max(0, (char.attrs.悟性 || 0) - 80) * 0.35;
-  const effGengu = Math.min(80, char.attrs.根骨 || 0) + Math.max(0, (char.attrs.根骨 || 0) - 80) * 0.35;
+  const lifeEpiBoost = (state.buffs?.lifespanEpiphanyUntil || 0) > (char.age || 0) ? 0.25 : 0;
+  const buff = (state.buffs?.speed || 0) + lifeEpiBoost;
+  const wuxingVal = effectiveAttr(char, '悟性');
+  const genguVal = effectiveAttr(char, '根骨');
+  const effWuxing = Math.min(80, wuxingVal) + Math.max(0, wuxingVal - 80) * 0.35;
+  const effGengu = Math.min(80, genguVal) + Math.max(0, genguVal - 80) * 0.35;
   const base = 3.8 + effWuxing * 0.12 + effGengu * 0.035;
   const rawExt = (1 + (perks.speed || 0))
     * (1 + techniques)
@@ -1436,11 +1553,11 @@ export function monthlyExp(state) {
     * (1 + lawSpd)
     * (1 + (tBonus.speed || 0))
     * (1 + buff);
-  const extMult = rawExt <= 2.4 ? rawExt : 2.4 + Math.log1p((rawExt - 2.4) * 1.1) * 1.05;
+  const knee = 2.6 + (char.realm || 0) * 0.5;
+  const rawCapped = rawExt <= knee ? rawExt : knee + Math.pow(rawExt - knee, 0.72);
+  const extMult = Math.min(4.85 + (char.realm || 0) * 1.25, rawCapped);
   const minEraFactor = char.realm >= 10 ? 0.72 : char.realm === 9 ? 0.56 : 0.15;
   const eraFactor = clamp(1 + (era.speed || 0), minEraFactor, 1.85);
-  // v9.6 精细灵根节奏：前期(炼气~元婴)有真实百二载大限压迫；化神~渡劫厚积薄发，使双/三灵根纯修成真仙均稳超 2000 年；
-  // 真仙/金仙/太乙平滑每层打磨数百年（圆满层不再畸形陡增 9 倍，可借域外征战在万年纪元内冲刺大罗）。
   const highRealmDrag = char.realm >= 11 ? 0.24
     : char.realm === 10 ? 0.24
       : char.realm === 9 ? 0.22
@@ -1450,11 +1567,13 @@ export function monthlyExp(state) {
               : char.realm === 4 ? 0.31
                 : 1;
   const speed = rootSpeed(char) * extMult * eraFactor * highRealmDrag;
-  const demonPenalty = 1 - clamp(char.demon / 260, 0, 0.7);
+  const demonFactor = isGoldenFingerAscended(state, 'gf_devour')
+    ? (1 + clamp((char.demon || 0) / 220, 0, 0.35))
+    : (1 - clamp(char.demon / 260, 0, 0.7));
   const jMult = jieshuMods(char.jieshu || 0).speedMult;
   const panel = char.goldenFingerId === 'gf_panel' ? 1 + panelMastery(char) / 100 : 1;
   const pureMortalBoost = isGoldenFingerAscended(state, 'gf_none') ? 1.25 : 1;
-  return Math.max(1, Math.round(base * speed * realm.monthly * demonPenalty * jMult * panel * pureMortalBoost));
+  return Math.max(1, Math.round(base * speed * realm.monthly * demonFactor * jMult * panel * pureMortalBoost));
 }
 
 export function gainExp(state, amount) {
@@ -1497,6 +1616,12 @@ export function advanceMonths(state, months, rng) {
     const dGain = Math.max(1, Math.round(perks.demon * (months / 12)));
     char.demon = clamp(char.demon + dGain, 0, 100);
     notes.push(`魔道血气侵蚀神魂，心魔 +${dGain}`);
+  }
+  const gearDemon = equippedGearBonuses(char).demon;
+  if (!pureMortalImmune && gearDemon > 0 && months >= 6 && rng && rng.chance(0.4 * (1 - demonResist))) {
+    const dGain = Math.max(1, Math.round(gearDemon * (months / 12) * 0.5));
+    char.demon = clamp(char.demon + dGain, 0, 100);
+    notes.push(`随身魔器煞气侵染识海，心魔 +${dGain}`);
   }
   const alignInfo = techAlignmentConflict(char);
   if (alignInfo.conflict && months >= 6) {

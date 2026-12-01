@@ -7,7 +7,7 @@ export const REGION_EXPANSION = [
   /* ===================== 一、青牛山脉（qingniu，炼气起步） ===================== */
   {
     id: 'reg_qingniu_spring_1',
-    title: '青牛 · 荒山灵泉',
+    title: '青石 · 荒山灵泉',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
@@ -15,7 +15,7 @@ export const REGION_EXPANSION = [
     minRealm: 0,
     maxRealm: 2,
     once: true,
-    text: '青牛山北麓雾谷深处，一泓乳白灵泉自青石缝间涌出，泉面飘着细碎灵气。\n\n泉畔已先到了两名灰衣散修，正背靠石壁与一头伏低身躯的青背老狼对峙。见你提剑步入雾中，老狼喉间发出低吼，两名散修的眼神也陡然冷了下来。',
+    text: '青石坡北麓雾谷深处，一泓乳白灵泉自青石缝间涌出，泉面飘着细碎灵气。\n\n泉畔已先到了两名灰衣散修，正背靠石壁与一头伏低身躯的青背老狼对峙。见你提剑步入雾中，老狼喉间发出低吼，两名散修的眼神也陡然冷了下来。',
     choices: [
       {
         label: '先杀妖狼，再和散修平分灵泉',
@@ -25,7 +25,7 @@ export const REGION_EXPANSION = [
           enemy: 'wolf',
           win: {
             text: '剑锋划开山雾，青背老狼哀鸣倒地。两名散修收起戒备，抱拳让出半边泉眼：「道友出手利落，这口灵泉咱们各取一半。」',
-            effects: { karma: 12, reputation: 10, flag: { 青牛平分灵泉: true } },
+            effects: { karma: 12, reputation: 10, flag: { 青石平分灵泉: true } },
             goto: 'reg_qingniu_spring_2',
           },
           lose: {
@@ -42,7 +42,7 @@ export const REGION_EXPANSION = [
           enemy: 'bandit',
           win: {
             text: '你一剑震飞为首散修的短刀，妖狼闻血气惊逃，余人亦不敢再争。整座雾谷骤然安静下来，唯余灵泉叮咚作响。',
-            effects: { karma: -10, stones: 35, flag: { 青牛独夺灵泉: true } },
+            effects: { karma: -10, stones: 35, flag: { 青石独夺灵泉: true } },
             goto: 'reg_qingniu_spring_2',
           },
           lose: {
@@ -71,12 +71,12 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_qingniu_spring_2',
-    title: '青牛 · 泉底青匣',
+    title: '青石 · 泉底青匣',
     region: 'qingniu',
     pool: 'branch',
     tier: 2,
     weight: 0,
-    text: (s) => `泉雾散尽，水面清澈见底。${s.flags['青牛平分灵泉'] ? '那两名散修装满水囊便拱手告辞，临走前还指了指泉底反光处。' : '你独自守着泉眼，俯身掬水时，指尖忽然碰到泉底一块方正青石。'}\n\n拂去砂砾，竟是一只封蜡已半融的旧石匣，隐有药香渗出。`,
+    text: (s) => `泉雾散尽，水面清澈见底。${s.flags['青石平分灵泉'] ? '那两名散修装满水囊便拱手告辞，临走前还指了指泉底反光处。' : '你独自守着泉眼，俯身掬水时，指尖忽然碰到泉底一块方正青石。'}\n\n拂去砂砾，竟是一只封蜡已半融的旧石匣，隐有药香渗出。`,
     choices: [
       {
         label: '打开石匣看看',
@@ -100,23 +100,24 @@ export const REGION_EXPANSION = [
         hint: '神识 ≥ 12 · 暗藏古修护身符',
         require: 'char.attrs.神识 >= 12',
         requireHint: '神识不足十二，难察暗格',
+        cost: { mp: 20 },
         outcome: {
-          text: '你指腹摩挲匣底纹路，咔哒一声弹开暗格。夹层里静躺着一张朱砂未褪的护心符，显是某位青牛老散修的压箱底之物。',
-          effects: { items: ['huxin_fu', 'yinqi_dan'], attrs: { 神识: 2 }, flag: { 青牛泉秘: true } },
+          text: '你催动神识探破匣底禁针，指尖虽被残余寒刺划破一道血口，却咔哒一声弹开暗格，取出夹层里一张朱砂未褪的护心符。',
+          effects: { hp: -15, items: ['huxin_fu', 'yinqi_dan'], attrs: { 神识: 2 }, flag: { 青石泉秘: true } },
         },
       },
     ],
   },
   {
     id: 'reg_qingniu_stele',
-    title: '青牛 · 古剑碑',
+    title: '青石 · 古剑碑',
     region: 'qingniu',
     pool: 'wild',
     tier: 2,
     weight: 7,
     minRealm: 0,
     maxRealm: 3,
-    text: '青牛山断崖边矗着半截青石碑，碑文字迹早被百年山雨冲平，唯有一道斜贯碑身的剑痕至今锋芒未散。\n\n秋风吹过剑痕，发出极轻的嗡鸣，似有古人在此挥出一剑后便再未回头。',
+    text: '青石坡断崖边矗着半截青石碑，碑文字迹早被百年山雨冲平，唯有一道斜贯碑身的剑痕至今锋芒未散。\n\n秋风吹过剑痕，发出极轻的嗡鸣，似有古人在此挥出一剑后便再未回头。',
     choices: [
       {
         label: '坐在碑前，用手指描剑痕',
@@ -137,13 +138,13 @@ export const REGION_EXPANSION = [
       },
       {
         label: '拔剑去碰碑上的剑痕',
-        hint: '太玄弟子或根骨 ≥ 10 · 以锋对锋',
+        hint: '玄衡弟子或根骨 ≥ 10 · 以锋对锋',
         require: 'sect() == "taixuan" || char.attrs.根骨 >= 10',
-        requireHint: '不是太玄弟子，根骨也不足十',
+        requireHint: '不是玄衡弟子，根骨也不足十',
         cost: { month: 1 },
         outcome: {
           text: '剑脊与石碑轻触，一声清越剑鸣震落满崖枯叶。剑意顺着手腕冲进体内，令你气血翻涌却痛快淋漓。',
-          effects: { expPct: 0.3, attrs: { 根骨: 2, 道心: 1 }, flag: { 青牛悟剑: true } },
+          effects: { expPct: 0.3, attrs: { 根骨: 2, 道心: 1 }, flag: { 青石悟剑: true } },
         },
       },
       {
@@ -158,14 +159,14 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_qingniu_market',
-    title: '青牛 · 散修黑市暗语',
+    title: '青石 · 散修黑市暗语',
     region: 'qingniu',
     pool: 'world',
     tier: 2,
     weight: 8,
     minRealm: 0,
     maxRealm: 3,
-    text: '暮色压进青牛镇外废弃砖窑，七八名披蓑戴笠的散修点着幽绿兽油灯，在碎砖间席地摆摊。\n\n守窑的独眼老修敲了两下铜钵，哑着嗓子问：「山风紧，道友今夜是买明路货，还是问暗门事？」',
+    text: '暮色压进青石镇外废弃砖窑，七八名披蓑戴笠的散修点着幽绿兽油灯，在碎砖间席地摆摊。\n\n守窑的独眼老修敲了两下铜钵，哑着嗓子问：「山风紧，道友今夜是买明路货，还是问暗门事？」',
     choices: [
       {
         label: '花灵石赌一瓶没贴签的丹药',
@@ -194,7 +195,7 @@ export const REGION_EXPANSION = [
         cost: { stones: 30 },
         outcome: {
           text: '老修收起灵石，低声说了三处避妖小径与一处古修藏丹旧闻。你记在心里，日后行山省了不少弯路。',
-          effects: { attrs: { 神识: 2, 气运: 1 }, reputation: 8, flag: { 青牛黑市客: true } },
+          effects: { attrs: { 神识: 2, 气运: 1 }, reputation: 8, flag: { 青石黑市客: true } },
         },
       },
       {
@@ -229,7 +230,7 @@ export const REGION_EXPANSION = [
   /* ===================== 二、落霞仙城（luoxia，繁华仙市） ===================== */
   {
     id: 'reg_luoxia_auction_1',
-    title: '落霞 · 拍卖场外暗流',
+    title: '临河 · 拍卖场外暗流',
     region: 'luoxia',
     pool: 'world',
     tier: 3,
@@ -237,17 +238,17 @@ export const REGION_EXPANSION = [
     minRealm: 0,
     maxRealm: 4,
     once: true,
-    text: '落霞仙城夜市灯火如星，万宝楼拍卖方散。你在青石长街喝茶歇脚，见一名青袍执事怀抱紫檀锦盒匆匆拐入无灯小巷，身后三名黑衣人贴墙跟进，指间隐有寒芒。',
+    text: '临河大城夜市灯火如星，通远总号拍卖方散。你在青石长街喝茶歇脚，见一名青袍执事怀抱紫檀锦盒匆匆拐入无灯小巷，身后三名黑衣人贴墙跟进，指间隐有寒芒。',
     choices: [
       {
         label: '进巷子拦住三个黑衣人',
-        hint: '正面迎敌 · 开启落霞暗契线',
+        hint: '正面迎敌 · 开启临河暗契线',
         cost: { month: 1 },
         combat: {
           enemy: 'bandit',
           win: {
-            text: '短兵相接不过十合，黑衣人见仙城巡卫铜锣渐近，丢下两具尸体遁入屋脊。青袍执事按着伤口，朝你深深一揖。',
-            effects: { karma: 18, reputation: 18, flag: { 落霞援手: true } },
+            text: '短兵相接不过十合，黑衣人见大城巡卫铜锣渐近，丢下两具尸体遁入屋脊。青袍执事按着伤口，朝你深深一揖。',
+            effects: { karma: 18, reputation: 18, flag: { 临河援手: true } },
             goto: 'reg_luoxia_auction_2',
           },
           lose: {
@@ -264,7 +265,7 @@ export const REGION_EXPANSION = [
           attrs: { 魅力: 0.014, 道心: 0.01 },
           success: {
             text: '你一声清喝震动半条长街，楼上茶客纷纷探窗张望。黑衣人投鼠忌器，冷冷瞪你一眼便退散无踪。',
-            effects: { reputation: 20, karma: 12, flag: { 落霞智解: true } },
+            effects: { reputation: 20, karma: 12, flag: { 临河智解: true } },
             goto: 'reg_luoxia_auction_2',
           },
           fail: {
@@ -285,12 +286,12 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_luoxia_auction_2',
-    title: '落霞 · 暗巷旧托',
+    title: '临河 · 暗巷旧托',
     region: 'luoxia',
     pool: 'branch',
     tier: 3,
     weight: 0,
-    text: '巷尾檐下挂着半盏残灯，青袍执事摘下兜帽，露出一张清瘦沉静的脸：「在下万宝阁外事执事沈砚。方才盒中所藏并非灵草，而是通往东海珊瑚海市的一纸暗契。」\n\n他抬眼看你：「那群人背后是血魔宗安插在城里的眼线。道友若愿帮我查清内鬼，这纸暗契的副券可归你所有。」',
+    text: '巷尾檐下挂着半盏残灯，青袍执事摘下兜帽，露出一张清瘦沉静的脸：「在下通远商会外事执事沈砚。方才盒中所藏并非灵草，而是通往南泽大泽珊瑚海市的一纸暗契。」\n\n他抬眼看你：「那群人背后是赤霞遗脉安插在城里的眼线。道友若愿帮我查清内鬼，这纸暗契的副券可归你所有。」',
     choices: [
       {
         label: '收下副券，帮他查出内鬼',
@@ -298,18 +299,18 @@ export const REGION_EXPANSION = [
         cost: { month: 1 },
         outcome: {
           text: '你接过冰凉的鲛皮暗契，循着黑衣人遗落的暗红令牌，三日后锁定了城西晚霞楼顶层的接头密室。',
-          effects: { attrs: { 神识: 2, 气运: 2 }, flag: { 落霞暗契: true } },
+          effects: { attrs: { 神识: 2, 气运: 2 }, flag: { 临河暗契: true } },
           goto: 'reg_luoxia_auction_3',
         },
       },
       {
-        label: '亮出万宝阁腰牌，接手这件事',
-        hint: '万宝阁弟子专属 · 宗门贡献丰厚',
+        label: '亮出通远商会腰牌，接手这件事',
+        hint: '通远商会弟子专属 · 宗门贡献丰厚',
         require: 'sect() == "wanbao"',
-        requireHint: '仅万宝阁弟子可行',
+        requireHint: '仅通远商会弟子可行',
         outcome: {
           text: '沈砚见腰牌神色一肃，立刻奉上全部卷宗与线人名册。你不动声色调动商行眼线，很快揪出幕后真凶。',
-          effects: { contribution: 260, stones: 280, flag: { 落霞暗契: true } },
+          effects: { contribution: 260, stones: 280, flag: { 临河暗契: true } },
           goto: 'reg_luoxia_auction_3',
         },
       },
@@ -317,7 +318,7 @@ export const REGION_EXPANSION = [
         label: '不掺和了，只收谢礼',
         hint: '见好就收 · 稳拿灵石与丹药',
         outcome: {
-          text: '沈砚并未强求，爽快奉上一袋灵石与一枚聚灵丹：「今日救命之恩，万宝阁记下了。」',
+          text: '沈砚并未强求，爽快奉上一袋灵石与一枚聚灵丹：「今日救命之恩，通远商会记下了。」',
           effects: { stones: 220, items: ['juling_dan'], reputation: 15 },
         },
       },
@@ -325,36 +326,37 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_luoxia_auction_3',
-    title: '落霞 · 晚霞听楼',
+    title: '临河 · 晚霞听楼',
     region: 'luoxia',
     pool: 'branch',
     tier: 3,
     weight: 0,
-    text: '酉时残阳烧红落霞城墙，晚霞楼顶层雅间却静得落针可闻。桌案对面坐着一名披灰袍的血魔宗眼线，手指轻叩茶盏：「沈砚请来的帮手？你把暗契留下，这箱灵石尽归你。」',
+    text: '酉时残阳烧红临河城墙，晚霞楼顶层雅间却静得落针可闻。桌案对面坐着一名披灰袍的赤霞遗脉眼线，手指轻叩茶盏：「沈砚请来的帮手？你把暗契留下，这箱灵石尽归你。」',
     choices: [
       {
         label: '掀翻茶桌，当场杀了这个眼线',
-        hint: '硬战血魔弟子 · 声望与重赏兼得',
+        hint: '硬战赤霞邪修弟子 · 声望与重赏兼得',
         combat: {
           enemy: 'blood_cult',
           win: {
-            text: '剑气震碎雕花窗棂，晚霞照亮一地冷血。你搜出眼线怀中的密信交给万宝阁，落霞城中暗流就此平息。',
-            effects: { stones: 450, items: ['dahuan_dan'], reputation: 45, karma: 25, flag: { 落霞除桩: true }, counter: { secrets: 1 } },
+            text: '剑气震碎雕花窗棂，晚霞照亮一地冷血。你搜出眼线怀中的密信交给通远商会，临河城中暗流就此平息。',
+            effects: { stones: 450, items: ['dahuan_dan'], reputation: 45, karma: 25, flag: { 临河除桩: true }, counter: { secrets: 1 } },
           },
           lose: {
-            text: '对方血气诡谲，硬撼之下你震伤肺腑。所幸万宝阁护卫闻声赶至，眼线丢下赃物逃了。',
+            text: '对方血气诡谲，硬撼之下你震伤肺腑。所幸通远商会护卫闻声赶至，眼线丢下赃物逃了。',
             effects: { hp: -65, injury: 1, stones: 150, reputation: 15 },
           },
         },
       },
       {
         label: '用神识封住门，逼他交出赃物',
-        hint: '神识 ≥ 16 或万宝阁弟子 · 不战而屈人',
+        hint: '神识 ≥ 16 或通远商会弟子 · 不战而屈人',
         require: 'char.attrs.神识 >= 16 || sect() == "wanbao"',
         requireHint: '神识不足十六，难慑此獠',
+        cost: { mp: 35 },
         outcome: {
-          text: '你用神识封死雅间门窗，楼下护卫甲胄声齐齐响起。眼线脸色发青，只得留下赃物与名单，破窗狼狈逃遁。',
-          effects: { stones: 380, items: ['huxin_fu', 'qingxin_dan'], reputation: 38, attrs: { 悟性: 2 }, counter: { secrets: 1 } },
+          text: '你耗损神识封死雅间门窗，私下扣住这批黑货放他破窗逃遁。虽免去一场血战收下赃物，但放虎归山终留一笔因果。',
+          effects: { stones: 380, items: ['huxin_fu', 'qingxin_dan'], karma: -10, demon: 4, reputation: 38, attrs: { 悟性: 2 }, counter: { secrets: 1 } },
         },
       },
       {
@@ -369,14 +371,14 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_luoxia_tianji',
-    title: '落霞 · 天机阁测命',
+    title: '临河 · 天机阁测命',
     region: 'luoxia',
     pool: 'world',
     tier: 3,
     weight: 7,
     minRealm: 0,
     maxRealm: 5,
-    text: '落霞城东巷尾有座无窗青砖楼，悬匾「天机」。素纱帘后坐着一位白须盲卦师，三枚古铜钱在龟甲中轻轻碰撞。\n\n「来者脚步未乱，」盲卦师淡声开口，「是要算今岁祸福，还是问此生道途？」',
+    text: '临河城东巷尾有座无窗青砖楼，悬匾「天机」。素纱帘后坐着一位白须盲卦师，三枚古铜钱在龟甲中轻轻碰撞。\n\n「来者脚步未乱，」盲卦师淡声开口，「是要算今岁祸福，还是问此生道途？」',
     choices: [
       {
         label: '花一百灵石，算一卦前程',
@@ -430,14 +432,14 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_luoxia_pill',
-    title: '落霞 · 仙城丹阁试药',
+    title: '临河 · 大城丹阁试药',
     region: 'luoxia',
     pool: 'world',
     tier: 2,
     weight: 8,
     minRealm: 0,
     maxRealm: 3,
-    text: '丹霞谷驻落霞分阁门前悬着红榜：新成一炉「清灵散」，诚邀根骨扎实之修试药，酬以灵石与丹药。\n\n药香浓得化不开，几名青衣药童守在炉边，额角却隐隐渗汗，显是此炉火候略有偏差。',
+    text: '青崖宗驻临河分阁门前悬着红榜：新成一炉「清灵散」，诚邀根骨扎实之修试药，酬以灵石与丹药。\n\n药香浓得化不开，几名青衣药童守在炉边，额角却隐隐渗汗，显是此炉火候略有偏差。',
     choices: [
       {
         label: '揭榜，吃下这炉药',
@@ -458,7 +460,7 @@ export const REGION_EXPANSION = [
       },
       {
         label: '闻闻药烟，指出火候的毛病',
-        hint: '悟性 ≥ 14 或丹霞谷弟子 · 以识换酬',
+        hint: '悟性 ≥ 14 或青崖宗弟子 · 以识换酬',
         require: 'char.attrs.悟性 >= 14 || sect() == "danxia"',
         requireHint: '悟性不足十四，看不出火候问题',
         outcome: {
@@ -483,7 +485,7 @@ export const REGION_EXPANSION = [
   /* ===================== 三、苍茫妖森（yaosen，筑基险地） ===================== */
   {
     id: 'reg_yaosen_lotus_1',
-    title: '妖森 · 碧眼妖猿护灵药',
+    title: '东岭山林 · 碧眼妖猿护灵药',
     region: 'yaosen',
     pool: 'wild',
     tier: 4,
@@ -491,16 +493,16 @@ export const REGION_EXPANSION = [
     minRealm: 1,
     maxRealm: 5,
     once: true,
-    text: '苍茫妖森古木蔽日，深谷寒潭中竟挺立一株七叶青莲。莲蓬隐泛金丝，灵气扑面而来，依古籍所载，分明是天道莲子的雏形。\n\n潭边磐石上蹲着一头丈高碧眼妖猿，臂骨如铁，碧瞳冷冷锁住你的咽喉。',
+    text: '苍茫东岭山林古木蔽日，深谷寒潭中竟挺立一株七叶寒玉莲。莲蓬隐泛金丝，灵气扑面而来，依古籍所载，分明是天道莲子的雏形。\n\n潭边磐石上蹲着一头丈高碧眼妖猿，臂骨如铁，碧瞳冷冷锁住你的咽喉。',
     choices: [
       {
         label: '进谷和妖猿硬打',
-        hint: '力战妖猿 · 夺取青莲归属',
+        hint: '力战妖猿 · 夺取寒玉莲归属',
         cost: { month: 1 },
         combat: {
           enemy: 'spirit_ape',
           win: {
-            text: '妖猿怒吼震落古木枯枝，终被你一剑逼退十丈。它捂着肩伤深深望了青莲一眼，跃入密林深处。',
+            text: '妖猿怒吼震落古木枯枝，终被你一剑逼退十丈。它捂着肩伤深深望了寒玉莲一眼，跃入密林深处。',
             effects: { expPct: 0.24, attrs: { 根骨: 2 }, flag: { 妖猿败退: true } },
             goto: 'reg_yaosen_lotus_2',
           },
@@ -543,12 +545,12 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_yaosen_lotus_2',
-    title: '妖森 · 青莲初绽',
+    title: '东岭山林 · 寒玉莲初绽',
     region: 'yaosen',
     pool: 'branch',
     tier: 4,
     weight: 0,
-    text: (s) => `子时月光穿透树冠，落进寒潭。${s.flags['妖猿让药'] ? '碧眼妖猿蹲在远石上静静守望，并未阻拦。' : '潭畔再无阻碍，唯有夜风吹得莲叶沙沙作响。'}\n\n七叶青莲缓缓舒展，莲蓬里三粒莲子晶莹如玉，正中那一粒金纹流转，被一层薄薄的天然灵膜护住。`,
+    text: (s) => `子时月光穿透树冠，落进寒潭。${s.flags['妖猿让药'] ? '碧眼妖猿蹲在远石上静静守望，并未阻拦。' : '潭畔再无阻碍，唯有夜风吹得莲叶沙沙作响。'}\n\n七叶寒玉莲缓缓舒展，莲蓬里三粒莲子晶莹如玉，正中那一粒金纹流转，被一层薄薄的天然灵膜护住。`,
     choices: [
       {
         label: '用神识化开薄膜，摘金纹莲子',
@@ -582,7 +584,7 @@ export const REGION_EXPANSION = [
         hint: '耗两月 · 修为与寿元大进',
         cost: { month: 2 },
         outcome: {
-          text: '你守着青莲吞吐月华六十日，直到莲谢落泥。起身时四肢轻灵，寿元与根骨皆悄然拔升。',
+          text: '你守着寒玉莲吞吐月华六十日，直到莲谢落泥。起身时四肢轻灵，寿元与根骨皆悄然拔升。',
           effects: { expPct: 0.42, attrs: { 根骨: 3, 神识: 3 }, lifespan: 12, counter: { secrets: 1 } },
         },
       },
@@ -590,7 +592,7 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_yaosen_lotus_3',
-    title: '妖森 · 莲香引客',
+    title: '东岭山林 · 莲香引客',
     region: 'yaosen',
     pool: 'branch',
     tier: 4,
@@ -638,7 +640,7 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_yaosen_python',
-    title: '妖森 · 百丈毒蟒潭',
+    title: '东岭山林 · 百丈毒蟒潭',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -690,7 +692,7 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_yaosen_cave',
-    title: '妖森 · 古修残府',
+    title: '东岭山林 · 古修残府',
     region: 'yaosen',
     pool: 'wild',
     tier: 3,
@@ -706,7 +708,7 @@ export const REGION_EXPANSION = [
         cost: { month: 1 },
         outcome: {
           text: '你整衣三拜，将枯骨安葬于槐根之下。启开青玉丹瓶，竟是一枚保存完好的筑基丹，残简中更记着几段运功诀窍。',
-          effects: { items: ['zhuji_dan'], attrs: { 悟性: 3, 道心: 2 }, karma: 12, flag: { 妖森古府: true } },
+          effects: { items: ['zhuji_dan'], attrs: { 悟性: 3, 道心: 2 }, karma: 12, flag: { 东岭山林古府: true } },
         },
       },
       {
@@ -998,7 +1000,7 @@ export const REGION_EXPANSION = [
   /* ===================== 五、北荒魔域（beihuang，元婴血原） ===================== */
   {
     id: 'reg_beihuang_battlefield_1',
-    title: '北荒 · 血原古战场拾剑',
+    title: '北境 · 血原古战场拾剑',
     region: 'beihuang',
     pool: 'wild',
     tier: 4,
@@ -1006,7 +1008,7 @@ export const REGION_EXPANSION = [
     minRealm: 3,
     maxRealm: 7,
     once: true,
-    text: '北荒赤原风沙如刀，黄沙半掩着千年前正魔大战遗下的断戟与枯骨。\n\n你行至一处低洼沙丘，沙下斜插的一柄裂纹古剑忽然发出清越哀鸣，剑锋遥指残月，似在等待能握住它的后来人。',
+    text: '北境赤原风沙如刀，黄沙半掩着千年前正魔大战遗下的断戟与枯骨。\n\n你行至一处低洼沙丘，沙下斜插的一柄裂纹古剑忽然发出清越哀鸣，剑锋遥指残月，似在等待能握住它的后来人。',
     choices: [
       {
         label: '握住剑柄，把剑拔出来',
@@ -1032,7 +1034,7 @@ export const REGION_EXPANSION = [
         requireHint: '神识不足二十四，难承英灵悲意',
         cost: { month: 1 },
         outcome: {
-          text: '你在沙中看见千年前那场血战：剑主战至最后一刻，只盼有人把遗匣带离魔域。剑鸣渐歇，沙土自动分开。',
+          text: '你在沙中看见千年前那场血战：剑主战至最后一刻，只盼有人把遗匣带离荒原魔渊。剑鸣渐歇，沙土自动分开。',
           effects: { karma: 28, attrs: { 道心: 5, 神识: 3 }, flag: { 血原安魂: true } },
           goto: 'reg_beihuang_battlefield_2',
         },
@@ -1049,7 +1051,7 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_beihuang_battlefield_2',
-    title: '北荒 · 剑骨遗匣',
+    title: '北境 · 剑骨遗匣',
     region: 'beihuang',
     pool: 'branch',
     tier: 5,
@@ -1077,7 +1079,7 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_beihuang_tempt',
-    title: '北荒 · 魔道长老收徒诱惑',
+    title: '北境 · 魔道长老收徒诱惑',
     region: 'beihuang',
     pool: 'world',
     tier: 5,
@@ -1085,15 +1087,15 @@ export const REGION_EXPANSION = [
     minRealm: 3,
     maxRealm: 6,
     once: true,
-    text: '枯骨崖巅血云低垂，一名身披暗红大氅的血魔宗长老负手而立，目光似刀落你肩头。\n\n「元婴境便敢孤身踏入北荒，倒不像那些正道蠢物。拜入本座门下，百年内保你化神，如何？」',
+    text: '枯骨崖巅血云低垂，一名身披暗红大氅的赤霞遗脉长老负手而立，目光似刀落你肩头。\n\n「元婴境便敢孤身踏入北境，倒不像那些正道蠢物。拜入本座门下，百年内保你化神，如何？」',
     choices: [
       {
         label: '说「正魔不同路」，拔剑动手',
-        hint: '战血魔长老 · 胜则名震北荒',
+        hint: '战赤霞邪修长老 · 胜则名震北境',
         combat: {
           enemy: 'blood_elder',
           win: {
-            text: '血云被你一剑劈开数里，血魔长老冷哼一声化血遁走，仓促间遗落一枚化神丹与储物重宝。',
+            text: '血云被你一剑劈开数里，赤霞邪修长老冷哼一声化血遁走，仓促间遗落一枚化神丹与储物重宝。',
             effects: { reputation: 120, karma: 45, items: ['huashen_dan'], stones: 1500, attrs: { 道心: 6 } },
           },
           lose: {
@@ -1140,14 +1142,14 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_beihuang_rift',
-    title: '北荒 · 幽冥裂隙斩魔念',
+    title: '北境 · 玄阴裂隙斩魔念',
     region: 'beihuang',
     pool: 'wild',
     tier: 5,
     weight: 6,
     minRealm: 3,
     maxRealm: 7,
-    text: '北荒尽头大地崩开一道漆黑裂隙，阴风呼啸而出，沙石触之尽化死灰。\n\n裂隙深处飘出一缕无形无相的域外魔念，化作凄厉低语直钻你眉心识海，诱你沉沦杀戮。',
+    text: '北境尽头大地崩开一道漆黑裂隙，阴风呼啸而出，沙石触之尽化死灰。\n\n裂隙深处飘出一缕无形无相的域外魔念，化作凄厉低语直钻你眉心识海，诱你沉沦杀戮。',
     choices: [
       {
         label: '把神识凝成剑，斩了这道魔念',
@@ -1427,7 +1429,7 @@ export const REGION_EXPANSION = [
   /* ===================== 七、昆仑墟界（kunlun，合体古仙遗境） ===================== */
   {
     id: 'reg_kunlun_sanshi_1',
-    title: '昆仑 · 仙宫斩三尸试炼',
+    title: '西陲古脉 · 仙宫斩三尸试炼',
     region: 'kunlun',
     pool: 'inner',
     tier: 6,
@@ -1435,7 +1437,7 @@ export const REGION_EXPANSION = [
     minRealm: 6,
     maxRealm: 9,
     once: true,
-    text: '昆仑墟界深处雪雾尽开，一座悬于罡风之上的白玉仙宫缓缓洞开大门。\n\n宫门内并无傀儡妖兽，唯有三丈冰晶古镜照彻元神。刹那间，你此生贪念、嗔怒与执妄自镜中走出，化作与你面容无二的三道黑影。',
+    text: '沙州古墟深处雪雾尽开，一座悬于罡风之上的白玉仙宫缓缓洞开大门。\n\n宫门内并无傀儡妖兽，唯有三丈冰晶古镜照彻元神。刹那间，你此生贪念、嗔怒与执妄自镜中走出，化作与你面容无二的三道黑影。',
     choices: [
       {
         label: '拔剑砍那三道黑影',
@@ -1445,7 +1447,7 @@ export const REGION_EXPANSION = [
           enemy: 'heart_demon',
           win: {
             text: '三剑落处，三道黑影先后化作青烟。你握剑立于冰镜之前，周身再无半点浮躁之气。',
-            effects: { demon: -35, attrs: { 道心: 8, 根骨: 6 }, flag: { 昆仑斩三尸: true } },
+            effects: { demon: -35, attrs: { 道心: 8, 根骨: 6 }, flag: { 西陲古脉斩三尸: true } },
             goto: 'reg_kunlun_sanshi_2',
           },
           lose: {
@@ -1465,7 +1467,7 @@ export const REGION_EXPANSION = [
           attrs: { 道心: 0.01, 悟性: 0.01 },
           success: {
             text: '你不拔剑，亦不闭目，只静静注视三尸消长。三月光阴流过，黑影如雪见阳，悄然融归冰镜。',
-            effects: { demon: -45, attrs: { 道心: 10, 悟性: 6 }, flag: { 昆仑化三尸: true } },
+            effects: { demon: -45, attrs: { 道心: 10, 悟性: 6 }, flag: { 西陲古脉化三尸: true } },
             goto: 'reg_kunlun_sanshi_2',
           },
           fail: {
@@ -1486,7 +1488,7 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_kunlun_sanshi_2',
-    title: '昆仑 · 仙殿赐果',
+    title: '西陲古脉 · 仙殿赐果',
     region: 'kunlun',
     pool: 'branch',
     tier: 6,
@@ -1497,8 +1499,8 @@ export const REGION_EXPANSION = [
         label: '果子和丹药都拿走',
         hint: '得悟道果、仙灵丹与百廿载寿元',
         outcome: {
-          text: '你轻摘仙果，殿顶骤降一道清灵霞光笼罩全身。踏出昆仑仙宫时，你已隐隐摸到了大乘的门槛。',
-          effects: { items: ['dao_fruit', 'xianling_dan'], expPct: 0.45, lifespan: 120, title: '昆仑斩尸客', counter: { secrets: 1 } },
+          text: '你轻摘仙果，殿顶骤降一道清灵霞光笼罩全身。踏出西陲古脉仙宫时，你已隐隐摸到了大乘的门槛。',
+          effects: { items: ['dao_fruit', 'xianling_dan'], expPct: 0.45, lifespan: 120, title: '西陲古脉斩尸客', counter: { secrets: 1 } },
         },
       },
       {
@@ -1507,21 +1509,21 @@ export const REGION_EXPANSION = [
         cost: { month: 12 },
         outcome: {
           text: '你只取悟道果，将仙灵丹原样留于玉盘，在混沌古树下枯坐整整一年。起身时，风雪皆随你呼吸起伏。',
-          effects: { items: ['dao_fruit'], attrs: { 悟性: 10, 道心: 8, 神识: 8 }, expPct: 0.55, karma: 60, title: '昆仑斩尸客', counter: { secrets: 1 } },
+          effects: { items: ['dao_fruit'], attrs: { 悟性: 10, 道心: 8, 神识: 8 }, expPct: 0.55, karma: 60, title: '西陲古脉斩尸客', counter: { secrets: 1 } },
         },
       },
     ],
   },
   {
     id: 'reg_kunlun_beast',
-    title: '昆仑 · 混沌古兽守仙药',
+    title: '西陲古脉 · 混沌古兽守仙药',
     region: 'kunlun',
     pool: 'wild',
     tier: 6,
     weight: 5,
     minRealm: 6,
     maxRealm: 9,
-    text: '昆仑裂谷尽头铅云低垂，一汪不冻灵泉旁生着一株通体晶莹的仙药，药香竟引得四周空间泛起细密涟漪。\n\n泉畔伏着一头生有双翼的混沌古兽，每一次吐息都掀起足以撕碎法宝的罡风。',
+    text: '西陲古脉裂谷尽头铅云低垂，一汪不冻灵泉旁生着一株通体晶莹的仙药，药香竟引得四周空间泛起细密涟漪。\n\n泉畔伏着一头生有双翼的混沌古兽，每一次吐息都掀起足以撕碎法宝的罡风。',
     choices: [
       {
         label: '和古兽死战，抢下仙药',
@@ -1562,7 +1564,7 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_kunlun_spacetime',
-    title: '昆仑 · 上古时空裂隙',
+    title: '西陲古脉 · 上古时空裂隙',
     region: 'kunlun',
     pool: 'wild',
     tier: 6,
@@ -1570,7 +1572,7 @@ export const REGION_EXPANSION = [
     minRealm: 6,
     maxRealm: 9,
     once: true,
-    text: '昆仑雪原上空无声撕开一道百丈银隙，隙中映出万年前尚未崩毁的仙山琼楼。\n\n一具披着残破古仙甲的枯尸顺着时空乱流缓缓漂出，干枯五指间仍紧攥着一块微光闪烁的法则残片。',
+    text: '西陲古脉雪原上空无声撕开一道百丈银隙，隙中映出万年前尚未崩毁的仙山琼楼。\n\n一具披着残破古仙甲的枯尸顺着时空乱流缓缓漂出，干枯五指间仍紧攥着一块微光闪烁的法则残片。',
     choices: [
       {
         label: '闯进裂隙，斩古尸夺残片',
@@ -1588,7 +1590,7 @@ export const REGION_EXPANSION = [
         },
       },
       {
-        label: '站在裂隙外，看万年前的仙界',
+        label: '站在裂隙外，看万年前的太虚古界',
         hint: '耗半年 · 悟性与道心检定',
         cost: { month: 6 },
         roll: {
@@ -1606,7 +1608,7 @@ export const REGION_EXPANSION = [
       },
       {
         label: '用法力把裂隙补上',
-        hint: '护佑九州 · 大功德与道心精进',
+        hint: '护佑五域 · 大功德与道心精进',
         outcome: {
           text: '你散出满身清气织成符网，硬生生将裂隙收拢。冥冥中似有一缕天地功德垂落肩头。',
           effects: { karma: 80, reputation: 120, attrs: { 道心: 8 }, demon: -25 },
@@ -1618,7 +1620,7 @@ export const REGION_EXPANSION = [
   /* ===================== 八、九霄天门（jiuxiao，渡劫问仙） ===================== */
   {
     id: 'reg_jiuxiao_edict_1',
-    title: '九霄 · 上界巡天法旨',
+    title: '苍穹 · 天外星海巡天法旨',
     region: 'jiuxiao',
     pool: 'world',
     tier: 6,
@@ -1626,20 +1628,20 @@ export const REGION_EXPANSION = [
     minRealm: 8,
     maxRealm: 9,
     once: true,
-    text: '九霄罡风之上，一座万丈白玉天门半掩于雷海深处。天门缝隙骤降一道炽金法旨，星甲巡天判官凌空俯视：\n\n「下界渡劫者，须先献三分道果、立下上界奴契，方可借天门引仙气飞升。」',
+    text: '九天罡风之上，一座万丈白玉仙劫古关半掩于雷海深处。仙劫古关缝隙骤降一道炽金法旨，星甲巡天判官凌空俯视：\n\n「下界渡劫者，须先献三分道果、立下天外星海奴契，方可借仙劫古关引仙气证道成仙。」',
     choices: [
       {
         label: '说「我不做仙奴」，挥剑劈碎法旨',
-        hint: '死战巡天判官 · 震动九霄',
+        hint: '死战巡天判官 · 震动苍穹',
         combat: {
           enemy: 'sky_arbiter',
           win: {
-            text: '剑光撕开九重雷云，炽金法旨寸寸化灰。巡天判官面色剧变，冷声抛下一句「好胆」，化作星虹退入天门。',
+            text: '剑光撕开九重雷云，炽金法旨寸寸化灰。巡天判官面色剧变，冷声抛下一句「好胆」，化作星虹退入仙劫古关。',
             effects: { reputation: 300, attrs: { 道心: 12, 根骨: 10 }, flag: { 斩碎天旨: true } },
             goto: 'reg_jiuxiao_edict_2',
           },
           lose: {
-            text: '天威如狱，你被一记星辰法印震落百里云海。纵然喋血九霄，你手中之剑却始终未低半分。',
+            text: '天威如狱，你被一记星辰法印震落百里云海。纵然喋血苍穹，你手中之剑却始终未低半分。',
             effects: { hp: -500, injury: 2, reputation: 90 },
           },
         },
@@ -1653,7 +1655,7 @@ export const REGION_EXPANSION = [
           p: 0.65,
           attrs: { 悟性: 0.008, 道心: 0.008 },
           success: {
-            text: '你一言引动天地共鸣，质问上界何以私占大道。法旨金光剧颤，巡天判官沉默片刻，终是收旨让开天阶。',
+            text: '你一言引动天地共鸣，质问天外星海何以私占大道。法旨金光剧颤，巡天判官沉默片刻，终是收旨让开天阶。',
             effects: { reputation: 240, attrs: { 悟性: 10, 道心: 10 }, flag: { 论退巡天: true } },
             goto: 'reg_jiuxiao_edict_2',
           },
@@ -1665,13 +1667,13 @@ export const REGION_EXPANSION = [
       },
       {
         label: '先忍下，花两万灵石买路',
-        hint: '20000 灵石 · 隐忍窥探天门虚实',
+        hint: '20000 灵石 · 隐忍窥探仙劫古关虚实',
         require: 'stones >= 20000',
         requireHint: '灵石不足两万',
         cost: { stones: 20000 },
         outcome: {
-          text: '星甲判官神色微缓，收起灵石不再刁难。你低眉拾级而上，却已将天门阵法的三处破绽尽收眼底。',
-          effects: { attrs: { 神识: 8 }, flag: { 借道天门: true } },
+          text: '星甲判官神色微缓，收起灵石不再刁难。你低眉拾级而上，却已将仙劫古关阵法的三处破绽尽收眼底。',
+          effects: { attrs: { 神识: 8 }, flag: { 借道仙劫古关: true } },
           goto: 'reg_jiuxiao_edict_2',
         },
       },
@@ -1679,12 +1681,12 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_jiuxiao_edict_2',
-    title: '九霄 · 天门裂雷',
+    title: '苍穹 · 仙劫古关裂雷',
     region: 'jiuxiao',
     pool: 'branch',
     tier: 6,
     weight: 0,
-    text: (s) => `${s.flags['斩碎天旨'] ? '金旨余烬未散，' : s.flags['论退巡天'] ? '判官退去，' : '你踏上白玉天阶，'}万丈天门轰然微启，一缕极其精纯的先天仙气垂落下来，紧随其后的却是一道紫霄试劫神雷。`,
+    text: (s) => `${s.flags['斩碎天旨'] ? '金旨余烬未散，' : s.flags['论退巡天'] ? '判官退去，' : '你踏上白玉天阶，'}万丈仙劫古关轰然微启，一缕极其精纯的先天仙气垂落下来，紧随其后的却是一道紫霄试劫神雷。`,
     choices: [
       {
         label: '张开双臂，硬接神雷',
@@ -1730,19 +1732,19 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_jiuxiao_edict_3',
-    title: '九霄 · 天门刻名',
+    title: '苍穹 · 仙劫古关刻名',
     region: 'jiuxiao',
     pool: 'branch',
     tier: 6,
     weight: 0,
-    text: '雷海暂歇，天门前的太古青玉碑亮起万千古仙名讳，大多早已黯淡，唯余寥寥数笔仍灿如星辰。\n\n碑身空出一寸白玉，天风猎猎，静待你落笔。',
+    text: '雷海暂歇，仙劫古关前的太古青玉碑亮起万千古仙名讳，大多早已黯淡，唯余寥寥数笔仍灿如星辰。\n\n碑身空出一寸白玉，天风猎猎，静待你落笔。',
     choices: [
       {
         label: '用剑指刻下自己的名字',
-        hint: '得仙灵丹、悟道果与九霄称号',
+        hint: '得仙灵丹、悟道果与苍穹称号',
         outcome: {
-          text: '笔锋落处，星辉倒灌百里。天门微震，赐下仙灵丹与悟道果，九州风云皆因你这一笔而动。',
-          effects: { items: ['xianling_dan', 'dao_fruit'], reputation: 260, title: '九霄问天客', flag: { 天门留名: true }, counter: { secrets: 1 } },
+          text: '笔锋落处，星辉倒灌百里。仙劫古关微震，赐下仙灵丹与悟道果，五域风云皆因你这一笔而动。',
+          effects: { items: ['xianling_dan', 'dao_fruit'], reputation: 260, title: '苍穹问天客', flag: { 仙劫古关留名: true }, counter: { secrets: 1 } },
         },
       },
       {
@@ -1757,7 +1759,7 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_jiuxiao_platform',
-    title: '九霄 · 接引古台问古仙',
+    title: '苍穹 · 接引古台问古仙',
     region: 'jiuxiao',
     pool: 'world',
     tier: 6,
@@ -1765,7 +1767,7 @@ export const REGION_EXPANSION = [
     minRealm: 8,
     maxRealm: 9,
     once: true,
-    text: '天门西侧悬着一座半塌的接引古台，台上盘坐着一位白发垂地、身形近乎透明的古仙残影。\n\n见你踏云而来，古仙缓缓抬眸：「三千年了，终于又有人走到这里。{name}，一路行来，可曾后悔？」',
+    text: '仙劫古关西侧悬着一座半塌的接引古台，台上盘坐着一位白发垂地、身形近乎透明的古仙残影。\n\n见你踏云而来，古仙缓缓抬眸：「三千年了，终于又有人走到这里。{name}，一路行来，可曾后悔？」',
     choices: [
       {
         label: '「路难走，但我从没后悔」',
@@ -1777,10 +1779,10 @@ export const REGION_EXPANSION = [
       },
       {
         label: '「前辈成仙了，为何还守在这里？」',
-        hint: '耗半年 · 听上古仙界秘辛，得法则残片与仙灵丹',
+        hint: '耗半年 · 听上古太虚古界秘辛，得法则残片与仙灵丹',
         cost: { month: 6 },
         outcome: {
-          text: '古仙望向云海深处，低声讲起上古飞升路断绝的旧事。半载清谈结束，残影化光散去，唯余法则残片与一粒仙灵丹。',
+          text: '古仙望向云海深处，低声讲起上古证道成仙路断绝的旧事。半载清谈结束，残影化光散去，唯余法则残片与一粒仙灵丹。',
           effects: { attrs: { 悟性: 14, 神识: 10 }, items: ['faze_canpian', 'xianling_dan'], lifespan: 200, flag: { 古台听秘: true } },
         },
       },
@@ -1796,14 +1798,14 @@ export const REGION_EXPANSION = [
   },
   {
     id: 'reg_jiuxiao_obsession',
-    title: '九霄 · 劫前斩执念',
+    title: '苍穹 · 劫前斩执念',
     region: 'jiuxiao',
     pool: 'inner',
     tier: 6,
     weight: 5,
     minRealm: 8,
     maxRealm: 9,
-    text: '天劫将至的前夜，九霄云海静得听不见一丝风声。\n\n你闭目调息，眼前却次第浮现初入仙途那年的破檐雨夜、中途别离的故人背影、未竟的旧约——尘世执念如潮水般涌上心头。',
+    text: '天劫将至的前夜，苍穹云海静得听不见一丝风声。\n\n你闭目调息，眼前却次第浮现初入仙途那年的破檐雨夜、中途别离的故人背影、未竟的旧约——尘世执念如潮水般涌上心头。',
     choices: [
       {
         label: '狠心斩断过去的牵挂',

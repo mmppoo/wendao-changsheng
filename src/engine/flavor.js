@@ -118,6 +118,7 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
 
   if (gfId === 'gf_sword_elder') {
     const kid = c.gender === '女' ? '丫头' : '小子';
+    const isSpar = Boolean(state?.combat?.nonLethal || state?._lastCombatNonLethal);
     const map = {
       cultivate: [
         '【戒中老祖】「吐纳还算凑合，就是经脉拐弯处笨了点，换成老夫当年早冲破三道关了。」',
@@ -132,10 +133,12 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
         '【戒中老祖】「左肋空门那么大！对，就劈这儿，一剑断他气机！」',
         '【戒中老祖】「漂亮！这一击倒有老夫当年三成火候了！」',
       ],
-      combat_win: [
-        '【戒中老祖】「就这点本事也敢拦路？搜干净他储物袋，穷酸东西说不定还藏着块好料。」',
-        `【戒中老祖】「收拾得利索。${kid}，下回出手再狠三分，省得他还有力气喊长辈。」`,
-      ],
+      combat_win: isSpar
+        ? [`【戒中老祖】「点到为止收剑利索，${kid}，这一手分寸总算拿捏住了。」`]
+        : [
+          '【戒中老祖】「就这点本事也敢拦路？搜干净他储物袋，穷酸东西说不定还藏着块好料。」',
+          `【戒中老祖】「收拾得利索。${kid}，下回出手再狠三分，省得他还有力气喊长辈。」`,
+        ],
       combat_upset: [
         `【戒中老祖】「越阶把人劈了？！好${kid}，老夫当年挑中你果然没走眼！」`,
       ],
@@ -148,10 +151,10 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
 
   if (gfId === 'gf_panel') {
     const asc = isGoldenFingerAscended(state, 'gf_panel');
-    const cap = asc ? 55 : 35;
+    const cap = asc ? 90 : 65;
     const panelName = asc ? '问道玉碟' : '修仙面板';
     const m = panelMastery(c);
-    const stage = m >= 45 ? '道极' : m >= 32 ? '化境' : m >= 24 ? '圆满' : m >= 16 ? '大成' : m >= 8 ? '小成' : '初窥';
+    const stage = m >= 60 ? '无上' : m >= 45 ? '道极' : m >= 32 ? '化境' : m >= 24 ? '圆满' : m >= 16 ? '大成' : m >= 8 ? '小成' : '初窥';
     const map = {
       cultivate: [
         `【${panelName}】周天吐纳熟练度：${m}/${cap}（${stage} · 修炼增速 +${m}%），丹田灵气稳步落账。`,
@@ -193,6 +196,7 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
   }
 
   if (gfId === 'gf_karma_mirror') {
+    const isSpar = Boolean(state?.combat?.nonLethal || state?._lastCombatNonLethal);
     const map = {
       cultivate: [
         '【天机因果镜】袖中铜镜微微一暖，替你照散识海里一缕浮躁杂念。',
@@ -200,9 +204,9 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
       combat_crit: [
         '【天机因果镜】镜面闪过三息后的轨迹——你抢先半步截住了对方的变招！',
       ],
-      combat_win: [
-        '【天机因果镜】铜镜清光一扫战场，暗格里藏着的灵石半块没漏过你的眼。',
-      ],
+      combat_win: isSpar
+        ? ['【天机因果镜】铜镜清光微映，将此番切磋对方换气的破绽与招路尽数映入心间。']
+        : ['【天机因果镜】铜镜清光一扫战场，暗格里藏着的灵石半块没漏过你的眼。'],
       salvage: [
         '【天机因果镜】铜镜早照出锈壳下的宝光——这桩买卖稳赚不赔。',
       ],
@@ -256,6 +260,7 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
 
   if (gfId === 'gf_beast') {
     const pid = c.petId || 'pet_bird';
+    const isSpar = Boolean(state?.combat?.nonLethal || state?._lastCombatNonLethal);
     const critLine = pid === 'pet_turtle'
       ? `【御兽灵契】${petName}玄甲震地激起水浪扰乱敌势，你顺势一击正中要害！`
       : pid === 'pet_fox'
@@ -263,13 +268,15 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
         : pid === 'pet_beetle'
           ? `【御兽灵契】${petName}化作金光噬穿对方护体一角，你顺势猛击要害！`
           : `【御兽灵契】${petName}清鸣掠空封住敌手退路，你顺势一击正中要害！`;
-    const winLine = pid === 'pet_turtle'
-      ? `【御兽灵契】${petName}慢悠悠爬过战场，用爪子拍出一只滚落石缝的储物袋。`
-      : pid === 'pet_fox'
-        ? `【御兽灵契】${petName}轻盈一跃，衔回一只滚落草丛的储物袋放到你脚边。`
-        : pid === 'pet_beetle'
-          ? `【御兽灵契】${petName}嗡鸣绕飞一圈，替你挑出角落里藏着的灵石袋。`
-          : `【御兽灵契】${petName}得意地扑棱两下翅膀，叼回一只滚落草丛的储物袋。`;
+    const winLine = isSpar
+      ? `【御兽灵契】${petName}在场边欢快轻鸣一声，似也在为你这一战喝彩。`
+      : pid === 'pet_turtle'
+        ? `【御兽灵契】${petName}慢悠悠爬过战场，用爪子拍出一只滚落石缝的储物袋。`
+        : pid === 'pet_fox'
+          ? `【御兽灵契】${petName}轻盈一跃，衔回一只滚落草丛的储物袋放到你脚边。`
+          : pid === 'pet_beetle'
+            ? `【御兽灵契】${petName}嗡鸣绕飞一圈，替你挑出角落里藏着的灵石袋。`
+            : `【御兽灵契】${petName}得意地扑棱两下翅膀，叼回一只滚落草丛的储物袋。`;
     const map = {
       cultivate: [
         `【御兽灵契】${petName}伏在蒲团旁随你一同吐纳，呼吸间竟与你气机隐隐相合。`,

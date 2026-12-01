@@ -348,6 +348,7 @@ export const SCENE_THEMES = {
   title:        { kind: 'title',        caption: '宁朝 · 第一纪元', skyTop: '#12172a', skyMid: '#2e2c48', skyBot: '#8a5a52', accent: '#e6b95c' },
   village:      { kind: 'village',      caption: '故人', skyTop: '#0f1622', skyMid: '#1c283b', skyBot: '#2c3a4f', accent: '#f0b868' },
   wild:         { kind: 'wild',         caption: '荒野古道', skyTop: '#091418', skyMid: '#11242b', skyBot: '#1b363d', accent: '#58b98a' },
+  delve:        { kind: 'delve',        caption: '荒古秘境 · 幽邃遗迹', skyTop: '#070b14', skyMid: '#111a2b', skyBot: '#1d2b3e', accent: '#62e0b4' },
   sect:         { kind: 'sect',         caption: '门户驻地', skyTop: '#0e1526', skyMid: '#1c2b45', skyBot: '#2f4463', accent: '#e6b95c' },
   market:       { kind: 'market',       caption: '市集 · 灯火坊间', skyTop: '#16111c', skyMid: '#261a29', skyBot: '#3b2833', accent: '#f2a852' },
   auction:      { kind: 'auction',      caption: '通远商会 · 暗拍', skyTop: '#1b1116', skyMid: '#2e1a20', skyBot: '#472629', accent: '#f5c767' },
@@ -391,9 +392,14 @@ export function sceneThemeFor(node, state) {
   if (node.pool === 'sect') return SCENE_THEMES.sect;
   if (node.pool === 'inner') return SCENE_THEMES.breakthrough;
 
+  if (id === 'delve') {
+    const dvName = state.delve?.name;
+    return dvName ? { ...SCENE_THEMES.delve, caption: `${dvName} · 秘境幽处` } : SCENE_THEMES.delve;
+  }
+
   const regId = state.char?.regionId;
   const regBiome = (regId && SCENE_THEMES[regId]) || SCENE_THEMES[REGION_BY_ID[regId]?.theme];
-  if (id === 'hub' || id === 'regionHub' || id === 'regionMap' || id === 'delve' || id === 'npcHub' || id === 'npcDetail') {
+  if (id === 'hub' || id === 'regionHub' || id === 'regionMap' || id === 'npcHub' || id === 'npcDetail') {
     return regBiome || SCENE_THEMES.qingniu;
   }
   if (node.pool === 'wild' || node.pool === 'world' || node.pool === 'branch' || node.pool === 'story') {
@@ -849,6 +855,22 @@ function pxDrawActionFx(ctx, W, H, t, fxKind, fxAge, theme) {
       pxRect(ctx, sx, sy, 1, 3, `rgba(120,240,150,${a})`);
       pxRect(ctx, sx - 1, sy + 1, 3, 1, `rgba(120,240,150,${a})`);
     }
+  } else if (fxKind === 'event') {
+    // 奇遇/捷报：周身升起金碧灵涟与瑞气星芒
+    const p = Math.min(1, fxAge / 1.8);
+    const fade = Math.max(0, 1 - p);
+    const r = Math.round(5 + p * 24);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2 + p * 1.4;
+      pxRect(ctx, cx + Math.round(Math.cos(a) * r), cy - 8 + Math.round(Math.sin(a) * r * 0.45), 2, 1, `rgba(245,214,126,${(0.76 * fade).toFixed(2)})`);
+    }
+    for (let i = 0; i < 8; i++) {
+      const ph = (fxAge * 0.85 + i / 8) % 1;
+      const sx = cx - 10 + ((i * 7) % 21);
+      const sy = cy - 4 - Math.round(ph * 24);
+      const a = (0.85 * (1 - ph) * fade).toFixed(2);
+      pxRect(ctx, sx, sy, i % 2 ? 2 : 1, i % 2 ? 2 : 1, i % 2 ? `rgba(255,232,150,${a})` : `rgba(124,232,190,${a})`);
+    }
   }
 }
 
@@ -1259,6 +1281,42 @@ export function renderPixelScene(canvas, opts) {
     pxRect(ctx, sx - 22, groundY - 16, 44, 3, '#e6b95c');
     pxRect(ctx, sx - 5, groundY - 23 + Math.round(Math.sin(t * 4)), 10, 6, kind === 'auction' ? '#ffe58a' : '#6be0b0');
     pxDrawCultivator(ctx, Math.floor(W * 0.34), groundY - 1, { realm, rootId, sectId, petId, pose: 'stand', t });
+
+  } else if (kind === 'delve') {
+    // 荒古秘境：幽暗断崖、残破石柱、古修符碑与幽冥灵火（绝不用凡村草庐）
+    pxDrawMoon(ctx, Math.floor(W * 0.8), Math.floor(H * 0.2), '#8eb8d9', '#d6f2ff', 'rgba(98,224,180,0.14)');
+    pxDrawMountainRange(ctx, W, H, H * 0.7, 26, 0.032, 1.3, '#0e1726', true);
+    pxDrawMountainRange(ctx, W, H, H * 0.78, 16, 0.044, 2.7, '#152236', true);
+    // 秘境幽雾带
+    for (let i = 0; i < 4; i++) {
+      const mx = ((i * 76 + Math.floor(t * 4)) % (W + 70)) - 35;
+      pxRect(ctx, mx, groundY - 16 - (i % 2) * 8, 52, 5, 'rgba(98,224,180,0.11)');
+    }
+    // 残破古修石柱与阵台
+    [[0.16, 32], [0.26, 18], [0.82, 26]].forEach(([fx, h]) => {
+      const x = Math.floor(W * fx);
+      pxRect(ctx, x - 4, groundY - h, 8, h, '#283347');
+      pxRect(ctx, x - 5, groundY - h, 10, 2, '#3d4d66');
+      pxRect(ctx, x - 1, groundY - h + 4, 2, Math.max(4, h - 8), '#1c2433');
+    });
+    // 发光秘境镇界古碑
+    const sx = Math.floor(W * 0.66);
+    pxRect(ctx, sx - 8, groundY - 24, 16, 24, '#222d3f');
+    pxRect(ctx, sx - 6, groundY - 26, 12, 2, '#36465e');
+    const runeGlow = (0.45 + 0.35 * Math.sin(t * 2.6)).toFixed(2);
+    pxRect(ctx, sx - 1, groundY - 19, 2, 12, `rgba(98,224,180,${runeGlow})`);
+    pxRect(ctx, sx - 4, groundY - 14, 8, 2, `rgba(230,185,92,${runeGlow})`);
+    // 地面玄石残砖与漂浮幽火
+    pxRect(ctx, 0, groundY, W, H - groundY, '#0d131f');
+    pxRect(ctx, 0, groundY, W, 2, '#2d4554');
+    for (let x = 6; x < W; x += 20) pxRect(ctx, x, groundY + 4, 10, 2, '#172233');
+    for (let i = 0; i < 6; i++) {
+      const wx = Math.floor(W * 0.18 + ((i * 43 + Math.sin(t * 1.5 + i) * 16) % (W * 0.68)));
+      const wy = Math.floor(groundY - 10 - (i % 3) * 8 + Math.cos(t * 2.1 + i) * 4);
+      pxRect(ctx, wx - 1, wy - 1, 4, 4, 'rgba(98,224,180,0.22)');
+      pxRect(ctx, wx, wy, 2, 2, i % 2 ? '#9ef7db' : '#ffe399');
+    }
+    pxDrawCultivator(ctx, Math.floor(W * 0.38), groundY - 1, { realm, rootId, sectId, petId, pose: 'stand', t });
 
   } else if (kind === 'wild') {
     pxDrawMoon(ctx, Math.floor(W * 0.78), Math.floor(H * 0.22), '#efe6c8', '#fffaf0', 'rgba(235,228,200,0.16)');

@@ -66,12 +66,13 @@ export const REGIONS = [
     veinYield: { stones: 360, expPct: 0.10, items: ['qiannian_lingcao', 'yaoshou_neidan', 'biling_yu'], label: '七十二涧采药' },
     marketItems: [
       'liaoshang_dan', 'bixue_dan', 'huiling_dan', 'juling_dan', 'zhuji_dan',
-      'qingxin_dan', 'zhuyan_dan', 'qiannian_lingcao', 'yaoshou_neidan', 'biling_yu',
+      'jiejin_dan', 'pozhang_dan', 'qingxin_dan', 'zhuyan_dan', 'lingcao',
+      'qiannian_lingcao', 'yaoshou_neidan', 'biling_yu',
       'huxin_fu', 'poxie_fu', 'xuanwu_dun', 'qingming_jing', 'yujian_benlei',
     ],
     exploreRewards: [
       'lingcao', 'qiannian_lingcao', 'yaoshou_neidan', 'biling_yu',
-      'juling_dan', 'bixue_dan', 'xuantie', 'leimu', 'yujian_benlei',
+      'juling_dan', 'jiejin_dan', 'bixue_dan', 'xuantie', 'leimu', 'yujian_benlei',
     ],
   },
   {
@@ -88,13 +89,14 @@ export const REGIONS = [
     secretRealms: ['ink_guixu_1', 'wrl_gx_dragon_1', 'wrl_gx_fleet_1'],
     veinYield: { stones: 880, expPct: 0.11, items: ['xingchen_sha', 'guixu_shanhu', 'bihai_xuanbing'], label: '护脉灵眼汲灵' },
     marketItems: [
-      'dahuan_dan', 'juling_dan', 'jiejin_dan', 'pozhang_dan', 'qingxin_dan',
-      'bingxin_dan', 'yangshen_dan', 'leimu', 'xingchen_sha', 'guixu_shanhu',
-      'bihai_xuanbing', 'juling_zhenfu', 'suodi_fu', 'zixiao_ling', 'canghai_zhu', 'yujian_xuanbing',
+      'dahuan_dan', 'juling_dan', 'jiejin_dan', 'huaying_dan', 'pozhang_dan', 'qingxin_dan',
+      'bingxin_dan', 'yangshen_dan', 'qiannian_lingcao', 'biling_yu', 'yaoshou_neidan',
+      'leimu', 'xingchen_sha', 'guixu_shanhu', 'bihai_xuanbing',
+      'huxin_fu', 'poxie_fu', 'juling_zhenfu', 'suodi_fu', 'zixiao_ling', 'canghai_zhu', 'yujian_xuanbing',
     ],
     exploreRewards: [
-      'qiannian_lingcao', 'leimu', 'xingchen_sha', 'guixu_shanhu', 'bihai_xuanbing',
-      'jiejin_dan', 'dahuan_dan', 'juling_zhenfu', 'yujian_bagua',
+      'qiannian_lingcao', 'biling_yu', 'leimu', 'xingchen_sha', 'guixu_shanhu', 'bihai_xuanbing',
+      'jiejin_dan', 'huaying_dan', 'dahuan_dan', 'juling_zhenfu', 'yujian_bagua',
     ],
   },
   {
@@ -111,13 +113,14 @@ export const REGIONS = [
     secretRealms: ['wrh_bh_altar_1', 'wrh_bh_dragon_1', 'wrh_bh_market_1'],
     veinYield: { stones: 2100, expPct: 0.12, items: ['longxue_jing', 'jiuyou_mingjing', 'xuesha_jing'], label: '代北寒泉淬炼' },
     marketItems: [
-      'dahuan_dan', 'huaying_dan', 'ningying_dan', 'yuanying_dan', 'pozhang_dan',
-      'xisui_dan', 'duangu_dan', 'yanshou_dan', 'longxue_jing', 'jiuyou_mingjing',
-      'xuesha_jing', 'wanhun_fan', 'jinwu_yi', 'taixu_jian', 'yujian_xuesha',
+      'dahuan_dan', 'huaying_dan', 'huashen_dan', 'ningying_dan', 'yuanying_dan', 'pozhang_dan',
+      'bingxin_dan', 'xisui_dan', 'duangu_dan', 'yanshou_dan', 'qiannian_lingcao', 'longxue_jing',
+      'jiuyou_mingjing', 'xuesha_jing', 'huxin_fu', 'poxie_fu', 'suodi_fu', 'jiuxiao_leifu',
+      'wanhun_fan', 'jinwu_yi', 'taixu_jian', 'yujian_xuesha',
     ],
     exploreRewards: [
-      'xingchen_sha', 'longxue_jing', 'jiuyou_mingjing', 'xuesha_jing',
-      'huaying_dan', 'ningying_dan', 'yuanying_dan', 'dahuan_dan', 'yujian_xingchen',
+      'qiannian_lingcao', 'xingchen_sha', 'longxue_jing', 'jiuyou_mingjing', 'xuesha_jing',
+      'huaying_dan', 'huashen_dan', 'ningying_dan', 'yuanying_dan', 'dahuan_dan', 'yujian_xingchen',
     ],
   },
   {
@@ -168,7 +171,8 @@ export const REGIONS = [
     marketItems: [
       'dao_fruit', 'heti_dan', 'dacheng_dan', 'guangyin_lu', 'xukong_jing',
       'faze_canpian', 'kunlun_shenmu', 'hundun_muqi', 'tiandao_lotus', 'jiuzhuan_dan',
-      'xianling_dan', 'kunlun_jing', 'zhuxian_canjian', 'xuantian_baojia', 'yujian_hundun',
+      'xianling_dan', 'taiyi_hudaofu', 'kunlun_jing', 'zhuxian_canjian', 'xuantian_baojia', 'yujian_hundun',
+      'taichu_xingsui',
     ],
     exploreRewards: [
       'faze_canpian', 'dao_fruit', 'xukong_jing', 'kunlun_shenmu',
@@ -194,8 +198,9 @@ export const REGIONS = [
     veinYield: { stones: 32000, expPct: 0.18, items: ['tiandao_lotus', 'jiuxiao_leijie', 'hundun_lingye', 'yuwaixinghe'], label: '磁砂残脉引气' },
     marketItems: [
       'tianjie_dan', 'dujie_shengdan', 'tiandao_lotus', 'xianling_dan', 'changsheng_guo',
-      'hundun_lingye', 'dao_fruit', 'jiuzhuan_dan', 'jiuxiao_leijie', 'taiyi_hudaofu',
-      'hundun_zhong', 'taichu_xianjian',
+      'hundun_lingye', 'dao_fruit', 'jiuzhuan_dan', 'jiuxiao_leijie', 'yuwaixinghe',
+      'taiyi_hudaofu', 'hundun_zhong', 'taichu_xianjian',
+      'taichu_xingsui', 'jiutian_xianjingsui', 'wanjie_buxiu_zhi', 'hunyuan_daojing',
     ],
     exploreRewards: [
       'tiandao_lotus', 'xianling_dan', 'tianjie_dan', 'dujie_shengdan',

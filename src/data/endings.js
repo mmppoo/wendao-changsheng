@@ -243,7 +243,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_lover_ascend', name: '双修长生', priority: 104, tier: '天',
-    condition: 'realm >= 9 && !flag("渡劫失败") && flag("道侣") && rel("道侣") >= 35',
+    condition: 'realm >= 9 && !flag("渡劫失败") && flag("道侣") && !flag("道侣已故") && rel("道侣") >= 35',
     summary: '劫雷落下时，有一只手按在你后背上。',
     text: (s) => `渡劫那天，道侣站在你身后，一只手按在你背上。第九道雷落下来，你们一起往前迈了一步。
 
@@ -923,7 +923,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_red_dust', name: '红尘仙', priority: 62, tier: '天', hidden: true,
-    condition: 'flag("道侣") && rel("道侣") >= 35',
+    condition: 'flag("道侣") && !flag("道侣已故") && rel("道侣") >= 35',
     summary: '修行一世，你最记得的是身边那个人。',
     text: (s) => `你修了一辈子行，最后记得最清楚的，是道侣早起煮粥的样子。
 

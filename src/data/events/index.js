@@ -1,4 +1,4 @@
-import { cleanHint } from './hintClean.js';
+import { cleanHint, postureFromLabel } from './hintClean.js';
 import { WILD_EVENTS } from './wild.js';
 import { WORLD_EVENTS } from './world.js';
 import { SECT_EVENTS } from './sect.js';
@@ -63,37 +63,103 @@ export const ALL_EVENTS = [
 ];
 
 /**
- * v8：世界换成宁朝五域。带旧九州专名的事件一律撤出随机池与主线触发（代码保留，
- * 日后按新世界改写后再放回）。判定口径：事件全文含下列任一旧专名。
+ * v8：世界换成宁朝五域。带旧九州专名的事件一律撤出随机池与主线触发。
  */
 export const LEGACY_TERMS = ['九州', '青牛', '落霞', '妖森', '归墟', '北荒', '昆仑', '九霄', '天门', '飞升', '太玄', '青云', '丹霞', '天音', '万象', '寒山', '万宝', '万兽', '机关城', '血魔', '合欢', '幽冥', '苏晚晴', '陆沉舟', '药尘子', '顾青衣', '血煞', '林昊', '云霓', '玄机老人', '墨衡', '白幽', '青莲', '司命', '东海', '中州圣域', '魔域', '仙城', '大梁', '仙界', '上界', '仙帝'];
+
 /**
- * 境界上限补丁：凡人世界里能伤到你、或者把你当打零工后生的事件，境界高了还撞上就说不通
- * （化神被护院砸晕、元婴被差役架出县衙）。这里统一补上 maxRealm，不改各文件原文。
+ * 趣味成就源事件放宽上限至结丹（maxRealm: 2），防止玩家筑基太快导致趣味成就永久绝版。
+ */
+const RELAX_ACHIEVEMENT_CAPS = {
+  ev_x_chicken: 2,
+  ev_x_slave_market: 2,
+  ev_x_dice_house: 2,
+  ev_x_magistrate: 2,
+  ev_x_prisoner_escort: 2,
+  ev_x_escort_job: 2,
+  ev_x_boar_snare: 2,
+  ev_x_conscription: 2,
+  ev_sect_bully: 2,
+};
+
+/**
+ * 境界上限补丁：凡俗琐事、低阶跑腿、外门杂役、初阶洞窟与坊市摊贩，补齐合理 maxRealm，彻底消灭高境穿帮。
  */
 const REALM_CAPS = {
-  // 只在炼气期：凡人、野兽、地痞就能伤到你或拿捏你
-  ev_road_bandit: 0, ev_x_chicken: 0, ev_x_wolf_pack: 0, ev_x_slave_market: 0, ev_x_prisoner_escort: 0,
-  ev_x_magistrate: 0, ev_x_conscription: 0, ev_x_dice_house: 0, ev_x_escort_job: 0, ev_x_arena: 0,
-  ev_x_river_pirates: 0, ev_x_herb_slope: 0, ev_herb_garden: 0,
-  // 青石镇一带的短工与镇上琐事：扛包、拉风箱、押车、巡堤
+  // 炼气期（0）：凡人盗匪、野狼、药圃短工、青石镇与临河短工琐事
+  ev_road_bandit: 0, ev_x_wolf_pack: 0, ev_x_arena: 0, ev_x_river_pirates: 0,
+  ev_x_herb_slope: 0, ev_herb_garden: 0,
   c1_r_ferry_help: 0, c1_r_east_ditch: 0, c1_r_qian_san_price: 0, c1_r_xu_niang_herbs: 0, c1_r_shen_yan_workshop: 0,
   c1_r_zhao_shou_levy: 0, c1_r_old_kiln: 0, c1_r_lu_qing_cargo: 0, c1_r_refugee_shed: 0, c1_r_after_flood: 0,
   c1_r_grain_dock: 0, c1_r_south_polder: 0, c1_r_heifeng_toll: 0, c1_r_linhe_market: 0, c1_r_garrison_pay: 0,
   c1_r_dike_patrol: 0,
-  // 到筑基为止：蛇窟、同门欺生
-  ev_x_snake_den: 1, ev_sect_bully: 1,
-  // 到结丹为止：外门差事、杂役、守炉试药之类
-  ev_sect_mission: 2, ev_sect_library: 2, ev_sect_pill_room: 2,
-  ev_s_taixuan_borrow_sword: 2, ev_s_danxia_watch_fire: 2, ev_s_danxia_taste_drug: 2, ev_s_danxia_herb_garden: 2,
-  ev_s_tianyin_sutra: 2, ev_s_wanxiang_frozen_ink: 2, ev_s_hanshan_snow_house: 2, ev_s_wanbao_ledger: 2,
-  ev_s_wanshou_cub: 2, ev_s_wanshou_three_months: 2, ev_s_youming_ferry: 2, ev_s_youming_grave: 2,
-  ev_s_monthly_wage: 2, ev_s_chore_board: 2, ev_s_law_hall: 2, wsa_ws_01: 2, wsa_ym_01: 2, wsa_sx_02: 2,
+
+  // 筑基期为止（1）：凡野兽崽、荒井古洞、凡俗小妖、街头打更、散修摆摊
+  ev_x_snake_den: 1, ev_x_wolf_cub: 1, ev_ancient_cave: 1, ev_h_ancient_cave: 1,
+  ev_old_well: 1, ev_fox_fire: 1, ev_night_cry: 1, ev_poison_marsh: 1, ev_water_ghost: 1, ev_cave_echo: 1,
+  ev_lost_child: 1, ev_x_mountain_shrine: 1, ev_x_dry_well: 1, ev_x_mist_wood: 1, ev_x_old_hunter: 1,
+  ev_x_hollow_tree: 1, ev_x_antler_beast: 1, ev_x_dead_village: 1, ev_x_grave_robber: 1, ev_x_dead_traveler: 1,
+  ev_x_rock_ape: 1, ev_x_lost_trail: 1, ev_x_dew_grass: 1, ev_x_night_watch: 1,
+  ev_s_sanxiu_temple: 1, ev_s_sanxiu_stall: 1,
+
+  // 结丹期为止（2）：外门/内门差事、师弟借石、内门大比、坊市捡漏、凡城围城、义军揭竿、低阶秘泉等
+  ev_sect_mission: 2, ev_sect_library: 2, ev_sect_pill_room: 2, ev_sect_elder: 2, ev_sect_arena: 2,
+  ink_arena_1: 2, ev_s_borrow_stones: 2, ev_s_elder_silence: 2,
+  ev_s_taixuan_borrow_sword: 2, ev_s_taixuan_sword_tomb: 2, ev_s_taixuan_ask_sword: 2,
+  ev_s_qingyun_rule_two: 2, ev_s_qingyun_cloud_sea: 2,
+  ev_s_danxia_watch_fire: 2, ev_s_danxia_taste_drug: 2, ev_s_danxia_herb_garden: 2,
+  ev_s_tianyin_sutra: 2, ev_s_tianyin_bell: 2,
+  ev_s_wanxiang_frozen_ink: 2, ev_s_hanshan_snow_house: 2, ev_s_hanshan_dark_hall: 2,
+  ev_s_wanbao_ledger: 2, ev_s_wanbao_debt: 2,
+  ev_s_wanshou_cub: 2, ev_s_wanshou_three_months: 2,
+  ev_s_jiguan_stairs: 2, ev_s_jiguan_puppet: 2,
+  ev_s_xuemo_quota: 2,
+  ev_s_youming_ferry: 2, ev_s_youming_grave: 2,
+  ev_s_monthly_wage: 2, ev_s_chore_board: 2, ev_s_law_hall: 2,
+  wsa_tx_04: 2, wsa_ty_05: 2, wsa_ws_01: 2, wsa_ws_02: 2, wsa_ym_01: 2,
+  wsa_sx_01: 2, wsa_sx_02: 2, wsa_sx_03: 2, wsa_sx_05: 2,
+  sd_taixuan_1: 2, sd_qingyun_1: 2, sd_danxia_1: 2, sd_wanbao_1: 2, sd_sanxiu_1: 2,
+  wn_stall_leak_1: 2, wn_pet_egg_1: 2, wn_blood_trial_1: 2,
+  ev_temple_rain: 2, ev_talking_crane: 2, ev_dead_cultivator: 2, ev_ghost_wedding: 2, ev_broken_stele: 2,
+  ev_lantern_festival: 2, ev_refugees: 2, ev_teahouse_story: 2, ev_plague_village: 2,
+  ev_demon_tide: 2, ev_old_acquaintance: 2, ev_caravan: 2, ev_mortal_wedding: 2,
+  ev_x_guiding_light: 2, ev_x_wandering_monk: 2, ev_x_woodcutter: 2, ev_x_fox_den: 2,
+  ev_x_rogue_ambush: 2, ev_x_stone_circle: 2, ev_x_moon_spring: 2, ev_x_cliff_carving: 2,
+  ev_x_wind_gorge: 2, ev_x_spirit_spring: 2, ev_x_flower_maze: 2, ev_x_broken_temple: 2,
+  ev_x_earth_vein: 2, ev_x_stone_gate: 2, ev_x_abyss_edge: 2, ev_x_gourd_hermit: 2,
+  ev_x_market_stall: 2, ev_x_siege_city: 2, ev_x_sword_duel: 2, ev_x_teahouse_rumor: 2,
+  ev_x_exam_hall: 2, ev_x_rebel_banner: 2, ev_x_debt_note: 2, ev_x_singer: 2,
+  ev_x_temple_fair: 2, ev_x_general_tent: 2, ev_x_red_dust: 2,
+  ev_i_family_letter: 2, wkn_mortal_3: 2, wkn_mortal_13: 2, reg_yaosen_cave: 2,
+
+  // 元婴期为止（3）：黑市销赃、结丹遗府、边哨拉锯、中型拍卖等
+  ev_x_black_market: 3, ev_auction: 3, ev_love_meet: 3, wn_ambush_1: 3,
+  ev_x_bone_bridge: 3, ev_x_ancient_altar: 3, ev_x_ice_cavern: 3, ev_x_hanging_coffins: 3,
+  ev_x_blood_pool: 3, ev_x_jindan_ruin: 3, ev_x_thunder_ridge: 3, ev_x_mountain_god: 3,
+  ev_s_qingyun_two_peaks: 3, ev_s_wanxiang_star: 3, ev_s_border_post: 3, ev_s_mourning_stele: 3,
+  ev_i_scale: 3, ev_i_blood_color: 3, ev_i_memory_gap: 3,
   wsa_sx_07: 3,
 };
+
 for (const ev of ALL_EVENTS) {
+  if (RELAX_ACHIEVEMENT_CAPS[ev.id] != null) {
+    ev.maxRealm = RELAX_ACHIEVEMENT_CAPS[ev.id];
+    continue;
+  }
   const cap = REALM_CAPS[ev.id];
-  if (cap != null && (ev.maxRealm == null || ev.maxRealm > cap)) ev.maxRealm = cap;
+  if (cap != null && (ev.maxRealm == null || ev.maxRealm > cap)) {
+    ev.maxRealm = cap;
+  }
+  // 为盘活的低境地域与外门池补齐兜底上限，防止高境触发炼气/筑基琐事
+  if (!ev.history && ev.pool !== 'branch' && ev.pool !== 'story') {
+    if ((ev.region === 'qingniu' || ev.region === 'luoxia') && ev.id !== 'wrl_lx_tea_1') {
+      if (ev.maxRealm == null || ev.maxRealm > 2) ev.maxRealm = 2;
+    } else if (ev.region === 'yaosen') {
+      if (ev.maxRealm == null || ev.maxRealm > 3) ev.maxRealm = 3;
+    } else if (ev.pool === 'sect' && (ev.minRealm || 0) === 0) {
+      if (ev.maxRealm == null || ev.maxRealm > 2) ev.maxRealm = 2;
+    }
+  }
 }
 
 /**
@@ -198,17 +264,36 @@ const TITLE_BY_TEXT = {
   '冰川半截杀伐剑': '半截剑',
   '洪荒异兽饮星潭': '异兽饮星',
 };
-// 要动手的选项一律标「斗法」，其余提示只留花费、耗时、检定
+
+// 全池统一清洗选项提示（含历史事件与宿命事件），并为无门槛空提示选项补齐 2~6 字中性行动姿态短签
 const cleanChoices = (chs) => (Array.isArray(chs) ? chs : []).forEach((ch) => {
   if (typeof ch.hint === 'string') ch.hint = cleanHint(ch.hint);
-  if ((ch.combat || ch.outcome?.combat || ch.roll?.success?.combat) && !/斗法/.test(ch.hint || '')) {
+  else ch.hint = '';
+  const c = ch.cost || {};
+  if (c.stones > 0 && !/灵石/.test(ch.hint)) {
+    ch.hint = [`花费 ${c.stones} 灵石`, ch.hint].filter(Boolean).join(' · ');
+  }
+  if (c.month > 0 && !/[月年]/.test(ch.hint)) {
+    const tLabel = c.month >= 12 && c.month % 12 === 0 ? `${c.month / 12}年` : `${c.month}月`;
+    ch.hint = [tLabel, ch.hint].filter(Boolean).join(' · ');
+  }
+  if ((c.hpStd > 0 || c.hp > 0) && !/气血|伤/.test(ch.hint)) {
+    ch.hint = ['耗损气血', ch.hint].filter(Boolean).join(' · ');
+  }
+  if ((c.mpStd > 0 || c.mp > 0) && !/灵力/.test(ch.hint)) {
+    ch.hint = ['耗损灵力', ch.hint].filter(Boolean).join(' · ');
+  }
+  if ((ch.combat || ch.outcome?.combat || ch.roll?.success?.combat) && !/斗法/.test(ch.hint)) {
     ch.hint = ['斗法', ch.hint].filter(Boolean).join(' · ');
-  } else if (ch.roll?.fail?.combat && !/斗法/.test(ch.hint || '')) {
+  } else if (ch.roll?.fail?.combat && !/斗法/.test(ch.hint)) {
     ch.hint = [ch.hint, '失手斗法'].filter(Boolean).join(' · ');
   }
+  if (!ch.hint) {
+    ch.hint = postureFromLabel(ch.label);
+  }
 });
-// 事件里写死的气血、灵力增减（如受伤 -50）是按炼气写的：改成「按当前境界的分量」结算，
-// 元婴挨的一刀和炼气挨的一刀都按各自境界的标准折算，根基厚的人占比自然就小
+
+// 事件气血/灵力按当前境界标准分量缩放：同步转换 effects.hp/mp 与正数 choice.cost.hp/mp 为 hpStd/mpStd
 const scaleEventVitals = (o) => {
   if (!o || typeof o !== 'object') return;
   if (Array.isArray(o)) { o.forEach(scaleEventVitals); return; }
@@ -217,33 +302,46 @@ const scaleEventVitals = (o) => {
     if (typeof fx.hp === 'number') { fx.hpStd = fx.hp; delete fx.hp; }
     if (typeof fx.mp === 'number') { fx.mpStd = fx.mp; delete fx.mp; }
   }
+  const cost = o.cost;
+  if (cost && typeof cost === 'object') {
+    if (typeof cost.hp === 'number' && cost.hp > 0) { cost.hpStd = cost.hp; delete cost.hp; }
+    if (typeof cost.mp === 'number' && cost.mp > 0) { cost.mpStd = cost.mp; delete cost.mp; }
+  }
   for (const v of Object.values(o)) if (v && typeof v === 'object') scaleEventVitals(v);
 };
+
 for (const ev of ALL_EVENTS) {
   scaleEventVitals(ev);
-  // 纪元史事件与金仙宿命事件的提示是关键机制/叙事说明，保持原样（含 h1c_*、gf_fate_*）
-  if (!ev.history && !/^(c\d|e\d|era\d|h1c_|gf_fate_)/.test(ev.id || '')) {
-    cleanChoices(ev.choices);
-    for (const n of Object.values(ev.nodes || {})) cleanChoices(n.choices);
-  }
+  cleanChoices(ev.choices);
+  for (const n of Object.values(ev.nodes || {})) cleanChoices(n.choices);
   if (typeof ev.title === 'string' && ev.title.includes(' · ')) ev.title = ev.title.split(' · ').slice(1).join(' · ');
   if (TITLE_BY_TEXT[ev.title]) ev.title = TITLE_BY_TEXT[ev.title];
   if (TITLE_OVERRIDES[ev.id]) ev.title = TITLE_OVERRIDES[ev.id];
 }
 
-// 改白话、统一物品名时去掉了旧设定字眼，但情节仍是旧设定的事件，照旧不出场
-const LEGACY_EXTRA_IDS = ['wrl_qn_s05', 'wrl_lx_s12', 'wrl_lx_s15', 'wrl_gx_s10', 'wrl_gx_s14', 'wrh_bh_06', 'wrh_bh_17', 'wsa_jg_09', 'wsa_ym_05', 'wkn_mortal_9',
-  'wrl_gx_s04', 'wrh_bh_02', 'wrh_bh_12', 'wrh_bh_15', 'wrh_bh_31', 'wrh_zz_04', 'wrh_zz_25', 'wrh_zz_31', 'wrh_kl_palace_4', 'wrh_kl_river_4', 'wrh_kl_15', 'wsa_ym_04',
-  // 沙道势力是沙盗，这件「师姐渡情劫」是旧设定合欢宗的事
+// 独立红尘散修苏晚晴线与白驼寒墟秘境（保留旧存档/测试兼容 flag 键名）予以放行
+const REVIVED_EVENT_IDS = new Set(['ink_kunlun_1', 'ink_su_1', 'ink_su_2', 'ink_su_3']);
+
+// 情节仍属旧设定或深海孤岛生态的事件，照旧隔离不出场
+const LEGACY_EXTRA_IDS = [
+  'wrl_qn_s05', 'wrl_lx_s12', 'wrl_lx_s15', 'wrl_gx_s10', 'wrl_gx_s14',
+  'wrh_bh_06', 'wrh_bh_17', 'wsa_jg_09', 'wsa_ym_05', 'wkn_mortal_9',
+  'wrl_gx_s04', 'wrh_bh_02', 'wrh_bh_12', 'wrh_bh_15', 'wrh_bh_31',
+  'wrh_zz_04', 'wrh_zz_25', 'wrh_zz_31', 'wrh_kl_15', 'wsa_ym_04',
   'ev_s_hehuan_guard',
-  // v8.7：宁朝五域为内陆五域（guixu=玄衡群峰、kunlun=沙州大漠），撤出旧世界深海/冰川/孤岛生态事件
   'wrl_gx_s06', 'wrl_gx_s12', 'wrl_gx_s15', 'wrl_gx_s16', 'wrl_gx_s18', 'wrl_gx_s20', 'wrl_gx_s33',
   'wrh_kl_10', 'wrh_kl_11', 'wrh_kl_17', 'wrh_kl_22',
-  'ev_sea_storm', 'ev_h_starfall_sea', 'ev_h_wreck', 'ev_h_isle', 'ev_h_immortal_ship', 'ev_h_sea_caravan'];
-export const LEGACY_EVENT_IDS = new Set([...ALL_EVENTS.filter((ev) => {
-  const txt = JSON.stringify(ev, (k, v) => (typeof v === 'function' ? v.toString() : v));
-  return LEGACY_TERMS.some((t) => txt.includes(t));
-}).map((ev) => ev.id), ...LEGACY_EXTRA_IDS]);
+  'ev_sea_storm', 'ev_h_starfall_sea', 'ev_h_wreck', 'ev_h_isle', 'ev_h_immortal_ship', 'ev_h_sea_caravan',
+];
+
+export const LEGACY_EVENT_IDS = new Set([
+  ...ALL_EVENTS.filter((ev) => {
+    if (REVIVED_EVENT_IDS.has(ev.id)) return false;
+    const txt = JSON.stringify(ev, (k, v) => (typeof v === 'function' ? v.toString() : v));
+    return LEGACY_TERMS.some((t) => txt.includes(t));
+  }).map((ev) => ev.id),
+  ...LEGACY_EXTRA_IDS,
+]);
 
 export const ALL_STORY_TRIGGERS = [...ORIGIN_PAYOFF_TRIGGERS, ...GF_FATE_TRIGGERS, ...STORY_TRIGGERS, ...WEBNOVEL_TRIGGERS, ...NEMESIS_TRIGGERS, ...ORIGIN_COMEBACK_TRIGGERS].filter((t) => !LEGACY_EVENT_IDS.has(t.id));
 export { ALL_STORY_TRIGGERS as STORY_TRIGGERS };

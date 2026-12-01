@@ -28,7 +28,7 @@ export const SECT_EXPANSION = [
         label: '偷看剑铭，抄下来', hint: '门规：私抄剑铭者，笞二十',
         roll: {
           p: 0.5, attrs: { 悟性: 0.01 },
-          success: { text: '你抄了七页，藏在枕下。夜里读，发现每柄剑的铭文末尾都在骂同一个人——太玄祖师。骂得很文雅，也很脏。', effects: { exp: 80, attrs: { 悟性: 2 }, demon: 2, flag: { 抄剑铭: true } } },
+          success: { text: '你抄了七页，藏在枕下。夜里读，发现每柄剑的铭文末尾都在骂同一个人——玄衡先祖。骂得很文雅，也很脏。', effects: { exp: 80, attrs: { 悟性: 2 }, demon: 2, flag: { 抄剑铭: true } } },
           fail: { text: '执事的手按在你肩上。「抄什么？」你答不出。二十鞭，抄本烧了，灰倒进剑冢。', effects: { hp: -40, injury: 1, reputation: -10, contribution: -60 } },
         },
       },
@@ -51,7 +51,7 @@ export const SECT_EXPANSION = [
         label: '反问：长老的剑为谁拔', hint: '道心检定',
         roll: {
           p: 0.4, attrs: { 道心: 0.01, 魅力: 0.008 },
-          success: { text: '他愣住，然后笑出声——那种很久没笑过的人的笑。「为了一句对不起。」他没说对谁。', effects: { attrs: { 悟性: 3 }, contribution: 120, relation: { 太玄长老: 20 }, flag: { 长老旧事: true } } },
+          success: { text: '他愣住，然后笑出声——那种很久没笑过的人的笑。「为了一句对不起。」他没说对谁。', effects: { attrs: { 悟性: 3 }, contribution: 120, relation: { 玄衡长老: 20 }, flag: { 长老旧事: true } } },
           fail: { text: '「礼上无问。」威压落下来，你单膝跪进檐水里，跪到礼散。没人扶你。', effects: { hp: -25, reputation: -15 } },
         },
       },
@@ -85,7 +85,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_qingyun_rule_two', title: '第二条', pool: 'sect', tier: 1, weight: 8, minRealm: 0,
     require: 'flag("入宗:qingyun") && char.sectId === "qingyun"',
-    text: '青云门门规三百条，刻在通天峰石壁上。新入门的差事是抄规，抄错一字，重来。\n\n抄到第二条时你停了：不可负友。石壁上这一条被人摸得发亮，字口比别处深，像被指甲抠过。',
+    text: '观星台门规三百条，刻在通天峰石壁上。新入门的差事是抄规，抄错一字，重来。\n\n抄到第二条时你停了：不可负友。石壁上这一条被人摸得发亮，字口比别处深，像被指甲抠过。',
     choices: [
       {
         label: '接着抄，抄完',
@@ -131,11 +131,11 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_qingyun_two_peaks', title: '两峰之争', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
     require: 'flag("入宗:qingyun") && char.sectId === "qingyun" && char.sectRank >= 2',
-    text: '朝阳峰与落霞峰为一条灵脉吵了三年。今日在议事堂，两边都带了剑。\n\n你是真传，被推出来说话。堂上坐着三位长老，都不开口，只看你。案上摆着一盏冷茶，没人碰。',
+    text: '朝阳峰与栖云峰为一条灵脉吵了三年。今日在议事堂，两边都带了剑。\n\n你是真传，被推出来说话。堂上坐着三位长老，都不开口，只看你。案上摆着一盏冷茶，没人碰。',
     choices: [
       {
         label: '判给朝阳峰，他们人多',
-        outcome: { text: '落霞峰的师兄当场摔了剑。三年后他成了别宗的长老，路过青云山时没停。', effects: { contribution: 200, reputation: 15, relation: { 落霞峰: -40 }, karma: -10 } },
+        outcome: { text: '栖云峰的师兄当场摔了剑。三年后他成了别宗的长老，路过观星峰时没停。', effects: { contribution: 200, reputation: 15, relation: { 栖云峰: -40 }, karma: -10 } },
       },
       {
         label: '提第三条：灵脉归公，两峰轮值', hint: '悟性检定',
@@ -229,7 +229,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_tianyin_bell', title: '梵钟崖', pool: 'sect', tier: 2, weight: 8, minRealm: 0,
     require: 'flag("入宗:tianyin") && char.sectId === "tianyin"',
-    text: '天音寺不供佛，只供一口钟。钟在崖上，风大时自己会响，十里内的妖魔都会头痛。\n\n你的差事是每日撞钟三下。今日第一下撞下去，钟声没有散——它在你耳朵里停住了。',
+    text: '青石祠庙不供佛，只供一口钟。钟在崖上，风大时自己会响，十里内的妖魔都会头痛。\n\n你的差事是每日撞钟三下。今日第一下撞下去，钟声没有散——它在你耳朵里停住了。',
     choices: [
       {
         label: '站着听完，让它响', hint: '道心检定',
@@ -314,7 +314,7 @@ export const SECT_EXPANSION = [
         label: '连夜推演它要去哪', hint: '耗神',
         roll: {
           p: 0.45, attrs: { 悟性: 0.012, 神识: 0.01 },
-          success: { text: '推到最后，你算出一个日子和一个地方：三年后的秋天，北荒。你把绢卷起来塞进袖子。', effects: { attrs: { 神识: 5, 悟性: 3 }, lifespan: -5, flag: { 北荒之约: true }, expPct: 0.2 } },
+          success: { text: '推到最后，你算出一个日子和一个地方：三年后的秋天，北境。你把绢卷起来塞进袖子。', effects: { attrs: { 神识: 5, 悟性: 3 }, lifespan: -5, flag: { 北境之约: true }, expPct: 0.2 } },
           fail: { text: '你在台上晕了三天。醒来时嘴里有铁味，绢上是一堆自己也看不懂的线。', effects: { hp: -50, mp: -40, demon: 6 } },
         },
       },
@@ -325,7 +325,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_hanshan_dark_hall', title: '无灯观', pool: 'sect', tier: 1, weight: 8, minRealm: 0,
     require: 'flag("入宗:hanshan") && char.sectId === "hanshan"',
-    text: '寒山道观不点灯。夜里上香要摸着墙走，墙上有前人磨出的指痕，一行一行，像路。\n\n今夜你摸到第八十七块砖时，砖是热的。观里没有火。',
+    text: '雁门关祠不点灯。夜里上香要摸着墙走，墙上有前人磨出的指痕，一行一行，像路。\n\n今夜你摸到第八十七块砖时，砖是热的。观里没有火。',
     choices: [
       {
         label: '把手按在砖上，等', hint: '道心检定',
@@ -400,7 +400,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_wanbao_debt', title: '讨债', pool: 'sect', tier: 2, weight: 7, minRealm: 1,
     require: 'flag("入宗:wanbao") && char.sectId === "wanbao"',
-    text: '账房给你一张欠条：青云门外门弟子，欠灵石一千二，逾期两年。\n\n「要得回来，抽三成。」账房说，「要不回来，从你月例里扣路费。」',
+    text: '账房给你一张欠条：观星台外门弟子，欠灵石一千二，逾期两年。\n\n「要得回来，抽三成。」账房说，「要不回来，从你月例里扣路费。」',
     choices: [
       {
         label: '上门硬要', hint: '战斗 · 筑基修士',
@@ -414,11 +414,11 @@ export const SECT_EXPANSION = [
         label: '替他垫上，欠条收进自己袖子', hint: '一千二百灵石',
         require: 'stones >= 1200', requireHint: '拿不出这些灵石',
         cost: { stones: 1200 },
-        outcome: { text: '你没去找他。三年后那张纸自己找上门——他成了金丹，把本利放在你桌上。走时留下一句：「万宝阁还有人这样做事。」', effects: { karma: 35, reputation: 30, attrs: { 道心: 4 }, relation: { 欠债人: 40 } } },
+        outcome: { text: '你没去找他。三年后那张纸自己找上门——他成了结丹，把本利放在你桌上。走时留下一句：「通远商会还有人这样做事。」', effects: { karma: 35, reputation: 30, attrs: { 道心: 4 }, relation: { 欠债人: 40 } } },
       },
       {
         label: '把欠条转卖给阁里的催收',
-        outcome: { text: '你抽了三成，剩下不管了。一个月后听说他被打断了腿，逐出青云门。你数钱的时候手很稳。', effects: { stones: 360, karma: -20, demon: 6, contribution: 100 } },
+        outcome: { text: '你抽了三成，剩下不管了。一个月后听说他被打断了腿，逐出观星台。你数钱的时候手很稳。', effects: { stones: 360, karma: -20, demon: 6, contribution: 100 } },
       },
     ],
   },
@@ -481,7 +481,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_jiguan_stairs', title: '第九层', pool: 'sect', tier: 2, weight: 8, minRealm: 0,
     require: 'flag("入宗:jiguan") && char.sectId === "jiguan"',
-    text: '机关城会自己走路。入门的考校是从第九层走到第一层，不许碰响一块砖。\n\n第九层三千四百块砖，其中一百块是活的。你走第三步时，脚下的砖轻轻往下一沉。',
+    text: '东岭炉坊总机楼高九层，地底连着水力机括。入门的考校是从第九层走到第一层，不许碰响一块砖。\n\n第九层三千四百块砖，其中一百块是活的。你走第三步时，脚下的砖轻轻往下一沉。',
     choices: [
       {
         label: '停住，把重心挪回脚跟', hint: '悟性检定',
@@ -501,7 +501,7 @@ export const SECT_EXPANSION = [
       },
       {
         label: '退回去，问执事有没有别的路',
-        outcome: { text: '「没有别的路。」执事说，「城只认一条路。」他给了你一双软底靴，是他自己的。', effects: { relation: { 机关城执事: 20 }, attrs: { 悟性: 2 }, items: ['shenxing_fu'] } },
+        outcome: { text: '「没有别的路。」执事说，「机楼只认一条路。」他给了你一双软底靴，是他自己的。', effects: { relation: { 东岭炉坊执事: 20 }, attrs: { 悟性: 2 }, items: ['shenxing_fu'] } },
       },
     ],
   },
@@ -544,7 +544,7 @@ export const SECT_EXPANSION = [
         },
       },
       {
-        label: '先动手', hint: '战斗 · 血魔宗弟子',
+        label: '先动手', hint: '战斗 · 赤霞遗脉弟子',
         combat: {
           enemy: 'blood_cult',
           win: { text: '他沉下去的时候还在笑。你在池边坐到天亮，把他的手牌塞进腰里。', effects: { attrs: { 根骨: 3 }, karma: -30, demon: 10, contribution: 200 } },
@@ -560,7 +560,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_xuemo_quota', title: '月供', pool: 'sect', tier: 2, weight: 7, minRealm: 1,
     require: 'flag("入宗:xuemo") && char.sectId === "xuemo"',
-    text: '血魔宗没有月例，只有月供：每月交三百斤生血，或者一条正道人命。\n\n今夜是月末。你手里有一小瓶战场上收的血，还差一半。山道上有个走单的青云弟子，境界比你低。',
+    text: '赤霞遗脉没有月例，只有月供：每月交三百斤生血，或者一条正道人命。\n\n今夜是月末。你手里有一小瓶战场上收的血，还差一半。山道上有个走单的观星台司辰，境界比你低。',
     choices: [
       {
         label: '动手', hint: '战斗 · 筑基修士',
@@ -599,7 +599,7 @@ export const SECT_EXPANSION = [
         outcome: { text: '他坐在床沿到天亮。走时把你借他的外袍叠好放在床上：「我不怪你。」这句你记了很久。', effects: { attrs: { 道心: 3 }, demon: 5, flag: { 同屋死: true } } },
       },
       {
-        label: '替他杀一个排名靠前的', hint: '战斗 · 血魔宗弟子',
+        label: '替他杀一个排名靠前的', hint: '战斗 · 赤霞遗脉弟子',
         combat: {
           enemy: 'blood_cult',
           win: { text: '你把他沉进了血池。名册上少了一个名字，同屋的排名往前挪了一格。他不知道是你做的。', effects: { contribution: 300, exp: 250, demon: 15, karma: -35 } },
@@ -710,11 +710,11 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_sanxiu_stall', title: '摆摊', pool: 'sect', tier: 1, weight: 8, minRealm: 0,
     require: 'flag("入宗:sanxiu") && char.sectId === "sanxiu"',
-    text: '散修没有月例。你在城西坊市摆摊，卖自己炼的引气丹，一枚三十灵石。\n\n对面就是万宝阁分号，同样的丹卖八十。他们的伙计站在门口看你，已经看了一个时辰。',
+    text: '散修没有月例。你在城西坊市摆摊，卖自己炼的引气丹，一枚三十灵石。\n\n对面就是通远商会分号，同样的丹卖八十。他们的伙计站在门口看你，已经看了一个时辰。',
     choices: [
       {
         label: '降价，卖二十',
-        outcome: { text: '三天卖空了。第四天两个穿万宝阁衣服的人来收摊位费，一月五十。你交了一个月。', effects: { stones: 180, attrs: { 魅力: 2 }, demon: 2 } },
+        outcome: { text: '三天卖空了。第四天两个穿通远商会衣服的人来收摊位费，一月五十。你交了一个月。', effects: { stones: 180, attrs: { 魅力: 2 }, demon: 2 } },
       },
       {
         label: '不降，挂一块木牌：自炼，可试丹', hint: '气运检定',
@@ -1335,7 +1335,7 @@ export const SECT_EXPANSION = [
         label: '去查那三个月', hint: '神识检定',
         roll: {
           p: 0.45, attrs: { 神识: 0.012 },
-          success: { text: '你查到一份任务记录：你被派去了一趟北荒，回来时是别人背回来的。任务内容那栏被人涂掉了，墨还很新。', effects: { attrs: { 神识: 4 }, exp: 150, demon: 8, flag: { 北荒任务: true } } },
+          success: { text: '你查到一份任务记录：你被派去了一趟北境，回来时是别人背回来的。任务内容那栏被人涂掉了，墨还很新。', effects: { attrs: { 神识: 4 }, exp: 150, demon: 8, flag: { 北境任务: true } } },
           fail: { text: '你一查，头就疼，疼到跪下。有人在你耳边说：「别查。」声音很像你自己。', effects: { hp: -35, demon: 12, attrs: { 道心: 1 } } },
         },
       },

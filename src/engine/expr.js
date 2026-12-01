@@ -26,6 +26,8 @@ const FUNCS = {
   world: (ctx, field) => Number(ctx.state.world?.[field]) || 0,
   law: (ctx, id) => Number(ctx.state.char.laws?.[id]) || 0,
   maxLaw: (ctx) => Math.max(0, ...Object.values(ctx.state.char.laws || {}).map(Number)),
+  attr: (ctx, key) => (ctx.getAttr ? Number(ctx.getAttr(key)) || 0 : Number(ctx.state.char.attrs?.[key]) || 0),
+  expectedAttr: (ctx) => 20 + Math.max(0, Number(ctx.state.char.realm) || 0) * 16,
   rel: (ctx, name) => Number(ctx.state.char.relations?.[name]) || 0,
   min: (_c, a, b) => Math.min(a, b),
   max: (_c, a, b) => Math.max(a, b),
@@ -266,18 +268,64 @@ export function buildContext(state, helpers = {}) {
       caveLevel: (c) => Number(c.state.char.caveLevel) || 1,
       petLevel: (c) => Number(c.state.char.petLevel) || 1,
       betrayCount: (c) => Number(c.state.char.betrayCount) || 0,
-      悟性: (c) => Number(c.state.char.attrs?.悟性) || 0,
-      根骨: (c) => Number(c.state.char.attrs?.根骨) || 0,
-      神识: (c) => Number(c.state.char.attrs?.神识) || 0,
-      道心: (c) => Number(c.state.char.attrs?.道心) || 0,
-      气运: (c) => Number(c.state.char.attrs?.气运) || 0,
-      魅力: (c) => Number(c.state.char.attrs?.魅力) || 0,
+      悟性: (c) => (helpers.getAttr ? helpers.getAttr('悟性') : Number(c.state.char.attrs?.悟性) || 0),
+      根骨: (c) => (helpers.getAttr ? helpers.getAttr('根骨') : Number(c.state.char.attrs?.根骨) || 0),
+      神识: (c) => (helpers.getAttr ? helpers.getAttr('神识') : Number(c.state.char.attrs?.神识) || 0),
+      道心: (c) => (helpers.getAttr ? helpers.getAttr('道心') : Number(c.state.char.attrs?.道心) || 0),
+      气运: (c) => (helpers.getAttr ? helpers.getAttr('气运') : Number(c.state.char.attrs?.气运) || 0),
+      魅力: (c) => (helpers.getAttr ? helpers.getAttr('魅力') : Number(c.state.char.attrs?.魅力) || 0),
       'meta.totalDeaths': (c) => Number(c.state.meta?.totalDeaths) || 0,
       ...helpers,
     },
+    getAttr: (k) => (helpers.getAttr ? helpers.getAttr(k) : Number(state.char.attrs?.[k]) || 0),
     getFlag: (n) => state.flags[n] ?? false,
     getCounter: (n) => state.counters[n] ?? 0,
     hasItem: (n) => state.char.inventory.some((it) => (it.id === n || it.name === n) && (it.qty ?? 1) > 0),
     hasAchievement: (id) => helpers.hasAchievement ? helpers.hasAchievement(id) : Boolean(state.meta?.achievements?.[id] || state.achievements?.[id]),
   };
+}
+
+const ATTR_NAMES = ['悟性', '根骨', '神识', '道心', '气运', '魅力'];
+
+/**
+ * 相对境界期望属性（expected = 20 + realm * 16）的动态检定曲线：
+ * - 专精属性高于当前境界期望时获显著加成，副属性低于期望时不再随大境膨胀无脑锁满 98%；
+ * - 检定最终上限严格封顶 0.90（保底 0.05）。
+ */
+export function computeRelativeRollP(rollSpec, state, baseCtx, eventMinRealm = 0) {
+  const c = state?.char || {};
+  const realm = Math.max(0, Number(c.realm) || 0);
+  const minR = Math.max(0, Number(eventMinRealm) || 0);
+  const expected = 20 + realm * 16;
+  const anchorExpected = 20 + Math.min(realm, minR) * 16;
+  const getEff = (k) => (baseCtx?.getAttr ? Number(baseCtx.getAttr(k)) || 0 : Number(c.attrs?.[k]) || 0);
+
+  let p = rollSpec?.p ?? 0.5;
+  if (rollSpec?.attrs) {
+    for (const [k, v] of Object.entries(rollSpec.attrs)) {
+      const diff = getEff(k) - expected;
+      // 保留炼气期基准点（20 * v）并按与当境期望差值做弹性加成
+      p += 20 * v + diff * v * 1.1;
+    }
+  }
+  if (rollSpec?.expr) {
+    try {
+      const relAttrs = {};
+      for (const k of ATTR_NAMES) {
+        relAttrs[k] = Math.max(4, anchorExpected + (getEff(k) - expected));
+      }
+      const relState = { ...state, char: { ...c, attrs: { ...(c.attrs || {}), ...relAttrs } } };
+      const relCtx = {
+        ...baseCtx,
+        state: relState,
+        getAttr: (k) => (k in relAttrs ? relAttrs[k] : getEff(k)),
+        aliases: {
+          ...(baseCtx?.aliases || {}),
+          ...Object.fromEntries(ATTR_NAMES.map((k) => [k, () => relAttrs[k]])),
+        },
+      };
+      p = Number(evaluate(parseExpression(rollSpec.expr), relCtx)) || 0;
+    } catch { /* ignore */ }
+  }
+  return Math.min(0.90, Math.max(0.05, p));
 }

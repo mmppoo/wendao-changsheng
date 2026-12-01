@@ -66,7 +66,7 @@ export const ITEMS = [
   },
   {
     id: 'huxin_fu', name: '护心符', type: '符箓', tier: '玄', price: 320,
-    desc: '一次性护体，可挡致命一击。', use: { shield: 1 }, stack: true,
+    desc: '【玄品护道符】玄衡符堂常备的护身灵符，贴身温养，危急时自动碎符挡下一次致命重击。', use: { shield: 1 }, stack: true,
   },
   {
     id: 'shenxing_fu', name: '神行符', type: '符箓', tier: '黄', price: 60,
@@ -398,7 +398,7 @@ export const ITEMS = [
   {
     id: 'xuesha_jing', name: '赤霞血晶', type: '灵材', tier: '地', price: 3600,
     desc: '赤霞遗脉掠灵炼出的猩红晶核，强行炼化可骤增修为，却容易引出心魔。',
-    use: { expPct: 0.14, demon: 5 }, stack: true,
+    use: { expPct: 0.14, effRealm: 2, demon: 5 }, stack: true,
   },
   {
     id: 'qilin_jiao', name: '麒麟玉角', type: '奇珍', tier: '天', price: 16000,
@@ -429,42 +429,42 @@ export const ITEMS = [
   // ==================== 新增 8 种符箓 ====================
   {
     id: 'jingang_fu', name: '金刚护身符', type: '符箓', tier: '黄', price: 120,
-    desc: '青石祠庙拿香火钱请人画的护身符，催动时金光罩体，并可稍抚伤势。',
+    desc: '【黄品护身符】青石祠庙拿香火钱请人画的初阶护身符，催动时金光罩体挡一次死劫，并可稍抚伤势。',
     use: { shield: 1, hpPct: 0.15 }, stack: true,
   },
   {
     id: 'zhangxin_leifu', name: '掌心五雷符', type: '符箓', tier: '玄', price: 360,
-    desc: '玄衡宗符堂封存一道正雷的玉符，既可破邪除煞，亦可供雷道初学观摩雷纹（仅限略有小成前启蒙）。',
+    desc: '【玄品启蒙雷符】玄衡宗符堂封存一道正雷的玉符，既可破邪除煞，亦可供雷道初学观摩雷纹（仅限略有小成前启蒙）。',
     use: { lawExp: 18, lawId: 'thunder', lawMaxLevel: 2, exp: 260 }, stack: true,
   },
   {
     id: 'jianqi_fu', name: '剑意封灵符', type: '符箓', tier: '玄', price: 420,
-    desc: '结丹剑修随手封入一缕剑意的剑符，启封观悟可壮筋骨、明剑道（仅限略有小成前启蒙）。',
+    desc: '【玄品启蒙剑符】结丹剑修随手封入一缕剑意的剑符，启封观悟可壮筋骨、明剑道（仅限略有小成前启蒙）。',
     use: { lawExp: 20, lawId: 'sword', lawMaxLevel: 2, attrs: { 根骨: 1 } }, stack: true,
   },
   {
     id: 'poxie_fu', name: '镇魔破邪符', type: '符箓', tier: '玄', price: 480,
-    desc: '玄衡宗符师以朱砂绘就，贴于眉心可驱散心魔，并凝一层护体灵光。',
+    desc: '【玄品护道镇魔符】玄衡宗符师以朱砂绘就，贴于眉心可驱散心魔，并凝一层护体灵光挡一次致命伤。',
     use: { demon: -22, shield: 1 }, stack: true,
   },
   {
     id: 'juling_zhenfu', name: '聚灵阵符', type: '符箓', tier: '地', price: 3600,
-    desc: '将一座小型聚灵阵压缩于方寸符纸，祭出便可鲸吞方圆十里灵气入体。',
+    desc: '【地品聚灵阵符】将一座小型聚灵阵压缩于方寸符纸，祭出便可鲸吞方圆十里灵气入体。',
     use: { expPct: 0.22, effRealm: 2, mpPct: 0.5 }, stack: true,
   },
   {
     id: 'suodi_fu', name: '缩地成寸符', type: '符箓', tier: '地', price: 1600,
-    desc: '刻有空间折跃古篆的高阶遁符，危难时可连遁千里，且助悟空间奥妙。',
+    desc: '【地品护道遁符】刻有空间折跃古篆的高阶遁符，危难时可连遁千里脱劫，且助悟空间奥妙。',
     use: { escape: 2, lawExp: 25, lawId: 'space' }, stack: true,
   },
   {
     id: 'jiuxiao_leifu', name: '紫霄神雷符', type: '符箓', tier: '天', price: 12000,
-    desc: '化神雷修耗费心血炼成的护道雷符，引两重雷罡护体，并可深悟雷霆法则。',
+    desc: '【天品护道雷符】化神雷修耗费心血炼成的上乘护道符，引两重雷罡连挡两次死劫，并可深悟雷霆法则。',
     use: { shield: 2, lawExp: 50, lawId: 'thunder' }, stack: true,
   },
   {
     id: 'taiyi_hudaofu', name: '太乙护道仙符', type: '符箓', tier: '仙', price: 85000,
-    desc: '古修遗留的护道符诏，启之紫气三层护身，可远遁千里、涤除心魔、助人破关。',
+    desc: '【仙品护道仙符】古修遗留的至高护道符诏，启之紫气三层护身、连遁脱劫、涤除心魔并助人破关。',
     use: { shield: 3, escape: 2, demon: -30, breakBonus: 18 }, stack: true,
   },
 
@@ -540,6 +540,27 @@ export const ITEMS = [
     id: 'hongmeng_ziqi', name: '鸿蒙紫气', type: '丹药', tier: '仙', price: 9600000,
     desc: '万载纪元终战或混沌造化合炼方现世的一缕鸿蒙本源。太乙圆满收束因果、叩击大罗极境时非此不可成道。',
     use: { expPct: 0.5, effRealm: 11, lawExp: 360, breakBonus: 42, hpPct: 1, mpPct: 1, demon: -100, attrs: { 道心: 8, 悟性: 8, 根骨: 6, 神识: 6 } }, stack: true,
+  },
+  // ==================== v9.7 高阶坊市千万灵石级仙材消耗出口 ====================
+  {
+    id: 'taichu_xingsui', name: '太初星核髓', type: '灵材', tier: '仙', price: 12000000,
+    desc: '自苍穹界外坠落的太初古星核心精髓，千万灵石难求一缕。炼化后星辰法则与神识悟性大涨，亦是真仙以上打磨底蕴的无上仙材。',
+    use: { expPct: 0.25, effRealm: 9, lawExp: 260, lawId: 'star', attrs: { 神识: 6, 悟性: 6 } }, stack: true,
+  },
+  {
+    id: 'jiutian_xianjingsui', name: '九天仙晶髓', type: '奇珍', tier: '仙', price: 18000000,
+    desc: '赤霞旧府地脉极深处历经万载灵潮凝出的仙晶神髓，仙灵之气浩瀚如海，服之可大幅精进金仙修为并涤荡心魔。',
+    use: { expPct: 0.32, effRealm: 10, lawExp: 220, demon: -45, mpPct: 1 }, stack: true,
+  },
+  {
+    id: 'wanjie_buxiu_zhi', name: '万劫不朽仙芝', type: '奇珍', tier: '仙', price: 28000000,
+    desc: '生于绝灵流沙与劫雷余烬交汇处的万年仙芝，历经百劫而不枯。吞服可增寿九百载、重塑仙躯根骨并尽祛暗伤。',
+    use: { lifespan: 900, attrs: { 根骨: 8, 道心: 6 }, hpPct: 1, heal: 3 }, stack: true,
+  },
+  {
+    id: 'hunyuan_daojing', name: '混元太素道晶', type: '奇珍', tier: '仙', price: 45000000,
+    desc: '诸天界壁与五域祖脉碰撞凝成的至高道晶，价值连城。炼化一枚便可大增混沌感悟、提升太乙大罗冲关胜算并厚植道基。',
+    use: { expPct: 0.28, effRealm: 11, lawExp: 320, lawId: 'chaos', breakBonus: 24, attrs: { 悟性: 6, 道心: 6, 气运: 6 } }, stack: true,
   },
 ];
 

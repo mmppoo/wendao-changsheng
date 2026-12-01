@@ -78,10 +78,34 @@ fs.rmSync(stageRoot, { recursive: true, force: true });
 fs.mkdirSync(gameDir, { recursive: true });
 fs.mkdirSync(path.dirname(zipPath), { recursive: true });
 
-// 1. 生成离线自包含 index.html：去掉外部 CDN 字体链接，注入禁用本地模拟标记及广告位 / 隐私政策地址
+function stripElementById(srcHtml, id) {
+  const openRe = new RegExp(`(?:<!--[^\\n]*-->\\s*)?<div\\b[^>]*\\bid="${id}"[^>]*>`, 'i');
+  const m = openRe.exec(srcHtml);
+  if (!m) return srcHtml;
+  const start = m.index;
+  const tagRe = /<\/?div\b[^>]*>/gi;
+  tagRe.lastIndex = m.index + m[0].length - (m[0].length - m[0].toLowerCase().lastIndexOf('<div'));
+  tagRe.lastIndex = srcHtml.indexOf('<div', m.index);
+  let depth = 0;
+  let end = -1;
+  let tm;
+  while ((tm = tagRe.exec(srcHtml)) !== null) {
+    if (tm[0].startsWith('</')) depth -= 1;
+    else depth += 1;
+    if (depth === 0) {
+      end = tm.index + tm[0].length;
+      break;
+    }
+  }
+  if (end < 0) return srcHtml;
+  return srcHtml.slice(0, start) + srcHtml.slice(end).replace(/^\s*\n/, '');
+}
+
+// 1. 生成离线自包含 index.html：去掉外部 CDN 字体链接与本地模拟播放器节点，注入禁用模拟标记及广告位 / 隐私政策地址
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 html = html.replace(/<noscript>\s*<link[^>]+href="https:\/\/cdn\.jsdelivr\.net\/[^"]*"[^>]*>\s*<\/noscript>\s*/gi, '');
 html = html.replace(/<link[^>]+href="https:\/\/cdn\.jsdelivr\.net\/[^"]*"[^>]*>\s*/gi, '');
+html = stripElementById(html, 'ad-sim-overlay');
 html = html.replace(
   /<meta\s+name="wendao-taptap-rewarded-ad-unit"\s+content="[^"]*"\s*\/?>/i,
   `<meta name="wendao-taptap-rewarded-ad-unit" content="${escapeAttr(opts.rewardedAdUnit)}" />`,
@@ -100,6 +124,9 @@ if (/cdn\.jsdelivr\.net|fonts\.googleapis\.com/i.test(html)) {
 }
 if (!html.includes('name="wendao-taptap-disable-sim" content="true"')) {
   throw new Error('Preflight failed: wendao-taptap-disable-sim meta missing');
+}
+if (html.includes('id="ad-sim-overlay"')) {
+  throw new Error('Preflight failed: #ad-sim-overlay node was not stripped from TapTap H5 index.html');
 }
 
 fs.writeFileSync(path.join(gameDir, 'index.html'), html, 'utf8');
@@ -140,7 +167,9 @@ const countOut = execFileSync('python3', ['-c', pyPack, stageRoot, zipPath, opts
 fs.rmSync(stageRoot, { recursive: true, force: true });
 
 const sizeKb = (fs.statSync(zipPath).size / 1024).toFixed(1);
-const adMode = opts.rewardedAdUnit
-  ? `rewardedAdUnit=${opts.rewardedAdUnit}${opts.rewardedAdUnitLandscape ? `, landscape=${opts.rewardedAdUnitLandscape}` : ''}`
-  : 'ad-free (no adUnitId)';
+const adParts = [
+  opts.rewardedAdUnit ? `rewardedAdUnit=${opts.rewardedAdUnit}` : '',
+  opts.rewardedAdUnitLandscape ? `landscape=${opts.rewardedAdUnitLandscape}` : '',
+].filter(Boolean);
+const adMode = adParts.length ? adParts.join(', ') : 'ad-free (no adUnitId)';
 console.log(`built ${path.relative(root, zipPath)} (${sizeKb} KB, ${countOut} files, root=${opts.folderName}/, ${adMode})`);

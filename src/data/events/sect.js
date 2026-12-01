@@ -28,14 +28,14 @@ export const SECT_EVENTS = [
     ],
   },
   {
-    id: 'ev_sect_mission', title: '除妖', pool: 'sect', tier: 2, weight: 9, minRealm: 0,
-    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && sect() != "youming"',
+    id: 'ev_sect_mission', title: '除妖', pool: 'sect', tier: 2, weight: 9, minRealm: 0, maxRealm: 2,
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && sect() != "youming" && (char.sectRank || 0) <= 2',
     text: '任务堂的牌子上新挂了一条：\n\n「西山黑风寨，妖修三人，劫掠商道。取首级者，贡献三百。」\n\n下面已经围了七八个人，没人揭。',
     choices: [
       {
         label: '揭榜', hint: '战斗 · 邪修',
         combat: {
-          enemy: 'rogue',
+          enemy: 'rogue', matchRealm: 'player',
           win: {
             text: '你提着三颗头回山。任务堂的老执事数了数，在册子上画了个勾。\n\n「不错。」他说。这是他第一次夸人。',
             effects: { contribution: 300, stones: 200, exp: 200, reputation: 40, karma: 15 },
@@ -82,7 +82,7 @@ export const SECT_EVENTS = [
     ],
   },
   {
-    id: 'ev_sect_elder', title: '长老', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
+    id: 'ev_sect_elder', title: '长老', pool: 'sect', tier: 3, weight: 6, minRealm: 1, maxRealm: 2,
     require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) >= 1 && (char.sectRank || 0) <= 2',
     text: '长老院传你去问话。\n\n你跪在蒲团上，长老背对着你，正在给一盆兰花浇水。\n\n「你最近进境很快。」他说，「快到让我有点不安。」',
     choices: [
@@ -105,14 +105,14 @@ export const SECT_EVENTS = [
     ],
   },
   {
-    id: 'ev_sect_traitor', title: '叛徒', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
-    require: 'char.sectId != null',
-    text: '半夜，你看见一个人影翻出后山墙。\n\n是同门弟子周野。他怀里抱着一个包裹，正往山下走。\n\n宗门规定：私通外敌者，废去修为，逐出山门。',
+    id: 'ev_sect_traitor', title: '叛徒', pool: 'sect', tier: 3, weight: 6, minRealm: 1, maxRealm: 3,
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && sect() != "xuemo" && (char.sectRank || 0) <= 3',
+    text: '半夜，你看见一个人影翻出后山墙。\n\n是同门弟子周野。他怀里抱着一个包裹，正往山下走。\n\n门规森严：私通外敌者，废去修为，逐出山门。',
     choices: [
       {
         label: '拦住他', hint: '道心',
         outcome: {
-          text: '他看见你，站住了。\n\n「我娘被血魔宗抓了。」他说，「他们要《青云诀》前三层。」\n\n你看着他，他也看着你。后山的风很冷。',
+          text: '他看见你，站住了。\n\n「我娘被赤霞遗脉的人抓了。」他说，「他们要本门护身真诀前三层。」\n\n你看着他，他也看着你。后山的风很冷。',
           effects: { attrs: { 道心: 2 } },
           goto: 'ev_sect_traitor_2',
         },
@@ -134,7 +134,7 @@ export const SECT_EVENTS = [
     choices: [
       {
         label: '帮他救娘', hint: '凶险 · 得罪宗门',
-        outcome: { text: '你们连夜下山。在血魔宗的分坛里，你找到了他娘——一个被吊在梁上的老妇人，还有一口气。\n\n你们把她救了出来。回山时，天已经亮了。\n\n宗门知道了。你被罚跪三个月，但没被逐出。', effects: { contribution: -500, reputation: -30, karma: 40, attrs: { 道心: 5 }, relation: { 周野: 60 }, flag: { 救周野娘: true } } },
+        outcome: { text: '你们连夜下山。在赤霞遗脉的一处暗桩里，你找到了他娘——一个被困在石室里的老妇人，还有一口气。\n\n你们把她救了出来。回山时，天已经亮了。\n\n门里知道了。你被罚跪三个月，但没被逐出。', effects: { contribution: -500, reputation: -30, karma: 40, attrs: { 道心: 5 }, relation: { 周野: 60 }, flag: { 救周野娘: true } } },
       },
       {
         label: '功法留下，放他走', hint: '两全？',
@@ -147,7 +147,7 @@ export const SECT_EVENTS = [
     ],
   },
   {
-    id: 'ev_sect_arena', title: '内门大比', pool: 'sect', tier: 3, weight: 7, minRealm: 1,
+    id: 'ev_sect_arena', title: '内门大比', pool: 'sect', tier: 3, weight: 7, minRealm: 1, maxRealm: 2,
     require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) >= 1 && (char.sectRank || 0) <= 2',
     once: false,
     text: '十年一度的内门大比。擂台下站满了人。\n\n签筒传到你面前，你抽到的对手是——上一届的第三名。',
@@ -170,8 +170,8 @@ export const SECT_EVENTS = [
     ],
   },
   {
-    id: 'ev_sect_forbidden', title: '禁地', pool: 'sect', tier: 4, weight: 4, minRealm: 2,
-    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect"',
+    id: 'ev_sect_forbidden', title: '禁地', pool: 'sect', tier: 4, weight: 4, minRealm: 2, maxRealm: 4,
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) <= 3',
     once: true,
     text: '后山禁地，宗门立了三块碑，每块都写着「入者死」。\n\n但今夜，禁地深处有光。',
     choices: [
@@ -194,17 +194,17 @@ export const SECT_EVENTS = [
     ],
   },
   {
-    id: 'ev_sect_war', title: '宗门之战', pool: 'sect', tier: 4, weight: 5, minRealm: 2,
-    require: 'char.sectId != null && char.sectRank >= 2',
+    id: 'ev_sect_war', title: '宗门之战', pool: 'sect', tier: 4, weight: 5, minRealm: 2, maxRealm: 5,
+    require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && sect() != "xuemo" && (char.sectRank || 0) >= 2 && (char.sectRank || 0) <= 4',
     once: true,
-    text: '血魔宗倾巢来犯，山门外的护山大阵已经裂了三道口子。\n\n掌门站在阵眼上，回头看了你们一眼：\n\n「真传以上，随我出阵。」',
+    text: '赤霞遗脉大举来犯，山门外的护山大阵已经裂了三道口子。\n\n主事长老站在阵眼上，回头看了你们一眼：\n\n「真传以上，随我出阵。」',
     choices: [
       {
-        label: '出阵', hint: '战斗 · 血魔宗弟子',
+        label: '出阵', hint: '战斗 · 赤霞遗脉悍修',
         combat: {
-          enemy: 'blood_cult',
+          enemy: 'blood_cult', matchRealm: 'player', displayName: '赤霞遗脉悍修',
           win: {
-            text: '你杀了三个血魔宗弟子。第四个人的刀砍在你背上时，援军到了。\n\n战后清点，宗门死了两百多人。你的名字被刻在英烈碑的旁边，活着的那一栏。',
+            text: '你连斩三名赤霞遗脉悍修。第四个人的刀砍在你背上时，援军到了。\n\n战后清点，门中折了两百多人。你的名字被刻在英烈碑的旁边，活着的那一栏。',
             effects: { contribution: 2000, reputation: 300, exp: 1200, title: '守山者', flag: { 宗门之战: true }, achievements: ['a_kill_demon'] },
           },
           lose: { text: '你被一掌打下山崖。醒来时战争已经结束，宗门守住了，但你错过了后半场。', effects: { hp: -100, injury: 4, contribution: 500 } },
@@ -221,8 +221,8 @@ export const SECT_EVENTS = [
     ],
   },
   {
-    id: 'ev_sect_pill_room', title: '丹房', pool: 'sect', tier: 2, weight: 7, minRealm: 0,
-    require: 'char.sectId === "danxia"',
+    id: 'ev_sect_pill_room', title: '丹房', pool: 'sect', tier: 2, weight: 7, minRealm: 0, maxRealm: 2,
+    require: 'char.sectId === "danxia" && (char.sectRank || 0) <= 2',
     text: '丹房的炉子又炸了。你冲进去时，师兄满脸黑灰，正对着一炉废丹发呆。\n\n「第七次了。」他说，「火候总是差一点。」',
     choices: [
       {

@@ -1,7 +1,7 @@
 {
   "name": "wendao-changsheng",
-  "version": "9.6.0",
-  "description": "《这仙我修定了》v9.6 万界征伐与全栈均衡版（真仙之上金仙/太乙/大罗三仙境、九大金手指分级与金仙宿命、五大域外征战战区、诸天万界理论上限天骄榜、全栈审计与自愿激励广告闭环）。",
+  "version": "9.7.0",
+  "description": "《这仙我修定了》v9.7 全栈精修版（战斗猜拳AI、九大金手指重做、1784活跃事件盘活、31证道结局解锁、双端UI与TapTap容器韧性闭环）。",
   "type": "module",
   "private": false,
   "scripts": {
@@ -12,7 +12,8 @@
     "simulate": "node tests/simulate.mjs 12",
     "test:all": "node --test tests/engine.test.mjs && node tests/validate.mjs",
     "build": "node scripts/build-single.mjs",
-    "build:taptap": "node scripts/build-taptap-h5.mjs"
+    "build:taptap": "node scripts/build-taptap-h5.mjs",
+    "build:taptap:ads": "node scripts/build-taptap-h5.mjs --rewarded-ad-unit 1054324 --rewarded-ad-unit-landscape 1054323"
   },
   "keywords": [
     "ink",

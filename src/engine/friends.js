@@ -111,8 +111,14 @@ export function getFriendDef(state, id) {
 
 export function isSpouseNpc(state, id) {
   const c = state?.char;
-  if (!c) return false;
-  return c.spouseNpcId === id || (id === 'npc_su' && state.flags?.['道侣'] && !c.spouseNpcId && !state.flags?.['道侣_同船']);
+  if (!c || state.flags?.['道侣已故']) return false;
+  return c.spouseNpcId === id || (id === 'npc_su' && Boolean(state.flags?.['道侣']) && !c.spouseNpcId && !state.flags?.['道侣_同船']);
+}
+
+function isFormerDeceasedSpouse(state, id) {
+  const c = state?.char;
+  if (!c || !state?.flags?.['道侣已故']) return false;
+  return c.spouseNpcId === id || (id === 'npc_su' && Boolean(state.flags?.['道侣']) && !c.spouseNpcId && !state.flags?.['道侣_同船']);
 }
 
 export function pushHistory(st, year, text) {
@@ -152,6 +158,7 @@ export function gainFriendExp(state, id, deltaPct) {
 
 function buildInitialNpcState(state, def, id) {
   const yr = yearOf(state);
+  const hasCanonCult = Boolean(CANON_NPC_CULT[id]);
   const cult = CANON_NPC_CULT[id] || {
     realm: def.initRealm ?? 0,
     layer: def.initLayer ?? 0,
@@ -164,10 +171,12 @@ function buildInitialNpcState(state, def, id) {
   const initLayer = cult.layer;
   const bornYear = def.bornYear ?? (yr - (def.initAge || 28));
   const initBonus = def.initBonusLifespan || 0;
-  const lifespanYears = Math.max(
-    def.lifespanYears || 85,
-    friendLifespanFor(initRealm, initBonus, cult.baseLifespan || 85),
-  );
+  const lifespanYears = hasCanonCult
+    ? friendLifespanFor(initRealm, initBonus, cult.baseLifespan || 85)
+    : Math.max(
+      def.lifespanYears || 85,
+      friendLifespanFor(initRealm, initBonus, cult.baseLifespan || 85),
+    );
   const st = {
     v: 1,
     id,
@@ -227,6 +236,11 @@ function applyNpcAgingOut(state, def, st, yr, silent = false) {
     st.name = st.generation <= 2 ? baseSuccName : `${baseSuccName}（第${st.generation - 1}代传人）`;
     st.title = def.successor.title;
     st.bornYear = yr - 26;
+    if (state.char?.relations && def.relationKey) {
+      const rel = state.char.relations[def.relationKey] || 0;
+      if (rel > 0) state.char.relations[def.relationKey] = Math.min(25, Math.round(rel * 0.3));
+    }
+    st.bond = 'acquaintance';
     // 后人继承衣钵，凡人仍为凡人，修士则从先辈低一境或炼气中期起步，重新开始长岁与修炼！
     const isMortal = (st.realm != null && st.realm < 0) || Boolean(def.mortal);
     const nextRealm = isMortal ? -1 : (st.realm >= 2 ? st.realm - 1 : Math.max(0, st.realm));
@@ -259,9 +273,18 @@ function applyNpcAgingOut(state, def, st, yr, silent = false) {
 export function liveNpcSnapshot(state, id, { persist = true } = {}) {
   const def = getFriendDef(state, id);
   if (!def) return null;
-  const st = persist
+  const rawSt = persist
     ? ensureNpcState(state, id)
     : (state?.npcStates?.[id]?.v >= 1 ? state.npcStates[id] : buildInitialNpcState(state, def, id));
+  const st = (!persist && isFormerDeceasedSpouse(state, id))
+    ? { ...rawSt, deceased: true, agedOut: true, bond: 'acquaintance', activity: '已先你一步长眠尘土，唯留坟前孤灯' }
+    : rawSt;
+  if (persist && isFormerDeceasedSpouse(state, id)) {
+    st.deceased = true;
+    st.agedOut = true;
+    if (st.bond === 'spouse') st.bond = 'acquaintance';
+    st.activity = '已先你一步长眠尘土，唯留坟前孤灯';
+  }
   const yr = yearOf(state);
   const sp = isSpouseNpc(state, id);
   if (persist && sp && st.bond !== 'spouse') st.bond = 'spouse';
@@ -389,6 +412,26 @@ export function befriendLadderRival(game, rival, boardName = '五域榜单') {
   return { ok: true, id, def, st };
 }
 
+/** 主动疏远并移除一名动态天骄好友（道侣除外），释放 8 个动态道友名额上限。 */
+export function severDynamicFriend(state, id) {
+  const s = state;
+  const def = s?.dynamicFriends?.[id];
+  if (!def || !def.isDynamic) return { ok: false, reason: '仅可疏远天骄榜结识的动态道友' };
+  if (isSpouseNpc(s, id)) return { ok: false, reason: '已结为仙侣，不可轻易绝交疏远' };
+  delete s.dynamicFriends[id];
+  if (s.metNpcs) delete s.metNpcs[id];
+  if (s.npcStates) delete s.npcStates[id];
+  if (s.char?.relations && def.relationKey) delete s.char.relations[def.relationKey];
+  if (s.ladder && typeof s.ladder === 'object') {
+    for (const lad of Object.values(s.ladder)) {
+      for (const rv of lad?.rivals || []) {
+        if (rv && rv.friendId === id) delete rv.friendId;
+      }
+    }
+  }
+  return { ok: true, name: def.name };
+}
+
 /**
  * 随岁月流逝演算所有已结识道友与好友的年岁、修为、破境、寿元警讯与飞剑传书。
  * 严格遵守天地灵气上限 worldCapRealm —— 绝不让任何道友在低灵气年代偷破化神！
@@ -422,6 +465,11 @@ export function tickFriends(game) {
     const def = getFriendDef(s, id);
     if (!def) continue;
     const st = ensureNpcState(s, id);
+    if (isFormerDeceasedSpouse(s, id) && st) {
+      st.deceased = true;
+      st.agedOut = true;
+      if (st.bond === 'spouse') st.bond = 'acquaintance';
+    }
     if (!st || st.deceased) continue;
 
     const totalDelta = yr - (st.lastTickYear || yr);

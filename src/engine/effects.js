@@ -32,13 +32,14 @@ export function applyEffects(state, effects = {}, ctx = {}) {
       wantExp += Math.max(1, Math.round(needExp(c) * pct));
     }
     let pillCapped = false;
+    const capRatio = isGoldenFingerActive(state, 'gf_bottle') ? 0.60 : 0.45;
     if (effects._fromPill && c.realm < REALMS.length - 1) {
       const layerKey = `${c.realm}:${c.layer}`;
       if (c._pillExpKey !== layerKey) {
         c._pillExpKey = layerKey;
         c._pillExpUsed = 0;
       }
-      const cap = Math.max(50, Math.round(needExp(c) * 0.45));
+      const cap = Math.max(50, Math.round(needExp(c) * capRatio));
       const room = Math.max(0, cap - (c._pillExpUsed || 0));
       if (wantExp > room) {
         wantExp = room;
@@ -52,7 +53,7 @@ export function applyEffects(state, effects = {}, ctx = {}) {
         out.push(`修为 +${gained}${diluted ? '（丹药阶位偏低，药力大幅衰减）' : ''}${pillCapped ? '（本层丹毒渐满，余下须靠苦修或征战打磨）' : ''}`);
       }
     } else if (pillCapped) {
-      out.push('本小层服丹所得修为已至上限（45%），再服难以炼化，须靠闭关或征战打磨破层');
+      out.push(`本小层服丹/灵物所得修为已至上限（${Math.round(capRatio * 100)}%），再服难以炼化，须靠闭关或征战打磨破层`);
     }
   }
   if (effects.stones) {
@@ -147,16 +148,19 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     const ART_NAMES = [
       '凡铁胚', '下品灵剑', '中品法宝', '上品通灵剑', '极品法宝',
       '地阶灵宝', '天阶灵宝', '后天仙宝', '先天至宝', '太古混沌仙剑', '太初问道仙兵',
+      '混元造化仙器', '鸿蒙不朽道兵',
     ];
     const prevLvl = c.artifactLevel || 0;
-    const nextLvl = Math.min(ART_NAMES.length - 1, Math.max(0, prevLvl + effects.artifactLevel));
-    // 绝不因正增益反而倒降高阶法宝
-    c.artifactLevel = effects.artifactLevel > 0 ? Math.max(prevLvl, nextLvl) : nextLvl;
+    const eventCap = 10;
+    const nextLvl = effects.artifactLevel > 0
+      ? Math.min(Math.max(prevLvl, eventCap), prevLvl + effects.artifactLevel)
+      : Math.max(0, prevLvl + effects.artifactLevel);
+    c.artifactLevel = nextLvl;
     c.artifactName = ART_NAMES[c.artifactLevel] || c.artifactName || '无名青锋';
     recomputeDerived(c);
     const delta = c.artifactLevel - prevLvl;
     if (effects.artifactLevel > 0 && delta === 0) {
-      out.push(`本命法宝「${c.artifactName}」已臻十阶顶峰，余韵化入剑道法则`);
+      out.push(`本命法宝「${c.artifactName}」已臻事件赐宝顶峰，余韵化入剑道法则`);
       out.push(...gainLawExp(state, 80, 'sword'));
     } else {
       out.push(`本命法宝「${c.artifactName}」阶位 ${delta >= 0 ? '+' : ''}${delta}（当前 ${c.artifactLevel} 阶）`);
@@ -222,6 +226,21 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   }
   if (effects.flag) {
     for (const [k, v] of Object.entries(effects.flag)) state.flags[k] = v;
+    if (effects.flag['道侣已故']) {
+      const spouseId = c.spouseNpcId || ((state.flags['道侣'] && !state.flags['道侣_同船']) ? 'npc_su' : null);
+      if (spouseId) {
+        state.npcStates = state.npcStates || {};
+        const st = state.npcStates[spouseId] || { v: 1, id: spouseId, history: [] };
+        st.deceased = true;
+        st.agedOut = true;
+        st.bond = 'acquaintance';
+        st.activity = '已先你一步长眠尘土，唯留坟前孤灯';
+        state.npcStates[spouseId] = st;
+        if (state.dynamicFriends?.[spouseId]) {
+          state.dynamicFriends[spouseId].deceased = true;
+        }
+      }
+    }
     let gfChanged = false;
     if (state.flags['金手指_已落幕'] && !c.gfConcluded) { c.gfConcluded = true; gfChanged = true; }
     if (state.flags['金手指_已升华'] && !c.gfAscended) { c.gfAscended = true; gfChanged = true; }
@@ -252,8 +271,17 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     out.push(`下次突破成算 +${effects.breakBonus}%`);
   }
   if (effects.shield) {
-    state.buffs.shield = (state.buffs.shield || 0) + effects.shield;
-    out.push(`护体金光 +${effects.shield} 层`);
+    const before = state.buffs.shield || 0;
+    state.buffs.shield = clamp(before + effects.shield, 0, 3);
+    const added = state.buffs.shield - before;
+    out.push(added > 0 ? `护体金光 +${added} 层（当前 ${state.buffs.shield}/3 层）` : '护体金光已叠满 3 层上限');
+  }
+  if (effects.immortalShield) {
+    const before = state.buffs.immortalShield || 0;
+    state.buffs.immortalShield = clamp(before + effects.immortalShield, 0, 3);
+    state.buffs.shield = clamp((state.buffs.shield || 0) + effects.immortalShield, 0, 3);
+    const added = state.buffs.immortalShield - before;
+    out.push(added > 0 ? `太乙仙符护道 +${added} 层（当前 ${state.buffs.shield}/3 层）` : '护体仙符已叠满 3 层上限');
   }
   if (effects.escape) {
     state.buffs.escape = (state.buffs.escape || 0) + effects.escape;
@@ -262,23 +290,50 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   if (effects.buff) {
     if (effects.buff.breakBonus) state.buffs.breakBonus = (state.buffs.breakBonus || 0) + effects.buff.breakBonus;
     if (effects.buff.speed) state.buffs.speed = (state.buffs.speed || 0) + effects.buff.speed;
+    if (effects.buff.shield) state.buffs.shield = clamp((state.buffs.shield || 0) + effects.buff.shield, 0, 3);
+    if (effects.buff.immortalShield) {
+      state.buffs.immortalShield = clamp((state.buffs.immortalShield || 0) + effects.buff.immortalShield, 0, 3);
+      state.buffs.shield = clamp((state.buffs.shield || 0) + effects.buff.immortalShield, 0, 3);
+    }
   }
   if (effects.relation) {
     for (const [k, v] of Object.entries(effects.relation)) {
       c.relations[k] = clamp((c.relations[k] || 0) + v, -100, 100);
     }
   }
-  if (effects.sect) {
-    c.sectId = effects.sect;
-    const r = c.realm || 0;
-    c.sectRank = r >= 6 ? 5 : r >= 4 ? 4 : r === 3 ? 3 : r === 2 ? 2 : r === 1 ? 1 : 0;
-    c.contribution = 0;
-    state.sectBoard = null;
-    state.counters = state.counters || {};
-    state.counters.sects_joined = (state.counters.sects_joined || 0) + 1;
-    if (state.meta) state.meta.sectsJoined = Array.from(new Set([...(state.meta.sectsJoined || []), effects.sect]));
-    state.flags[`入宗:${effects.sect}`] = true;
-    out.push(`加入${SECT_BY_ID[effects.sect]?.name || effects.sect}`);
+  if (effects.sect !== undefined && effects.sect !== null) {
+    if (effects.sect && c.sectBlacklist?.[effects.sect]) {
+      out.push(`你昔年叛出${SECT_BY_ID[effects.sect]?.name || '该门户'}，山门戒律森严，拒不重纳`);
+    } else {
+      const prevSect = c.sectId;
+      if (prevSect && prevSect !== effects.sect) {
+        c.techniques = (c.techniques || []).filter((t) => !t.sectId || t.sectId === effects.sect);
+        c.equippedTechs = (c.equippedTechs || []).filter((id) => c.techniques.some((t) => t.id === id));
+      }
+      if (effects.sect !== 'player_sect') {
+        c.playerSectName = null;
+        c.playerSectLevel = 0;
+        c.playerSectDisciples = 0;
+      }
+      c.sectId = effects.sect || null;
+      if (c.sectId) {
+        const r = c.realm || 0;
+        c.sectRank = r >= 6 ? 5 : r >= 4 ? 4 : r === 3 ? 3 : r === 2 ? 2 : r === 1 ? 1 : 0;
+        c.contribution = 0;
+        state.sectBoard = null;
+        state.counters = state.counters || {};
+        state.counters.sects_joined = (state.counters.sects_joined || 0) + 1;
+        if (state.meta) state.meta.sectsJoined = Array.from(new Set([...(state.meta.sectsJoined || []), effects.sect]));
+        state.flags[`入宗:${effects.sect}`] = true;
+        out.push(`加入${SECT_BY_ID[effects.sect]?.name || effects.sect}`);
+      } else if (prevSect) {
+        c.sectRank = 0;
+        c.contribution = 0;
+        state.sectBoard = null;
+        out.push(`脱离${SECT_BY_ID[prevSect]?.name || '原门户'}`);
+      }
+      recomputeDerived(c);
+    }
   }
   if (effects.realmSet && Number.isInteger(effects.realmSet)) {
     const realm = REALMS[effects.realmSet];
