@@ -321,3 +321,23 @@ test('v9.8.1 事件扣血不会直接打死人（留一口气）', () => {
   applyEffects(g.state, { hpPct: -0.5, lethal: true });
   assert.equal(c.hp, 0, '写明 lethal 的才会致死');
 });
+
+test('v9.8.1 堵刷奇遇：化神起每个小层靠外力得的修为合计不超过一半，换层清零；元婴及以下不受限', async () => {
+  const { needExp } = await import('../src/engine/state.js');
+  const g = freshGame();
+  const c = g.state.char;
+  c.realm = 9; c.layer = 0; c.exp = 0; recomputeDerived(c);
+  for (let i = 0; i < 20; i++) applyEffects(g.state, { expPct: 1 });
+  for (let i = 0; i < 20; i++) applyEffects(g.state, { expPct: 0.3, _fromPill: true });
+  assert.ok(c.exp <= Math.round(needExp(c) * 0.5) + 1, `真仙一层靠外力最多一半：${c.exp} / ${needExp(c)}`);
+  c.layer = 1; c.exp = 0; recomputeDerived(c);
+  applyEffects(g.state, { expPct: 0.1 });
+  assert.ok(c.exp > 0, '换了小层重新计');
+  c.realm = 3; c.layer = 0; c.exp = 0; recomputeDerived(c);
+  for (let i = 0; i < 3; i++) applyEffects(g.state, { expPct: 0.3 });
+  assert.ok(c.exp >= Math.round(needExp(c) * 0.8), '元婴不受此限');
+  c.exp = Math.round(needExp(c) * 0.5);
+  const before = c.exp;
+  applyEffects(g.state, { expPct: -0.1 });
+  assert.ok(c.exp < before, '负的百分比要扣修为，不再变成 +1');
+});

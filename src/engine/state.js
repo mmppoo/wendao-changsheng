@@ -1590,6 +1590,24 @@ export function gainTechProficiency(state, delta = 4) {
 }
 
 /**
+ * v9.8.1 堵口子：化神起，每个小层「靠外力」得的修为（奇遇、事件、丹药、斗法）合计不超过本层所需的一半（掌天小绿瓶 60%），
+ * 余下必须闭关/修炼慢慢磨。9.7.1 里刷探索奇遇（按本层百分比给、不封顶）一百多年就能到大罗，就是这个口子。
+ * 返回实际可得的修为与是否被卡；会记账到 char._extExpKey / _extExpUsed（按小层清零）。
+ */
+export function takeExternalExp(state, want, { bottle = false } = {}) {
+  const c = state.char;
+  const w = Math.max(0, Math.round(want || 0));
+  if (!w || (c.realm || 0) < 4 || (c.realm || 0) >= REALMS.length - 1) return { exp: w, capped: false };
+  const key = `${c.realm}:${c.layer}`;
+  if (c._extExpKey !== key) { c._extExpKey = key; c._extExpUsed = 0; }
+  const cap = Math.max(50, Math.round(needExp(c) * (bottle ? 0.6 : 0.5)));
+  const room = Math.max(0, cap - (c._extExpUsed || 0));
+  const exp = Math.min(w, room);
+  c._extExpUsed = (c._extExpUsed || 0) + exp;
+  return { exp, capped: exp < w };
+}
+
+/**
  * v9.8.1 后期「奇遇/斗法给修为」的折减：按比例给修为的奖励（expPct）与斗法所得修为，化神起逐境打折。
  * 玩家反馈后期靠刷奇遇、斗法几百年就到大罗；闭关速度不在这里动。只影响以后的所得，已有修为不动。
  */

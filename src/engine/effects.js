@@ -1,5 +1,5 @@
 import {
-  addItem, removeItem, gainExp, needExp, recomputeDerived, advanceMonths, gainLawExp, lateExpDamp,
+  addItem, removeItem, gainExp, needExp, recomputeDerived, advanceMonths, gainLawExp, lateExpDamp, takeExternalExp,
   maxTechSlots, titleBonuses, currentWorldEra, isGoldenFingerActive, isGoldenFingerAscended,
 } from './state.js';
 import { ITEM_BY_ID } from '../data/items.js';
@@ -44,8 +44,14 @@ export function applyEffects(state, effects = {}, ctx = {}) {
         pct = pct / Math.pow(4.0, c.realm - effects._effRealm);
         diluted = true;
       }
-      // 丹药写明了「涨本层所需的 X%」且另有每层上限，不折减；奇遇、事件给的按境界折减
-      wantExp += Math.max(1, Math.round(needExp(c) * pct * (effects._fromPill ? 1 : lateExpDamp(c.realm))));
+      if (pct > 0) {
+        // 丹药写明了「涨本层所需的 X%」且另有每层上限，不折减；奇遇、事件给的按境界折减
+        wantExp += Math.max(1, Math.round(needExp(c) * pct * (effects._fromPill ? 1 : lateExpDamp(c.realm))));
+      } else if (pct < 0 && Number.isFinite(c.exp)) {
+        // 负的百分比原先被 Math.max(1, …) 变成 +1，现在按说的扣
+        const lose = Math.min(c.exp, Math.round(needExp(c) * -pct));
+        if (lose > 0) { c.exp -= lose; out.push(`修为 -${lose}`); }
+      }
     }
     let pillCapped = false;
     const capRatio = isGoldenFingerActive(state, 'gf_bottle') ? 0.60 : 0.45;
@@ -63,11 +69,19 @@ export function applyEffects(state, effects = {}, ctx = {}) {
       }
       c._pillExpUsed = (c._pillExpUsed || 0) + wantExp;
     }
+    let extCapped = false;
+    if (wantExp > 0) {
+      const ext = takeExternalExp(state, wantExp, { bottle: isGoldenFingerActive(state, 'gf_bottle') });
+      extCapped = ext.capped;
+      wantExp = ext.exp;
+    }
     if (wantExp > 0) {
       const gained = gainExp(state, wantExp);
       if (gained) {
-        out.push(`修为 +${gained}${diluted ? '（丹药阶位偏低，药力大幅衰减）' : ''}${pillCapped ? '（本层丹毒渐满，余下须靠苦修或征战打磨）' : ''}`);
+        out.push(`修为 +${gained}${diluted ? '（丹药阶位偏低，药力大幅衰减）' : ''}${pillCapped ? '（本层丹毒渐满，余下须靠苦修或征战打磨）' : ''}${extCapped && !pillCapped ? '（这一层靠外力得的修为到头了，余下得闭关慢慢磨）' : ''}`);
       }
+    } else if (extCapped && !pillCapped) {
+      out.push('这一层靠奇遇、丹药得的修为已经到头，余下得闭关慢慢磨');
     } else if (pillCapped) {
       out.push(`本小层服丹/灵物所得修为已至上限（${Math.round(capRatio * 100)}%），再服难以炼化，须靠闭关或征战打磨破层`);
     }

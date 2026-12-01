@@ -7,7 +7,7 @@ import {
   equipTechnique, unequipTechnique, autoEquipBestTechniques, titleBonuses, petBonuses,
   lifespanAlert, sectPerks, currentWorldEra, activeDaoGoal, SAVE_VERSION, lingqiAt, lingqiWord,
   perceivedRealmLabel, CAVE_LINGQI_BONUS, breakthroughLingqiPlan, evaluateRealmQuality,
-  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone, caveCapForRealm, lateExpDamp,
+  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone, caveCapForRealm, lateExpDamp, takeExternalExp,
   isGoldenFingerActive, isGoldenFingerAscended, gfStatusText,
   fromStandard, maxPetLevel, equippedGearBonuses, effectiveAttr, panelMasteryCap,
   techProficiencyOf, techStatMult, gainTechProficiency,
@@ -7342,7 +7342,8 @@ export class Game {
       const exp = Math.round(e.exp * (1 + c.attrs.气运 * 0.01) * eraLoot * upset * devourMult * lateExpDamp(c.realm));
       const stones = Math.round(e.stones * (1 + (petBonuses(c).stones || 0)) * eraLoot * upset * jLoot);
       c.stones += stones;
-      const gained = gainExp(s, exp);
+      const extTake = takeExternalExp(s, exp, { bottle: isGoldenFingerActive(s, 'gf_bottle') });
+      const gained = gainExp(s, extTake.exp);
       if (cb.turn <= 1 && dealt >= cb.maxHp) {
         s.counters.one_hit_kills = (s.counters.one_hit_kills || 0) + 1;
         log.push(gap >= 1
