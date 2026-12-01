@@ -7,7 +7,7 @@ import {
   equipTechnique, unequipTechnique, autoEquipBestTechniques, titleBonuses, petBonuses,
   lifespanAlert, sectPerks, currentWorldEra, activeDaoGoal, SAVE_VERSION, lingqiAt, lingqiWord,
   perceivedRealmLabel, CAVE_LINGQI_BONUS, breakthroughLingqiPlan, evaluateRealmQuality,
-  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone, caveCapForRealm,
+  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone, caveCapForRealm, lateExpDamp,
   isGoldenFingerActive, isGoldenFingerAscended, gfStatusText,
   fromStandard, maxPetLevel, equippedGearBonuses, effectiveAttr, panelMasteryCap,
   techProficiencyOf, techStatMult, gainTechProficiency,
@@ -7339,7 +7339,7 @@ export class Game {
       const jLoot = jieshuMods(c.jieshu || 0).lootMult;
       const devour = isGoldenFingerActive(s, 'gf_devour') || Boolean(s.flags?.['金手指_吞噬'] && !c.gfConcluded && !s.flags?.['金手指_已落幕']);
       const devourMult = devour ? (isGoldenFingerAscended(s, 'gf_devour') ? 1.8 : 1.6) : 1;
-      const exp = Math.round(e.exp * (1 + c.attrs.气运 * 0.01) * eraLoot * upset * devourMult);
+      const exp = Math.round(e.exp * (1 + c.attrs.气运 * 0.01) * eraLoot * upset * devourMult * lateExpDamp(c.realm));
       const stones = Math.round(e.stones * (1 + (petBonuses(c).stones || 0)) * eraLoot * upset * jLoot);
       c.stones += stones;
       const gained = gainExp(s, exp);

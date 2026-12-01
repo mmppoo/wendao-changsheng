@@ -1,5 +1,5 @@
 import {
-  addItem, removeItem, gainExp, needExp, recomputeDerived, advanceMonths, gainLawExp,
+  addItem, removeItem, gainExp, needExp, recomputeDerived, advanceMonths, gainLawExp, lateExpDamp,
   maxTechSlots, titleBonuses, currentWorldEra, isGoldenFingerActive, isGoldenFingerAscended,
 } from './state.js';
 import { ITEM_BY_ID } from '../data/items.js';
@@ -44,7 +44,8 @@ export function applyEffects(state, effects = {}, ctx = {}) {
         pct = pct / Math.pow(4.0, c.realm - effects._effRealm);
         diluted = true;
       }
-      wantExp += Math.max(1, Math.round(needExp(c) * pct));
+      // 丹药写明了「涨本层所需的 X%」且另有每层上限，不折减；奇遇、事件给的按境界折减
+      wantExp += Math.max(1, Math.round(needExp(c) * pct * (effects._fromPill ? 1 : lateExpDamp(c.realm))));
     }
     let pillCapped = false;
     const capRatio = isGoldenFingerActive(state, 'gf_bottle') ? 0.60 : 0.45;

@@ -295,3 +295,18 @@ test('v9.8.1 刚破大境二十年内不会撞上大劫；书肆写明高品功�
   g2.state.scene = { id: 'techShop', page: 0, tier: 'high', result: null };
   assert.match(g2.currentNode ? g2.currentNode().text : g2.buildTechShopNode().text, /天品要化神/);
 });
+
+test('v9.8.1 化神起奇遇给的按比例修为打折，丹药照说明给，结丹及以下不变', async () => {
+  const { needExp } = await import('../src/engine/state.js');
+  const g = freshGame();
+  const c = g.state.char;
+  c.realm = 2; c.layer = 0; c.exp = 0; recomputeDerived(c);
+  applyEffects(g.state, { expPct: 0.3 });
+  assert.equal(c.exp, Math.round(needExp(c) * 0.3));
+  c.realm = 6; c.layer = 0; c.exp = 0; recomputeDerived(c);
+  applyEffects(g.state, { expPct: 0.3 });
+  assert.ok(c.exp < needExp(c) * 0.3 * 0.5, '合体期奇遇修为应明显打折');
+  c.exp = 0;
+  applyEffects(g.state, { expPct: 0.3, _fromPill: true });
+  assert.equal(c.exp, Math.round(needExp(c) * 0.3), '丹药不打折');
+});

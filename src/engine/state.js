@@ -1589,6 +1589,15 @@ export function gainTechProficiency(state, delta = 4) {
   return notes;
 }
 
+/**
+ * v9.8.1 后期「奇遇/斗法给修为」的折减：按比例给修为的奖励（expPct）与斗法所得修为，化神起逐境打折。
+ * 玩家反馈后期靠刷奇遇、斗法几百年就到大罗；闭关速度不在这里动。只影响以后的所得，已有修为不动。
+ */
+export function lateExpDamp(realm) {
+  const r = realm || 0;
+  return r <= 3 ? 1 : r === 4 ? 0.5 : r === 5 ? 0.4 : r === 6 ? 0.33 : r === 7 ? 0.28 : r === 8 ? 0.24 : 0.2;
+}
+
 export function monthlyExp(state) {
   const char = state.char;
   if (char.realm >= REALMS.length - 1) return 0;
