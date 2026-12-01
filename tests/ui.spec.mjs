@@ -494,7 +494,7 @@ async function main() {
       // v9.1：先测试终局激励视频积分 ×2
       const ptsBeforeDouble = await client.eval('(window.__game?.state?.meta?.karmaPoints) || 0');
       const hasDoubleBtn = await client.eval('Boolean(document.querySelector("#life-review [data-ad-double]"))');
-      if (!hasDoubleBtn) throw new Error('结局页缺少「看视频 · 积分 ×2」按钮');
+      if (!hasDoubleBtn) throw new Error('结局页缺少「看视频 · 再领一半」按钮');
       await click('#life-review [data-ad-double]');
       await waitFor(() => client.eval('!document.getElementById("ad-sim-overlay").hidden'));
       await sleep(220);

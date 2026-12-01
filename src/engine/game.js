@@ -58,7 +58,7 @@ import { trackLife, buildLifeReview } from './lifeReview.js';
 import { NEMESIS_ARCHETYPES } from '../data/events/nemesis.js';
 import { freshCentury1World } from '../data/history/index.js';
 import {
-  jieshuMods, chooseEnding, endingKarma, recordLifeStats, refreshUnlocks,
+  jieshuMods, chooseEnding, endingKarma, adKarmaBonus, recordLifeStats, refreshUnlocks,
   legacyOptions, setLegacy, talentLevel, talentScale, totalLegacySlots, spentTotalKarma,
 } from './meta.js';
 import {
@@ -7675,8 +7675,8 @@ export class Game {
 
   doubleEndingKarmaAfterAd() {
     const s = this.state;
-    if (!this.canDoubleEndingKarma()) return { ok: false, reason: '本世积分不可再翻倍' };
-    const bonus = s.endingReport.karma.total;
+    if (!this.canDoubleEndingKarma()) return { ok: false, reason: '本世已加领过' };
+    const bonus = adKarmaBonus(s.endingReport.karma.total);
     if (s.meta.karmaEarned == null) s.meta.karmaEarned = (s.meta.karmaPoints || 0) + spentTotalKarma(s.meta);
     s.meta.karmaPoints = (s.meta.karmaPoints || 0) + bonus;
     s.meta.karmaEarned += bonus;

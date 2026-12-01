@@ -2331,11 +2331,11 @@ test('v9.0 商业化轮回积分结算、双路径解锁（出身/金手指）�
     ending: { tier: '玄' }, firstTime: true, realm: 2, jieshu: 2, pureMortal: true,
     lifeScore: 75, years: 160, rewrites: 2, meta: up,
   });
-  // 3(保底) + 6(结丹) + 9(乙等) + 3(160年) + 4(改写×2) + 6(首见玄阶) + 4(凡骨) = 35
-  assert.equal(kTest.subtotal, 35);
+  // 3(保底) + 4(结丹，v9.8.1 每境 2 点) + 9(乙等) + 3(160年) + 4(改写×2) + 6(首见玄阶) + 4(凡骨) = 33
+  assert.equal(kTest.subtotal, 33);
   assert.equal(kTest.jieshuMult, 1.5);
   assert.equal(kTest.rateMult, 1.15);
-  assert.equal(kTest.total, Math.round(35 * 1.5 * 1.15));
+  assert.equal(kTest.total, Math.round(33 * 1.5 * 1.15));
   assert.ok(kTest.items.length >= 6);
 
   // 真实终局写入 meta & endingNode.karmaReport
@@ -2587,8 +2587,9 @@ test('v9.1 TapTap H5 商业化激励视频：SDK 严格发奖/清理、逆天改
   assert.equal(gDbl.canDoubleEndingKarma(), true);
   const dblRes = gDbl.doubleEndingKarmaAfterAd();
   assert.equal(dblRes.ok, true);
-  assert.equal(dblRes.bonus, baseTotal);
-  assert.equal(gDbl.state.meta.karmaPoints, ptsBeforeDbl + baseTotal);
+  // v9.8.1：看视频改为再领一半
+  assert.equal(dblRes.bonus, Math.max(1, Math.round(baseTotal * 0.5)));
+  assert.equal(gDbl.state.meta.karmaPoints, ptsBeforeDbl + dblRes.bonus);
   assert.equal(gDbl.canDoubleEndingKarma(), false, '同一世不可二次翻倍');
   assert.equal(gDbl.doubleEndingKarmaAfterAd().ok, false);
   const mergedDbl = mergeMeta(

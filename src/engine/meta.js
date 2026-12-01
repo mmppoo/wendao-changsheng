@@ -403,6 +403,16 @@ export function spentTotalKarma(meta = {}) {
 
 /* ------------------------------ 结局收录与轮回积分结算 ------------------------------ */
 
+/**
+ * v9.8.1：终局「看视频再领」改为再领本世结算的一半（原为再领一整份）。
+ * 只影响之后的结算，已有的轮回点、已买的特权和解锁不动。
+ */
+export const AD_KARMA_BONUS_RATE = 0.5;
+export function adKarmaBonus(total) {
+  const t = Math.max(0, Number(total) || 0);
+  return t <= 0 ? 0 : Math.max(1, Math.round(t * AD_KARMA_BONUS_RATE));
+}
+
 export const ENDING_TIER_KARMA = { 凡: 2, 黄: 4, 玄: 6, 地: 9, 天: 14, 仙: 22 };
 
 /**
@@ -445,7 +455,7 @@ export function endingKarma({
     normalItems.push({ label: '历世保底', pts: baseKeep });
 
     const r = Math.max(0, realm | 0);
-    const realmPts = r * 3;
+    const realmPts = r * 2; // v9.8.1：每个大境界 3 → 2 点，只影响之后的结算
     if (realmPts > 0) normalItems.push({ label: `止步${REALMS[r]?.name || '高境'}`, pts: realmPts });
 
     const gb = gradeBonusKarma(lifeScore);

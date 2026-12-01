@@ -27,7 +27,7 @@ import {
   talentLevel, talentCost, talentScale, talentTotalCost, buyTalentLevel, TALENT_MAX_LEVEL,
   META_UPGRADES, META_UPGRADE_BY_ID, metaUpgradeLevel, metaUpgradeCost, buyMetaUpgrade,
   buyOriginUnlock, buyGFUnlock, freeAttrPointsOf, FREE_ATTR_SINGLE_CAP,
-  rerollChargesOf, rootLuckMultOf, availableOrigins, availableGoldenFingers,
+  rerollChargesOf, rootLuckMultOf, availableOrigins, availableGoldenFingers, adKarmaBonus,
 } from './engine/meta.js';
 import { GOLDEN_FINGERS, GOLDEN_FINGER_BY_ID, PET_BY_ID } from './data/golden_fingers.js';
 import { SpiritCanvas, SoundFX, triggerScreenFx } from './ui/fx.js';
@@ -759,7 +759,7 @@ function initCreate() {
         if (game.state) store.save(0, game);
         sfx.play('breakthrough');
         triggerScreenFx('breakthrough');
-        toast(`轮回积分翻倍成功！额外获得 +${r.bonus} 轮回点`, 'gold');
+        toast(`加领成功，额外获得 +${r.bonus} 轮回点`, 'gold');
       }, undefined, { expectRunId: snapRunId, expectSceneId: 'ending' });
       return;
     }
@@ -1898,7 +1898,7 @@ function renderLifeReview(node) {
   let karmaHtml = '';
   if (kr) {
     const chips = (kr.items || []).map((it) => `<span class="lr-kchip">${escapeHtml(it.label)} <b>+${it.pts}</b></span>`);
-    if (doubledBonus > 0) chips.push(`<span class="lr-kchip is-mult">视频翻倍 <b>+${doubledBonus}</b></span>`);
+    if (doubledBonus > 0) chips.push(`<span class="lr-kchip is-mult">视频加领 <b>+${doubledBonus}</b></span>`);
     if (runAchKarma > 0) chips.push(`<span class="lr-kchip is-mult">此生成就另获 <b>+${runAchKarma}</b></span>`);
     if (kr.total > 0 && (kr.jieshuMult || 1) > 1) chips.push(`<span class="lr-kchip is-mult">劫数倍率 <b>×${kr.jieshuMult.toFixed(2)}</b></span>`);
     if (kr.total > 0 && (kr.rateMult || 1) > 1) chips.push(`<span class="lr-kchip is-mult">轮回印记 <b>×${kr.rateMult.toFixed(2)}</b></span>`);
@@ -1908,6 +1908,7 @@ function renderLifeReview(node) {
         ? '入世不足 5 载且未筑基即主动重来，此世不计轮回点'
         : '';
     let nearGoalHint = '';
+    const adBonus = adKarmaBonus(kr.total);
     if (node.canDoubleKarma && isAdAvailable() && kr.total > 0) {
       const mNow = readCurrentMeta();
       const candidates = [];
@@ -1929,15 +1930,15 @@ function renderLifeReview(node) {
         }
       }
       const reachable = candidates
-        .filter((x) => curPts < x.cost && curPts + kr.total >= x.cost)
+        .filter((x) => curPts < x.cost && curPts + adBonus >= x.cost)
         .sort((a, b) => b.cost - a.cost)[0];
       if (reachable) {
-        nearGoalHint = `翻倍再领 +${kr.total} 点，即可直接永久解锁${reachable.name}（需 ${reachable.cost} 点）！`;
+        nearGoalHint = `看视频再领 +${adBonus} 点，即可直接永久解锁${reachable.name}（需 ${reachable.cost} 点）！`;
       }
     }
     const doubleBtn = node.canDoubleKarma && isAdAvailable()
-      ? `<button type="button" class="btn btn-primary btn-sm" data-ad-double="1">看视频 · 积分 ×2（+${kr.total}）</button>`
-      : (doubledBonus > 0 ? '<span class="shop-done">✓ 已翻倍</span>' : '');
+      ? `<button type="button" class="btn btn-primary btn-sm" data-ad-double="1">看视频 · 再领一半（+${adBonus}）</button>`
+      : (doubledBonus > 0 ? '<span class="shop-done">✓ 已加领</span>' : '');
     karmaHtml = `
       <div class="lr-karma-card">
         <div class="lr-karma-head">
@@ -2128,7 +2129,7 @@ function handleResult(res, prev = null) {
     game.meta = merged;
     store.saveMeta(merged);
   }
-  // 终局页保留 0 号自动槽（直至点击转世或开启下一世再清除），防止手机端看翻倍广告被系统回收重载丢整世遗泽
+  // 终局页保留 0 号自动槽（直至点击转世或开启下一世再清除），防止手机端看加领广告被系统回收重载丢整世遗泽
   store.save(0, game);
   const wasEndingPick = prev && game.state.scene?.id === 'ending' && !game.state.scene?.result;
   renderAll(deltas);

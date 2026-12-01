@@ -147,3 +147,32 @@ test('v9.8.1 大劫新效果：灵石按比例损失、洞府降阶不低于一�
   assert.equal(c.caveLevel, 1);
   assert.equal(c.exp, 300);
 });
+
+import { migrateMeta, adKarmaBonus, endingKarma, karmaBonusMultOf } from '../src/engine/meta.js';
+
+test('v9.8.1 轮回点收紧只影响之后的结算：老玩家已有的点数、特权、解锁、天赋原样保留', () => {
+  const rich = {
+    metaVersion: 10, runs: 42, cycle: 43, karmaPoints: 1234, karmaEarned: 5678,
+    unlockedOrigins: ['farmer', 'fallen_clan', 'sect_heir'], unlockedGF: ['gf_bottle', 'gf_sword_elder', 'gf_none', 'gf_panel'],
+    metaUpgrades: { u_karma_rate: 4, u_legacy_slot: 2 }, talents: ['t_suhui', 't_daozhong'], talentLevels: { t_suhui: 5, t_daozhong: 3 },
+    purchasedOrigins: ['sect_heir'], purchasedGF: ['gf_panel'],
+    unlockedEndings: ['e_mortal_dust', 'e_ascend'], maxRealm: 12, jieshuCleared: 6, doubledRuns: ['r1'],
+  };
+  const before = JSON.parse(JSON.stringify(rich));
+  const m = migrateMeta(JSON.parse(JSON.stringify(rich)));
+  for (const k of ['karmaPoints', 'karmaEarned', 'runs', 'maxRealm', 'jieshuCleared']) assert.equal(m[k], before[k], k);
+  for (const k of ['unlockedOrigins', 'unlockedGF', 'unlockedEndings', 'doubledRuns', 'purchasedOrigins', 'purchasedGF', 'talents']) {
+    for (const v of before[k]) assert.ok(m[k].includes(v), `${k} 丢了 ${v}`);
+  }
+  assert.deepEqual(m.metaUpgrades, before.metaUpgrades);
+  assert.deepEqual(m.talentLevels, before.talentLevels);
+  assert.equal(karmaBonusMultOf(m), 1.75, '已买满的轮回印记仍按 +75% 算');
+});
+
+test('v9.8.1 终局看视频再领一半；大罗一世的结算比 9.8 少', () => {
+  assert.equal(adKarmaBonus(0), 0);
+  assert.equal(adKarmaBonus(1), 1);
+  assert.equal(adKarmaBonus(100), 50);
+  const r = endingKarma({ ending: { tier: '仙' }, firstTime: false, realm: 12, lifeScore: 90, years: 10000, rewrites: 5 });
+  assert.equal(r.items.find((x) => x.label.startsWith('止步')).pts, 24);
+});
