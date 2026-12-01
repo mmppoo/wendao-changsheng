@@ -35,7 +35,7 @@ import { handbookEntries, worldYear, DOMAIN_NAMES } from './engine/history.js';
 import { PixelStage, sceneThemeFor, renderPixelPortrait, PIXEL_ICONS } from './ui/pixelScene.js';
 import { initTapTapHost } from './ui/taptapHost.js';
 import {
-  isAdAvailable, watchRewardedAd, registerAdSimulator,
+  isAdAvailable, watchRewardedAd, registerAdSimulator, preloadRewardedAd,
   AD_REROLL_MAX_PER_CREATE, AD_DAILY_KARMA_LIMIT, AD_DAILY_KARMA_AMOUNT,
   dailyAdBonusRemaining, claimDailyAdKarma,
 } from './engine/ads.js';
@@ -138,6 +138,11 @@ function boot() {
   initTapTapHost();
   initAdSimulator();
   game.adAvailable = () => isAdAvailable();
+  // 按官方做法进游戏就预加载激励视频（容器可能稍晚注入 tap，再补两次）
+  if (!preloadRewardedAd()) {
+    setTimeout(preloadRewardedAd, 1500);
+    setTimeout(preloadRewardedAd, 5000);
+  }
   seedTitleMeta();
   initCreate();
   wireTopbar();
@@ -2503,14 +2508,15 @@ function wireOverlays() {
     openPrivacy();
   });
 
-  $('menu-restart').addEventListener('click', () => {
+  $('menu-restart').addEventListener('click', async () => {
     if (ui.adBusy) return;
     $('menu-overlay').hidden = true;
     if (game.state?.flags?.finished) {
       handleResult(game.act_reincarnate());
       return;
     }
-    if (confirm('重开一世？当前进度会自动存入自动存档槽。')) {
+    // 不用浏览器原生 confirm：TapTap 容器里原生弹窗可能不显示，导致按钮点了没反应
+    if (await confirmInGame('重开一世？当前进度会自动存入自动存档槽。', '重开一世')) {
       if (game.state && !game.state.flags.finished) store.save(0, game);
       store.clearCreateDraft();
       game.state = null;
@@ -2908,6 +2914,30 @@ function wireKeyboard() {
       const btns = [...document.querySelectorAll('#choices .choice:not(:disabled)')];
       if (btns.length === 1) { e.preventDefault(); btns[0].click(); }
     }
+  });
+}
+
+/** 游戏内确认框（替代浏览器原生 confirm），返回 Promise<boolean>。 */
+function confirmInGame(text, okText = '确定', cancelText = '取消') {
+  return new Promise((resolve) => {
+    const ov = document.createElement('div');
+    ov.className = 'overlay';
+    ov.id = 'confirm-overlay';
+    ov.innerHTML = `<div class="modal modal-narrow px-frame" role="dialog" aria-modal="true">
+      <div class="menu-body"><p></p></div>
+      <div class="roll-actions"><button type="button" class="btn btn-ghost" data-v="0"></button><button type="button" class="btn btn-primary" data-v="1"></button></div>
+    </div>`;
+    ov.querySelector('p').textContent = text;
+    ov.querySelector('[data-v="0"]').textContent = cancelText;
+    ov.querySelector('[data-v="1"]').textContent = okText;
+    const done = (v) => { ov.remove(); resolve(v); };
+    ov.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-v]');
+      if (b) done(b.dataset.v === '1');
+      else if (e.target === ov) done(false);
+    });
+    document.body.appendChild(ov);
+    ov.querySelector('[data-v="1"]').focus?.();
   });
 }
 

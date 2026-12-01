@@ -2428,13 +2428,13 @@ test('v9.1 TapTap H5 商业化激励视频：SDK 严格发奖/清理、逆天改
   } = await import('../src/engine/ads.js');
   const { mergeMeta } = await import('../src/engine/save.js');
 
-  // 1. playTapTapRewardedAd：严格仅 isEnded===true 发奖，中途关闭/出错/Abort 均不发奖且必清理监听器与实例
+  // 1. playTapTapRewardedAd：严格仅 isEnded===true 发奖，中途关闭/出错/Abort 均不发奖；实例常驻复用
   function makeMockTap(mode) {
     const calls = { load: 0, show: 0, offClose: 0, offError: 0, destroy: 0 };
     const tap = {
       createRewardedVideoAd(opts) {
         assert.equal(opts.adUnitId, '999001');
-        assert.equal(opts.multiton, true);
+        assert.equal(opts.multiton, undefined, '按官方模板常驻单实例，不再每次新建');
         let onCloseCb = null;
         let onErrorCb = null;
         return {
@@ -2464,17 +2464,16 @@ test('v9.1 TapTap H5 商业化激励视频：SDK 严格发奖/清理、逆天改
   const m1 = makeMockTap('ended');
   const r1 = await playTapTapRewardedAd(m1.tap, '999001');
   assert.equal(r1.rewarded, true);
-  assert.equal(m1.calls.destroy, 1);
-  assert.equal(m1.calls.offClose, 1);
+  assert.equal(m1.calls.destroy, 0, '实例常驻复用，不销毁');
+  const r1b = await playTapTapRewardedAd(m1.tap, '999001');
+  assert.equal(r1b.rewarded, true, '同一实例可连续播放');
 
   const m2 = makeMockTap('aborted');
   const r2 = await playTapTapRewardedAd(m2.tap, '999001');
   assert.equal(r2.rewarded, false, '未看完关闭（isEnded:false）绝不能发奖');
-  assert.equal(m2.calls.destroy, 1);
 
   const m3 = makeMockTap('err');
   await assert.rejects(() => playTapTapRewardedAd(m3.tap, '999001'));
-  assert.equal(m3.calls.destroy, 1);
 
   const ac = new AbortController();
   ac.abort();

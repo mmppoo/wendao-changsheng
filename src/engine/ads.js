@@ -1,9 +1,9 @@
 /**
  * TapTap H5 激励视频广告适配器与商业化策略（v9.1）：
  *
- * 1. TapTap 小游戏/H5 正式环境：使用官方 `tap.createRewardedVideoAd({ adUnitId, multiton: true })`，
+ * 1. TapTap 小游戏/H5 正式环境：按官方模板每个广告位常驻一个 `tap.createRewardedVideoAd({ adUnitId })` 实例并预加载，
  *    严格仅在 `onClose(res)` 且 `res?.isEnded === true` 时返回 `{ rewarded: true }`；
- *    带 15s 加载超时、180s 关闭超时、AbortSignal 保护与 `offClose/offError/destroy` 资源清理。
+ *    show 失败自动 load 再 show 一次，分段超时与 AbortSignal 保护。
  * 2. 预留原生 Capacitor 插件桥接（`Capacitor.Plugins.WendaoRewardedAds`）。
  * 3. 本地开发/演示环境（127.0.0.1 / localhost 或 ?adsim=1，且未设置 disable-sim meta）：
  *    走可交互模拟播放器，便于本地体验与自动化测试验证「看完发奖 / 提前退出不发奖」双路径；
@@ -106,75 +106,167 @@ export function claimDailyAdKarma(meta, date = todayKey()) {
   };
 }
 
-/** TapTap H5 官方激励视频播放封装：严格仅在 isEnded === true 时发奖；分离 load(12s) / show(8s) / close(150s) 三段超时。 */
-const AD_LOAD_TIMEOUT_MS = 12000;
+/**
+ * TapTap H5 官方激励视频播放封装（按官方 AdManager 模板）：
+ * - 每个广告位只创建一个实例并常驻复用，进游戏就预加载，看完/失败后自动再预加载下一条；
+ * - 播放时已预加载好就直接 show()；show 失败按官方做法 load() 后再 show() 一次；
+ * - 严格仅在 onClose(res) 且 res.isEnded === true 时发奖；加载 / 展示 / 观看分段超时，AbortSignal 可随时取消。
+ */
+const AD_LOAD_TIMEOUT_MS = 15000;
 const AD_SHOW_TIMEOUT_MS = 8000;
 const AD_CLOSE_TIMEOUT_MS = 150000;
+const tapAdCache = new Map();
+
+function adError(err, fallback) {
+  if (err && typeof err === 'object') return err;
+  const e = new Error(fallback);
+  e.errCode = fallback;
+  return e;
+}
+
+function getTapAdEntry(tap, adUnitId, orientation) {
+  const cached = tapAdCache.get(adUnitId);
+  if (cached && cached.tap === tap) return cached;
+  const ad = tap.createRewardedVideoAd({ adUnitId, orientation });
+  const entry = { tap, ad, ready: false, loading: null, current: null, lastError: null };
+  try { ad.onLoad?.(() => { entry.ready = true; }); } catch { /* ignore */ }
+  try {
+    ad.onError?.((err) => {
+      entry.ready = false;
+      entry.lastError = err || null;
+      entry.current?.onError?.(err);
+    });
+  } catch { /* ignore */ }
+  try {
+    ad.onClose?.((res) => {
+      entry.ready = false;
+      const cur = entry.current;
+      cur?.onClose?.(res);
+      // 看完或中途关闭后，立即为下一次预加载
+      setTimeout(() => preloadTapAdEntry(entry), 300);
+    });
+  } catch { /* ignore */ }
+  tapAdCache.set(adUnitId, entry);
+  return entry;
+}
+
+function loadTapAdEntry(entry) {
+  if (entry.ready) return Promise.resolve();
+  if (!entry.loading) {
+    entry.loading = Promise.resolve()
+      .then(() => entry.ad.load())
+      .then(() => { entry.ready = true; entry.lastError = null; })
+      .finally(() => { entry.loading = null; });
+  }
+  return entry.loading;
+}
+
+function preloadTapAdEntry(entry) {
+  loadTapAdEntry(entry).catch((err) => { entry.lastError = err || null; });
+}
+
+function withTimeout(promise, ms, code, signal) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(adError(null, code)), ms);
+    const onAbort = () => { clearTimeout(t); reject(Object.assign(new Error('aborted'), { aborted: true })); };
+    if (signal?.aborted) { onAbort(); return; }
+    signal?.addEventListener('abort', onAbort, { once: true });
+    Promise.resolve(promise).then(
+      (v) => { clearTimeout(t); signal?.removeEventListener('abort', onAbort); resolve(v); },
+      (e) => { clearTimeout(t); signal?.removeEventListener('abort', onAbort); reject(e); },
+    );
+  });
+}
+
+/** 进游戏时预加载当前方向的激励视频，点按钮时就能秒开。 */
+export function preloadRewardedAd() {
+  try {
+    const tap = globalThis.tap || globalThis.TapTapH5;
+    if (typeof tap?.createRewardedVideoAd !== 'function') return false;
+    const placement = resolveTapAdPlacement(tap);
+    if (!placement) return false;
+    preloadTapAdEntry(getTapAdEntry(tap, placement.adUnitId, placement.orientation));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function playTapTapRewardedAd(tap, adUnitId, signal, orientation = 'portrait') {
   return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      resolve({ rewarded: false });
+    if (signal?.aborted) { resolve({ rewarded: false }); return; }
+    let entry;
+    try {
+      entry = getTapAdEntry(tap, adUnitId, orientation);
+    } catch (err) {
+      reject(adError(err, 'AD_CREATE_FAILED'));
       return;
     }
-
-    const ad = tap.createRewardedVideoAd({ adUnitId, orientation, multiton: true });
-    let showing = false;
     let settled = false;
-    let timeout;
+    let showing = false;
+    let closeTimer = null;
 
     function settle(error, rewarded = false) {
       if (settled) return;
       settled = true;
-      clearTimeout(timeout);
+      clearTimeout(closeTimer);
       signal?.removeEventListener('abort', onAbort);
+      if (entry.current === handlers) entry.current = null;
       if (error) reject(error);
       else resolve({ rewarded });
+    }
+    function onAbort() { settle(null, false); }
+    const handlers = {
+      onClose: (res) => { if (showing) settle(null, res?.isEnded === true); },
+      onError: (err) => { if (showing) settle(adError(err, 'AD_SHOW_FAILED')); },
+    };
+    entry.current = handlers;
+    signal?.addEventListener('abort', onAbort, { once: true });
 
+    const showOnce = () => {
+      showing = true;
+      return withTimeout(entry.ad.show(), AD_SHOW_TIMEOUT_MS, 'AD_SHOW_TIMEOUT', signal);
+    };
+
+    (async () => {
       try {
-        ad.offClose?.(onClose);
-        ad.offError?.(onError);
-        ad.destroy?.();
-      } catch (cleanupError) {
-        console.warn(
-          'TapTap rewarded video cleanup failed',
-          cleanupError?.errCode || cleanupError?.code || 'AD_CLEANUP_FAILED',
-        );
+        await withTimeout(loadTapAdEntry(entry), AD_LOAD_TIMEOUT_MS, 'AD_LOAD_TIMEOUT', signal);
+        if (settled) return;
+        try {
+          await showOnce();
+        } catch (firstErr) {
+          if (settled || firstErr?.aborted) return;
+          // 官方做法：show 失败则重新 load 再 show 一次
+          showing = false;
+          entry.ready = false;
+          await withTimeout(loadTapAdEntry(entry), AD_LOAD_TIMEOUT_MS, 'AD_LOAD_TIMEOUT', signal);
+          if (settled) return;
+          await showOnce();
+        }
+        if (settled) return;
+        closeTimer = setTimeout(() => settle(adError(null, 'AD_CLOSE_TIMEOUT')), AD_CLOSE_TIMEOUT_MS);
+      } catch (err) {
+        if (err?.aborted) { settle(null, false); return; }
+        entry.ready = false;
+        settle(adError(err, 'AD_UNAVAILABLE'));
+        // 失败后稍等再预加载，下次点击更容易成功
+        setTimeout(() => preloadTapAdEntry(entry), 3000);
       }
-    }
-
-    function onClose(result) {
-      if (showing) settle(null, result?.isEnded === true);
-    }
-    function onError(error) {
-      settle(error || new Error('TapTap rewarded video failed'));
-    }
-    function onAbort() {
-      settle(null, false);
-    }
-
-    try {
-      ad.onClose(onClose);
-      ad.onError(onError);
-      signal?.addEventListener('abort', onAbort, { once: true });
-      timeout = setTimeout(() => onError(new Error('TapTap rewarded video load timed out')), AD_LOAD_TIMEOUT_MS);
-      Promise.resolve(ad.load())
-        .then(() => {
-          if (settled) return undefined;
-          clearTimeout(timeout);
-          showing = true;
-          timeout = setTimeout(() => onError(new Error('TapTap rewarded video show timed out')), AD_SHOW_TIMEOUT_MS);
-          return Promise.resolve(ad.show()).then(() => {
-            if (settled) return;
-            clearTimeout(timeout);
-            timeout = setTimeout(() => onError(new Error('TapTap rewarded video close timed out')), AD_CLOSE_TIMEOUT_MS);
-          });
-        })
-        .catch(onError);
-    } catch (error) {
-      onError(error);
-    }
+    })();
   });
+}
+
+/** 把官方错误码翻成玩家能看懂的话（附带错误码，方便定位）。 */
+export function describeAdError(err) {
+  const code = err?.errCode ?? err?.code ?? '';
+  const msg = String(err?.errMsg || err?.message || '');
+  const noFill = code === 1004 || code === '1004' || /no ?fill|无合适|没有.*广告|no ad/i.test(msg);
+  const timeout = /TIMEOUT/.test(String(code));
+  let text = '广告暂时拉不起来，请稍后再试';
+  if (noFill) text = '暂时没有可播放的广告，请稍后再试';
+  else if (timeout) text = '网络较慢，广告没加载出来，请稍后再试';
+  // 只附官方数字错误码（方便对照排查），内部超时标记不展示给玩家
+  return /^\d+$/.test(String(code)) ? `${text}（${code}）` : text;
 }
 
 function readMetaTag(name) {
@@ -310,7 +402,7 @@ export async function watchRewardedAd(placementId, { onSuspendAudio, onResumeAud
       return { rewarded: false, aborted: true, providerKind: provider.kind };
     }
     console.warn('激励视频暂不可用', err?.errCode || err?.code || err?.message || 'AD_UNAVAILABLE');
-    return { rewarded: false, aborted: false, providerKind: provider.kind, error: '广告暂不可用，请稍后重试' };
+    return { rewarded: false, aborted: false, providerKind: provider.kind, error: describeAdError(err) };
   } finally {
     onResumeAudio?.();
   }

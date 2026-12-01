@@ -144,16 +144,64 @@ export function mergeMeta(primary = {}, secondary = {}) {
   };
 }
 
+/** TapTap 容器自带的持久化存储（tap.setStorageSync），容器可能稍晚注入，所以每次调用时再取。 */
+function tapKv() {
+  const tap = globalThis.tap || globalThis.TapTapH5 || null;
+  if (tap && typeof tap.setStorageSync === 'function' && typeof tap.getStorageSync === 'function') return tap;
+  return null;
+}
+
+/**
+ * 双写存储：网页 localStorage 为主，同时镜像一份到 TapTap 容器存储。
+ * 若游戏更新后网页存储被清空（容器按版本换了存储空间），读档时自动从容器存储找回并回填，保证老存档不丢。
+ */
+export function createMirroredStorage(primary, getKv = tapKv) {
+  return {
+    getItem(k) {
+      let v = null;
+      try { v = primary ? primary.getItem(k) : null; } catch { v = null; }
+      if (v != null) return v;
+      try {
+        const kv = getKv();
+        const mv = kv ? kv.getStorageSync(String(k)) : null;
+        if (typeof mv === 'string' && mv) {
+          try { primary?.setItem(k, mv); } catch { /* ignore */ }
+          return mv;
+        }
+      } catch { /* ignore */ }
+      return null;
+    },
+    setItem(k, v) {
+      let primaryErr = null;
+      try { primary?.setItem(k, v); } catch (e) { primaryErr = e; }
+      let mirrored = false;
+      try {
+        const kv = getKv();
+        if (kv) { kv.setStorageSync(String(k), String(v)); mirrored = true; }
+      } catch { /* ignore */ }
+      if (primaryErr && !mirrored) throw primaryErr;
+    },
+    removeItem(k) {
+      try { primary?.removeItem(k); } catch { /* ignore */ }
+      try { getKv()?.removeStorageSync?.(String(k)); } catch { /* ignore */ }
+    },
+  };
+}
+
 function safeStorage() {
+  let ls = null;
   try {
-    if (typeof localStorage === 'undefined') return null;
-    const probe = '__wendao_probe__';
-    localStorage.setItem(probe, '1');
-    localStorage.removeItem(probe);
-    return localStorage;
+    if (typeof localStorage !== 'undefined') {
+      const probe = '__wendao_probe__';
+      localStorage.setItem(probe, '1');
+      localStorage.removeItem(probe);
+      ls = localStorage;
+    }
   } catch {
-    return null;
+    ls = null;
   }
+  if (!ls && !tapKv()) return null;
+  return createMirroredStorage(ls);
 }
 
 export class SaveStore {

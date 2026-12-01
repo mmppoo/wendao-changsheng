@@ -12,3 +12,9 @@ Original prompt: 参考 github.com/inkle/ink 的互动叙事设计，制作修�
 
 ## 已知限制
 - GitHub Pages 的 Actions 部署在当前账号下启动失败（账号邮箱未验证），已改为 Release 单文件分发；fork 后开启 Pages 即可在线玩。
+
+## TapTap 发版须知（2026-12-01 补）
+- **H5 包必须按竖屏上传**：用 `npm run upload:taptap -- <zip> --yes`，不要直接调 `taptap-cli upload-h5-package`（它默认横屏）。9.6 / 9.7 曾因此被强制横屏，玩家卡在测灵根之后。
+- 已上线或审核中的版本改不了方向，只能重新上传新包再提审。
+- 提审前先在模拟 TapTap 容器（竖屏、右上角胶囊、安全区读 0、广告时有时无）里把建角 → 测灵根 → 主界面 → 战斗 → 看广告走一遍。
+- 存档同时写入网页存储和 TapTap 容器存储（`tap.setStorageSync`），网页存储被清空时自动找回。
