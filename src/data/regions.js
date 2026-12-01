@@ -148,7 +148,7 @@ export const REGIONS = [
     ],
     exploreRewards: [
       'faze_canpian', 'xukong_jing', 'huashen_dan', 'lianxu_dan',
-      'longxue_jing', 'qilin_jiao', 'fenghuang_yu', 'jianyi_dan', 'xinghui_dan',
+      'longxue_jing', 'qilin_jiao', 'fenghuang_yu', 'jianyi_dan', 'xinghui_dan', 'xisui_lingye',
     ],
   },
   {
@@ -172,7 +172,7 @@ export const REGIONS = [
       'dao_fruit', 'heti_dan', 'dacheng_dan', 'guangyin_lu', 'xukong_jing',
       'faze_canpian', 'kunlun_shenmu', 'hundun_muqi', 'tiandao_lotus', 'jiuzhuan_dan',
       'xianling_dan', 'taiyi_hudaofu', 'kunlun_jing', 'zhuxian_canjian', 'xuantian_baojia', 'yujian_hundun',
-      'taichu_xingsui',
+      'taichu_xingsui', 'xisui_lingye',
     ],
     exploreRewards: [
       'faze_canpian', 'dao_fruit', 'xukong_jing', 'kunlun_shenmu',

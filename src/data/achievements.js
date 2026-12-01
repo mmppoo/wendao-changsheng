@@ -404,6 +404,12 @@ export const ACHIEVEMENTS = [
   { id: 'a5_expedition_all', name: '横扫星海', desc: '踏平全部五大域外征战战区，威震星海边关。', check: 'flag("踏平五大域外战区")', tier: '仙', karmaReward: 3 },
   { id: 'a5_multiverse_top10', name: '名动诸天', desc: '在诸天万界天骄榜正面击败至少一尊理论上限级妖孽。', check: 'flag("诸天榜_上榜")', tier: '仙', karmaReward: 3 },
   { id: 'a5_multiverse_first', name: '诸天第一尊', desc: '正面击败诸天榜第 1 尊「太初无量道祖」，登临万界理论极限之巅！', check: 'flag("诸天第一尊")', tier: '仙', hidden: true, karmaReward: 5 },
+  // —— v9.8 宿命伏笔终章与因果闭环 ——
+  { id: 'a6_red_dust_three', name: '红尘三问', desc: '渡劫三劫连逆苍穹旧禁，不斩尘缘而证「红尘不朽」。', check: 'flag("红尘三问圆满")', tier: '仙', hidden: true, karmaReward: 3 },
+  { id: 'a6_mother_reborn', name: '慈母重光', desc: '查明双亲沉冤、斩灭赤霞血海胎，并以九品天道莲为母亲重塑无垢肉身。', check: 'flag("慈母重光")', tier: '仙', hidden: true, karmaReward: 3 },
+  { id: 'a6_jade_breaker', name: '破契执牌', desc: '看破九代替死玉牌真相，于渡劫之境正面反杀写牌古修。', check: 'flag("斩灭写牌人")', tier: '天', hidden: true, karmaReward: 2 },
+  { id: 'a6_compass_truth', name: '偏东半格', desc: '串联宋宜旧册、沈砚罗盘与清虚古卷，洞悉第一纪元灵脉潮汐之谜。', check: 'flag("洞悉灵脉潮汐")', tier: '地', hidden: true, karmaReward: 1 },
+  { id: 'a6_lover_pact', name: '同心护道', desc: '化神以上与道侣分魂刻玉，结下生死相护的同心护道契。', check: 'flag("同心护道契")', tier: '地', hidden: true, karmaReward: 1 },
 ].map((a) => ({
   ...a,
   ...(a.karmaReward != null

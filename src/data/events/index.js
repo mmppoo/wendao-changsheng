@@ -23,6 +23,8 @@ import { ORIGIN_COMEBACK_EVENTS, ORIGIN_COMEBACK_TRIGGERS } from './origin_comeb
 import { WANGGAN_EVENTS } from './expansion_wanggan.js';
 import { EPOCH_EVENTS } from './epoch_events.js';
 import { GF_FATE_EVENTS, GF_FATE_TRIGGERS } from './gf_jinxian_fates.js';
+import { GENDER_WORLD_EVENTS } from './gender_world_events.js';
+import { FATES_PAYOFF_EVENTS, FATES_PAYOFF_TRIGGERS } from './fates_payoff.js';
 import { ERA1_EVENTS_A } from '../history/era1_b002_b025.js';
 import { ERA1_EVENTS_B } from '../history/era1_b026_b050.js';
 import { ERA1_EVENTS_C } from '../history/era1_b051_b075.js';
@@ -54,6 +56,8 @@ export const ALL_EVENTS = [
   ...WANGGAN_EVENTS,
   ...EPOCH_EVENTS,
   ...GF_FATE_EVENTS,
+  ...GENDER_WORLD_EVENTS,
+  ...FATES_PAYOFF_EVENTS,
   ...ERA1_EVENTS_A,
   ...ERA1_EVENTS_B,
   ...ERA1_EVENTS_C,
@@ -156,7 +160,7 @@ for (const ev of ALL_EVENTS) {
       if (ev.maxRealm == null || ev.maxRealm > 2) ev.maxRealm = 2;
     } else if (ev.region === 'yaosen') {
       if (ev.maxRealm == null || ev.maxRealm > 3) ev.maxRealm = 3;
-    } else if (ev.pool === 'sect' && (ev.minRealm || 0) === 0) {
+    } else if (ev.pool === 'sect' && (ev.minRealm || 0) === 0 && !ev.id.startsWith('gw_')) {
       if (ev.maxRealm == null || ev.maxRealm > 2) ev.maxRealm = 2;
     }
   }
@@ -343,7 +347,7 @@ export const LEGACY_EVENT_IDS = new Set([
   ...LEGACY_EXTRA_IDS,
 ]);
 
-export const ALL_STORY_TRIGGERS = [...ORIGIN_PAYOFF_TRIGGERS, ...GF_FATE_TRIGGERS, ...STORY_TRIGGERS, ...WEBNOVEL_TRIGGERS, ...NEMESIS_TRIGGERS, ...ORIGIN_COMEBACK_TRIGGERS].filter((t) => !LEGACY_EVENT_IDS.has(t.id));
+export const ALL_STORY_TRIGGERS = [...ORIGIN_PAYOFF_TRIGGERS, ...GF_FATE_TRIGGERS, ...FATES_PAYOFF_TRIGGERS, ...STORY_TRIGGERS, ...WEBNOVEL_TRIGGERS, ...NEMESIS_TRIGGERS, ...ORIGIN_COMEBACK_TRIGGERS].filter((t) => !LEGACY_EVENT_IDS.has(t.id));
 export { ALL_STORY_TRIGGERS as STORY_TRIGGERS };
 
 export const POOL_COUNTS = ALL_EVENTS.reduce((acc, ev) => {

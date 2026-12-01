@@ -520,9 +520,26 @@ function resolveFriendForRival(s, rv) {
   return null;
 }
 
-function pickUniqueName(rng, usedNames, fallback) {
+const FEMALE_PRODIGY_GIVENS = [
+  '清漪', '若雪', '素衣', '青禾', '知微', '映雪', '念初', '疏影',
+  '云舒', '听澜', '明月', '书瑶', '微凉', '枕霜', '寒酥', '凝霜',
+  '挽月', '凌薇', '芷兰', '望舒', '清商', '照水', '栖云', '漱玉',
+  '鸣鸾', '绛雪', '怀袖', '秋水', '慕雪', '洛微', '泠音', '惊鸿',
+];
+
+function deterministicGender(seed = 1, key = '', index = 0) {
+  let h = ((Number(seed) >>> 0) ^ 0x9e3779b9) >>> 0;
+  const str = String(key || '');
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0;
+  }
+  return ((h + (index | 0)) & 1) === 0 ? '女' : '男';
+}
+
+function pickUniqueName(rng, usedNames, fallback, gender = '男') {
+  const givPool = gender === '女' ? FEMALE_PRODIGY_GIVENS : PROVOKER_GIVENS;
   for (let k = 0; k < 40; k++) {
-    const cand = rng.pick(PROVOKER_SURNAMES) + rng.pick(PROVOKER_GIVENS);
+    const cand = rng.pick(PROVOKER_SURNAMES) + rng.pick(givPool);
     if (!usedNames.has(cand)) {
       usedNames.add(cand);
       return cand;
@@ -552,8 +569,9 @@ function refreshSameRealmLinkedRivals(game, boardObj, kind) {
   const nurtureSpan = r <= 1 ? '数十载' : r <= 4 ? '数百年' : '千余载';
   let usedNames = null;
 
-  for (const rv of boardObj.rivals || []) {
+  for (const [rvIdx, rv] of (boardObj.rivals || []).entries()) {
     if (!rv.rivalId) rv.rivalId = nextRivalId(s, kind === 'weapon' ? `w${r}` : `p${r}`);
+    if (!rv.gender) rv.gender = rv.isNemesis ? '男' : deterministicGender(s.seed, `${kind}_${r}`, rvIdx);
     if (rv.realm == null) rv.realm = r;
     if (rv.age == null) rv.age = rv.isAncientLegacy ? legacyEstAge(r, rng) : Math.max(20, 24 + r * 44);
     if (rv.bornYear == null) rv.bornYear = yrNow - rv.age;
@@ -574,7 +592,8 @@ function refreshSameRealmLinkedRivals(game, boardObj, kind) {
         : Math.max(20, Math.round(24 + r * 44 + (spec.layer || 0) * 4 + rng.int(-3, 6)));
       rv.rivalId = nextRivalId(s, kind === 'weapon' ? `w${r}` : `p${r}`);
       delete rv.friendId;
-      rv.name = pickUniqueName(rng, usedNames, kind === 'weapon' ? `补位器修${rv.rank}` : `补位天骄${rv.rank}`);
+      rv.gender = deterministicGender(s.seed, rv.rivalId, rvIdx);
+      rv.name = pickUniqueName(rng, usedNames, kind === 'weapon' ? `补位器修${rv.rank}` : `补位天骄${rv.rank}`, rv.gender);
       rv.sectId = sect.id;
       rv.sectName = isLegacy ? `${sect.name}·旧代遗老` : sect.name;
       rv.realm = r;
@@ -595,7 +614,7 @@ function refreshSameRealmLinkedRivals(game, boardObj, kind) {
         rv.style = styleForSect(sect.id, rng);
         rv.scaleMult = spec.scaleMult;
         rv.boast = isLegacy
-          ? `「老夫乃上个灵盛纪元便已踏入${REALMS[r].name}的遗老，封洞避世数百载。当世灵气未开，你一介当代后辈竟能逆天入谱？」`
+          ? `「${rv.gender === '女' ? '老身' : '老夫'}乃上个灵盛纪元便已踏入${REALMS[r].name}的遗老，封洞避世数百载。当世灵气未开，你一介当代后辈竟能逆天入谱？」`
           : dynamicProdigyBoast(scaleMeta, rv.rank, spec);
       }
       boardObj.replacedNote = snap.deceased
@@ -614,8 +633,9 @@ function refreshUpsetLinkedStages(game, upObj) {
   const sectPool = boardSectPool(r + 1);
   let usedNames = null;
 
-  for (const st of upObj.stages || []) {
+  for (const [stIdx, st] of (upObj.stages || []).entries()) {
     if (!st.rivalId) st.rivalId = nextRivalId(s, `u${r}_t${st.tier}`);
+    if (!st.gender) st.gender = deterministicGender(s.seed, `upset_${r}`, stIdx);
     if (st.realm == null) st.realm = st.targetRealm;
     if (st.layer == null) st.layer = Math.min(Math.max(0, (REALMS[st.targetRealm]?.layers || 1) - 1), Math.max(0, (st.tier || 1) - 1));
     if (st.age == null) st.age = st.isAncientLegacy ? legacyEstAge(st.targetRealm, rng, (st.tier || 1) * 35) : Math.max(28, 30 + st.targetRealm * 52 + (st.tier || 1) * 16);
@@ -633,7 +653,8 @@ function refreshUpsetLinkedStages(game, upObj) {
         : Math.max(28, 30 + st.targetRealm * 52 + st.tier * 16 + rng.int(-4, 8));
       st.rivalId = nextRivalId(s, `u${r}_t${st.tier}`);
       delete st.friendId;
-      st.name = pickUniqueName(rng, usedNames, `守关${st.tier}`);
+      st.gender = deterministicGender(s.seed, st.rivalId, stIdx);
+      st.name = pickUniqueName(rng, usedNames, `守关${st.tier}`, st.gender);
       st.age = estAge;
       st.bornYear = yrNow - estAge;
       st.realm = st.targetRealm;
@@ -806,7 +827,8 @@ export function ensureLadder(game) {
       const used = collectUsedWorldNames(s);
       const sect = rng.pick(sectPool);
       top.rivalId = nextRivalId(s, `p${r}`);
-      top.name = pickUniqueName(rng, used, '补位魁首');
+      top.gender = deterministicGender(s.seed, top.rivalId, 0);
+      top.name = pickUniqueName(rng, used, '补位魁首', top.gender);
       top.sectId = sect.id;
       top.sectName = sect.name;
       top.style = styleForSect(sect.id, rng);
@@ -835,19 +857,22 @@ export function ensureLadder(game) {
   const yrNow = yearOf(s);
   const usedNames = collectUsedWorldNames(s);
   const rivals = [];
-  for (const rank of scaleMeta.seats) {
+  for (const [seatIdx, rank] of scaleMeta.seats.entries()) {
     const spec = prodigySubRealmSpec(r, rank);
     let name;
+    let gender;
     let sectId = null;
     let sectName;
     let isNemesis = false;
     if (rank === 1 && rivalAlive && [1, 2, 3, 6].includes(r) && !isLegacyBoard) {
       name = rivalName;
+      gender = '男';
       sectName = '平生宿敌';
       isNemesis = true;
       usedNames.add(name);
     } else {
-      name = pickUniqueName(rng, usedNames, `榜客${rank}`);
+      gender = deterministicGender(s.seed, `prodigy_${r}`, seatIdx);
+      name = pickUniqueName(rng, usedNames, `榜客${rank}`, gender);
       const sect = rng.pick(sectPool);
       sectId = sect.id;
       sectName = isLegacyBoard ? `${sect.name}·旧代遗老` : sect.name;
@@ -859,6 +884,7 @@ export function ensureLadder(game) {
       rivalId: nextRivalId(s, `p${r}`),
       rank,
       name,
+      gender,
       sectId,
       sectName,
       isNemesis,
@@ -873,7 +899,7 @@ export function ensureLadder(game) {
       boast: isNemesis
         ? `「我已修至${spec.label}。想登顶此榜？先跨过我这一关再说。」`
         : isLegacyBoard
-          ? `「老夫乃上个灵盛纪元便已踏入${REALMS[r].name}的遗老，封洞避世数百载。当世灵气未开，你一介当代后辈竟能逆天入谱？」`
+          ? `「${gender === '女' ? '老身' : '老夫'}乃上个灵盛纪元便已踏入${REALMS[r].name}的遗老，封洞避世数百载。当世灵气未开，你一介当代后辈竟能逆天入谱？」`
           : dynamicProdigyBoast(scaleMeta, rank, spec),
       enemyId: spec.enemyId,
       scaleMult: spec.scaleMult,
@@ -908,10 +934,11 @@ function buildYouthRoster(game, bracket) {
   const yrNow = yearOf(s);
   const worldCapRealm = realmCapByLingqi(lingqiAt(yrNow));
 
-  const rivals = bracket.slots.map((slot) => {
+  const rivals = bracket.slots.map((slot, slotIdx) => {
     const sectPool = boardSectPool(Math.min(slot.realm, Math.max(worldCapRealm, 3)));
     const sect = rng.pick(sectPool);
-    const name = pickUniqueName(rng, used, `天骄${slot.rank}`);
+    const gender = deterministicGender(s.seed, `youth_${bracket.id}`, slotIdx);
+    const name = pickUniqueName(rng, used, `天骄${slot.rank}`, gender);
     const ageJitter = bracket.maxAge <= 120 ? rng.int(-1, 1) : rng.int(-6, 6);
     let age = Math.max(bracket.minAge, Math.min(bracket.maxAge - 1, slot.age + ageJitter));
     let realm = slot.realm;
@@ -932,7 +959,7 @@ function buildYouthRoster(game, bracket) {
         const rawLegAge = Math.max(bracket.id === 'b1200' ? 920 : 1680, age);
         age = realm >= 9 ? rawLegAge : Math.min(rawLegAge, Math.max(360, Math.round(capLife * 0.82)));
         tag = '旧纪元遗老·上古破境';
-        boast = `「老夫乃上个灵盛纪元便已踏入${REALMS[realm]?.name}的遗老，自封古洞苟延至今。此世灵气稀薄，当代小辈无人可破，你莫非也想逆天？」`;
+        boast = `「${gender === '女' ? '老身' : '老夫'}乃上个灵盛纪元便已踏入${REALMS[realm]?.name}的遗老，自封古洞苟延至今。此世灵气稀薄，当代小辈无人可破，你莫非也想逆天？」`;
       } else {
         realm = worldCapRealm;
         layer = Math.max(0, (REALMS[realm]?.layers || 1) - 1);
@@ -946,6 +973,7 @@ function buildYouthRoster(game, bracket) {
       rivalId: nextRivalId(s, `y_${bracket.id}`),
       rank: slot.rank,
       name,
+      gender,
       age,
       bornYear: yrNow - age,
       sectId: sect.id,
@@ -1049,8 +1077,9 @@ export function ensureYouthBoard(game) {
     const rng = game.rng;
     const worldCap = realmCapByLingqi(lingqiAt(yrNow));
     let usedNames = null;
-    for (const rv of existing.rivals || []) {
+    for (const [rvIdx, rv] of (existing.rivals || []).entries()) {
       if (!rv.rivalId) rv.rivalId = nextRivalId(s, `y_${bracket.id}`);
+      if (!rv.gender) rv.gender = deterministicGender(s.seed, `youth_${bracket.id}`, rvIdx);
       if (rv.bornYear == null) rv.bornYear = yrNow - (rv.age || bracket.minAge);
       if (rv.defeated || rv.bypassed || existing.playerRank === rv.rank) continue;
       const fid = resolveFriendForRival(s, rv);
@@ -1069,7 +1098,8 @@ export function ensureYouthBoard(game) {
         const freshAge = Math.max(bracket.minAge, Math.min(bracket.maxAge - 2, slot.age - rng.int(0, 2)));
         rv.rivalId = nextRivalId(s, `y_${bracket.id}`);
         delete rv.friendId;
-        rv.name = pickUniqueName(rng, usedNames, `新锐${rv.rank}`);
+        rv.gender = deterministicGender(s.seed, rv.rivalId, rvIdx);
+        rv.name = pickUniqueName(rng, usedNames, `新锐${rv.rank}`, rv.gender);
         rv.age = freshAge;
         rv.bornYear = yrNow - freshAge;
         rv.sectId = sect.id;
@@ -1161,7 +1191,8 @@ export function tickYouthBoard(game) {
       const freshAge = Math.max(bracket.minAge, Math.min(bracket.maxAge - 2, slot.age - rng.int(0, 2)));
       rv.rivalId = nextRivalId(s, `y_${bracket.id}`);
       delete rv.friendId;
-      rv.name = pickUniqueName(rng, usedNames, `新锐${rv.rank}`);
+      rv.gender = deterministicGender(s.seed, rv.rivalId, idx);
+      rv.name = pickUniqueName(rng, usedNames, `新锐${rv.rank}`, rv.gender);
       rv.age = freshAge;
       rv.bornYear = yrTick - freshAge;
       rv.sectId = sect.id;
@@ -1285,10 +1316,13 @@ export function tickYouthBoard(game) {
         if (uRealm === capRealm && uLayer > capLayer) uLayer = capLayer;
 
         const sect = rng.pick(boardSectPool(uRealm));
+        const usurpRid = nextRivalId(s, `yu_${bracket.id}`);
+        const usurpGender = deterministicGender(s.seed, usurpRid, oldRank);
         const usurper = {
-          rivalId: nextRivalId(s, `yu_${bracket.id}`),
+          rivalId: usurpRid,
           rank: oldRank,
-          name: pickUniqueName(rng, usedNames, '后起妖孽'),
+          name: pickUniqueName(rng, usedNames, '后起妖孽', usurpGender),
+          gender: usurpGender,
           age: usurperAge,
           bornYear: yrTick - usurperAge,
           sectId: sect.id,
@@ -1382,15 +1416,17 @@ export function ensureUpsetBoard(game) {
   const prevCleared = new Set((s.ladderUpset[r]?.stages || []).filter((x) => x.cleared).map((x) => x.tier));
   const yrNow = yearOf(s);
   const nextMaxLayer = Math.max(0, (REALMS[r + 1]?.layers || 1) - 1);
-  const stages = defs.map((d) => {
+  const stages = defs.map((d, stIdx) => {
     const sect = d.tier === 1 ? null : rng.pick(sectPool);
     const estAge = isLegacyTier
       ? legacyEstAge(r + 1, rng, d.tier * 35)
       : Math.max(28, 30 + (r + 1) * 52 + d.tier * 16 + rng.int(-4, 8));
+    const gender = deterministicGender(s.seed, `upset_${r}`, stIdx);
     return {
       rivalId: nextRivalId(s, `u${r}_t${d.tier}`),
       tier: d.tier,
-      name: pickUniqueName(rng, used, `守关${d.tier}`),
+      name: pickUniqueName(rng, used, `守关${d.tier}`, gender),
+      gender,
       title: d.label,
       realm: r + 1,
       layer: Math.min(nextMaxLayer, d.tier - 1),
@@ -1445,7 +1481,7 @@ export function ensureWeaponBoard(game) {
   const worldCapW = realmCapByLingqi(lingqiAt(yrW));
   const isLegacyW = r > worldCapW;
   const rivals = [];
-  for (const rank of scaleMeta.seats) {
+  for (const [seatIdx, rank] of scaleMeta.seats.entries()) {
     const spec = prodigySubRealmSpec(r, rank);
     const sect = rng.pick(sectPool);
     let wpn = rng.pick(wpnPool);
@@ -1454,10 +1490,12 @@ export function ensureWeaponBoard(game) {
     const estAge = isLegacyW
       ? legacyEstAge(r, rng)
       : Math.max(20, Math.round(24 + r * 44 + (spec.layer || 0) * 4 + rng.int(-3, 6)));
+    const gender = deterministicGender(s.seed, `weapon_${r}`, seatIdx);
     rivals.push({
       rivalId: nextRivalId(s, `w${r}`),
       rank,
-      name: pickUniqueName(rng, used, `器修${rank}`),
+      name: pickUniqueName(rng, used, `器修${rank}`, gender),
+      gender,
       sectId: sect.id,
       sectName: isLegacyW ? `${sect.name}·旧代遗老` : sect.name,
       realm: r,
@@ -2889,9 +2927,12 @@ export function startLadderDefend(game) {
   const estAge = isLegacyDef
     ? legacyEstAge(r, rng)
     : Math.max(22, Math.round(24 + r * 44 + (peakSpec.layer || 0) * 4 + rng.int(-2, 6)));
+  const defRid = nextRivalId(s, `ld${r}`);
+  const defGender = deterministicGender(s.seed, defRid, lad.defendWins || 0);
   const challenger = {
-    rivalId: nextRivalId(s, `ld${r}`),
-    name: pickUniqueName(rng, used, '踢馆新秀'),
+    rivalId: defRid,
+    name: pickUniqueName(rng, used, '踢馆新秀', defGender),
+    gender: defGender,
     sectId: sect.id,
     sectName: sect.name,
     style: styleForSect(sect.id, rng),

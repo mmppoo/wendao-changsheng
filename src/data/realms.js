@@ -6,7 +6,7 @@
 export const REALMS = [
   {
     id: 'lianqi', name: '炼气', layers: 9, exp: 260, growth: 1.24,
-    lifespan: 120, monthly: 1, tribulation: false, powerMult: 1,
+    lifespan: 100, monthly: 1, tribulation: false, powerMult: 1,
     layerNames: ['一层', '二层', '三层', '四层', '五层', '六层', '七层', '八层', '九层'],
     desc: '引气入体，打通经脉。凡人与修士的分野，就从这一口灵气开始。',
     bottleneck: {
@@ -19,7 +19,7 @@ export const REALMS = [
   },
   {
     id: 'zhuji', name: '筑基', layers: 4, exp: 3600, growth: 1.55,
-    lifespan: 260, monthly: 7, tribulation: false, powerMult: 2.8,
+    lifespan: 220, monthly: 7, tribulation: false, powerMult: 2.8,
     layerNames: ['初期', '中期', '后期', '圆满'],
     desc: '筑就道基，寿元大增。道基的品质，会在此后每一次天劫里回响。',
     bottleneck: {
@@ -32,7 +32,7 @@ export const REALMS = [
   },
   {
     id: 'jindan', name: '结丹', layers: 4, exp: 32000, growth: 1.62,
-    lifespan: 520, monthly: 32, tribulation: true, powerMult: 7.5,
+    lifespan: 460, monthly: 32, tribulation: true, powerMult: 7.5,
     layerNames: ['初期', '中期', '后期', '圆满'],
     desc: '周天元气固结成一枚无漏之丹，神识外放如亲眼所见。在各方势力中，结丹修士已是宗师。丹成之日，雷劫必至。',
     bottleneck: {

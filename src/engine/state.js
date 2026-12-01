@@ -17,8 +17,12 @@ import { ERA1_CHAPTERS, chapterForYear } from '../data/history/chronicle.js';
 import { freshCentury1World } from '../data/history/index.js';
 import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
 import { REGIONS, REGION_BY_ID } from '../data/regions.js';
+import { ALL_TECH_BY_ID } from '../data/techniques.js';
 import { toStandard, fromStandard } from '../data/powerCurve.js';
 export { fromStandard };
+
+export const WUXING_CHAOS_TECH_IDS = ['wt_wuxing_za', 'wt_sanyuan_jue', 'wt_taiji_hun', 'wt_hundun_dao', 'wt_kaishi_hundun'];
+export const BODY_SAINT_TECH_IDS = ['wt_tieniu_ti', 'wt_xuanjia_gong', 'wt_jinzhong_ti', 'wt_longxiang_ti', 'wt_jiuzhuan_ti'];
 
 export const SAVE_VERSION = 8; // v8：世界换成宁朝五域，v7 及以前的「进行中的一世」不再载入（跨世进度保留）
 export const START_AGE_MONTHS = 16 * 12;
@@ -677,7 +681,7 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
 
   const char = {
     name: name || '无名',
-    gender: gender || '女',
+    gender: gender || '男',
     originId: origin.id,
     rootId: root.id,
     goldenFingerId: gf?.id || null,
@@ -710,8 +714,8 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     lawExp: 0,
     age: START_AGE_MONTHS,
     bonusLifespan: 0,
-    lifespanBase: Math.round((120 + root.lifespan) * 12),
-    lifespan: Math.round((120 + root.lifespan) * 12),
+    lifespanBase: Math.round(((REALMS[0]?.lifespan || 100) + root.lifespan) * 12),
+    lifespan: Math.round(((REALMS[0]?.lifespan || 100) + root.lifespan) * 12),
     hp: 0,
     mp: 0,
     maxHp: 0,
@@ -1235,7 +1239,8 @@ export function gainLawExp(state, amount, preferredLawId = null, { allowCascade 
   const perks = sectPerks(c);
   const arrayBoost = (lid === 'array' && perks.array) ? (1 + perks.array) : 1;
   const gfLawBoost = gfLawGainMult(state, lid);
-  const finalAmount = Math.max(1, Math.round(amount * (era.lawMult || 1) * arrayBoost * gfLawBoost));
+  const genderLawBoost = (c.gender === '女' && (lid === 'pill' || lid === 'star')) ? 1.12 : 1;
+  const finalAmount = Math.max(1, Math.round(amount * (era.lawMult || 1) * arrayBoost * gfLawBoost * genderLawBoost));
   c.lawExps[lid] = (c.lawExps[lid] || 0) + finalAmount;
   const out = [cascadedFrom
     ? `${LAW_BY_ID[cascadedFrom].name}法则已圆满，余韵自然流转入${LAW_BY_ID[lid].name}法则感悟 +${finalAmount}`
@@ -1295,10 +1300,9 @@ export function recomputeDerived(char) {
   const pm = realm.powerMult || 1;
   const layerMult = 1 + (char.layer || 0) * 0.1;
   const qMult = qualityMultiplier(char);
-  const bodyBonus = root?.tags?.includes('体修') ? 1.55 : 1;
   const equipMp = equippedGearBonuses(char).mp;
 
-  const rawTechLifespan = active.reduce((acc, t) => acc + (t.lifespan || 0), 0);
+  const rawTechLifespan = active.reduce((acc, t) => acc + ((t.lifespan || 0) > 0 ? (t.lifespan || 0) * techStatMult(char, t.id) : (t.lifespan || 0)), 0);
   const techLifespan = clamp(rawTechLifespan, -50, 200);
   const lawLifespan = Math.min(300, lawBonusSum(char, 'lifespan'));
   const tBonus = titleBonuses(char);
@@ -1307,10 +1311,11 @@ export function recomputeDerived(char) {
   const lawHpMult = 1 + lawBonusSum(char, 'hp');
   const lawMpMult = 1 + lawBonusSum(char, 'mp');
 
-  char.maxHp = toStandard((120 + effectiveAttr(char, '根骨') * 16) * pm * layerMult * qMult * bodyBonus * lawHpMult, char.realm, char.layer, 'hp');
+  const baseMaxHp = toStandard((120 + effectiveAttr(char, '根骨') * 16) * pm * layerMult * qMult * lawHpMult, char.realm, char.layer, 'hp');
+  char.maxHp = char.rootId === 'wulinggen' ? Math.round(baseMaxHp * 1.35) : baseMaxHp;
   char.maxMp = Math.round((80 + effectiveAttr(char, '神识') * 14) * pm * layerMult * qMult * lawMpMult + equipMp * Math.sqrt(pm));
 
-  const baseYears = (realm?.lifespan || 120)
+  const baseYears = (realm?.lifespan || 100)
     + (root?.lifespan || 0)
     + techLifespan
     + lawLifespan
@@ -1455,12 +1460,43 @@ export function breakthroughChance(state) {
     - jieshuMods(char.jieshu || 0).breakPenalty / 100
     - (char.injuries || 0) * 0.025;
   if (char.rootId === 'hundun') p -= 0.05;
+  if (char.rootId === 'tianling' && (char.realm || 0) < 2 && !isRealmMaxLayer(char)) {
+    p = Math.max(0.95, p);
+  }
   return clamp(p, 0.05, 0.96);
 }
 
 export function rootSpeed(char) {
   const root = ROOT_BY_ID[char.rootId];
   return root?.speed || 1;
+}
+
+export function rootPillEfficiency(state) {
+  const c = state?.char;
+  const rootId = c?.rootId || 'shuangling';
+  const baseMap = {
+    wulinggen: 0.50,
+    wuling: 0.62,
+    siling: 0.76,
+    sanling: 0.90,
+    shuangling: 1.00,
+  };
+  let eff = Object.prototype.hasOwnProperty.call(baseMap, rootId) ? baseMap[rootId] : 1.12;
+  if (isGoldenFingerActive(state, 'gf_bottle')) {
+    eff = Math.max(1.0, eff);
+  }
+  const chaosCount = activeTechniques(c).filter((t) => WUXING_CHAOS_TECH_IDS.includes(t.id)).length;
+  if (chaosCount > 0 && eff < 1.05) {
+    eff = Math.min(1.05, eff + chaosCount * 0.15);
+  }
+  return +eff.toFixed(2);
+}
+
+export function hasWulingResonance(char) {
+  return Boolean(
+    char?.rootId === 'wuling'
+    && ((char.realm || 0) >= 4 || activeTechniques(char).some((t) => WUXING_CHAOS_TECH_IDS.includes(t.id))),
+  );
 }
 
 export function sectPerks(char) {
@@ -1503,10 +1539,22 @@ export function techProficiencyOf(char, techId) {
 }
 
 export function techStatMult(char, techId) {
-  if (!char || char.goldenFingerId !== 'gf_panel' || char.gfConcluded) return 1;
-  const prof = techProficiencyOf(char, techId);
-  if (prof >= 100) return 1.35;
-  return 1 + Math.floor(prof / 25) * 0.06;
+  if (!char) return 1;
+  let mult = 1;
+  if (char.goldenFingerId === 'gf_panel' && !char.gfConcluded) {
+    const prof = techProficiencyOf(char, techId);
+    mult *= prof >= 100 ? 1.35 : (1 + Math.floor(prof / 25) * 0.06);
+  }
+  if (char.rootId === 'wuling' && WUXING_CHAOS_TECH_IDS.includes(techId)) {
+    mult *= 1.45;
+  }
+  if (char.rootId === 'wulinggen') {
+    const tObj = char.techniques?.find((t) => t.id === techId) || ALL_TECH_BY_ID[techId];
+    if (BODY_SAINT_TECH_IDS.includes(techId) || tObj?.category === '体术') {
+      mult *= 1.60;
+    }
+  }
+  return +mult.toFixed(4);
 }
 
 export function gainTechProficiency(state, delta = 4) {
@@ -1573,7 +1621,11 @@ export function monthlyExp(state) {
   const jMult = jieshuMods(char.jieshu || 0).speedMult;
   const panel = char.goldenFingerId === 'gf_panel' ? 1 + panelMastery(char) / 100 : 1;
   const pureMortalBoost = isGoldenFingerAscended(state, 'gf_none') ? 1.25 : 1;
-  return Math.max(1, Math.round(base * speed * realm.monthly * demonFactor * jMult * panel * pureMortalBoost));
+  const yinYangMult = (
+    (char.gender === '男' && ['taiyang', 'huo', 'jin', 'lei'].includes(char.rootId))
+    || (char.gender === '女' && ['taiyin', 'shui', 'bing', 'mu'].includes(char.rootId))
+  ) ? 1.10 : 1;
+  return Math.max(1, Math.round(base * speed * realm.monthly * demonFactor * jMult * panel * pureMortalBoost * yinYangMult));
 }
 
 export function gainExp(state, amount) {
@@ -1595,7 +1647,8 @@ export function advanceMonths(state, months, rng) {
   const healMult = char.rootId === 'mu' ? 1.5 : 1;
   const regen = Math.round(char.maxHp * 0.12 * months * healMult);
   char.hp = clamp(char.hp + regen, 0, char.maxHp);
-  char.mp = clamp(char.mp + Math.round(char.maxMp * 0.2 * months), 0, char.maxMp);
+  const mpRegenMult = hasWulingResonance(char) ? 2 : 1;
+  char.mp = clamp(char.mp + Math.round(char.maxMp * 0.2 * months * mpRegenMult), 0, char.maxMp);
   const perks = sectPerks(char);
   if (char.sectId && char.sectId !== 'sanxiu') {
     const pm = REALMS[char.realm]?.powerMult || 1;
@@ -1606,29 +1659,31 @@ export function advanceMonths(state, months, rng) {
   const era = currentWorldEra(state);
   const pBonus = petBonuses(char);
   const pureMortalImmune = isGoldenFingerAscended(state, 'gf_none');
-  const demonResist = clamp((perks.demonResist || 0) + lawBonusSum(char, 'demonResist') + (pBonus.demonResist || 0), 0, 0.85);
+  const femDemonMult = char.gender === '女' ? 0.88 : 1;
+  const demonResist = clamp((perks.demonResist || 0) + lawBonusSum(char, 'demonResist') + (pBonus.demonResist || 0) + (char.gender === '女' ? 0.12 : 0), 0, 0.88);
   const demonChance = 0.02 * months * (1 - demonResist) * (era.demonMult || 1);
   if (!pureMortalImmune && char.demon > 0 && rng && rng.chance(demonChance)) {
-    char.demon = Math.min(100, char.demon + 1);
-    notes.push('夜半梦魇惊魂，心魔 +1');
+    const dStep = +(1 * femDemonMult).toFixed(2);
+    char.demon = Math.min(100, char.demon + dStep);
+    notes.push(`夜半梦魇惊魂，心魔 +${Number.isInteger(dStep) ? dStep : +dStep.toFixed(1)}`);
   }
   if (!pureMortalImmune && perks.demon && months >= 6 && rng && rng.chance(0.35 * (1 - demonResist))) {
-    const dGain = Math.max(1, Math.round(perks.demon * (months / 12)));
+    const dGain = +(Math.max(1, Math.round(perks.demon * (months / 12))) * femDemonMult).toFixed(2);
     char.demon = clamp(char.demon + dGain, 0, 100);
-    notes.push(`魔道血气侵蚀神魂，心魔 +${dGain}`);
+    notes.push(`魔道血气侵蚀神魂，心魔 +${Number.isInteger(dGain) ? dGain : +dGain.toFixed(1)}`);
   }
   const gearDemon = equippedGearBonuses(char).demon;
   if (!pureMortalImmune && gearDemon > 0 && months >= 6 && rng && rng.chance(0.4 * (1 - demonResist))) {
-    const dGain = Math.max(1, Math.round(gearDemon * (months / 12) * 0.5));
+    const dGain = +(Math.max(1, Math.round(gearDemon * (months / 12) * 0.5)) * femDemonMult).toFixed(2);
     char.demon = clamp(char.demon + dGain, 0, 100);
-    notes.push(`随身魔器煞气侵染识海，心魔 +${dGain}`);
+    notes.push(`随身魔器煞气侵染识海，心魔 +${Number.isInteger(dGain) ? dGain : +dGain.toFixed(1)}`);
   }
   const alignInfo = techAlignmentConflict(char);
   if (alignInfo.conflict && months >= 6) {
     const rawGain = Math.round(alignInfo.demonPerHalfYear * (months / 6) * (1 - demonResist * 0.5));
-    const gain = Math.max(1, rawGain);
+    const gain = +(Math.max(1, rawGain) * femDemonMult).toFixed(2);
     char.demon = clamp(char.demon + gain, 0, 100);
-    notes.push(`正邪功法同修气机相冲，心魔 +${gain}`);
+    notes.push(`正邪功法同修气机相冲，心魔 +${Number.isInteger(gain) ? gain : +gain.toFixed(1)}`);
   }
   if (char.injuries > 0 && months >= 3) char.injuries = Math.max(0, char.injuries - 1);
   // v8：灵气随年代起落。不播报「篇章」，只在灵气明显变了的时候说一句人话

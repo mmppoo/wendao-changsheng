@@ -1,3 +1,16 @@
+import { NPC_BY_ID } from '../npcs.js';
+
+/** 优先按实际绑定的道侣性别判断（兼容旧档女号结侣宋宜/苏晚晴不穿帮）。 */
+function isMaleSpouse(s) {
+  const spId = s?.char?.spouseNpcId;
+  if (spId) {
+    const def = NPC_BY_ID[spId] || s?.dynamicFriends?.[spId];
+    if (def?.gender) return def.gender === '男';
+  }
+  if (s?.flags?.['道侣']) return false;
+  return s?.char?.gender === '女';
+}
+
 /** 主线级剧情链：由 STORY_TRIGGERS 在满足条件时插入当前回合。 */
 export const STORY_EVENTS = [
   {
@@ -137,15 +150,81 @@ export const STORY_EVENTS = [
   {
     id: 'story_lover_1', title: '一个人', pool: 'story', tier: 3, weight: 0, minRealm: 1,
     require: 'flag("道侣") && !flag("道侣已故")',
-    text: '你回到洞府，看见她坐在灯下，正在补一件旧衣服。\n\n那件衣服是你很多年前穿的，早就不能穿了。',
+    text: (s) => (isMaleSpouse(s)
+      ? '夜深回到洞府，院角石灯还亮着。\n\n他坐在灯下，膝上横着你早年用旧的那柄长剑，正拿一块青石细细磨去刃口崩出的暗缺；石桌小泥炉上温着一壶清酒，水汽轻响，不知已等了多久。'
+      : '夜深回到洞府，窗下油灯还亮着。\n\n她坐在灯下，手边整整齐齐排着替你分拣好的丹瓶，膝上却摊着一件旧道袍，正一针一针补着袖口的破处——那是你早年穿旧的衣裳，早该收进箱底了。'),
     choices: [
       {
-        label: '坐下，陪她', hint: '',
-        outcome: { text: '你坐了一夜。她没说话，你也没说。\n\n天亮时，衣服补好了。针脚很密。', effects: { relation: { 道侣: 20 }, attrs: { 道心: 3 } } },
+        id: 'stay_with_lover',
+        label: (s) => (isMaleSpouse(s) ? '坐下，陪他' : '坐下，陪她'),
+        hint: '静坐相伴',
+        outcome: {
+          text: (s) => (isMaleSpouse(s)
+            ? '你在石凳上坐下，替他斟满两盏温酒。他停下手里的磨剑石，与你对饮了一夜，谁也没提山外的风波。\n\n天快亮时，剑刃上的旧缺磨平了，壶里的酒也刚好见底。'
+            : '你在灯下坐了一夜。她没说话，你也没说，只听见银针穿过粗布的轻响。\n\n天亮时，旧袍补好了，针脚细密得看不出裂痕。'),
+          effects: { relation: { 道侣: 20 }, attrs: { 道心: 3 } },
+        },
       },
       {
-        label: '说：我要闭关了', hint: '',
-        outcome: { text: '她抬起头，笑了一下：「去吧。」\n\n你走到门口，听见针掉在地上的声音。', effects: { relation: { 道侣: -20 }, demon: 5 } },
+        id: 'go_seclusion',
+        label: '说：我要闭关了',
+        hint: '转身入静',
+        outcome: {
+          text: (s) => (isMaleSpouse(s)
+            ? '他磨剑的手顿了一下，随即抬头温和一笑：「去吧，酒我留着，等你出关再温。」\n\n你走到石室门口，听见院里泥炉撤火、青石落地的轻响。'
+            : '她抬起头，笑了一下：「去吧，丹瓶都替你按品阶摆好了。」\n\n你走到门口，听见身后银针掉在青砖上的轻响。'),
+          effects: { relation: { 道侣: -20 }, demon: 5 },
+        },
+      },
+    ],
+  },
+  {
+    id: 'story_lover_2', title: '同心护道', pool: 'story', once: true, tier: 4, weight: 0, minRealm: 4,
+    require: 'flag("道侣") && !flag("道侣已故")',
+    text: (s) => {
+      const male = isMaleSpouse(s);
+      const p = male ? '他' : '她';
+      const detail = male
+        ? '他从袖中取出一块温养多年的双生温魂玉，剑指轻划，将玉胚一分为二。月色落在他鬓边，比当年初识时多了几分沉静：「化神往后，每一次叩关都是生死大劫。我不要你独自扛雷。」'
+        : '她从袖中取出一块温养多年的双生温魂玉，指尖凝起灵光，将玉胚一分为二。月色落在她眉眼间，一如当年初见时清澈：「化神往后，天威难测。你每入险地，我总要留一盏魂灯才安心。」';
+      return `不知不觉，你们已并肩走过数百年风霜。山下的城池换了旗号，早年认得的故人多半化作了青冢，唯有洞府廊下还坐着两个人。\n\n今夜山月极清，${detail}\n\n${p}将其中半枚魂玉递到你掌心，要与你各分一缕本源神魂与寿元烙入玉中，结下生死相护的同心护道契。`;
+    },
+    choices: [
+      {
+        label: '分缕神魂入玉，共刻同心护道契',
+        hint: '共立魂契',
+        outcome: {
+          text: (s) => {
+            const p = isMaleSpouse(s) ? '他' : '她';
+            return `你们指尖相抵，两缕本源真元在双生玉中交融成环，化作一道温润金纹没入彼此眉心。\n\n${p}握紧另外半枚魂玉，冲你展颜一笑：「往后纵遇绝境死劫，这一剑一雷，也有我替你先挡半分。」`;
+          },
+          effects: {
+            lifespan: 80,
+            attrs: { 道心: 6 },
+            demon: -15,
+            shield: 1,
+            relation: { 道侣: 15 },
+            flag: { 同心护道契: true },
+          },
+        },
+      },
+      {
+        label: '多渡一成本源温养对方，将护身灵光留予伴侣',
+        hint: '倾力护持',
+        outcome: {
+          text: (s) => {
+            const p = isMaleSpouse(s) ? '他' : '她';
+            return `落契成印的一瞬，你悄然多渡去一缕生机替${p}洗炼暗伤。${p}立时察觉，嗔怪地看了你一眼，反手亦将凝成的护体金光推回你心口。\n\n两枚魂玉在夜风里同时轻鸣，识海积压多年的杂念如春雪消融。`;
+          },
+          effects: {
+            lifespan: 80,
+            attrs: { 道心: 6 },
+            demon: -15,
+            shield: 1,
+            relation: { 道侣: 20 },
+            flag: { 同心护道契: true },
+          },
+        },
       },
     ],
   },
@@ -170,5 +249,5 @@ export const STORY_TRIGGERS = [
   { id: 'story_mother_1', when: 'char.originId === "demon_child" && realm >= 1 && !flag("story:story_mother_1")' },
   { id: 'story_cave_1', when: 'realm >= 2 && age >= 60 && !flag("story:story_cave_1")' },
   { id: 'story_lover_1', when: 'flag("道侣") && !flag("道侣已故") && realm >= 2 && !flag("story:story_lover_1")' },
-  { id: 'story_ascend_1', when: 'realm >= 8 && layer >= 2 && !flag("story:story_ascend_1")' },
+  { id: 'story_lover_2', when: 'flag("道侣") && !flag("道侣已故") && realm >= 4 && rel("道侣") >= 55 && !flag("story:story_lover_2")' },
 ];

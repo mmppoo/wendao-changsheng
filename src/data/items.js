@@ -227,6 +227,11 @@ export const ITEMS = [
     use: { lawExp: 85, lawId: 'star', attrs: { 神识: 3 } }, stack: true,
   },
   {
+    id: 'xisui_lingye', name: '洗髓涤脉灵液', type: '丹药', tier: '天', grade: '天', price: 18000,
+    desc: '赤霞古丹房遗留的先天灵髓，可涤去经脉一重驳杂浊气，后天提纯灵根（最高洗炼至双灵根）。',
+    use: { attrs: { 根骨: 3 }, demon: -8 }, stack: true,
+  },
+  {
     id: 'guangyin_lu', name: '岁月朝露', type: '丹药', tier: '天', price: 38000,
     desc: '白驼废墟一株枯了又活的古胡杨，晨间叶尖凝的一滴露。饮之如枯木逢春，能窥见岁月流转之理。',
     use: { lawExp: 90, lawId: 'time', lifespan: 45 }, stack: true,
@@ -705,6 +710,7 @@ export function itemEffectText(def) {
   const u = def.use;
   if (!u) return '';
   const p = [];
+  if (def.id === 'xisui_lingye') p.push('后天提纯杂灵根一阶（最高至双灵根）');
   if (u.exp) p.push(`修为 +${u.exp}`);
   if (u.expPct) p.push(`修为涨本层所需的 ${Math.round(u.expPct * 100)}%`);
   const restore = (name, flat, pct) => {
