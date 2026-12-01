@@ -15,8 +15,8 @@ const scaled = (arr, k) => arr.map((x) => +(x * k).toFixed(2));
 // 大劫里的斗法不能半路逃：要逃就在开打前选保命的那一项
 const NO_FLEE = { noFlee: true, noFleeText: '退路已断，只能分出生死' };
 // 迎战选项的提示里带上对手强弱的大概，让玩家自己权衡打还是退
-const withOdds = (base, pick) => (s, game) => {
-  const odds = game?.combatOdds?.(pick());
+const withOdds = (base, choiceIndex) => (s, game) => {
+  const odds = game?.combatOdds?.({ choiceIndex });
   return odds ? `${base} · ${odds.label}` : base;
 };
 
@@ -32,7 +32,7 @@ export const GREAT_CALAMITY_EVENTS = [
     choices: [
       {
         label: '破关而出，正面迎战',
-        hint: withOdds('生死斗法 · 败则身死', () => GREAT_CALAMITY_EVENTS[0].choices[0].combat),
+        hint: withOdds('生死斗法 · 败则身死', 0),
         combat: {
           enemy: 'blood_elder',
           matchRealm: 'player',
@@ -145,7 +145,7 @@ export const GREAT_CALAMITY_EVENTS = [
     choices: [
       {
         label: '起身斩了它',
-        hint: withOdds('生死斗法 · 败则走火入魔而亡', () => GREAT_CALAMITY_EVENTS[2].choices[0].combat),
+        hint: withOdds('生死斗法 · 败则走火入魔而亡', 0),
         combat: {
           enemy: 'cultivator',
           matchRealm: 'player',

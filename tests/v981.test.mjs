@@ -212,3 +212,16 @@ test('v9.8.1 大劫全流程：闭关撞上 → 进入大劫 → 迎战不能中
   if (g.state.scene.result) g.proceed();
   assert.ok(g.state.flags.finished, `打输应当身死，实际停在 ${g.state.scene.id}`);
 });
+
+test('v9.8.1 掂量对手：推演不改动真实存档和随机数，弱角色提示几乎必死', () => {
+  const g = calamityGame(4);
+  g.state.char.hp = g.state.char.maxHp;
+  g.openScene('gc_blood_raid');
+  const before = JSON.stringify(g.state);
+  const rngBefore = JSON.stringify(g.rng.getState());
+  const hint = g.choices()[0].hint;
+  assert.match(hint, /几乎必死/, '没有功法法宝的化神角色硬拼血修应提示必死');
+  assert.equal(JSON.stringify(g.state), before, '推演不能改动存档');
+  assert.equal(JSON.stringify(g.rng.getState()), rngBefore, '推演不能动随机数');
+  assert.equal(g.choices()[0].hint, hint, '同一屏再刷新提示不变');
+});

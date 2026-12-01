@@ -6528,21 +6528,54 @@ export class Game {
   }
 
   /**
-   * v9.8.1 掂量对手：按双方打穿对方要几个回合的比值估一个大概，给生死斗法的选项提示用。
-   * 分档由模拟标定（比值 <0.45 硬拼几乎必死，0.45~0.65 多半死，0.65~0.9 一半上下，>0.9 很少死）。
+   * v9.8.1 掂量对手：在当前局面下用本游戏自己的斗法规则把这一战私下推演十二遍（不动真实存档和随机数），
+   * 按身死的次数给一句大概的提示。推演时按寻常打法：血少服丹、灵力足放绝招、其余出手。
+   * 结果按局面缓存，同一屏反复刷新不会重算。推演用的副本自己不再推演（防止套娃）。
    */
-  combatOdds(spec) {
-    const e = this.buildCombatEnemy(spec);
-    if (!e) return null;
-    const c = this.state.char;
-    const myTurns = e.hp / Math.max(1, this.playerAtk() - e.def * 0.5);
-    const hisTurns = (c.maxHp || 1) / Math.max(1, e.atk - this.playerDef() * 0.5);
-    const ratio = hisTurns / Math.max(1e-9, myTurns);
-    const label = ratio >= 0.9 ? '掂量对手：你占上风'
-      : ratio >= 0.65 ? '掂量对手：势均力敌，胜负难料'
-        : ratio >= 0.45 ? '掂量对手：他比你强，凶多吉少'
-          : '掂量对手：他远强于你，硬拼几乎必死';
-    return { ratio, label };
+  combatOdds({ choiceIndex = 0 } = {}) {
+    if (this.__oddsSim) return null;
+    const s = this.state;
+    const c = s?.char;
+    if (!c || !s.scene || s.scene.result) return null;
+    const key = [s.scene.id, choiceIndex, s.turn, c.age, c.hp, c.maxHp, c.mp, c.realm, c.layer,
+      (c.equippedTechs || []).join(','), c.artifactLevel, c.jieshu || 0].join('|');
+    if (this.__oddsCache?.key === key) return this.__oddsCache.value;
+    let value = null;
+    try {
+      const snap = JSON.stringify(s);
+      const N = 12;
+      let dead = 0;
+      let ran = 0;
+      for (let i = 0; i < N; i++) {
+        const g = new Game({ meta: {}, registry: this.registry });
+        g.__oddsSim = true;
+        g.adAvailable = false;
+        g.setState(JSON.parse(snap));
+        g.rng = new RNG(((Number(s.seed) || 1) * 31 + i * 7919 + (s.turn || 0)) >>> 0);
+        g.choose(choiceIndex);
+        if (g.state.scene.id !== 'combat') continue;
+        ran += 1;
+        const gc = g.state.char;
+        for (let n = 0; n < 80 && g.state.scene.id === 'combat' && g.state.combat; n++) {
+          const ch = g.choices().filter((x) => !x.disabled);
+          const by = (k) => ch.find((x) => String(x.label).includes(k));
+          const pick = (gc.hp < gc.maxHp * 0.35 && by('服丹')) || (gc.mp > gc.maxMp * 0.5 && by('绝招')) || by('出手') || ch[0];
+          if (!pick) break;
+          g.choose(pick.index);
+        }
+        if (g.state.flags.finished || g.state.pendingDeath || g.state.scene.id === 'reviveOffer' || g.state.scene.id === 'ending') dead += 1;
+      }
+      if (ran > 0) {
+        const rate = dead / ran;
+        const label = rate <= 0.09 ? '掂量对手：你占上风'
+          : rate <= 0.5 ? '掂量对手：势均力敌，胜负难料'
+            : rate <= 0.85 ? '掂量对手：他比你强，凶多吉少'
+              : '掂量对手：他远强于你，硬拼几乎必死';
+        value = { rate, label };
+      }
+    } catch { value = null; }
+    this.__oddsCache = { key, value };
+    return value;
   }
 
   /** 按斗法配置算出敌手面板（不开战）。大劫选项的「对手强弱」提示也用它。 */
