@@ -7,7 +7,7 @@ import {
   equipTechnique, unequipTechnique, autoEquipBestTechniques, titleBonuses, petBonuses,
   lifespanAlert, sectPerks, currentWorldEra, activeDaoGoal, SAVE_VERSION, lingqiAt, lingqiWord,
   perceivedRealmLabel, CAVE_LINGQI_BONUS, breakthroughLingqiPlan, evaluateRealmQuality,
-  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone,
+  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone, caveCapForRealm,
   isGoldenFingerActive, isGoldenFingerAscended, gfStatusText,
   fromStandard, maxPetLevel, equippedGearBonuses, effectiveAttr, panelMasteryCap,
   techProficiencyOf, techStatMult, gainTechProficiency,
@@ -87,11 +87,6 @@ const NON_ROMANCE_NPCS = new Set(['npc_xuesha', 'npc_yao', 'npc_siming']); // v9
 const NPC_TEACH_REQ = { 凡: { rel: 35, realm: 0 }, 黄: { rel: 35, realm: 0 }, 玄: { rel: 40, realm: 0 }, 地: { rel: 55, realm: 1 }, 天: { rel: 70, realm: 2 }, 仙: { rel: 85, realm: 3 } };
 function npcTeachRequirement(tech) {
   return NPC_TEACH_REQ[tech?.grade] || { rel: 55, realm: 1 };
-}
-/** v9.8.1：洞府聚灵阵阶数受境界约束（凡境：境界序号 + 3，真仙后逐境开放），不能靠堆灵石绕过天地灵气的时代起伏。已建成的不降级。 */
-function caveCapForRealm(realm) {
-  const r = realm || 0;
-  return r >= 9 ? Math.min(12, r + 1) : Math.min(9, r + 3);
 }
 const ELDER_TASK_FALLBACK = ['坐镇护山大阵', '登坛讲授道法', '审阅各堂卷宗', '巡视护宗灵脉'];
 const TECH_GRADE_ORDER = { 凡: 0, 黄: 1, 玄: 2, 地: 3, 天: 4, 仙: 6 };
@@ -1066,7 +1061,7 @@ export class Game {
     const canWaitQi = onlyQiBlocked && hasFutureLingqiRecovery(s, lp.nextRealm);
     const arrayStepTip = lp.neededCaveLevel
       ? `升级洞府聚灵阵至 ${lp.neededCaveLevel} 阶强聚灵机`
-      : '升至九阶聚灵阵并入高灵福地/宗门大阵';
+      : '本境聚灵阵已到头，可移居高灵福地或借宗门大阵';
     const lingqiGuideLine = (canBreakthrough(c) && !caveBn.ok && !lp.naturalEnough)
       ? `\n\n【破局指引】当前修为已满，不必枯等数百年灵潮——你可以：① ${arrayStepTip}；② 在洞府多次「参悟」求得重大顿悟或将法则参悟至「${LAW_STAGES[lp.neededLawStage]}」以道强破；③ 出门结交好友、助故人破境、闯五域榜攒灵石与机缘！`
       : '';
@@ -1756,7 +1751,11 @@ export class Game {
   act_autoEquipTech() {
     const s = this.state;
     const c = s.char;
+    const beforeEquipped = [...(c.equippedTechs || [])];
     const picked = autoEquipBestTechniques(c);
+    recomputeDerived(c);
+    const guard = this.lifespanGuardAfterTechChange(beforeEquipped);
+    if (guard) return guard;
     s.scene.result = {
       text: `已为你选好 ${picked.length} 部功法（最多 ${maxTechSlots(c.realm)} 部）。`,
       lines: [`当前攻 ${this.playerAtk().toLocaleString()} · 防 ${this.playerDef().toLocaleString()}${c.realm >= REALMS.length - 1 ? ' · 大罗极境' : ` · 月修 ${monthlyExp(s).toLocaleString()}`}`],
@@ -1833,10 +1832,26 @@ export class Game {
     const id = ch.params?.techId;
     if (!id) return;
     const isOn = (c.equippedTechs || []).includes(id);
+    const before = [...(c.equippedTechs || [])];
     const res = isOn ? unequipTechnique(c, id) : equipTechnique(c, id);
     if (!res.ok) return { error: res.reason };
     recomputeDerived(c);
+    const guard = this.lifespanGuardAfterTechChange(before);
+    if (guard) return guard;
     this.emit();
+  }
+
+  /**
+   * 换功法后寿元若短到一年之内就到头（功法带寿元），撤回这次更换并说明原因，免得点一下就当场寿终。
+   * 返回 { error } 表示已撤回。
+   */
+  lifespanGuardAfterTechChange(beforeEquipped) {
+    const c = this.state.char;
+    if ((c.lifespan || 0) - (c.age || 0) >= 12) return null;
+    c.equippedTechs = [...beforeEquipped];
+    recomputeDerived(c);
+    this.emit();
+    return { error: '换下这部功法后寿元撑不过一年，先别换（功法里带着延寿之效）' };
   }
 
   act_openAlchemy() {
@@ -5797,7 +5812,7 @@ export class Game {
         const gapTip = refEval.gapToTop > 0
           ? `\n距最高品阶「${refEval.topQuality.name}」（需 ${refEval.topQuality.minScore} 分）尚差 ${refEval.gapToTop} 分：可继续打磨道心/根骨/悟性/神识、清除心魔伤势、祭炼法宝、升级洞府或参悟法则后再叩关！`
           : `\n你的底蕴已达此境极巅，有望冲击至高品阶【${refEval.topQuality.name}】！`;
-        const tribWarn = REALMS[targetR]?.tribulation ? '\n（此境必降天劫：渡劫每失稳一重，品阶将跌落一等！）' : '';
+        const tribWarn = REALMS[targetR]?.tribulation ? '\n（此境必降天劫：渡劫每失稳一重，品阶将跌落一等；气血扛不住就会身死，血不够时可选「放弃渡劫」保命）' : '';
         qualityPreview = `【品阶预估 · ${rawEval.label}】${tierChain}\n当前底蕴 ${rawEval.score} 分：直接冲关预计成【${rawEval.quality.name}】${withPillPart}${gapTip}${tribWarn}`;
       }
     }
@@ -5831,7 +5846,7 @@ export class Game {
       choices.push(
         {
           label: '直接冲关',
-          hint: bn.ok ? `成功率 ${Math.round(rawP * 100)}%` : bn.missing[0],
+          hint: bn.ok ? `成功率 ${Math.round(rawP * 100)}%${major && REALMS[c.realm + 1]?.tribulation ? ' · 成了还要渡天劫，渡不过会死' : ''}` : bn.missing[0],
           action: 'breakAttempt',
           params: { p: rawP },
           disabled: !bn.ok,

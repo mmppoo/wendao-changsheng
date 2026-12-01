@@ -110,6 +110,12 @@ export function realmCapByLingqi(L) {
  * 2. 聚灵阵强破：洞府聚灵阵 + 护山聚灵阵 + 地脉福地叠加后的局部灵机 >= needLingqi（末法 L <= 10 时需更高造诣）
  * 3. 重大顿悟 / 法则大成以道强破：怀有「重大顿悟」状态，或任意天地法则达高阶（冲化神需大成、冲炼虚及以上需圆满）
  */
+/** v9.8.1：洞府聚灵阵阶数受境界约束（凡境：境界序号 + 3，真仙后逐境开放），不能靠堆灵石绕过天地灵气的时代起伏。已建成的不降级。 */
+export function caveCapForRealm(realm) {
+  const r = realm || 0;
+  return r >= 9 ? Math.min(12, r + 1) : Math.min(9, r + 3);
+}
+
 export function breakthroughLingqiPlan(state) {
   const c = state?.char;
   const atMaxRealm = (c?.realm || 0) >= REALMS.length - 1;
@@ -148,10 +154,10 @@ export function breakthroughLingqiPlan(state) {
     }
   }
 
-  // 推算还需把洞府聚灵阵升到几阶才能达标（给玩家明确的目标指引）
+  // 推算还需把洞府聚灵阵升到几阶才能达标（给玩家明确的目标指引）；只在当前境界能建到的阶数里找，免得指向一个升不上去的阶数
   let neededCaveLevel = null;
   if (!naturalEnough && !arrayEnough) {
-    for (let lvl = caveLvl + 1; lvl <= maxCave; lvl++) {
+    for (let lvl = caveLvl + 1; lvl <= Math.min(maxCave, caveCapForRealm(c?.realm)); lvl++) {
       if (worldLingqi + CAVE_LINGQI_BONUS[lvl] + sectBonus + regionBonus >= needLingqi && (worldLingqi > 10 || lvl >= 9)) {
         neededCaveLevel = lvl;
         break;
@@ -249,10 +255,10 @@ export function activeDaoGoal(state) {
     }
     if (bn.lingqiPlan && !bn.lingqiPlan.naturalEnough && !bn.lingqiPlan.canBypassLingqi) {
       const lp = bn.lingqiPlan;
-      const arrayPart = lp.neededCaveLevel ? `聚灵阵升至${lp.neededCaveLevel}阶` : '高阶聚灵阵+福地';
+      const arrayPart = lp.neededCaveLevel ? `洞府聚灵阵升至${lp.neededCaveLevel}阶强聚灵机` : '借高灵福地或宗门大阵聚灵';
       return {
         label: `灵气未足 · 三路破${nextName}`,
-        detail: `不必枯等灵潮：可①洞府${arrayPart}强聚灵机，②参悟/论道求「重大顿悟」，③任意法则至「${LAW_STAGES[lp.neededLawStage]}」以道强破`,
+        detail: `不必枯等灵潮：可①${arrayPart}，②参悟/论道求「重大顿悟」，③任意法则至「${LAW_STAGES[lp.neededLawStage]}」以道强破`,
         priority: 'warn',
       };
     }
@@ -1424,7 +1430,7 @@ export function bottleneckStatus(state) {
     const nextName = REALMS[c.realm + 1]?.name || '下一境';
     const arrayHint = plan.neededCaveLevel
       ? `将洞府聚灵阵升至 ${plan.neededCaveLevel} 阶强聚灵机`
-      : '升至九阶聚灵阵并入高灵福地/宗门大阵';
+      : '本境聚灵阵已到头，可移居高灵福地或借宗门大阵';
     const lawHint = `洞府参悟求「重大顿悟」或任意法则至「${LAW_STAGES[plan.neededLawStage]}」`;
     missing.push(`当世天地灵气${lingqiWord(plan.worldLingqi)}，常规冲关撑不起${nextName}（破局：${arrayHint}，或${lawHint}，亦可静候灵潮）`);
   }

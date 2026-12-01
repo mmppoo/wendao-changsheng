@@ -255,6 +255,8 @@ export const ENDGAME_EXPANSION = [
       {
         label: '带道侣住一夜再走', hint: '',
         require: 'flag("道侣") && !flag("道侣已故") && spouseGender == "女"', requireHint: '没有道侣同行',
+        // 道侣是男子时这段写的是「她」，直接不显示，免得灰着写一个跟实情不符的理由
+        hideIf: 'flag("道侣") && !flag("道侣已故") && spouseGender != "女"',
         cost: { month: 1 },
         outcome: { text: '你们在村口的祠堂借宿。她替你缝补衣角，村里的妇人隔着窗看她，说仙师的道侣真好看。她听见了，低头笑，针脚歪了一针。', effects: { relation: { 道侣: 25 }, flag: { 道侣: true, 还乡: true }, attrs: { 道心: 3 }, demon: -6 } },
       },
@@ -930,6 +932,8 @@ export const ENDGAME_EXPANSION = [
       {
         label: '答「回去」', hint: '有个人在等',
         require: 'flag("道侣") && !flag("道侣已故") && spouseGender == "女"', requireHint: '没有可以回去的地方',
+        // 道侣是男子时这段写的是「她」，直接不显示，免得灰着写一个跟实情不符的理由
+        hideIf: 'flag("道侣") && !flag("道侣已故") && spouseGender != "女"',
         outcome: { text: '你说完，那个声音笑了一下：「回去做什么？」你说：「她一个人。」笑声停了。劫云散开一线，露出一条很窄的路，是往山下走的。', effects: { flag: { 证道抉择: true, 道侣: true }, relation: { 道侣: 60 }, attrs: { 道心: 8 }, lifespan: 30, karma: 25 } },
       },
       {

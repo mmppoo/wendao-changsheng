@@ -259,3 +259,16 @@ test('v9.8.1 大劫斗法撑满回合也要付代价，且保命选项提示写�
   assert.match(hints, /洞府降一阶/);
   assert.match(hints, /折寿二十年/);
 });
+
+test('v9.8.1 破境指引不会让玩家把聚灵阵升到当前境界建不了的阶数', async () => {
+  const { breakthroughLingqiPlan, caveCapForRealm } = await import('../src/engine/state.js');
+  for (const realm of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+    const g = freshGame();
+    const c = g.state.char; c.realm = realm; c.layer = 3; c.caveLevel = 1; recomputeDerived(c);
+    for (const yr of [1, 120, 200, 400]) {
+      c.age = (16 + yr) * 12;
+      const plan = breakthroughLingqiPlan(g.state);
+      if (plan?.neededCaveLevel != null) assert.ok(plan.neededCaveLevel <= caveCapForRealm(realm), `境界${realm} 第${yr}年 指向 ${plan.neededCaveLevel} 阶，上限 ${caveCapForRealm(realm)}`);
+    }
+  }
+});
