@@ -3736,7 +3736,7 @@ export class Game {
     return {
       id: 'techShop',
       title: `书肆（${tierNames[tier]} · 第${page + 1}/${totalPages}页）`,
-      text: `店里收着各地散落的功法残卷。故人的独门功法不卖，只能由本人传授。\n\n可买：${available.length} 部　·　已学：${c.techniques.length} 部　·　身上灵石：${c.stones.toLocaleString()}`,
+      text: `店里收着各地散落的功法残卷。故人的独门功法不卖，只能由本人传授。${c.realm < 6 ? `\n\n掌柜说：高品阶的残卷不给修为浅的人看。${c.realm < 4 ? '天品要化神才肯拿出来，' : ''}仙品要合体。` : ''}\n\n可买：${available.length} 部　·　已学：${c.techniques.length} 部　·　身上灵石：${c.stones.toLocaleString()}`,
       choices,
     };
   }
@@ -5992,6 +5992,8 @@ export class Game {
       if (c.layer >= REALMS[c.realm].layers) {
         c.realm++;
         c.layer = 0;
+        // v9.8.1：刚破大境给二十年喘息，不让新晋结丹的第一次闭关就撞上大劫
+        s.flags.__calamityGraceAge = Math.max(Number(s.flags.__calamityGraceAge) || 0, (c.age || 0) + 20 * 12);
         const extraMajor = [];
         const hasTrib = Boolean(REALMS[c.realm]?.tribulation);
         if (inMofaNow && !hasTrib) s.counters.mofa_breakthroughs = (s.counters.mofa_breakthroughs || 0) + 1;

@@ -272,3 +272,26 @@ test('v9.8.1 破境指引不会让玩家把聚灵阵升到当前境界建不了�
     }
   }
 });
+
+test('v9.8.1 刚破大境二十年内不会撞上大劫；书肆写明高品功法的境界要求', () => {
+  const g = calamityGame(1);
+  const c = g.state.char;
+  c.layer = 3; c.exp = 1e12;
+  g.state.scene = { id: 'breakthrough', result: null };
+  for (let i = 0; i < 30 && c.realm < 2; i++) {
+    g.state.scene = { id: 'breakthrough', result: null };
+    const b = g.choices().find((x) => /直接冲关/.test(x.label));
+    if (!b) break;
+    g.choose(b.index);
+    if (g.state.scene.id === 'tribulation') { g.state.tribulation = null; g.state.scene = { id: 'hub', result: null }; }
+    c.exp = 1e12; c.hp = c.maxHp;
+  }
+  if (c.realm >= 2) {
+    assert.ok(g.state.flags.__calamityGraceAge >= c.age + 19 * 12);
+    for (let i = 0; i < 200; i++) assert.equal(g.maybeGreatCalamity(50, 'seclusion'), null);
+  }
+  const g2 = freshGame();
+  g2.state.char.realm = 2;
+  g2.state.scene = { id: 'techShop', page: 0, tier: 'high', result: null };
+  assert.match(g2.currentNode ? g2.currentNode().text : g2.buildTechShopNode().text, /天品要化神/);
+});

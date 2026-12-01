@@ -1960,6 +1960,8 @@ button { cursor: pointer; }
   .choices.is-many .choice .hint { font-size: 0.64rem; }
   .choices.is-hub-grid.is-dense .choice { min-height: 40px; padding: 0.3rem 0.5rem; }
   .choices.is-hub-grid.is-dense .choice .hint { display: none; }
+  /* v9.8.1：灰掉的按钮仍要看得到为什么灰（如聚灵阵受境界所限、灵石不够） */
+  .choices.is-hub-grid.is-dense .choice:disabled .hint { display: block; }
   .choices.is-hub-grid.is-dense .choice .label { font-size: 0.82rem; }
 }
 @media (max-width: 1099px) and (max-height: 700px) {
