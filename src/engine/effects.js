@@ -1,5 +1,5 @@
 import {
-  addItem, removeItem, gainExp, needExp, recomputeDerived, advanceMonths, gainLawExp, lateExpDamp, takeExternalExp,
+  addItem, removeItem, gainExp, needExp, recomputeDerived, advanceMonths, gainLawExp, lateExpDamp, takeExternalExp, isLegacyPaceRun,
   maxTechSlots, titleBonuses, currentWorldEra, isGoldenFingerActive, isGoldenFingerAscended,
 } from './state.js';
 import { ITEM_BY_ID } from '../data/items.js';
@@ -46,7 +46,7 @@ export function applyEffects(state, effects = {}, ctx = {}) {
       }
       if (pct > 0) {
         // 丹药写明了「涨本层所需的 X%」且另有每层上限，不折减；奇遇、事件给的按境界折减
-        wantExp += Math.max(1, Math.round(needExp(c) * pct * (effects._fromPill ? 1 : lateExpDamp(c.realm))));
+        wantExp += Math.max(1, Math.round(needExp(c) * pct * (effects._fromPill || isLegacyPaceRun(state) ? 1 : lateExpDamp(c.realm))));
       } else if (pct < 0 && Number.isFinite(c.exp)) {
         // 负的百分比原先被 Math.max(1, …) 变成 +1，现在按说的扣
         const lose = Math.min(c.exp, Math.round(needExp(c) * -pct));

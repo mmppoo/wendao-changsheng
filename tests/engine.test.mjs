@@ -3700,10 +3700,11 @@ test('v9.5 扩展回归（二）：分灵根成仙节奏（双/三灵根超 2000
     c.equippedTechs = ['sim_t'];
     recomputeDerived(c);
     let died = false;
-    while (c.realm < 9 && worldYear(g.state) < 9500) {
+    while (c.realm < 9 && worldYear(g.state) < 10000) {
       if (isDead(g.state)) { died = true; break; }
       const m = 6;
-      const gain = monthlyExp(g.state) * m;
+      // v9.8.1：化神起闭关放慢、每层另有至多四成来自奇遇/丹药，这里按正常玩家吃满那四成来算
+      const gain = monthlyExp(g.state) * m / (c.realm >= 4 ? 0.6 : 1);
       c.exp += gain;
       advanceMonths(g.state, m, g.rng);
       if (c.exp >= needExp(c)) {

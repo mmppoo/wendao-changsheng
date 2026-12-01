@@ -7,7 +7,7 @@ import {
   equipTechnique, unequipTechnique, autoEquipBestTechniques, titleBonuses, petBonuses,
   lifespanAlert, sectPerks, currentWorldEra, activeDaoGoal, SAVE_VERSION, lingqiAt, lingqiWord,
   perceivedRealmLabel, CAVE_LINGQI_BONUS, breakthroughLingqiPlan, evaluateRealmQuality,
-  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone, caveCapForRealm, lateExpDamp, takeExternalExp,
+  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone, caveCapForRealm, lateExpDamp, takeExternalExp, isLegacyPaceRun,
   isGoldenFingerActive, isGoldenFingerAscended, gfStatusText,
   fromStandard, maxPetLevel, equippedGearBonuses, effectiveAttr, panelMasteryCap,
   techProficiencyOf, techStatMult, gainTechProficiency,
@@ -1717,10 +1717,11 @@ export class Game {
     if ((c.lifespan || 0) - (c.age || 0) < 60 * 12) return null;
     const lastAge = Number(s.flags.__lastCalamityAge);
     // 大罗寿元以万年计，间隔拉到一百五十年，免得万年挂机撞上几百次
-    const gapYears = (c.realm || 0) >= REALMS.length - 1 ? 150 : 30;
+    // 化神起修行节奏放慢了四五倍，大劫间隔跟着拉长，免得一个境界撞上几十次
+    const gapYears = (c.realm || 0) >= REALMS.length - 1 ? 150 : (c.realm || 0) >= 4 ? 60 : 30;
     if (Number.isFinite(lastAge) && c.age - lastAge < gapYears * 12) return null;
     const r = c.realm || 0;
-    const perDecade = r >= 9 ? 0.16 : r >= 5 ? 0.13 : r >= 4 ? 0.11 : r >= 3 ? 0.08 : 0.06;
+    const perDecade = r >= 9 ? 0.08 : r >= 5 ? 0.065 : r >= 4 ? 0.055 : r >= 3 ? 0.08 : 0.06;
     const p = Math.min(0.5, perDecade * (years / 10));
     if (!this.rng.chance(p)) return null;
     s.flags.__lastCalamityAge = c.age;
@@ -7339,7 +7340,7 @@ export class Game {
       const jLoot = jieshuMods(c.jieshu || 0).lootMult;
       const devour = isGoldenFingerActive(s, 'gf_devour') || Boolean(s.flags?.['金手指_吞噬'] && !c.gfConcluded && !s.flags?.['金手指_已落幕']);
       const devourMult = devour ? (isGoldenFingerAscended(s, 'gf_devour') ? 1.8 : 1.6) : 1;
-      const exp = Math.round(e.exp * (1 + c.attrs.气运 * 0.01) * eraLoot * upset * devourMult * lateExpDamp(c.realm));
+      const exp = Math.round(e.exp * (1 + c.attrs.气运 * 0.01) * eraLoot * upset * devourMult * (isLegacyPaceRun(s) ? 1 : lateExpDamp(c.realm)));
       const stones = Math.round(e.stones * (1 + (petBonuses(c).stones || 0)) * eraLoot * upset * jLoot);
       c.stones += stones;
       const extTake = takeExternalExp(s, exp, { bottle: isGoldenFingerActive(s, 'gf_bottle') });

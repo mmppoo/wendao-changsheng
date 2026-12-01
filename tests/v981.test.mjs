@@ -92,11 +92,11 @@ test('v9.8.1 大劫：结丹前不触发，结丹后长闭关会撞上', () => {
   for (let i = 0; i < 200; i++) assert.equal(low.maybeGreatCalamity(50, 'seclusion'), null);
   let hits = 0;
   for (let i = 0; i < 400; i++) {
-    const g = calamityGame(4);
+    const g = calamityGame(3);
     g.rng = new (g.rng.constructor)(1000 + i);
     if (g.maybeGreatCalamity(50, 'seclusion')) hits += 1;
   }
-  assert.ok(hits > 120 && hits < 280, `五十年闭关撞上大劫的次数应在一半左右，实际 ${hits}/400`);
+  assert.ok(hits > 100 && hits < 240, `元婴五十年闭关撞上大劫约四成，实际 ${hits}/400`);
 });
 
 test('v9.8.1 大劫：两次之间至少隔三十年；老存档读档后有三十年缓冲', () => {
@@ -340,4 +340,20 @@ test('v9.8.1 堵刷奇遇：化神起每个小层靠外力得的修为合计不�
   const before = c.exp;
   applyEffects(g.state, { expPct: -0.1 });
   assert.ok(c.exp < before, '负的百分比要扣修为，不再变成 +1');
+});
+
+test('v9.8.1 更新前就在走的这一世按旧节奏走完；新开的一世用新节奏', async () => {
+  const { monthlyExp } = await import('../src/engine/state.js');
+  const g = freshGame();
+  const c = g.state.char;
+  c.realm = 6; c.layer = 0; recomputeDerived(c);
+  assert.equal(g.state.flags.__paceV981, true);
+  const fresh = monthlyExp(g.state);
+  const old = JSON.parse(JSON.stringify(g.state));
+  delete old.flags.__paceV981; // 9.7.1 / 9.8 的存档没有这个标记
+  migrateStateInPlace(old);
+  assert.equal(old.flags.__paceV981, false);
+  assert.ok(monthlyExp(old) > fresh * 2, '老存档这一世保持旧的修炼速度');
+  for (let i = 0; i < 10; i++) applyEffects(old, { expPct: 1 });
+  assert.ok(old.char.layer > 0 || old.char.exp > 0, '老存档这一世奇遇修为不受每层上限');
 });

@@ -847,7 +847,7 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     rngState: rng.getState(),
     turn: 0,
     char,
-    flags: { ...(origin.flags || {}), ...talentFlags, __calamityGraceAge: 0 },
+    flags: { ...(origin.flags || {}), ...talentFlags, __calamityGraceAge: 0, __paceV981: true },
     counters: {
       roots_seen: rootsSeen.length, stay_home: 0, laws: 0, delves: 0,
       faceslap_wins: 0, flex_wins: 0, lowkey_wins: 0, elder_slaps: 0, underdog_slaps: 0,
@@ -1191,6 +1191,8 @@ export function migrateStateInPlace(state) {
   }
   // v9.8.1：大劫是新机制，旧存档读档后给三十年缓冲，不让老玩家一更新就撞上
   if (state.flags.__calamityGraceAge == null) state.flags.__calamityGraceAge = (c.age || 0) + 30 * 12;
+  // v9.8.1：更新前就在走的这一世，后期修行节奏、外力修为上限、奇遇折减都按旧规矩走完；下一世起才用新规矩
+  if (state.flags.__paceV981 == null) state.flags.__paceV981 = false;
   if (wasAlive && c.hp <= 0) c.hp = Math.max(1, Math.round(c.maxHp * 0.2));
   return state;
 }
@@ -1597,6 +1599,7 @@ export function gainTechProficiency(state, delta = 4) {
 export function takeExternalExp(state, want, { bottle = false } = {}) {
   const c = state.char;
   const w = Math.max(0, Math.round(want || 0));
+  if (isLegacyPaceRun(state)) return { exp: w, capped: false };
   if (!w || (c.realm || 0) < 4 || (c.realm || 0) >= REALMS.length - 1) return { exp: w, capped: false };
   const key = `${c.realm}:${c.layer}`;
   if (c._extExpKey !== key) { c._extExpKey = key; c._extExpUsed = 0; }
@@ -1614,6 +1617,22 @@ export function takeExternalExp(state, want, { bottle = false } = {}) {
 export function lateExpDamp(realm) {
   const r = realm || 0;
   return r <= 3 ? 1 : r === 4 ? 0.5 : r === 5 ? 0.4 : r === 6 ? 0.33 : r === 7 ? 0.28 : r === 8 ? 0.24 : 0.2;
+}
+
+/**
+ * v9.8.1 后期修行节奏：化神起闭关/修炼的月修为整体放慢（配合每层外力修为上限），
+ * 让满养成的最优打法到大罗约三千年以上。只影响以后的修炼速度，已有修为、进度不动。
+ */
+// 下标 = 境界。化神到渡劫寿元偏紧（末法还会折寿），放慢得少；真仙以后寿元以万年计，放慢得多。
+export const LATE_PACE = [1, 1, 1, 1, 0.5, 0.45, 0.42, 0.4, 0.42, 0.12, 0.12, 0.12, 1];
+export function latePaceMult(realm, state = null) {
+  if (state?.flags?.__paceV981 === false) return 1;
+  return LATE_PACE[Math.max(0, Math.min(LATE_PACE.length - 1, realm || 0))];
+}
+
+/** 这一世是否还按 9.8.1 之前的旧节奏走（更新前已开始的一世）。 */
+export function isLegacyPaceRun(state) {
+  return state?.flags?.__paceV981 === false;
 }
 
 export function monthlyExp(state) {
@@ -1667,7 +1686,7 @@ export function monthlyExp(state) {
     (char.gender === '男' && ['taiyang', 'huo', 'jin', 'lei'].includes(char.rootId))
     || (char.gender === '女' && ['taiyin', 'shui', 'bing', 'mu'].includes(char.rootId))
   ) ? 1.10 : 1;
-  return Math.max(1, Math.round(base * speed * realm.monthly * demonFactor * jMult * panel * pureMortalBoost * yinYangMult));
+  return Math.max(1, Math.round(base * speed * realm.monthly * demonFactor * jMult * panel * pureMortalBoost * yinYangMult * latePaceMult(char.realm, state)));
 }
 
 export function gainExp(state, amount) {
