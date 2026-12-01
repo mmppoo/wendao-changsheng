@@ -8,9 +8,17 @@
  */
 
 // 由 scratch 模拟标定：中等养成在各境界硬拼约 25% 身死（下标 = 境界，0~1 不会触发）
-const BLOOD = [1, 1, 1.58, 1.83, 1.28, 1.39, 1.42, 1.48, 1.58, 1.66, 1.71, 1.68, 1.68];
-const MIRROR = [1, 1, 2.01, 2.14, 1.49, 1.55, 1.59, 1.63, 1.72, 1.8, 1.86, 1.84, 1.79];
+// 大罗只有一层，单独标定
+const BLOOD = [1, 1, 1.3, 1.74, 1.22, 1.32, 1.35, 1.41, 1.5, 1.58, 1.62, 1.6, 1.25];
+const MIRROR = [1, 1, 1.91, 2.03, 1.42, 1.47, 1.51, 1.55, 1.63, 1.71, 1.77, 1.75, 1.32];
 const scaled = (arr, k) => arr.map((x) => +(x * k).toFixed(2));
+// 大劫里的斗法不能半路逃：要逃就在开打前选保命的那一项
+const NO_FLEE = { noFlee: true, noFleeText: '退路已断，只能分出生死' };
+// 迎战选项的提示里带上对手强弱的大概，让玩家自己权衡打还是退
+const withOdds = (base, pick) => (s, game) => {
+  const odds = game?.combatOdds?.(pick());
+  return odds ? `${base} · ${odds.label}` : base;
+};
 
 export const GREAT_CALAMITY_EVENTS = [
   {
@@ -24,11 +32,11 @@ export const GREAT_CALAMITY_EVENTS = [
     choices: [
       {
         label: '破关而出，正面迎战',
-        hint: '生死斗法 · 败则身死',
+        hint: withOdds('生死斗法 · 败则身死', () => GREAT_CALAMITY_EVENTS[0].choices[0].combat),
         combat: {
           enemy: 'blood_elder',
           matchRealm: 'player',
-          scaleMultByRealm: BLOOD,
+          scaleMultByRealm: BLOOD, ...NO_FLEE,
           displayName: '赤霞掠灵血修',
           desc: '赤霞遗脉的掠灵者，专抽闭关修士的道基炼药。',
           win: {
@@ -41,20 +49,20 @@ export const GREAT_CALAMITY_EVENTS = [
         label: '弃了洞府，从后山暗道遁走',
         hint: '神识与气运检定 · 失手被截杀',
         roll: {
-          p: 0.55,
+          p: 0.72,
           attrs: { 神识: 0.01, 气运: 0.01 },
           success: {
             text: '你没回头。暗道尽头是一条山涧，你顺水漂出去三十里才敢上岸。\n\n半个月后你回去看过一次，洞府被翻了个底朝天，聚灵阵的阵眼被生生挖走。人还活着，别的都可以再攒。',
             effects: { caveLevel: -1, stonesPct: -0.3, attrs: { 道心: -2 } },
           },
           fail: {
-            text: '暗道的出口早被人守着。火把亮起来的时候，你看见对面站着的人在笑。',
+            text: '暗道走到一半，身后有了脚步声。追上来的人不多，可前面的出口塌了，你只能回身。',
             combat: {
               enemy: 'blood_elder',
               matchRealm: 'player',
-              scaleMultByRealm: scaled(BLOOD, 1.1),
+              scaleMultByRealm: scaled(BLOOD, 0.85), ...NO_FLEE,
               displayName: '截杀的赤霞血修',
-              desc: '他们早算准了你会从哪里走。',
+              desc: '只追上来几个人，但退路已经被堵死了。',
               win: {
                 text: '你从包围里杀了出来，浑身是血，有一半是自己的。洞府是回不去了。',
                 effects: { caveLevel: -1, stonesPct: -0.2, injury: 1, expPct: 0.2 },
@@ -65,7 +73,7 @@ export const GREAT_CALAMITY_EVENTS = [
       },
       {
         label: '催动洞府聚灵大阵死守',
-        hint: '道心检定 · 洞府阶数越高越稳 · 守不住就得拼命',
+        hint: '道心检定 · 守不住就得拼命',
         roll: {
           p: 0.42,
           attrs: { 道心: 0.012 },
@@ -78,7 +86,7 @@ export const GREAT_CALAMITY_EVENTS = [
             combat: {
               enemy: 'blood_elder',
               matchRealm: 'player',
-              scaleMultByRealm: scaled(BLOOD, 0.92),
+              scaleMultByRealm: scaled(BLOOD, 0.92), ...NO_FLEE,
               displayName: '破阵而入的赤霞血修',
               desc: '阵破之后，他们一拥而入。',
               win: {
@@ -118,10 +126,10 @@ export const GREAT_CALAMITY_EVENTS = [
       },
       {
         label: '散去聚灵阵，舍了这处洞府',
-        hint: '保命 · 洞府降一阶，闭关所得散去一部分',
+        hint: '保命 · 洞府降一阶、修为散去四成、折寿二十年',
         outcome: {
-          text: '你亲手拆了聚灵阵，地脉没了牵引，慢慢沉了下去。山保住了，洞府也废了，这些年攒下的灵气散得一干二净。',
-          effects: { caveLevel: -1, expLossPct: 0.4 },
+          text: '你亲手拆了聚灵阵，地脉没了牵引，慢慢沉了下去。山保住了，洞府也废了，这些年攒下的灵气散了大半，人也像老了一截。',
+          effects: { caveLevel: -1, expLossPct: 0.4, lifespan: -20 },
         },
       },
     ],
@@ -137,11 +145,11 @@ export const GREAT_CALAMITY_EVENTS = [
     choices: [
       {
         label: '起身斩了它',
-        hint: '生死斗法 · 败则走火入魔而亡',
+        hint: withOdds('生死斗法 · 败则走火入魔而亡', () => GREAT_CALAMITY_EVENTS[2].choices[0].combat),
         combat: {
           enemy: 'cultivator',
           matchRealm: 'player',
-          scaleMultByRealm: MIRROR,
+          scaleMultByRealm: MIRROR, ...NO_FLEE,
           displayName: '心魔',
           desc: '它和你长得一模一样，它知道你所有的怕。',
           win: {
@@ -152,10 +160,10 @@ export const GREAT_CALAMITY_EVENTS = [
       },
       {
         label: '自散三成修为，把它压回去',
-        hint: '保命 · 修为大损、悟性受挫',
+        hint: '保命 · 修为散去三成、悟性受挫、折寿三十年',
         outcome: {
-          text: '你没跟它打。你把经脉里的灵力散出去三成，心魔没了依托，一点点淡了。\n\n你知道它没死，只是睡了。',
-          effects: { expLossPct: 0.3, attrs: { 悟性: -3 }, demon: -20 },
+          text: '你没跟它打。你把经脉里的灵力散出去三成，心魔没了依托，一点点淡了。\n\n你知道它没死，只是睡了。散掉的那些年月，也回不来了。',
+          effects: { expLossPct: 0.3, attrs: { 悟性: -3 }, lifespan: -30, demon: -20 },
         },
       },
     ],

@@ -273,6 +273,8 @@ const TITLE_BY_TEXT = {
 
 // 全池统一清洗选项提示（含历史事件与宿命事件），并为无门槛空提示选项补齐 2~6 字中性行动姿态短签
 const cleanChoices = (chs) => (Array.isArray(chs) ? chs : []).forEach((ch) => {
+  // v9.8.1：按当时局面现算的提示（大劫「掂量对手」）由事件自己负责措辞，不再清洗
+  if (typeof ch.hint === 'function') return;
   if (typeof ch.hint === 'string') ch.hint = cleanHint(ch.hint);
   else ch.hint = '';
   const c = ch.cost || {};

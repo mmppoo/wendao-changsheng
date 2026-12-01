@@ -340,7 +340,7 @@ export class Game {
         index: i,
         id: ch.id || null,
         label: typeof ch.label === 'function' ? ch.label(s) : ch.label,
-        hint: ch.hint || '',
+        hint: typeof ch.hint === 'function' ? (() => { try { return ch.hint(s, this) || ''; } catch { return ''; } })() : (ch.hint || ''),
         disabled: !avail.ok,
         reason: avail.reason || '',
         action: ch.action || 'choose',
@@ -1719,7 +1719,9 @@ export class Game {
     if (!c || s.flags.finished || (c.realm || 0) < 2 || !(years >= 1)) return null;
     if ((c.age || 0) < (Number(s.flags.__calamityGraceAge) || 0)) return null;
     const lastAge = Number(s.flags.__lastCalamityAge);
-    if (Number.isFinite(lastAge) && c.age - lastAge < 30 * 12) return null;
+    // 大罗寿元以万年计，间隔拉到一百五十年，免得万年挂机撞上几百次
+    const gapYears = (c.realm || 0) >= REALMS.length - 1 ? 150 : 30;
+    if (Number.isFinite(lastAge) && c.age - lastAge < gapYears * 12) return null;
     const r = c.realm || 0;
     const perDecade = r >= 9 ? 0.16 : r >= 5 ? 0.13 : r >= 4 ? 0.11 : r >= 3 ? 0.08 : 0.06;
     const p = Math.min(0.5, perDecade * (years / 10));
@@ -6525,17 +6527,30 @@ export class Game {
     return COMBAT_TALISMAN_IDS.find((id) => hasItem(this.state, id)) || null;
   }
 
-  startCombat(spec, { lines = [] } = {}) {
+  /**
+   * v9.8.1 掂量对手：按双方打穿对方要几个回合的比值估一个大概，给生死斗法的选项提示用。
+   * 分档由模拟标定（比值 <0.45 硬拼几乎必死，0.45~0.65 多半死，0.65~0.9 一半上下，>0.9 很少死）。
+   */
+  combatOdds(spec) {
+    const e = this.buildCombatEnemy(spec);
+    if (!e) return null;
+    const c = this.state.char;
+    const myTurns = e.hp / Math.max(1, this.playerAtk() - e.def * 0.5);
+    const hisTurns = (c.maxHp || 1) / Math.max(1, e.atk - this.playerDef() * 0.5);
+    const ratio = hisTurns / Math.max(1e-9, myTurns);
+    const label = ratio >= 0.9 ? '掂量对手：你占上风'
+      : ratio >= 0.65 ? '掂量对手：势均力敌，胜负难料'
+        : ratio >= 0.45 ? '掂量对手：他比你强，凶多吉少'
+          : '掂量对手：他远强于你，硬拼几乎必死';
+    return { ratio, label };
+  }
+
+  /** 按斗法配置算出敌手面板（不开战）。大劫选项的「对手强弱」提示也用它。 */
+  buildCombatEnemy(spec) {
     const s = this.state;
-    // 审计修复（P0-3）：推进时间后若已寿尽、气血归零或心魔爆表，直接走结局结算，绝不以亡魂之身进入斗法
-    if (isDead(s) || (s.char.demon || 0) >= 100) {
-      this.afterAction();
-      this.emit();
-      return;
-    }
     const defId = typeof spec === 'string' ? spec : spec.enemy;
     const def = ENEMY_BY_ID[defId];
-    if (!def) { this.state.scene.result = { text: '敌手见势不妙，早已远遁。', lines }; return; }
+    if (!def) return null;
     const preserve = typeof spec === 'object' && spec.preserveEnemyRealm;
     const customRealm = typeof spec === 'object' && spec.customRealm != null ? spec.customRealm : null;
     let enemy = (preserve || def.isRival) ? { ...def } : scaleEnemy(def, customRealm != null ? customRealm : s.char.realm);
@@ -6602,6 +6617,21 @@ export class Game {
       enemy.hp = Math.round(enemy.hp * jm.enemyMult);
       enemy.atk = Math.round(enemy.atk * jm.enemyMult);
     }
+    return enemy;
+  }
+
+  startCombat(spec, { lines = [] } = {}) {
+    const s = this.state;
+    // 审计修复（P0-3）：推进时间后若已寿尽、气血归零或心魔爆表，直接走结局结算，绝不以亡魂之身进入斗法
+    if (isDead(s) || (s.char.demon || 0) >= 100) {
+      this.afterAction();
+      this.emit();
+      return;
+    }
+    const defId = typeof spec === 'string' ? spec : spec.enemy;
+    const def = ENEMY_BY_ID[defId];
+    if (!def) { this.state.scene.result = { text: '敌手见势不妙，早已远遁。', lines }; return; }
+    const enemy = this.buildCombatEnemy(spec);
     s.stats.encounters = (s.stats.encounters || 0) + 1;
     const maxTurns = (typeof spec === 'object' && (spec.overrideStats || spec.returnToOnFlee === 'tianji' || spec.returnToOnFlee === 'immortalTrials')) ? 48 : 40;
     const cbInit = {
@@ -6616,6 +6646,7 @@ export class Game {
       pillsUsed: 0,
       maxTurns,
       noFlee: typeof spec === 'object' ? Boolean(spec.noFlee) : false,
+      noFleeText: typeof spec === 'object' && spec.noFleeText ? String(spec.noFleeText) : '',
       domainTurns: 0,
       domainUsed: false,
       talismansUsed: 0,
@@ -6658,7 +6689,7 @@ export class Game {
     if (gapUp > 0) statusTags.push(`【境界压制：对方高你${gapUp === 1 ? '一' : gapUp === 2 ? '两' : '数'}个大境界，你出手威力大减，受创更重】`);
     if (cb.counterReady) statusTags.push('【可反击：仅本合有效，下一击必中要害】');
     if ((cb.guardSealed || 0) > 0) statusTags.push('【破罡余震：本合无法守御】');
-    if (cb.noFlee) statusTags.push('【死斗封殿：禁绝逃遁】');
+    if (cb.noFlee) statusTags.push(cb.noFleeText ? `【${cb.noFleeText}】` : '【死斗封殿：禁绝逃遁】');
     if (cb.domainTurns > 0) statusTags.push(`【领域：余 ${cb.domainTurns} 合】`);
     if (hasWulingResonance(c)) statusTags.push('【五行轮转：受创-18%】');
     const talismanId = this.bestCombatTalisman();
@@ -6755,10 +6786,10 @@ export class Game {
       },
       {
         label: '逃跑',
-        hint: cb.noFlee ? '死斗禁制封锁全殿，此战无路可退' : '成功率看气运；风灵根或身上有神行符必定逃掉（神行符会用掉一张）',
+        hint: cb.noFlee ? (cb.noFleeText || '死斗禁制封锁全殿，此战无路可退') : '成功率看气运；风灵根或身上有神行符必定逃掉（神行符会用掉一张）',
         action: 'combatFlee',
         disabled: Boolean(cb.noFlee),
-        reason: '死斗禁制封锁全殿，无路可退',
+        reason: cb.noFleeText || '死斗禁制封锁全殿，无路可退',
       },
     );
 
@@ -6880,7 +6911,7 @@ export class Game {
     return this.combatRound('guard');
   }
   act_combatFlee() {
-    if (this.state.combat?.noFlee) return { error: '死斗禁制封锁全殿，无路可退' };
+    if (this.state.combat?.noFlee) return { error: this.state.combat.noFleeText || '死斗禁制封锁全殿，无路可退' };
     return this.combatRound('flee');
   }
 
@@ -6951,7 +6982,7 @@ export class Game {
     const s = this.state;
     const cb = s.combat;
     if (!cb) return;
-    if (mode === 'flee' && cb.noFlee) return { error: '死斗禁制封锁全殿，无路可退' };
+    if (mode === 'flee' && cb.noFlee) return { error: cb.noFleeText || '死斗禁制封锁全殿，无路可退' };
     if (mode === 'guard' && (cb.guardSealed || 0) > 0) return { error: '护体罡气刚被震散，本合无法结印守御' };
     if (mode === 'heavy' && (cb.heavyCd || 0) > 0) return { error: '重击劲力未平，需隔一合再用' };
     if (mode === 'guard_break' && (cb.guardBreakCd || 0) > 0) return { error: '破罡气机回转，需隔一合再用' };

@@ -176,3 +176,39 @@ test('v9.8.1 终局看视频再领一半；大罗一世的结算比 9.8 少', ()
   const r = endingKarma({ ending: { tier: '仙' }, firstTime: false, realm: 12, lifeScore: 90, years: 10000, rewrites: 5 });
   assert.equal(r.items.find((x) => x.label.startsWith('止步')).pts, 24);
 });
+
+test('v9.8.1 大劫全流程：闭关撞上 → 进入大劫 → 迎战不能中途逃 → 打输这一世结束', () => {
+  let g = null;
+  for (let seed = 1; seed < 400 && !g; seed++) {
+    const t = calamityGame(4);
+    t.rng = new (t.rng.constructor)(seed);
+    // 闭关常被路上的奇遇打断，多闭几次
+    for (let k = 0; k < 40 && !g && !t.state.flags.finished; k++) {
+      t.state.scene = { id: 'cave', result: null };
+      t.state.char.demon = 0; t.state.char.exp = 0;
+      t.act_seclusion();
+      const goto = t.state.scene.result?.goto;
+      if (goto === 'gc_blood_raid' || goto === 'gc_heart_backlash') g = t;
+      else if (goto && goto.startsWith('gc_')) break;
+    }
+  }
+  assert.ok(g, '应能在若干种子内撞上需迎战的大劫');
+  assert.match(g.state.scene.result.lines[0], /大劫临头/);
+  g.proceed();
+  assert.ok(g.state.scene.id.startsWith('gc_'));
+  const fightCh = g.choices()[0];
+  assert.match(fightCh.hint, /掂量对手/, '迎战选项要提示对手强弱');
+  g.choose(0);
+  assert.equal(g.state.scene.id, 'combat');
+  const flee = g.choices().find((x) => x.label === '逃跑');
+  assert.ok(flee?.disabled, '大劫斗法不能半路逃');
+  const c = g.state.char;
+  g.adAvailable = false;
+  for (let i = 0; i < 200 && g.state.scene.id === 'combat'; i++) {
+    c.hp = 1; c.maxHp = Math.max(1, c.maxHp);
+    const ch = g.choices().filter((x) => !x.disabled);
+    g.choose((ch.find((x) => x.label.includes('出手')) || ch[0]).index);
+  }
+  if (g.state.scene.result) g.proceed();
+  assert.ok(g.state.flags.finished, `打输应当身死，实际停在 ${g.state.scene.id}`);
+});
