@@ -144,16 +144,103 @@ export function mergeMeta(primary = {}, secondary = {}) {
   };
 }
 
-function safeStorage() {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    const probe = '__wendao_probe__';
-    localStorage.setItem(probe, '1');
-    localStorage.removeItem(probe);
-    return localStorage;
-  } catch {
-    return null;
+/** TapTap 容器自带的持久化存储（tap.setStorageSync），容器可能稍晚注入，所以每次调用时再取。 */
+function tapKv() {
+  const tap = globalThis.tap || globalThis.TapTapH5 || null;
+  if (tap && typeof tap.setStorageSync === 'function' && typeof tap.getStorageSync === 'function') return tap;
+  return null;
+}
+
+/**
+ * 双写存储：网页 localStorage 为主，同时镜像一份到 TapTap 容器存储。
+ * 若游戏更新后网页存储被清空（容器按版本换了存储空间），读档时自动从容器存储找回并回填，保证老存档不丢。
+ */
+export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 600 } = {}) {
+  // 镜像写入合并延后执行：每步自动存档时不阻塞点击；网页存储仍是同步写入，进度不会因此变慢或丢失
+  const pending = new Map();
+  let timer = null;
+  const flush = () => {
+    timer = null;
+    const kv = getKv();
+    if (!kv) { pending.clear(); return; }
+    for (const [k, v] of pending) {
+      try {
+        kv.setStorageSync(k, v);
+      } catch { /* 容器存储写失败不影响网页存档 */ }
+    }
+    pending.clear();
+  };
+  const schedule = () => {
+    if (timer) return;
+    if (flushDelayMs <= 0) { flush(); return; }
+    timer = setTimeout(flush, flushDelayMs);
+  };
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    // 切后台/关闭前立刻把镜像写完
+    window.addEventListener('pagehide', () => { if (pending.size) flush(); });
+    document?.addEventListener?.('visibilitychange', () => { if (document.hidden && pending.size) flush(); });
   }
+  return {
+    getItem(k) {
+      let v = null;
+      try { v = primary ? primary.getItem(k) : null; } catch { v = null; }
+      if (v != null) return v;
+      const key = String(k);
+      if (pending.has(key)) return pending.get(key) || null;
+      try {
+        const kv = getKv();
+        const mv = kv ? kv.getStorageSync(key) : null;
+        if (typeof mv === 'string' && mv) {
+          try { primary?.setItem(k, mv); } catch { /* ignore */ }
+          return mv;
+        }
+      } catch { /* ignore */ }
+      return null;
+    },
+    setItem(k, v) {
+      let primaryErr = null;
+      try { primary?.setItem(k, v); } catch (e) { primaryErr = e; }
+      const kv = getKv();
+      if (kv) {
+        pending.set(String(k), String(v));
+        // 网页存储写不进去时，镜像立即写，保证至少有一份
+        if (primaryErr) flush(); else schedule();
+      } else if (primaryErr) {
+        throw primaryErr;
+      }
+    },
+    removeItem(k) {
+      try { primary?.removeItem(k); } catch { /* ignore */ }
+      // 删除立即写穿（不延后），避免删掉的档在下次启动时又从镜像里「复活」
+      const key = String(k);
+      pending.delete(key);
+      const kv = getKv();
+      if (!kv) return;
+      try {
+        if (typeof kv.removeStorageSync === 'function') kv.removeStorageSync(key);
+        else kv.setStorageSync(key, '');
+      } catch {
+        try { kv.setStorageSync(key, ''); } catch { /* ignore */ }
+      }
+    },
+    flush,
+  };
+}
+
+function safeStorage() {
+  let ls = null;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const probe = '__wendao_probe__';
+      localStorage.setItem(probe, '1');
+      localStorage.removeItem(probe);
+      ls = localStorage;
+    }
+  } catch {
+    ls = null;
+  }
+  if (!ls && !tapKv()) return null;
+  return createMirroredStorage(ls);
 }
 
 export class SaveStore {

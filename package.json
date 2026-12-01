@@ -1,19 +1,20 @@
 {
   "name": "wendao-changsheng",
-  "version": "9.7.0",
+  "version": "9.7.1",
   "description": "《这仙我修定了》v9.7 全栈精修版（战斗猜拳AI、九大金手指重做、1784活跃事件盘活、31证道结局解锁、双端UI与TapTap容器韧性闭环）。",
   "type": "module",
   "private": false,
   "scripts": {
     "serve": "python3 -m http.server 4173",
-    "test": "node --test tests/engine.test.mjs",
+    "test": "node --test tests/engine.test.mjs tests/host.test.mjs",
     "test:ui": "node tests/ui.spec.mjs",
     "validate": "node tests/validate.mjs",
     "simulate": "node tests/simulate.mjs 12",
-    "test:all": "node --test tests/engine.test.mjs && node tests/validate.mjs",
+    "test:all": "node --test tests/engine.test.mjs tests/host.test.mjs && node tests/validate.mjs",
     "build": "node scripts/build-single.mjs",
     "build:taptap": "node scripts/build-taptap-h5.mjs",
-    "build:taptap:ads": "node scripts/build-taptap-h5.mjs --rewarded-ad-unit 1054324 --rewarded-ad-unit-landscape 1054323"
+    "build:taptap:ads": "node scripts/build-taptap-h5.mjs --rewarded-ad-unit 1054324 --rewarded-ad-unit-landscape 1054323",
+    "upload:taptap": "node scripts/upload-taptap-h5.mjs"
   },
   "keywords": [
     "ink",
