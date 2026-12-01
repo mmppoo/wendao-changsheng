@@ -4127,7 +4127,7 @@ test('v9.6 联合全栈审计回归（二）：数据平衡漏洞封堵与三大
   const gLife = fresh({ seed: 96105, rootId: 'siling' });
   gLife.adAvailable = () => true;
   const cl = gLife.state.char;
-  assert.equal(cl.lifespan, Math.round(100 * 12), 'v9.8 四灵根炼气基础寿元收紧为 100 年');
+  assert.equal(cl.lifespan, Math.round(110 * 12), 'v9.8.1 四灵根炼气寿元 = 凡境基础 100 年 + 四灵根补偿 10 年');
   assert.ok(gLife.applyAdLifespanExtend().error, '未到大限告急不可借寿');
   cl.age = cl.lifespan - 60; // 余 5 年 -> critical
   assert.equal(lifespanAlert(cl).level, 'critical');

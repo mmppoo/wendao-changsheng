@@ -5,16 +5,16 @@
 export const ROOTS = [
   {
     id: 'wuling', name: '五灵根', grade: '凡', element: '杂', weight: 24, speed: 0.36,
-    breakBonus: -6, lifespan: 0,
+    breakBonus: -6, lifespan: 25,
     desc: '五行俱全，却样样不精。世人称之为「杂灵根」，多被宗门拒之门外。',
-    quirk: '吐纳不足单灵根五分之一，炼气期名门拒收、服丹药效折损；但化神后或修混元功法可开「五行轮转」（回蓝翻倍、术防+18%、混元功法词条×1.45）。',
+    quirk: '吐纳不足单灵根五分之一，炼气期名门拒收、服丹药效折损；灵气难入体，凡躯损耗也慢，寿元多二十五年；但化神后或修混元功法可开「五行轮转」（回蓝翻倍、术防+18%、混元功法词条×1.45）。',
     tags: ['杂'],
   },
   {
     id: 'siling', name: '四灵根', grade: '凡', element: '杂', weight: 18, speed: 0.58,
-    breakBonus: -3, lifespan: 0,
+    breakBonus: -3, lifespan: 10,
     desc: '四气混杂，比五灵根稍清。仍是散修里最常见的资质。',
-    quirk: '吐纳迟缓、炼气期名门多不收录，唯有勤能补拙或寻机洗髓提纯。',
+    quirk: '吐纳迟缓、炼气期名门多不收录，寿元多十年，唯有勤能补拙或寻机洗髓提纯。',
     tags: ['杂'],
   },
   {
@@ -145,9 +145,9 @@ export const ROOTS = [
   },
   {
     id: 'wulinggen', name: '伪灵根（无灵根）', grade: '凡', element: '无', weight: 5, speed: 0.22,
-    breakBonus: -12, lifespan: 0,
+    breakBonus: -12, lifespan: 75,
     desc: '灵根闭塞，几乎无法引气。世人断言你此生与仙途无缘。',
-    quirk: '丹田闭塞极难引气，服药吸收减半；但气血上限 +35%，体术功法词条 ×1.60，重击破罡附带气血真伤。',
+    quirk: '丹田闭塞极难引气，服药吸收减半；凡躯未受灵气冲刷，寿元多七十五年；但气血上限 +35%，体术功法词条 ×1.60，重击破罡附带气血真伤。',
     tags: ['无', '体修'],
   },
 ];
