@@ -609,8 +609,13 @@ test('v5.0 大千世界规模与古籍秘阁/道友传艺校验', async () => {
   g.choose(firstBook.index);
   assert.ok(g.state.char.techniques.length >= 1);
 
-  // 红尘道友高好感传授绝学
+  // 红尘道友高好感传授绝学（v9.8.1：地品绝学需交情 55 且筑基以上）
   g.state.char.relations[SU] = 40;
+  g.act_openNpc({ params: { npcId: 'npc_su' } });
+  const teachLocked = g.choices().find((c) => c.label.includes('求教独门功法'));
+  assert.ok(teachLocked && teachLocked.disabled, '炼气期、交情 40 不应学到地品绝学');
+  g.state.char.relations[SU] = 55;
+  g.state.char.realm = 1;
   g.act_openNpc({ params: { npcId: 'npc_su' } });
   const teach = g.choices().find((c) => c.label.includes('求教独门功法'));
   assert.ok(teach && !teach.disabled);

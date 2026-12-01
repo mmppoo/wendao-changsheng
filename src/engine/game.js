@@ -83,6 +83,16 @@ const PLAYER_SECT_UPGRADE_COSTS = [0, 15000, 52500, 183750, 643125, 12000000, 45
 const REFINE_MATS_BY_PRICE = ['chiyang_shi', 'xuantie', 'leimu', 'xingchen_sha', 'longxue_jing', 'kunlun_shenmu', 'hundun_muqi', 'yuwaixinghe'];
 const NPC_EXCLUSIVE_TECH_IDS = new Set(NPCS.map((n) => n.teachTechId).filter(Boolean));
 const NON_ROMANCE_NPCS = new Set(['npc_xuesha', 'npc_yao', 'npc_siming']); // v9.8：宿敌韩彪、长辈徐娘、道长清虚不结道侣
+/** v9.8.1：故人传功按功法品阶设门槛（品阶越高，交情与境界要求越高），不再炼气期 35 好感就能拿天品、仙品绝学。 */
+const NPC_TEACH_REQ = { 凡: { rel: 35, realm: 0 }, 黄: { rel: 35, realm: 0 }, 玄: { rel: 40, realm: 0 }, 地: { rel: 55, realm: 1 }, 天: { rel: 70, realm: 2 }, 仙: { rel: 85, realm: 3 } };
+function npcTeachRequirement(tech) {
+  return NPC_TEACH_REQ[tech?.grade] || { rel: 55, realm: 1 };
+}
+/** v9.8.1：洞府聚灵阵阶数受境界约束（凡境：境界序号 + 3，真仙后逐境开放），不能靠堆灵石绕过天地灵气的时代起伏。已建成的不降级。 */
+function caveCapForRealm(realm) {
+  const r = realm || 0;
+  return r >= 9 ? Math.min(12, r + 1) : Math.min(9, r + 3);
+}
 const ELDER_TASK_FALLBACK = ['坐镇护山大阵', '登坛讲授道法', '审阅各堂卷宗', '巡视护宗灵脉'];
 const TECH_GRADE_ORDER = { 凡: 0, 黄: 1, 玄: 2, 地: 3, 天: 4, 仙: 6 };
 const COMBAT_TALISMAN_IDS = ['taiyi_hudaofu', 'jiuxiao_leifu', 'poxie_fu', 'jianqi_fu', 'zhangxin_leifu'];
@@ -902,6 +912,7 @@ export class Game {
 
     const cLvl = c.caveLevel || 1;
     const maxCaveLvl = c.realm >= 9 ? 12 : 9;
+    const realmCaveCap = caveCapForRealm(c.realm);
     const caveCost = CAVE_UPGRADE_COSTS[cLvl] || 0;
     const curArrayQi = CAVE_LINGQI_BONUS[cLvl] || 0;
     const nextArrayQi = CAVE_LINGQI_BONUS[Math.min(12, cLvl + 1)] || curArrayQi;
@@ -916,10 +927,12 @@ export class Game {
           : `十二阶仙脉洞天已成（冲关局部聚灵 +${curArrayQi}，末法纪元亦可洞天自给）`)
         : `耗 ${caveCost.toLocaleString()} 灵石 · 冲关局部聚灵 +${nextArrayQi}${cLvl >= 9 ? ' · 开辟仙家洞天大幅提速' : '（6阶起可强聚灵机冲化神）'}`,
       action: 'upgradeCave',
-      disabled: cLvl >= maxCaveLvl || c.stones < caveCost,
+      disabled: cLvl >= maxCaveLvl || cLvl >= realmCaveCap || c.stones < caveCost,
       reason: cLvl >= maxCaveLvl
         ? (c.realm < 9 ? '凡间限九阶，证真仙后可开辟仙脉洞天' : '已臻十二阶仙脉洞天')
-        : `需 ${caveCost.toLocaleString()} 灵石`,
+        : cLvl >= realmCaveCap
+          ? `${REALMS[c.realm]?.name}修为镇不住更大的聚灵阵（当前境界至多 ${realmCaveCap} 阶）`
+          : `需 ${caveCost.toLocaleString()} 灵石`,
     });
 
     if (c.petId && PET_BY_ID[c.petId]) {
@@ -1885,6 +1898,9 @@ export class Game {
     const maxCaveLvl = c.realm >= 9 ? 12 : 9;
     if (lvl >= maxCaveLvl) {
       return { error: c.realm < 9 ? '凡间灵脉至多升至九阶，证真仙后方可开辟仙脉洞天' : '仙脉洞天已臻十二阶顶峰' };
+    }
+    if (lvl >= caveCapForRealm(c.realm)) {
+      return { error: `${REALMS[c.realm]?.name}修为镇不住更大的聚灵阵（当前境界至多 ${caveCapForRealm(c.realm)} 阶）` };
     }
     const cost = CAVE_UPGRADE_COSTS[lvl];
     if (c.stones < cost) return { error: `灵石不足，需 ${cost.toLocaleString()} 灵石` };
@@ -3621,7 +3637,7 @@ export class Game {
     const s = this.state;
     const c = s.char;
     const gradeOrder = TECH_GRADE_ORDER;
-    const gradePrice = { 凡: 260, 黄: 1100, 玄: 3800, 地: 13500, 天: 48000, 仙: 180000 };
+    const gradePrice = { 凡: 260, 黄: 1100, 玄: 3800, 地: 16000, 天: 120000, 仙: 900000 };
     const discount = this.shopDiscountMult();
     const tier = s.scene.tier || 'all';
     const tierSets = { all: null, low: new Set(['凡', '黄']), mid: new Set(['玄', '地']), high: new Set(['天', '仙']) };
@@ -3631,7 +3647,10 @@ export class Game {
     // 严格排除 12 位道友的唯一传艺功法，按品阶由高到低排列，支持分页与品阶筛选
     const available = WORLD_TECHNIQUES.filter((t) => {
       if (NPC_EXCLUSIVE_TECH_IDS.has(t.id)) return false;
+      // v9.8.1：天品须化神、仙品须合体方能在书肆购得（顶级功法不再随便买）
       if ((gradeOrder[t.grade] ?? 0) > c.realm + 1) return false;
+      if (t.grade === '天' && c.realm < 4) return false;
+      if (t.grade === '仙' && c.realm < 6) return false;
       if (c.techniques.some((x) => x.id === t.id)) return false;
       if (tierSets[tier] && !tierSets[tier].has(t.grade)) return false;
       return true;
@@ -4039,15 +4058,22 @@ export class Game {
       });
 
       const teachTech = npc.teachTechId ? WORLD_TECH_BY_ID[npc.teachTechId] : null;
-      if (teachTech && rel >= 35 && !c.techniques.some((t) => t.id === teachTech.id)) {
-        choices.push({
-          id: 'npc_teach',
-          label: `求教独门功法 · ${teachTech.name}`,
-          hint: `交情够深才肯教 · ${teachTech.grade}品，绝招「${teachTech.artName}」`,
-          action: 'npcTeach',
-          params: { npcId: npc.id, techId: teachTech.id },
-          effect: 'primary',
-        });
+      if (teachTech && !c.techniques.some((t) => t.id === teachTech.id)) {
+        const req = npcTeachRequirement(teachTech);
+        const okRel = rel >= req.rel;
+        const okRealm = (c.realm || 0) >= req.realm;
+        if (rel >= 35 || okRel) {
+          choices.push({
+            id: 'npc_teach',
+            label: `求教独门功法 · ${teachTech.name}`,
+            hint: `${teachTech.grade}品，绝招「${teachTech.artName}」 · 需交情 ${req.rel}、${REALMS[req.realm]?.name || '炼气'}以上`,
+            action: 'npcTeach',
+            params: { npcId: npc.id, techId: teachTech.id },
+            effect: 'primary',
+            disabled: !okRel || !okRealm,
+            reason: !okRealm ? `压箱底的${teachTech.grade}品绝学，${REALMS[req.realm]?.name}以上才肯传你` : `交情需达 ${req.rel}`,
+          });
+        }
       }
       const canRomanceCanon = !npc.isDynamic && !npc.isNemesis && !NON_ROMANCE_NPCS.has(npc.id) && !snap.agedOut && !snap.deceased;
       const canRomanceDynamic = Boolean(npc.isDynamic && !snap.deceased && Math.abs((snap.realm || 0) - (c.realm || 0)) <= 1);
@@ -4501,7 +4527,9 @@ export class Game {
     const tech = WORLD_TECH_BY_ID[ch.params?.techId];
     if (!npc || !tech) return;
     const snap = liveNpcSnapshot(s, npc.id);
-    if ((c.relations?.[npc.relationKey] || 0) < 35) return { error: `与${snap.name}好感尚不足 35` };
+    const req = npcTeachRequirement(tech);
+    if ((c.relations?.[npc.relationKey] || 0) < req.rel) return { error: `与${snap.name}好感尚不足 ${req.rel}` };
+    if ((c.realm || 0) < req.realm) return { error: `${tech.grade}品绝学需${REALMS[req.realm]?.name}以上方肯传授` };
     if (c.techniques.some((t) => t.id === tech.id)) return { error: '已习得此绝学' };
     const techObj = {
       id: tech.id, name: tech.name, speed: tech.speed, atk: tech.atk, def: tech.def,

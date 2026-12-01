@@ -1548,6 +1548,11 @@ export function techStatMult(char, techId) {
   if (char.rootId === 'wuling' && WUXING_CHAOS_TECH_IDS.includes(techId)) {
     mult *= 1.45;
   }
+  // v9.8.1：本门功法在本门修行时有长辈指点、同门印证，威力与吐纳 +25%（宗门路线不再被故人功法、书肆完全取代）
+  if (char.sectId) {
+    const tObj = char.techniques?.find((t) => t.id === techId);
+    if (tObj?.sectId && tObj.sectId === char.sectId) mult *= 1.25;
+  }
   if (char.rootId === 'wulinggen') {
     const tObj = char.techniques?.find((t) => t.id === techId) || ALL_TECH_BY_ID[techId];
     if (BODY_SAINT_TECH_IDS.includes(techId) || tObj?.category === '体术') {
