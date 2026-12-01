@@ -37,7 +37,7 @@ const checkExpr = (src, where) => {
   try { parseExpression(src); } catch (e) { errors.push(`${where} 条件语法错误: ${src} → ${e.message}`); }
 };
 
-const VALID_EFFECT_KEYS = new Set(['stonesPct', 'caveLevel', 'expLossPct', 
+const VALID_EFFECT_KEYS = new Set(['stonesPct', 'caveLevel', 'expLossPct', 'lethal', 
   'exp', 'expPct', 'stones', 'hp', 'hpPct', 'hpStd', 'mp', 'mpPct', 'mpStd', 'lawExp', 'lawId', 'attrs',
   'lifespan', 'reputation', 'contribution', 'karma', 'demon', 'pet', 'artifactLevel', 'injury', 'heal',
   'items', 'removeItems', 'techniques', 'title', 'flag', 'counter', 'breakBonus',

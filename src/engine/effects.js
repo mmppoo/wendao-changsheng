@@ -83,8 +83,11 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     const raw = (effects.hp || 0) + Math.round(c.maxHp * (effects.hpPct || 0))
       + Math.round((effects.hpStd || 0) * standardOf(c.realm).hp / standardOf(0).hp);
     const delta = raw > 0 && c.rootId === 'mu' ? Math.round(raw * 1.5) : raw;
-    c.hp = clamp(c.hp + delta, 0, c.maxHp);
-    if (delta) out.push(`气血 ${delta > 0 ? '+' : ''}${delta}`);
+    // v9.8.1：事件里的扣血不再直接打死人（文字常写「逃了出去」却判死）；真要致死的事件写 lethal: true 或走结局
+    const floor = (delta < 0 && !effects.lethal && c.hp > 0) ? 1 : 0;
+    const before = c.hp;
+    c.hp = clamp(c.hp + delta, floor, c.maxHp);
+    if (delta) out.push(`气血 ${delta > 0 ? '+' : ''}${delta}${floor && c.hp === 1 && before + delta < 1 ? '（只剩一口气）' : ''}`);
   }
   if (effects.mp || effects.mpPct || effects.mpStd) {
     const raw = (effects.mp || 0) + Math.round(c.maxMp * (effects.mpPct || 0))

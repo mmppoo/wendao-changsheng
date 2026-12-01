@@ -310,3 +310,14 @@ test('v9.8.1 化神起奇遇给的按比例修为打折，丹药照说明给，�
   applyEffects(g.state, { expPct: 0.3, _fromPill: true });
   assert.equal(c.exp, Math.round(needExp(c) * 0.3), '丹药不打折');
 });
+
+test('v9.8.1 事件扣血不会直接打死人（留一口气）', () => {
+  const g = freshGame();
+  const c = g.state.char;
+  c.hp = Math.round(c.maxHp * 0.2);
+  applyEffects(g.state, { hpPct: -0.3 });
+  assert.equal(c.hp, 1);
+  c.hp = 10;
+  applyEffects(g.state, { hpPct: -0.5, lethal: true });
+  assert.equal(c.hp, 0, '写明 lethal 的才会致死');
+});
