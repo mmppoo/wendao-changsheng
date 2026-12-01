@@ -25,6 +25,7 @@ import { EPOCH_EVENTS } from './epoch_events.js';
 import { GF_FATE_EVENTS, GF_FATE_TRIGGERS } from './gf_jinxian_fates.js';
 import { GENDER_WORLD_EVENTS } from './gender_world_events.js';
 import { FATES_PAYOFF_EVENTS, FATES_PAYOFF_TRIGGERS } from './fates_payoff.js';
+import { GREAT_CALAMITY_EVENTS } from './great_calamity.js';
 import { ERA1_EVENTS_A } from '../history/era1_b002_b025.js';
 import { ERA1_EVENTS_B } from '../history/era1_b026_b050.js';
 import { ERA1_EVENTS_C } from '../history/era1_b051_b075.js';
@@ -32,6 +33,7 @@ import { ERA1_EVENTS_D } from '../history/era1_b076_b100.js';
 import { HISTORY_EVENTS, HISTORY_REGION_EVENTS } from '../history/index.js';
 
 export const ALL_EVENTS = [
+  ...GREAT_CALAMITY_EVENTS,
   ...WILD_EVENTS,
   ...WORLD_EVENTS,
   ...SECT_EVENTS,

@@ -1698,8 +1698,37 @@ export class Game {
       fx: canBreakthrough(c) && bottleneckStatus(s).ok ? 'breakthrough' : null,
       returnTo: 'hub',
     };
+    const calamity = this.maybeGreatCalamity(totalMonths / 12, 'seclusion');
+    if (calamity) {
+      s.scene.result.goto = calamity;
+      s.scene.result.lines.unshift('【大劫临头】出关前一刻，变故骤起——');
+      s.scene.result.fx = null;
+    }
     this.afterAction();
     this.emit();
+  }
+
+  /**
+   * v9.8.1 大劫：结丹以后长闭关、十载悟道有概率撞上（境界越高、闭关越久越可能），两次之间至少隔三十年。
+   * 老存档读档后有三十年缓冲（state.flags.__calamityGraceAge，见 migrateStateInPlace）。
+   * 返回要打开的大劫事件编号或 null。
+   */
+  maybeGreatCalamity(years, kind = 'seclusion') {
+    const s = this.state;
+    const c = s.char;
+    if (!c || s.flags.finished || (c.realm || 0) < 2 || !(years >= 1)) return null;
+    if ((c.age || 0) < (Number(s.flags.__calamityGraceAge) || 0)) return null;
+    const lastAge = Number(s.flags.__lastCalamityAge);
+    if (Number.isFinite(lastAge) && c.age - lastAge < 30 * 12) return null;
+    const r = c.realm || 0;
+    const perDecade = r >= 9 ? 0.16 : r >= 5 ? 0.13 : r >= 4 ? 0.11 : r >= 3 ? 0.08 : 0.06;
+    const p = Math.min(0.5, perDecade * (years / 10));
+    if (!this.rng.chance(p)) return null;
+    s.flags.__lastCalamityAge = c.age;
+    s.counters.great_calamities = (s.counters.great_calamities || 0) + 1;
+    const roll = this.rng.next();
+    if (kind === 'deep') return roll < 0.5 ? 'gc_heart_backlash' : roll < 0.8 ? 'gc_blood_raid' : 'gc_earth_vein';
+    return roll < 0.45 ? 'gc_blood_raid' : roll < 0.8 ? 'gc_earth_vein' : 'gc_heart_backlash';
   }
 
   // 旧存档、旧按钮里的动作名，统一走闭关
@@ -5484,6 +5513,12 @@ export class Game {
       fx: 'breakthrough',
       returnTo: ch.params?.returnTo || 'cave',
     };
+    const calamity = this.maybeGreatCalamity(10, 'deep');
+    if (calamity) {
+      s.scene.result.goto = calamity;
+      s.scene.result.lines.unshift('【大劫临头】十载将尽，变故骤起——');
+      s.scene.result.fx = null;
+    }
     this.afterAction();
     this.emit();
   }
@@ -6525,6 +6560,12 @@ export class Game {
         exp: Math.round(def.exp * k),
         stones: Math.max(10, Math.round(def.stones * Math.pow(k, 0.55))),
       };
+    }
+    // v9.8.1：按玩家境界取不同强度倍率（大劫用，曲线由模拟标定：中等养成硬拼约四分之一会死）
+    if (typeof spec === 'object' && Array.isArray(spec.scaleMultByRealm) && spec.scaleMultByRealm.length) {
+      const arr = spec.scaleMultByRealm;
+      const sm2 = Number(arr[Math.max(0, Math.min(arr.length - 1, s.char.realm || 0))]) || 1;
+      enemy = { ...enemy, hp: Math.max(12, Math.round(enemy.hp * sm2)), atk: Math.max(4, Math.round(enemy.atk * sm2)), def: Math.max(1, Math.round(enemy.def * sm2)) };
     }
     if (typeof spec === 'object' && spec.scaleMult != null && spec.scaleMult !== 1) {
       const sm = spec.scaleMult;

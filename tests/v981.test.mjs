@@ -74,3 +74,76 @@ test('v9.8.1 坊市纨绔剧情不出现「炉鼎」字样，且筑基后才触�
   assert.ok(ev.minRealm >= 1);
   assert.ok(!JSON.stringify(ev).includes('炉鼎'));
 });
+
+import { applyEffects } from '../src/engine/effects.js';
+
+function calamityGame(realm = 4) {
+  const g = freshGame();
+  const c = g.state.char;
+  c.realm = realm; c.layer = 0; recomputeDerived(c);
+  c.age = 200 * 12;
+  g.state.flags.__calamityGraceAge = 0;
+  delete g.state.flags.__lastCalamityAge;
+  return g;
+}
+
+test('v9.8.1 大劫：结丹前不触发，结丹后长闭关会撞上', () => {
+  const low = calamityGame(1);
+  for (let i = 0; i < 200; i++) assert.equal(low.maybeGreatCalamity(50, 'seclusion'), null);
+  let hits = 0;
+  for (let i = 0; i < 400; i++) {
+    const g = calamityGame(4);
+    g.rng = new (g.rng.constructor)(1000 + i);
+    if (g.maybeGreatCalamity(50, 'seclusion')) hits += 1;
+  }
+  assert.ok(hits > 120 && hits < 280, `五十年闭关撞上大劫的次数应在一半左右，实际 ${hits}/400`);
+});
+
+test('v9.8.1 大劫：两次之间至少隔三十年；老存档读档后有三十年缓冲', () => {
+  const g = calamityGame(5);
+  g.state.flags.__lastCalamityAge = g.state.char.age - 10 * 12;
+  for (let i = 0; i < 200; i++) assert.equal(g.maybeGreatCalamity(50, 'seclusion'), null);
+
+  const old = calamityGame(5);
+  const saved = JSON.parse(JSON.stringify(old.state));
+  delete saved.flags.__calamityGraceAge; // 9.8 及更早的存档没有这个字段
+  migrateStateInPlace(saved);
+  assert.equal(saved.flags.__calamityGraceAge, saved.char.age + 30 * 12);
+  old.state = saved;
+  for (let i = 0; i < 200; i++) assert.equal(old.maybeGreatCalamity(50, 'seclusion'), null);
+});
+
+test('v9.8.1 大劫：迎战打输就是身死（没有败北分支），且有保命选项', () => {
+  const lethal = (cb) => cb && !cb.lose && !cb.nonLethal;
+  const blood = EV.gc_blood_raid;
+  assert.ok(lethal(blood.choices[0].combat));
+  assert.ok(lethal(blood.choices[1].roll.fail.combat));
+  assert.ok(lethal(blood.choices[2].roll.fail.combat));
+  assert.ok(lethal(EV.gc_heart_backlash.choices[0].combat));
+  assert.ok(EV.gc_heart_backlash.choices[1].outcome, '心魔要有不打的退路');
+  assert.ok(EV.gc_earth_vein.choices[1].outcome, '地脉要有不赌的退路');
+  for (const id of ['gc_blood_raid', 'gc_earth_vein', 'gc_heart_backlash']) {
+    assert.equal(EV[id].weight, 0, `${id} 只能由闭关/悟道触发，不进随机池`);
+  }
+});
+
+test('v9.8.1 大劫：对手强度随玩家境界取倍率', () => {
+  const g = calamityGame(6);
+  const spec = EV.gc_blood_raid.choices[0].combat;
+  g.startCombat(spec, { onWin: null });
+  const withCurve = g.state.combat?.enemy?.maxHp || g.state.combat?.enemy?.hp;
+  const g2 = calamityGame(6);
+  g2.startCombat({ ...spec, scaleMultByRealm: undefined }, { onWin: null });
+  const plain = g2.state.combat?.enemy?.maxHp || g2.state.combat?.enemy?.hp;
+  assert.ok(withCurve > plain * 1.3, `倍率应生效：${withCurve} vs ${plain}`);
+});
+
+test('v9.8.1 大劫新效果：灵石按比例损失、洞府降阶不低于一阶、修为按比例散去', () => {
+  const g = freshGame();
+  const c = g.state.char;
+  c.stones = 1000; c.caveLevel = 1; c.exp = 500;
+  applyEffects(g.state, { stonesPct: -0.3, caveLevel: -1, expLossPct: 0.4 });
+  assert.equal(c.stones, 700);
+  assert.equal(c.caveLevel, 1);
+  assert.equal(c.exp, 300);
+});

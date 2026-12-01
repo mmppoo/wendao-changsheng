@@ -841,7 +841,7 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     rngState: rng.getState(),
     turn: 0,
     char,
-    flags: { ...(origin.flags || {}), ...talentFlags },
+    flags: { ...(origin.flags || {}), ...talentFlags, __calamityGraceAge: 0 },
     counters: {
       roots_seen: rootsSeen.length, stay_home: 0, laws: 0, delves: 0,
       faceslap_wins: 0, flex_wins: 0, lowkey_wins: 0, elder_slaps: 0, underdog_slaps: 0,
@@ -1181,6 +1181,8 @@ export function migrateStateInPlace(state) {
     c.bonusLifespan = (c.bonusLifespan || 0) + Math.ceil(gap / denom);
     recomputeDerived(c);
   }
+  // v9.8.1：大劫是新机制，旧存档读档后给三十年缓冲，不让老玩家一更新就撞上
+  if (state.flags.__calamityGraceAge == null) state.flags.__calamityGraceAge = (c.age || 0) + 30 * 12;
   if (wasAlive && c.hp <= 0) c.hp = Math.max(1, Math.round(c.maxHp * 0.2));
   return state;
 }

@@ -20,6 +20,21 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   if (!effects) return out;
   state.stats = state.stats || {};
 
+  // v9.8.1 大劫：按比例损失灵石、洞府聚灵阵降阶、按比例损失当前修为
+  if (effects.stonesPct && effects.stonesPct < 0) {
+    const lose = Math.floor((c.stones || 0) * Math.min(1, -effects.stonesPct));
+    if (lose > 0) { c.stones -= lose; out.push(`灵石 -${lose.toLocaleString()}`); }
+  }
+  if (effects.caveLevel && effects.caveLevel < 0) {
+    const before = c.caveLevel || 1;
+    c.caveLevel = Math.max(1, before + effects.caveLevel);
+    if (c.caveLevel < before) out.push(`洞府聚灵阵 ${before}→${c.caveLevel} 阶`);
+  }
+  if (effects.expLossPct && effects.expLossPct > 0) {
+    const lose = Math.floor((c.exp || 0) * Math.min(1, effects.expLossPct));
+    if (lose > 0) { c.exp -= lose; out.push(`修为 -${lose.toLocaleString()}`); }
+  }
+
   if (effects.exp || effects.expPct) {
     let wantExp = Math.max(0, Math.round(effects.exp || 0));
     let diluted = false;
