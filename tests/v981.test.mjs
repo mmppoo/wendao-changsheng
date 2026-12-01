@@ -225,3 +225,37 @@ test('v9.8.1 掂量对手：推演不改动真实存档和随机数，弱角色�
   assert.equal(JSON.stringify(g.rng.getState()), rngBefore, '推演不能动随机数');
   assert.equal(g.choices()[0].hint, hint, '同一屏再刷新提示不变');
 });
+
+test('v9.8.1 老存档延寿已顶满、离寿尽只剩三年：读档后寿元一点不少，也不会当场寿终', () => {
+  const g = freshGame();
+  const c = g.state.char;
+  c.realm = 2; c.layer = 1;
+  c.bonusLifespan = 999999; recomputeDerived(c); // 延寿顶到上限
+  const real = c.lifespan;
+  c.lifespan = real + 95 * 12; // 模拟旧版本算出来更长
+  c.age = c.lifespan - 3 * 12;
+  const saved = JSON.parse(JSON.stringify(g.state));
+  migrateStateInPlace(saved);
+  assert.equal(saved.char.lifespan, real + 95 * 12);
+  recomputeDerived(saved.char);
+  assert.equal(saved.char.lifespan, real + 95 * 12, '之后再重算也不能缩回去');
+  const g2 = freshGame(); g2.state = saved; g2.state.scene = { id: 'cave', result: null };
+  g2.act_cultivate?.();
+  assert.ok(!g2.state.flags.finished, '读档后修炼半年不应寿终');
+});
+
+test('v9.8.1 余寿不足六十年不会撞上大劫（保命要折寿）', () => {
+  const g = calamityGame(5);
+  g.state.char.age = g.state.char.lifespan - 50 * 12;
+  for (let i = 0; i < 300; i++) assert.equal(g.maybeGreatCalamity(50, 'seclusion'), null);
+});
+
+test('v9.8.1 大劫斗法撑满回合也要付代价，且保命选项提示写明代价', () => {
+  const spec = EV.gc_blood_raid.choices[0].combat;
+  assert.ok(spec.draw && spec.draw.effects.caveLevel < 0);
+  const g = calamityGame(4);
+  g.openScene('gc_earth_vein');
+  const hints = g.choices().map((x) => x.hint).join('｜');
+  assert.match(hints, /洞府降一阶/);
+  assert.match(hints, /折寿二十年/);
+});

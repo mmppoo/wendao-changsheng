@@ -13,7 +13,16 @@ const BLOOD = [1, 1, 1.3, 1.74, 1.22, 1.32, 1.35, 1.41, 1.5, 1.58, 1.62, 1.6, 1.
 const MIRROR = [1, 1, 1.91, 2.03, 1.42, 1.47, 1.51, 1.55, 1.63, 1.71, 1.77, 1.75, 1.32];
 const scaled = (arr, k) => arr.map((x) => +(x * k).toFixed(2));
 // 大劫里的斗法不能半路逃：要逃就在开打前选保命的那一项
-const NO_FLEE = { noFlee: true, noFleeText: '退路已断，只能分出生死' };
+const NO_FLEE = {
+  noFlee: true,
+  noFleeText: '退路已断，只能分出生死',
+  draw: {
+    text: '你们缠斗到天亮，谁也没能杀了谁。对方带着伤退走，你也伤得不轻，洞府被打烂了大半。',
+    effects: { caveLevel: -1, stonesPct: -0.3, injury: 2 },
+  },
+};
+// 提示写成函数就不会被通用的提示清洗删掉代价说明
+const raw = (t) => () => t;
 // 迎战选项的提示里带上对手强弱的大概，让玩家自己权衡打还是退
 const withOdds = (base, choiceIndex) => (s, game) => {
   const odds = game?.combatOdds?.({ choiceIndex });
@@ -47,7 +56,7 @@ export const GREAT_CALAMITY_EVENTS = [
       },
       {
         label: '弃了洞府，从后山暗道遁走',
-        hint: '神识与气运检定 · 失手被截杀',
+        hint: raw('神识与气运检定 · 失手会被追上，那一战不能逃、输了就死'),
         roll: {
           p: 0.72,
           attrs: { 神识: 0.01, 气运: 0.01 },
@@ -73,7 +82,7 @@ export const GREAT_CALAMITY_EVENTS = [
       },
       {
         label: '催动洞府聚灵大阵死守',
-        hint: '道心检定 · 守不住就得拼命',
+        hint: raw('道心检定 · 守不住就得拼命，那一战不能逃、输了就死'),
         roll: {
           p: 0.42,
           attrs: { 道心: 0.012 },
@@ -110,7 +119,7 @@ export const GREAT_CALAMITY_EVENTS = [
     choices: [
       {
         label: '以身为阵眼，强行镇住地脉',
-        hint: '根骨与道心检定 · 失手重伤折寿',
+        hint: raw('根骨与道心检定 · 失手重伤、折寿四十年、洞府降一阶'),
         roll: {
           p: 0.45,
           attrs: { 根骨: 0.012, 道心: 0.01 },
@@ -126,10 +135,10 @@ export const GREAT_CALAMITY_EVENTS = [
       },
       {
         label: '散去聚灵阵，舍了这处洞府',
-        hint: '保命 · 洞府降一阶、修为散去四成、折寿二十年',
+        hint: raw('保命 · 洞府降一阶、修为散去四成、灵石损两成、折寿二十年'),
         outcome: {
           text: '你亲手拆了聚灵阵，地脉没了牵引，慢慢沉了下去。山保住了，洞府也废了，这些年攒下的灵气散了大半，人也像老了一截。',
-          effects: { caveLevel: -1, expLossPct: 0.4, lifespan: -20 },
+          effects: { caveLevel: -1, expLossPct: 0.4, stonesPct: -0.2, lifespan: -20 },
         },
       },
     ],
@@ -160,10 +169,10 @@ export const GREAT_CALAMITY_EVENTS = [
       },
       {
         label: '自散三成修为，把它压回去',
-        hint: '保命 · 修为散去三成、悟性受挫、折寿三十年',
+        hint: raw('保命 · 修为散去三成、悟性受挫、灵石损两成、折寿三十年'),
         outcome: {
           text: '你没跟它打。你把经脉里的灵力散出去三成，心魔没了依托，一点点淡了。\n\n你知道它没死，只是睡了。散掉的那些年月，也回不来了。',
-          effects: { expLossPct: 0.3, attrs: { 悟性: -3 }, lifespan: -30, demon: -20 },
+          effects: { expLossPct: 0.3, stonesPct: -0.2, attrs: { 悟性: -3 }, lifespan: -30, demon: -20 },
         },
       },
     ],

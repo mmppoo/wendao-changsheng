@@ -1175,10 +1175,12 @@ export function migrateStateInPlace(state) {
   recomputeDerived(c);
   // 审计修复：仅当「版本更新重算导致寿元比旧档实际缩短且跌破安全线」时才兜底补齐，持久化 lifespanFloor 防止下次重算暴毙
   // v9.8.1：版本更新若把寿元算短了（如 9.8 下调凡境基础寿元），老存档按读档前的寿元原样保留，不让老玩家一更新就面临大限
-  if (wasAlive && oldLifespan != null && c.lifespan < oldLifespan) {
-    const gap = oldLifespan - c.lifespan;
-    const denom = Math.max(0.25, Math.max(0.4, c.mofaMult || 1) * (jieshuMods(c.jieshu || 0).lifespanMult || 1));
-    c.bonusLifespan = (c.bonusLifespan || 0) + Math.ceil(gap / denom);
+  // 等着看视频复活的存档也算（复活后接着活），只有已结局的不管
+  const keepLifespan = !state.flags?.finished && oldLifespan != null && c.age < oldLifespan;
+  if (keepLifespan && c.lifespan < oldLifespan) {
+    // 补差单独记在 legacyLifespanAdj（按月，直接加在最终寿元上），不进 bonusLifespan——后者有「不超过基础寿元一半」的上限，
+    // 延寿已顶满的老档补进去会被截掉，读档即寿终。
+    c.legacyLifespanAdj = Math.round((Number(c.legacyLifespanAdj) || 0) + (oldLifespan - c.lifespan));
     recomputeDerived(c);
   }
   // v9.8.1：大劫是新机制，旧存档读档后给三十年缓冲，不让老玩家一更新就撞上
@@ -1341,7 +1343,7 @@ export function recomputeDerived(char) {
   char.lifespan = Math.max(
     12 * 30,
     Math.round(char.lifespanFloor || 0),
-    Math.round(mofaAdjustedMonths * jieshuMods(char.jieshu || 0).lifespanMult),
+    Math.round(mofaAdjustedMonths * jieshuMods(char.jieshu || 0).lifespanMult) + Math.round(Number(char.legacyLifespanAdj) || 0),
   );
 
   char.hp = clamp(char.hp, 0, char.maxHp);

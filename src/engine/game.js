@@ -1718,6 +1718,8 @@ export class Game {
     const c = s.char;
     if (!c || s.flags.finished || (c.realm || 0) < 2 || !(years >= 1)) return null;
     if ((c.age || 0) < (Number(s.flags.__calamityGraceAge) || 0)) return null;
+    // 余寿不足六十年时不来：保命选项要折寿，免得「选了保命反而寿终」
+    if ((c.lifespan || 0) - (c.age || 0) < 60 * 12) return null;
     const lastAge = Number(s.flags.__lastCalamityAge);
     // 大罗寿元以万年计，间隔拉到一百五十年，免得万年挂机撞上几百次
     const gapYears = (c.realm || 0) >= REALMS.length - 1 ? 150 : 30;
@@ -6692,6 +6694,7 @@ export class Game {
       storySceneId: typeof spec === 'object' ? (spec.storySceneId || null) : null,
       onWin: typeof spec === 'object' ? spec.win || null : null,
       onLose: typeof spec === 'object' ? spec.lose || null : null,
+      onDraw: typeof spec === 'object' ? spec.draw || null : null,
     };
     cbInit.intent = this.rollEnemyIntent(enemy, 1, 1, cbInit);
     s.combat = cbInit;
@@ -7492,7 +7495,9 @@ export class Game {
       const returnMeta = cb.returnMetaOnFlee || null;
       log.push(`【久战力竭】双方缠斗逾 ${cb.maxTurns || 40} 合仍未分胜负。`);
       s.combat = null;
-      if (onLose && !onLose.ending) {
+      if (cb.onDraw) {
+        this.resolveOutcome(cb.onDraw, log);
+      } else if (onLose && !onLose.ending) {
         this.resolveOutcome({
           ...onLose,
           text: `双方激战逾 ${cb.maxTurns || 48} 合未能破局，按试炼与榜单规矩判挑战未竟。`,
