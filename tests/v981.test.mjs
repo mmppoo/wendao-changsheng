@@ -329,7 +329,7 @@ test('v9.8.1 堵刷奇遇：化神起每个小层靠外力得的修为合计不�
   c.realm = 9; c.layer = 0; c.exp = 0; recomputeDerived(c);
   for (let i = 0; i < 20; i++) applyEffects(g.state, { expPct: 1 });
   for (let i = 0; i < 20; i++) applyEffects(g.state, { expPct: 0.3, _fromPill: true });
-  assert.ok(c.exp <= Math.round(needExp(c) * 0.5) + 1, `真仙一层靠外力最多一半：${c.exp} / ${needExp(c)}`);
+  assert.ok(c.exp <= Math.round(needExp(c) * 0.4) + 1, `真仙一层靠外力最多四成：${c.exp} / ${needExp(c)}`);
   c.layer = 1; c.exp = 0; recomputeDerived(c);
   applyEffects(g.state, { expPct: 0.1 });
   assert.ok(c.exp > 0, '换了小层重新计');
