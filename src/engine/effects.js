@@ -136,8 +136,10 @@ export function applyEffects(state, effects = {}, ctx = {}) {
   if (effects.demon) {
     let dm = effects.demon;
     if (dm > 0 && isGoldenFingerActive(state, 'gf_stealth')) dm = Math.max(1, Math.round(dm * 0.5));
+    if (dm > 0 && c.gender === '女') dm = +(dm * 0.88).toFixed(2);
     c.demon = clamp(c.demon + dm, 0, 100);
-    out.push(`心魔 ${dm > 0 ? '+' : ''}${dm}`);
+    const dmShown = Number.isInteger(dm) ? dm : +dm.toFixed(1);
+    out.push(`心魔 ${dm > 0 ? '+' : ''}${dmShown}`);
   }
   if (effects.pet && PET_BY_ID[effects.pet]) {
     c.petId = effects.pet;

@@ -72,10 +72,49 @@ const pixelStage = new PixelStage($('title-pixel-canvas'), $('scene-pixel-canvas
 const ALLOC_ATTR_KEYS = ['悟性', '根骨', '神识', '道心', '气运', '魅力'];
 const BASE_ATTRS = { 悟性: 10, 根骨: 10, 神识: 10, 道心: 10, 气运: 5, 魅力: 5 };
 
+function readPreferredGender() {
+  try {
+    const g = localStorage.getItem('wendao_pref_gender');
+    if (g === '男' || g === '女') return g;
+  } catch { /* ignore */ }
+  return '男';
+}
+
+function savePreferredGender(g) {
+  if (g !== '男' && g !== '女') return;
+  try { localStorage.setItem('wendao_pref_gender', g); } catch { /* ignore */ }
+}
+
+const GENDER_TRAIT_TEXT = {
+  男: '男修：阳刚雷火金系吐纳+10%、重击破罡+8%',
+  女: '女修：太阴水冰木系吐纳+10%、抗心魔与丹星感悟+12%',
+};
+
+function syncGenderUi() {
+  document.querySelectorAll('.seg').forEach((s) => {
+    s.classList.toggle('is-active', s.dataset.gender === ui.gender);
+  });
+  let hintEl = $('gender-trait-hint');
+  if (!hintEl) {
+    const row = document.querySelector('#create-screen .field-row');
+    if (row && row.parentNode) {
+      hintEl = document.createElement('p');
+      hintEl.id = 'gender-trait-hint';
+      hintEl.className = 'hint gender-trait-hint';
+      hintEl.style.margin = '4px 0 10px';
+      hintEl.style.fontSize = '12px';
+      row.insertAdjacentElement('afterend', hintEl);
+    }
+  }
+  if (hintEl) {
+    hintEl.textContent = GENDER_TRAIT_TEXT[ui.gender] || GENDER_TRAIT_TEXT['男'];
+  }
+}
+
 const ui = {
   originId: null,
   goldenFingerId: 'gf_sword_elder',
-  gender: '女',
+  gender: readPreferredGender(),
   rolledRoot: null,
   rerollsSpent: 0,
   adRerollsUsed: 0,
@@ -579,13 +618,17 @@ function persistCreateDraft() {
     trialGF: [...ui.trialGF],
     originId: ui.originId || null,
     goldenFingerId: ui.goldenFingerId || null,
-    gender: ui.gender || '女',
+    gender: ui.gender || '男',
   });
 }
 
 function restoreCreateDraft() {
   const d = store.loadCreateDraft();
-  if (!d) return;
+  if (!d) {
+    ui.gender = readPreferredGender();
+    syncGenderUi();
+    return;
+  }
   if (d.rolledRootId && ROOT_BY_ID[d.rolledRootId]) {
     ui.rolledRoot = ROOT_BY_ID[d.rolledRootId];
   }
@@ -600,13 +643,13 @@ function restoreCreateDraft() {
   if (d.originId && ORIGINS.some((o) => o.id === d.originId)) ui.originId = d.originId;
   if (d.goldenFingerId && GOLDEN_FINGER_BY_ID[d.goldenFingerId]) ui.goldenFingerId = d.goldenFingerId;
   if (d.gender === '男' || d.gender === '女') ui.gender = d.gender;
+  else ui.gender = readPreferredGender();
+  syncGenderUi();
 }
 
 function initCreate() {
   restoreCreateDraft();
-  document.querySelectorAll('.seg').forEach((s) => {
-    s.classList.toggle('is-active', s.dataset.gender === ui.gender);
-  });
+  syncGenderUi();
   renderCreateChoices();
 
   const diceBtn = $('btn-rand-name');
@@ -628,9 +671,9 @@ function initCreate() {
     seg.addEventListener('click', () => {
       if (ui.adBusy) return;
       sfx.play('click');
-      document.querySelectorAll('.seg').forEach((s) => s.classList.remove('is-active'));
-      seg.classList.add('is-active');
-      ui.gender = seg.dataset.gender;
+      ui.gender = seg.dataset.gender === '女' ? '女' : '男';
+      savePreferredGender(ui.gender);
+      syncGenderUi();
       persistCreateDraft();
     });
   });
@@ -1202,7 +1245,7 @@ function renderSubhubBar() {
     sectMissions: { icon: 'mission', title: '差事榜', badge: `${c.sectId === 'player_sect' ? '积蓄' : '贡献'} ${formatNum(c.contribution)}`, cls: '', back: 'sectHall', backLabel: '← 大殿' },
     sectLibrary: { icon: 'book', title: '藏经阁', badge: `${c.sectId === 'player_sect' ? '积蓄' : '贡献'} ${formatNum(c.contribution)}`, cls: '', back: 'sectHall', backLabel: '← 大殿' },
     sectTreasury: { icon: 'treasury', title: '宝库', badge: `${c.sectId === 'player_sect' ? '积蓄' : '贡献'} ${formatNum(c.contribution)}`, cls: '', back: 'sectHall', backLabel: '← 大殿' },
-    sectPromote: { icon: 'promote', title: '晋升考核台', badge: `${sectRankName(c.sectId, c.sectRank || 0)}`, cls: '', back: 'sectHall', backLabel: '← 大殿' },
+    sectPromote: { icon: 'promote', title: '晋升考核台', badge: `${sectRankName(c.sectId, c.sectRank || 0, c.gender)}`, cls: '', back: 'sectHall', backLabel: '← 大殿' },
     cityHub: { icon: 'city', title: '市集坊间', badge: `灵石 ${formatNum(c.stones)}`, cls: '', back: 'hub', backLabel: '← 主界' },
     market: { icon: 'city', title: `${c.location}商行`, badge: `灵石 ${formatNum(c.stones)}`, cls: '', back: 'cityHub', backLabel: '← 市集' },
     sell: { icon: 'city', title: '出售灵材', badge: `灵石 ${formatNum(c.stones)}`, cls: '', back: 'market', backLabel: '← 商行' },
@@ -1403,7 +1446,7 @@ function renderCharPanel() {
   const root = ROOT_BY_ID[c.rootId];
   const realm = REALMS[dc.realm];
   const sect = c.sectId ? SECT_BY_ID[c.sectId] : null;
-  const rankName = sect ? (sectRankName(c.sectId, c.sectRank || 0)) : '散修';
+  const rankName = sect ? (sectRankName(c.sectId, c.sectRank || 0, c.gender)) : '散修';
   const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
   const regionProg = Math.min(100, Math.round(c.regionProgress?.[region.id] || 0));
   const gf = c.goldenFingerId ? GOLDEN_FINGER_BY_ID[c.goldenFingerId] : null;

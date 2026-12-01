@@ -502,17 +502,20 @@ export function recordLifeStats(meta, state) {
   const year = Math.max(1, Math.floor(((c.age || 192) - 192) / 12) + 1);
   meta.maxYear = Math.max(meta.maxYear || 0, year);
   const j = c.jieshu || 0;
-  if (year >= CLEAR_YEAR) meta.jieshuCleared = Math.max(meta.jieshuCleared ?? -1, j);
+  if (year >= 200 || attainedRealm >= 3) meta.jieshuCleared = Math.max(meta.jieshuCleared ?? -1, j);
   if (meta.metaVersion === 9) {
     meta.unlockedGF = Array.from(new Set([...(meta.unlockedGF || []), 'gf_bottle', 'gf_sword_elder', 'gf_none']));
   }
   meta.metaVersion = META_VERSION;
 }
 
-/** 当前可选的最高劫数：在某一劫数下活过第一千年，即可选更高一重。从未过关则只能选 0。 */
+/** 当前可选的最高劫数：修至结丹期或活过第 200 年即开启一重劫；此后在当前劫数活过第 200 年或达元婴期即可开启更高一重。 */
 export function maxSelectableJieshu(meta) {
-  const done = meta?.jieshuCleared;
-  if (done == null) return 0;
+  const unlocked = (meta?.maxRealm || 0) >= 2
+    || (meta?.maxYear || 0) >= 200
+    || (meta?.jieshuCleared ?? -1) >= 0;
+  if (!unlocked) return 0;
+  const done = Math.max(0, meta?.jieshuCleared ?? 0);
   return Math.min(JIESHU_MAX, done + 1);
 }
 

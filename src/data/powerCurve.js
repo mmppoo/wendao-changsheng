@@ -36,7 +36,7 @@ export const REALM_STANDARD = [
 });
 
 /** 自身养成所占的分量。1 = 完全看养成（旧算法），0 = 人人一样。 */
-export const BUILD_WEIGHT = 0.54;
+export const BUILD_WEIGHT = 0.66;
 
 export function standardOf(realm) {
   return REALM_STANDARD[Math.max(0, Math.min(REALM_STANDARD.length - 1, realm | 0))];

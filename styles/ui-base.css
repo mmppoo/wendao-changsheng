@@ -488,8 +488,8 @@
 
 @media (max-width: 1099px) {
   :root[data-ui] .story.is-combat .choices.is-hub-grid .choice {
-    padding: 6px 8px 8px;
-    gap: 6px;
+    padding: 4px 7px 5px;
+    gap: 5px;
   }
   :root[data-ui] .story.is-combat .choices.is-hub-grid .choice .label {
     font-size: 13px;

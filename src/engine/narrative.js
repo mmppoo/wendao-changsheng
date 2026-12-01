@@ -41,7 +41,7 @@ export function formatText(text, state) {
   const sect = c.sectId ? SECT_BY_ID[c.sectId] : null;
   const sectDisplay = sect?.name || c.playerSectName || '散修';
   const rankName = sect
-    ? (sectRankName(c.sectId, c.sectRank || 0))
+    ? (sectRankName(c.sectId, c.sectRank || 0, c.gender))
     : (c.playerSectName ? '开山祖师' : '无门无派');
   const cultYear = Math.max(1, Math.floor((c.age - START_AGE_MONTHS) / 12) + 1);
   return String(text)

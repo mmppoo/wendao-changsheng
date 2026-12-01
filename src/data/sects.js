@@ -17,8 +17,8 @@ export const SECTS = [
     id: 'taixuan', name: '玄衡宗', align: '正', element: '符',
     seat: '东岭·玄衡群峰',
     desc: '东岭大宗，以符阵立身，清虚主事。主峰护脉大阵要补，宗门向周边诸矿收税，也拿符器灵石结交朝廷，换开山采矿、招收弟子的特权。门规第一条：取矿必设阵涵养，不得竭泽而渔。',
-    requirement: '根骨 ≥ 12 或 金/雷灵根',
-    requireExpr: 'char.attrs.根骨 >= 12 || char.rootId === "jin" || char.rootId === "lei"',
+    requirement: '金/雷灵根，或三灵根以上且根骨 ≥ 12（四/五/伪灵根炼气期须根骨 ≥ 20、持前辈荐信，或筑基后破格礼聘）',
+    requireExpr: 'char.rootId === "jin" || char.rootId === "lei" || (char.attrs.根骨 >= 12 && (realm >= 1 || flag("前辈荐信") || char.attrs.根骨 >= 20 || (char.rootId !== "wulinggen" && char.rootId !== "wuling" && char.rootId !== "siling")))',
     entry: '外门考校：在山门石阶下站满一日，由执事以测灵符验过根骨，再背出护脉戒条。',
     perks: { speed: 0.22, atk: 0.35, attrs: { 根骨: 2 } },
     technique: '《玄衡护脉诀》',
@@ -197,8 +197,8 @@ export const SECTS = [
     id: 'zixiao_jian', name: '紫霄剑阁', align: '正', element: '金',
     seat: '东岭·紫霄雪峰',
     desc: '隐于东岭高寒雪峰的纯粹剑修大宗。不问朝堂俗务，不逐商道浮利，唯重手中三尺青锋。历代弟子皆以一剑破万法为志。',
-    requirement: '根骨 ≥ 10 或 悟性 ≥ 12 或 金灵根',
-    requireExpr: 'char.attrs.根骨 >= 10 || char.attrs.悟性 >= 12 || char.rootId === "jin"',
+    requirement: '金灵根，或三灵根以上且根骨 ≥ 10 / 悟性 ≥ 12（四/五/伪灵根炼气期须根骨或悟性 ≥ 20、持前辈荐信，或筑基后破格礼聘）',
+    requireExpr: 'char.rootId === "jin" || ((char.attrs.根骨 >= 10 || char.attrs.悟性 >= 12) && (realm >= 1 || flag("前辈荐信") || char.attrs.根骨 >= 20 || char.attrs.悟性 >= 20 || (char.rootId !== "wulinggen" && char.rootId !== "wuling" && char.rootId !== "siling")))',
     entry: '试剑：在雪坪寒风中挥木剑三千次不乱剑势，执事观你腕力与心定，过关方入剑阁。',
     perks: { speed: 0.2, atk: 0.4, attrs: { 根骨: 3, 悟性: 2 } },
     technique: '《紫霄御剑诀》',
@@ -227,8 +227,8 @@ export const SECTS = [
     id: 'leiyin_dian', name: '奔雷武殿', align: '正', element: '雷',
     seat: '北境·雷泽峭壁',
     desc: '建在北境常年落雷的孤崖之上，以雷法炼骨、以战养道。门风刚烈直接，最重实战杀伐，渡劫时抗雷手段独步五域。',
-    requirement: '根骨 ≥ 12 或 雷灵根',
-    requireExpr: 'char.attrs.根骨 >= 12 || char.rootId === "lei"',
+    requirement: '雷灵根，或三灵根以上且根骨 ≥ 12（四/五/伪灵根炼气期须根骨 ≥ 20、持前辈荐信，或筑基后破格礼聘）',
+    requireExpr: 'char.rootId === "lei" || (char.attrs.根骨 >= 12 && (realm >= 1 || flag("前辈荐信") || char.attrs.根骨 >= 20 || (char.rootId !== "wulinggen" && char.rootId !== "wuling" && char.rootId !== "siling")))',
     entry: '引雷：赤手握铜杆登崖承受一道游雷，昏死前不松手者，准入殿中淬体。',
     perks: { speed: 0.18, atk: 0.36, def: 0.12, attrs: { 根骨: 5 } },
     technique: '《奔雷淬体诀》',
@@ -242,8 +242,8 @@ export const SECTS = [
     id: 'lingyun_dan', name: '灵云丹阁', align: '正', element: '火',
     seat: '中州·灵云谷',
     desc: '专精丹道的修仙大宗，坐拥地肺灵火与万亩药圃。五域高阶破境灵丹十之六七出自此阁，宗门富可敌国，门下丹师行走各地皆受礼遇。',
-    requirement: '悟性 ≥ 10 或 火/木灵根',
-    requireExpr: 'char.attrs.悟性 >= 10 || char.rootId === "huo" || char.rootId === "mu"',
+    requirement: '火/木灵根，或三灵根以上且悟性 ≥ 10（四/五/伪灵根炼气期须悟性 ≥ 20、持前辈荐信，或筑基后破格礼聘）',
+    requireExpr: 'char.rootId === "huo" || char.rootId === "mu" || (char.attrs.悟性 >= 10 && (realm >= 1 || flag("前辈荐信") || char.attrs.悟性 >= 20 || (char.rootId !== "wulinggen" && char.rootId !== "wuling" && char.rootId !== "siling")))',
     entry: '试火：以凡火控温焙干三味娇嫩灵草，焦一叶便逐出山门。',
     perks: { speed: 0.14, alchemy: 0.42, stones: 90, attrs: { 悟性: 4 }, lifespan: 20 },
     technique: '《灵云九转丹经》',
@@ -257,8 +257,8 @@ export const SECTS = [
     id: 'xinghe_ge', name: '星河阵宗', align: '中', element: '星',
     seat: '中州·天台星峰',
     desc: '以奇门阵法与周天星象立宗的隐世宗门。不问正邪，只求阵理通玄。一座大阵能困千军，亦能接引星辉辅助破境。',
-    requirement: '悟性 ≥ 12 或 神识 ≥ 12 或 星辰/空间灵根',
-    requireExpr: 'char.attrs.悟性 >= 12 || char.attrs.神识 >= 12 || char.rootId === "xingchen" || char.rootId === "kongjian"',
+    requirement: '星辰/空间灵根，或三灵根以上且悟性/神识 ≥ 12（四/五/伪灵根炼气期须悟性或神识 ≥ 20、持前辈荐信，或筑基后破格礼聘）',
+    requireExpr: 'char.rootId === "xingchen" || char.rootId === "kongjian" || ((char.attrs.悟性 >= 12 || char.attrs.神识 >= 12) && (realm >= 1 || flag("前辈荐信") || char.attrs.悟性 >= 20 || char.attrs.神识 >= 20 || (char.rootId !== "wulinggen" && char.rootId !== "wuling" && char.rootId !== "siling")))',
     entry: '解阵：一炷香内走出山门外的八卦迷踪石阵，走不出便原路下山。',
     perks: { speed: 0.18, def: 0.26, array: 0.45, attrs: { 悟性: 4, 神识: 4 } },
     technique: '《周天星斗阵图》',
@@ -363,12 +363,17 @@ export const SECT_BY_ID = {
   [PLAYER_SECT_TEMPLATE.id]: PLAYER_SECT_TEMPLATE,
 };
 
+const FANYU_FEMALE_RANKS = ['带发居士', '护法净修', '禅堂净修', '戒律执事', '传法长老', '古刹尊者'];
+
 /**
  * 势力自己的职阶叫法：sect.ranks[idx]，没有时回落到通用 SECT_RANKS。
  * 引擎显示职阶时应调用本函数（贡献门槛仍以 SECT_RANKS 为准）。
  */
-export function sectRankName(sectId, idx) {
+export function sectRankName(sectId, idx, gender = '男') {
   const i = Math.max(0, Math.min(SECT_RANKS.length - 1, Number(idx) || 0));
+  if (sectId === 'fanyu_chan' && gender === '女') {
+    return FANYU_FEMALE_RANKS[i] || SECT_RANKS[i].name;
+  }
   const sect = sectId === PLAYER_SECT_TEMPLATE.id ? PLAYER_SECT_TEMPLATE : SECT_BY_ID[sectId];
   return sect?.ranks?.[i] || SECT_RANKS[i].name;
 }

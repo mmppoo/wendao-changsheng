@@ -52,12 +52,12 @@ export function computeTheoreticalCeiling(realm, layer = 3, ratio = 1.0) {
   const theoPlayerDef = toStandard(rawDef, r, l, 'def');
   const theoPlayerHp = toStandard(rawHp, r, l, 'hp');
 
-  // 换算为 Boss 数值（经 20 轮真实引擎实测标定）：
+  // 换算为 Boss 数值（经 v9.8 BUILD_WEIGHT=0.66 下 20 轮真实引擎实测标定）：
   // - 寻常大罗（配 5 丹 + 3 仙符）0/20 完败；满配大罗无脑普攻 0/20 完败；
-  // - 满配大罗配合领域 + 守势防反 + 1~2 张仙符可展开 7~12 回合惊险死斗并最终取胜！
-  const hp = Math.max(1000, Math.round(theoPlayerAtk * 12.5 * ratio));
-  const atk = Math.max(500, Math.round((theoPlayerDef * 0.78 + theoPlayerHp * 0.28) * ratio));
-  const def = Math.max(200, Math.round(theoPlayerDef * 1.05 * ratio));
+  // - 满配大罗配合领域 + 守势防反 + 1~2 张仙符可展开 7~12 回合惊险死斗并最终取胜（胜率 ≥ 85%）！
+  const hp = Math.max(1000, Math.round(theoPlayerAtk * 12.0 * ratio));
+  const atk = Math.max(500, Math.round((theoPlayerDef * 0.75 + theoPlayerHp * 0.265) * ratio));
+  const def = Math.max(200, Math.round(theoPlayerDef * 1.02 * ratio));
 
   return {
     hp,

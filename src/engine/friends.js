@@ -109,6 +109,19 @@ export function getFriendDef(state, id) {
   return NPC_BY_ID[id] || state?.dynamicFriends?.[id] || null;
 }
 
+export function npcGenderOf(npc) {
+  if (!npc) return '男';
+  const g = npc.gender || npc.def?.gender || (npc.id && NPC_BY_ID[npc.id]?.gender);
+  if (g === '女' || g === '男') return g;
+  const key = String(npc.rivalId || npc.id || npc.name || '');
+  if (!key) return '男';
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < key.length; i++) {
+    h = Math.imul(h ^ key.charCodeAt(i), 16777619) >>> 0;
+  }
+  return (h % 2 === 1) ? '女' : '男';
+}
+
 export function isSpouseNpc(state, id) {
   const c = state?.char;
   if (!c || state.flags?.['道侣已故']) return false;
@@ -311,6 +324,7 @@ export function liveNpcSnapshot(state, id, { persist = true } = {}) {
   return {
     id: def.id,
     name: st.name,
+    gender: npcGenderOf(def),
     title: st.title,
     originalName: def.name,
     desc: useSucc ? def.successor.desc : def.desc,
@@ -371,6 +385,7 @@ export function befriendLadderRival(game, rival, boardName = '五域榜单') {
     id,
     rivalId: rival.rivalId || null,
     name: rival.name,
+    gender: rival.gender === '女' ? '女' : '男',
     title: `${rival.sectName || '五域'}天骄`,
     align: '中',
     region: regionId,

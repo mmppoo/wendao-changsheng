@@ -137,7 +137,7 @@ export const EPOCH_EVENTS = [
   {
     id: 'ep_03_ning_fall',
     title: '鼎祚终歇·宁朝易代',
-    text: '中州宁京传来惊天钟鸣——承祚近五百载的宁朝气数耗尽、宗室绝嗣，府库空虚之下皇城护阵崩裂，各地藩镇与门阀各自割据。旧朝内廷供奉趁乱私启镇国秘库，欲毁城抽脉而走，百姓与城中低阶修士危在旦夕！',
+    text: (s) => `中州宁京传来惊天钟鸣——承祚近五百载的宁朝气数耗尽、宗室绝嗣，府库空虚之下皇城护阵崩裂，各地藩镇与门阀各自割据。旧朝内廷供奉趁乱私启镇国秘库，欲毁城抽脉而走，百姓与城中低阶修士危在旦夕！${s.char?.originId === 'royal' ? '\n\n你袖中那枚早年离京时带出的宫禁旧玉牌骤然发烫——萧氏宗室凋零殆尽，如今普天之下还流着宁朝天家血脉的人，唯余踏入仙途的你这一脉。' : ''}`,
     pool: 'history',
     weight: 0,
     choices: [
@@ -163,6 +163,49 @@ export const EPOCH_EVENTS = [
           lose: {
             text: '血衣供奉拼死引爆残阵脱身，你虽拼力护住外城一角，仍受了不轻内伤。',
             effects: { hpPct: -0.05, injury: 2, karma: 25, reputation: 60 },
+          },
+        },
+      },
+      {
+        id: 'ep03_royal_decree',
+        label: (s) => (s.char?.gender === '女'
+          ? '亮出宫禁玉牌，以本宫之名执掌护城大阵、开库安民'
+          : '亮出宫禁玉牌，以本王之名执掌护城大阵、开库安民'),
+        hint: '皇嗣专属',
+        require: 'char.originId == "royal"',
+        requireHint: '需失宠皇嗣出身',
+        outcome: {
+          text: (s) => {
+            const selfRef = s.char?.gender === '女' ? '本宫' : '本王';
+            return `你踏空立于破碎的皇城丹墀之上，翻手亮出皇室宗亲玉牌！正欲私吞秘库的内廷供奉见血脉正统亲临、修为更是深不可测，骇得当场伏地叩首。\n\n「宁朝气数既尽，${selfRef}不争这人间龙椅；但城中十万百姓与百里地脉，谁敢动一分，杀无赦！」\n\n你以皇室秘印锁死护城灵脉，将内库积粮尽数散予京畿黎庶，只取走先祖留下的修行秘藏，令五百年王朝体面落幕、兵不血刃完成易代。`;
+          },
+          effects: {
+            stones: 18000,
+            reputation: 340,
+            karma: 110,
+            attrs: { 道心: 6, 魅力: 4 },
+            items: ['huashen_dan', 'yanshou_dan'],
+            rewrite: '你以宁室末裔仙修之身重定护城大阵、散库安民，令宁朝五百年鼎祚体面禅代、全城无血光之灾。',
+            flag: { '皇嗣护祚': true, '大事件_宁朝易代': true },
+          },
+        },
+      },
+      {
+        label: '召集观星台与旧廷清流，封护城阵枢并抢救百年图籍',
+        hint: '儒臣官属专属',
+        require: 'char.originId == "scholar" || sect() == "wanxiang" || sect() == "qingyun"',
+        requireHint: '需落榜书生出身，或任职宁京客卿、观星台',
+        outcome: {
+          text: '你熟知宁京六部巷道与大观星台地底阵脉，当即联手留守的观星台司辰、旧廷客卿与太学清流，从外围九处副枢反锁镇国秘库！叛离供奉抽脉不成仓皇遁走，你则率众将史馆典籍、五域水文星图与秘库古丹完好封存移交新立公所，护住了中州百年文脉不断。',
+          effects: {
+            stones: 15000,
+            reputation: 280,
+            karma: 95,
+            lawExp: 65,
+            attrs: { 悟性: 4, 神识: 3 },
+            items: ['huashen_dan', 'faze_canpian'],
+            rewrite: '你串联观星台与旧廷清流反锁宁京阵枢，保全五百年史馆星图与全城灵脉，开中州公议治城之先。',
+            flag: { '大事件_宁朝易代': true, '护存旧典': true },
           },
         },
       },
@@ -309,6 +352,25 @@ export const EPOCH_EVENTS = [
         },
       },
       {
+        label: '循《灵脉潮汐考》与罗盘偏角，直封地底虹吸残枢！',
+        hint: '罗盘真解专属',
+        require: 'flag("洞悉灵脉潮汐")',
+        requireHint: '需先勘破「偏东半格的罗盘」洞悉灵脉潮汐',
+        outcome: {
+          text: '五域诸宗皆在百里裂隙表层苦战黑潮，唯独你展开早年合参三方底册绘出的《灵脉潮汐考》，循着盘针偏东半格锁定的死穴直潜东岭地底三千丈！\n\n果然，魔潮源头正是赤霞旧府残留的一座虹吸阵枢阀门崩脱！你连下九枚镇脉阵钉锁死阀门，漫天黑潮不过半日便断源溃散，被截留的先天灵机在阵眼凝成一枚晶莹悟道果与一块纯净虚空晶！',
+          effects: {
+            stones: 60000,
+            reputation: 720,
+            karma: 180,
+            lawExp: 220,
+            attrs: { 悟性: 4, 神识: 4 },
+            items: ['dao_fruit', 'xukong_jing'],
+            rewrite: '千年魔劫初起，你凭灵脉潮汐先机直封东岭地底虹吸残枢，半日平定魔潮，百里灵壤毫发无伤。',
+            flag: { '大事件_千年魔劫': true },
+          },
+        },
+      },
+      {
         label: '在外围布阵镇压支脉，护住一方安宁',
         hint: '稳健抗劫 · 功德与阵道法则双收',
         outcome: {
@@ -374,6 +436,46 @@ export const EPOCH_EVENTS = [
           lose: {
             text: '守碑古尊的流沙绝阵极为霸道，你激战百余合后退回殿阶，只拾得几片崩落的法则残片。',
             effects: { hpPct: -0.05, injury: 2, lawExp: 120, items: ['faze_canpian'] },
+          },
+        },
+      },
+      {
+        label: '循三千年剑灵共鸣，入道果碑底收回昔日古剑主躯！',
+        hint: '剑灵出身专属',
+        require: 'char.originId == "artifact_spirit"',
+        requireHint: '需剑灵化人出身',
+        outcome: {
+          text: '甫一踏入赤霞核心主殿，满殿尘封万载的断刃残兵竟同时朝你俯首悲鸣！守碑古尊骇然变色，尚未出手便见道果碑基座寸寸裂开——一截铭刻太初锋芒的古剑主躯破沙飞出，欢鸣着与你的本命法宝彻底熔铸归一！\n\n三千年前折断的旧身重归完整，你随手一剑划破流沙杀阵，摘下殿心九品天道莲，在群尊敬畏目光中从容离殿！',
+          effects: {
+            stones: 100000,
+            reputation: 920,
+            artifactLevel: 2,
+            lawId: 'sword',
+            lawExp: 260,
+            attrs: { 神识: 5, 道心: 5 },
+            items: ['tiandao_lotus'],
+            title: '古剑归真',
+            rewrite: '赤霞主殿洞开之日，你唤醒碑底沉睡三千年的古剑主躯重铸真身，一剑压服沙州群尊。',
+            flag: { '大事件_赤霞盛世': true },
+          },
+        },
+      },
+      {
+        label: '持青石旧族祖传残印，开启赤霞护脉先祖秘殿！',
+        hint: '世家出身专属',
+        require: 'char.originId == "fallen_clan"',
+        requireHint: '需没落世家少主出身',
+        outcome: {
+          text: '群雄浴血抢夺正殿道果碑之际，你怀中祖宅传下的残印忽与西偏殿古门严丝合缝——原来你那没落于青石镇的家族，竟是昔年因反对竭泽抽脉而被迫东迁的赤霞清流嫡脉！\n\n偏殿石门为你一人洞开，先祖留予后世子孙的九品天道莲与护脉道藏完好如初。当你携古印题名道果碑巅，当年曾轻慢退婚的河洛诸门阀长老尽皆失色俯首！',
+          effects: {
+            stones: 130000,
+            reputation: 1050,
+            lawExp: 240,
+            attrs: { 道心: 6, 悟性: 4, 气运: 4 },
+            items: ['tiandao_lotus', 'faze_canpian'],
+            title: '重振旧族',
+            rewrite: '你在赤霞主殿开启先祖清流秘藏、重刻旧族名讳于道果碑巅，昔日没落世家一朝冠绝五域。',
+            flag: { '大事件_赤霞盛世': true, '世家重光': true },
           },
         },
       },
@@ -501,6 +603,25 @@ export const EPOCH_EVENTS = [
             lifespan: 400,
             items: ['yuwaixinghe', 'changsheng_guo'],
             rewrite: '大末法绝灵劫至，你以真仙大道护住五域最后三缕灵脉火种，使修道薪火三千年未绝。',
+            flag: { '大事件_大末法': true, '试炼_逆抗末法': true },
+          },
+        },
+      },
+      {
+        label: '凭潮汐先机与异世守恒之理，构筑内景周天引渡五域薪火！',
+        hint: '天外或潮汐先机专属',
+        require: 'char.originId == "outsider" || flag("洞悉灵脉潮汐")',
+        requireHint: '需穿越者出身，或已洞悉灵脉潮汐',
+        outcome: {
+          text: '天地灵气断崖归零，举世大修皆陷入恐慌枯竭；唯独你早已参透能量守恒与第一纪元灵脉潮汐之理！你不与干涸外境硬争，反将自身丹田识海化作自给自足的「内景小周天」，同时传下引地热、水力与深层封脉的度劫方略，助五域宗门与凡俗新城平稳衔接三千载寒冬——太乙试炼「逆抗末法」水到渠成！',
+          effects: {
+            reputation: 1600,
+            karma: 300,
+            lifespan: 480,
+            lawExp: 400,
+            attrs: { 悟性: 6, 道心: 8 },
+            items: ['yuwaixinghe', 'changsheng_guo'],
+            rewrite: '大末法降临前夕，你凭潮汐真解与内景周天之法引渡修凡两界，令五域三千载绝灵寒冬化作格物兴盛之世。',
             flag: { '大事件_大末法': true, '试炼_逆抗末法': true },
           },
         },

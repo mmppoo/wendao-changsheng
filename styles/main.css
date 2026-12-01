@@ -1939,14 +1939,15 @@ button { cursor: pointer; }
   .story.is-sub-crowded .scene-banner.has-hud { height: 108px; min-height: 108px; }
   .story.is-sub-crowded .story-scroll { flex: 1 1 0; min-height: 156px; }
   .story.is-sub-crowded .story-dock { max-height: 43%; }
-  .story.is-combat .scene-banner.has-hud { flex: 0 0 auto; height: 116px; min-height: 116px; }
-  .story.is-combat .story-scroll { flex: 1 1 0; min-height: 120px; }
-  .story.is-combat .story-dock { max-height: 50%; }
+  .story.is-combat .scene-banner.has-hud { flex: 0 0 auto; height: 112px; min-height: 112px; }
+  .story.is-combat .story-scroll { flex: 1 1 0; min-height: 116px; }
+  .story.is-combat .story-dock { max-height: 54%; }
+  .story.is-combat .choices.is-hub-grid { gap: 0.28rem; }
   .story.is-combat .choices.is-hub-grid .choice.is-primary { grid-column: auto; }
   .story.is-combat .choices.is-hub-grid .choice {
-    min-height: 40px;
-    padding: 0.28rem 0.42rem;
-    gap: 0.32rem;
+    min-height: 33px;
+    padding: 0.22rem 0.4rem;
+    gap: 0.28rem;
   }
   .story.is-combat .choices.is-hub-grid .choice .choice-icon { width: 18px; height: 18px; }
   .story.is-combat .choices.is-hub-grid .choice .label {
@@ -1980,9 +1981,10 @@ button { cursor: pointer; }
   .story.is-sub-crowded .scene-banner { height: 64px; min-height: 64px; }
   .story.is-sub-crowded .story-scroll { min-height: 132px; }
   .story.is-sub-crowded .story-dock { max-height: 42%; }
-  .story.is-combat .scene-banner.has-hud { height: 102px; min-height: 102px; }
+  .story.is-combat .scene-banner.has-hud { height: 98px; min-height: 98px; }
   .story.is-combat .story-scroll { min-height: 96px; }
-  .story.is-combat .story-dock { max-height: 48%; }
+  .story.is-combat .story-dock { max-height: 53%; }
+  .story.is-combat .choices.is-hub-grid .choice { min-height: 29px; padding: 0.18rem 0.36rem; }
 }
 .stat-note {
   margin: -0.15rem 0 0.35rem;

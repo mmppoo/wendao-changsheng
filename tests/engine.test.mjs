@@ -565,7 +565,7 @@ test('v4.0 地域迁徙探索与道友羁绊', async () => {
   const { NPC_BY_ID } = await import('../src/data/npcs.js');
   const regName = REGION_BY_ID.guixu.name;
   const relKey = NPC_BY_ID.npc_su.relationKey;
-  const g = fresh();
+  const g = fresh({ gender: '男' });
   g.state.char.realm = 2;
   g.act_openRegionMap();
   const guixu = g.choices().find((c) => c.label.includes(regName));
@@ -4127,7 +4127,7 @@ test('v9.6 联合全栈审计回归（二）：数据平衡漏洞封堵与三大
   const gLife = fresh({ seed: 96105, rootId: 'siling' });
   gLife.adAvailable = () => true;
   const cl = gLife.state.char;
-  assert.equal(cl.lifespan, Math.round(120 * 12), 'v9.6 四灵根炼气基础寿元校准为 120 年（移除重复 +80 年）');
+  assert.equal(cl.lifespan, Math.round(100 * 12), 'v9.8 四灵根炼气基础寿元收紧为 100 年');
   assert.ok(gLife.applyAdLifespanExtend().error, '未到大限告急不可借寿');
   cl.age = cl.lifespan - 60; // 余 5 年 -> critical
   assert.equal(lifespanAlert(cl).level, 'critical');
@@ -4303,4 +4303,107 @@ test('v9.7 六路深度测评全栈回归：31个证道结局解锁/亡侣防诈
     { metaVersion: 99, runs: 0, purchasedOrigins: 888, doubledRuns: 'not_arr' },
   );
   assert.ok(Array.isArray(safeMerged.purchasedOrigins) && Array.isArray(safeMerged.talents), '脏非数组字段必须安全清洗不抛错');
+});
+
+test('v9.8 灵根天堑、阴阳有别、三大逆命活路、五大名门拒杂与四大伏笔终章全栈回归', async () => {
+  const { ROOT_BY_ID } = await import('../src/data/roots.js');
+  const { sectRankName } = await import('../src/data/sects.js');
+  const { rootPillEfficiency, hasWulingResonance, techStatMult } = await import('../src/engine/state.js');
+  const { maxSelectableJieshu } = await import('../src/engine/meta.js');
+  const { buildLadderNode } = await import('../src/engine/ladder.js');
+  const { npcGenderOf } = await import('../src/engine/friends.js');
+  const { formatText } = await import('../src/engine/narrative.js');
+
+  // 1. 五灵根吐纳严格低于单灵根的 1/5（18%），伪灵根为 11%
+  assert.equal(ROOT_BY_ID.wuling.speed / ROOT_BY_ID.jin.speed, 0.18);
+  assert.equal(ROOT_BY_ID.wulinggen.speed / ROOT_BY_ID.jin.speed, 0.11);
+
+  const gWu = fresh({ seed: 98001, gender: '女', rootId: 'wuling', goldenFingerId: 'gf_none' });
+  const gJin = fresh({ seed: 98001, gender: '女', rootId: 'jin', goldenFingerId: 'gf_none' });
+  assert.ok(monthlyExp(gWu.state) / monthlyExp(gJin.state) <= 0.20, '五灵根实际月修为应不超过单灵根的 1/5');
+
+  // 2. 杂灵根丹药吸收折损、小绿瓶豁免、洗髓涤脉四连提纯与五行轮转/凡躯武圣活路
+  assert.equal(rootPillEfficiency(gWu.state), 0.62);
+  const gWuBot = fresh({ seed: 98002, rootId: 'wuling', goldenFingerId: 'gf_bottle' });
+  assert.ok(rootPillEfficiency(gWuBot.state) >= 1.0, '掌天小绿瓶应豁免杂灵根服丹折损');
+
+  gWu.state.char.realm = 4;
+  assert.equal(hasWulingResonance(gWu.state.char), true);
+  assert.equal(techStatMult(gWu.state.char, 'wt_hundun_dao'), 1.45, '五灵根修混元道经应享 1.45x 加成');
+
+  const gBody = fresh({ seed: 98003, rootId: 'wulinggen' });
+  assert.equal(techStatMult(gBody.state.char, 'wt_longxiang_ti'), 1.6, '伪灵根修体术应享 1.60x 加成');
+  for (const nextRoot of ['wuling', 'siling', 'sanling', 'shuangling']) {
+    gBody.state.char.inventory.push({ id: 'xisui_lingye', qty: 1 });
+    gBody.useInventoryItem('xisui_lingye');
+    assert.equal(gBody.state.char.rootId, nextRoot);
+  }
+
+  // 3. 五大名门炼气拒收杂灵根（前辈荐信或筑基后可破格），梵雨古寺女修称谓区分
+  const gGate = fresh({ seed: 98004, rootId: 'wuling' });
+  gGate.state.char.attrs.根骨 = 13;
+  gGate.state.char.attrs.悟性 = 13;
+  gGate.state.char.attrs.神识 = 13;
+  for (const sid of ['taixuan', 'zixiao_jian', 'lingyun_dan', 'xinghe_ge', 'leiyin_dian']) {
+    assert.ok(gGate.act_joinSect({ sectId: sid })?.error, `名门 ${sid} 炼气期应拒收普通五灵根`);
+  }
+  gGate.state.flags['前辈荐信'] = true;
+  assert.equal(gGate.act_joinSect({ sectId: 'taixuan' }), undefined);
+  assert.equal(sectRankName('fanyu_chan', 0, '女'), '带发居士');
+  assert.equal(sectRankName('fanyu_chan', 0, '男'), '行脚沙弥');
+
+  // 4. 男女阴阳契合、异性结侣/同性金兰分流、道侣日常零穿帮、榜单男女天骄并存
+  const gMF = fresh({ seed: 98005, gender: '男', rootId: 'huo' });
+  const gFF = fresh({ seed: 98005, gender: '女', rootId: 'huo' });
+  const gFW = fresh({ seed: 98005, gender: '女', rootId: 'shui' });
+  const gMW = fresh({ seed: 98005, gender: '男', rootId: 'shui' });
+  assert.ok(monthlyExp(gMF.state) > monthlyExp(gFF.state));
+  assert.ok(monthlyExp(gFW.state) > monthlyExp(gMW.state));
+
+  const gFem = fresh({ seed: 98006, gender: '女', rootId: 'shuangling' });
+  gFem.state.char.relations['宋宜'] = 80;
+  assert.ok(gFem.act_npcBond({ params: { npcId: 'npc_su' } })?.error, '同性应结金兰道契不可结同心婚誓');
+  gFem.state.char.relations['顾淮'] = 45;
+  assert.equal(gFem.act_npcBond({ params: { npcId: 'npc_lu' } }), undefined);
+  gFem.openScene('story_lover_1');
+  const loverProse = formatText(gFem.currentNode().text, gFem.state);
+  assert.ok(loverProse.includes('他') && !loverProse.includes('她坐在灯下'));
+
+  buildLadderNode(gFem, { board: 'prodigy' });
+  const rvs = gFem.state.ladder?.[0]?.rivals || [];
+  const fCnt = rvs.filter((r) => npcGenderOf(r) === '女').length;
+  assert.ok(fCnt > 0 && fCnt < rvs.length, '五域榜单应同时生成男女天骄');
+
+  // 5. 结丹期提前开放劫数挑战 + 四大断头伏笔终章可达性
+  assert.ok(maxSelectableJieshu({ maxRealm: 2, maxYear: 95 }) >= 1);
+
+  const gDem = fresh({ seed: 98007, originId: 'demon_child', rootId: 'tianling' });
+  gDem.state.flags['见母骸'] = true;
+  gDem.state.flags['母魂封'] = true;
+  gDem.state.char.realm = 5;
+  assert.equal(gDem.pendingStory(), 'fate_mother_truth');
+  gDem.openScene('fate_mother_aftermath');
+  gDem.state.char.inventory.push({ id: 'tiandao_lotus', qty: 1 });
+  gDem.choose(0);
+  assert.equal(gDem.state.flags['慈母重光'], true);
+
+  const gJd = fresh({ seed: 98008, rootId: 'tianling' });
+  gJd.state.flags['刻碑'] = true;
+  gJd.state.char.realm = 4;
+  assert.equal(gJd.pendingStory(), 'fate_jade_eighth');
+  gJd.openScene('fate_jade_loop');
+  gJd.choose(1);
+  assert.equal(gJd.state.flags['自刻轮回牌'], true);
+
+  const gShackle = fresh({ seed: 98009, rootId: 'tianling' });
+  gShackle.state.char.realm = 8;
+  for (const [lv, sid] of [[0, 'fate_shackle_1'], [1, 'fate_shackle_2'], [2, 'fate_shackle_3']]) {
+    gShackle.state.char.layer = lv;
+    recomputeDerived(gShackle.state.char);
+    gShackle.state.char.hp = gShackle.state.char.maxHp;
+    assert.equal(gShackle.pendingStory(), sid);
+    gShackle.openScene(sid);
+    gShackle.choose(0);
+  }
+  assert.equal(gShackle.state.flags['红尘三问圆满'], true);
 });

@@ -10,6 +10,7 @@ export const NPCS = [
   {
     id: 'npc_su',
     name: '宋宜',
+    gender: '女',
     title: '临河粮码头仓吏',
     align: '正',
     region: 'luoxia',
@@ -37,11 +38,12 @@ export const NPCS = [
       ],
     },
     sparEnemy: 'cultivator',
-    perkDesc: '论道（每年一次）：道心 +1；好感 ≥ 20 时另得悟性 +1 与剑道感悟。好感 ≥ 35 可请教其独门功法；好感 ≥ 40 可结为道侣。',
+    perkDesc: '论道（每年一次）：道心 +1；好感 ≥ 20 时另得悟性 +1 与剑道感悟。好感 ≥ 35 可请教其独门功法；男修好感 ≥ 40 可结为道侣。',
   },
   {
     id: 'npc_lu',
     name: '顾淮',
+    gender: '男',
     title: '临河城守将',
     align: '正',
     region: 'luoxia',
@@ -69,11 +71,12 @@ export const NPCS = [
       ],
     },
     sparEnemy: 'sword_phantom',
-    perkDesc: '论道（每年一次）：根骨 +1 与剑道感悟（好感 ≥ 30 时感悟加倍）。好感 ≥ 35 可请教其独门功法。',
+    perkDesc: '论道（每年一次）：根骨 +1 与剑道感悟（好感 ≥ 30 时感悟加倍）。好感 ≥ 35 可请教其独门功法；女修好感 ≥ 40 可结为道侣。',
   },
   {
     id: 'npc_yao',
     name: '徐娘',
+    gender: '女',
     title: '青石镇医者',
     align: '中',
     region: 'qingniu',
@@ -106,6 +109,7 @@ export const NPCS = [
   {
     id: 'npc_gu',
     name: '沈砚',
+    gender: '男',
     title: '青石镇器匠',
     align: '中',
     region: 'qingniu',
@@ -138,6 +142,7 @@ export const NPCS = [
   {
     id: 'npc_xuesha',
     name: '韩彪',
+    gender: '男',
     title: '黑风寨寨主',
     align: '邪',
     region: 'luoxia',
@@ -170,6 +175,7 @@ export const NPCS = [
   {
     id: 'npc_lin',
     name: '阿衡',
+    gender: '男',
     title: '东田灵田农户',
     align: '中',
     region: 'qingniu',
@@ -197,11 +203,12 @@ export const NPCS = [
       ],
     },
     sparEnemy: 'cultivator',
-    perkDesc: '论道（每年一次）：声望 +12、根骨 +1，并得雷霆感悟。好感 ≥ 35 可请教其独门功法。',
+    perkDesc: '论道（每年一次）：声望 +12、根骨 +1，并得雷霆感悟。好感 ≥ 35 可请教其独门功法；女修好感 ≥ 40 可结为道侣。',
   },
   {
     id: 'npc_yunni',
     name: '石泉',
+    gender: '男',
     title: '东岭药农首领',
     align: '正',
     region: 'yaosen',
@@ -234,6 +241,7 @@ export const NPCS = [
   {
     id: 'npc_xuanji',
     name: '秦铸',
+    gender: '男',
     title: '铜谷炉坊主',
     align: '中',
     region: 'yaosen',
@@ -266,6 +274,7 @@ export const NPCS = [
   {
     id: 'npc_moheng',
     name: '阿史那岚',
+    gender: '女',
     title: '朔部首领',
     align: '中',
     region: 'beihuang',
@@ -275,8 +284,8 @@ export const NPCS = [
     lifespanYears: 420,
     likeItems: ['jiuyou_mingjing', 'xuesha_jing', 'huaying_dan', 'bingxin_dan'],
     teachTechId: 'wt_huangquan_yin',
-    meetIntro: '朔川长草翻涌，苍鹰盘旋。朔部首领阿史那岚策马而至，收缰打量你片刻：「关内来的大修？敢独自踏上朔川草滩，倒有几分胆魄。」',
-    desc: '朔部的首领之一，控着朔川的牧道。常在草滩上侦察边军的粮道，截还是放，要看能不能换来过冬的粮。',
+    meetIntro: '朔川长草翻涌，苍鹰盘旋。朔部女首领阿史那岚策马而至，收缰打量你片刻：「关内来的大修？敢独自踏上朔川草滩，倒有几分胆魄。」',
+    desc: '朔部的女首领，控着朔川的牧道。她常在草滩上侦察边军的粮道，截还是放，要看能不能换来过冬的粮。',
     chatLines: [
       '「冬营的草只够半个月。边军的粮车从代北过，你说我该拦，还是该放？」',
       '「鹰飞得高，才看得远。人也一样，别总盯着眼前这一口。」',
@@ -298,6 +307,7 @@ export const NPCS = [
   {
     id: 'npc_baiyou',
     name: '陆清',
+    gender: '男',
     title: '青石镇行商',
     align: '中',
     region: 'qingniu',
@@ -330,6 +340,7 @@ export const NPCS = [
   {
     id: 'npc_qinglian',
     name: '林照',
+    gender: '男',
     title: '北境边军统领',
     align: '正',
     region: 'beihuang',
@@ -362,6 +373,7 @@ export const NPCS = [
   {
     id: 'npc_siming',
     name: '清虚',
+    gender: '男',
     title: '玄衡宗主事',
     align: '中',
     region: 'guixu',
