@@ -204,6 +204,8 @@ export function playTapTapRewardedAd(tap, adUnitId, signal, orientation = 'portr
     }
     let settled = false;
     let showing = false;
+    let shown = false;
+    let showErr = null;
     let closeTimer = null;
 
     function settle(error, rewarded = false) {
@@ -216,34 +218,51 @@ export function playTapTapRewardedAd(tap, adUnitId, signal, orientation = 'portr
       else resolve({ rewarded });
     }
     function onAbort() { settle(null, false); }
+    // 加载阶段平台可能只通过 onError 报错而 load() 不返回：用它立刻结束等待，不让玩家白等
+    let failLoad = null;
+    const waitLoad = () => Promise.race([
+      loadTapAdEntry(entry),
+      new Promise((_, rej) => { failLoad = rej; }),
+    ]);
     const handlers = {
       onClose: (res) => { if (showing) settle(null, res?.isEnded === true); },
-      onError: (err) => { if (showing) settle(adError(err, 'AD_SHOW_FAILED')); },
+      onError: (err) => {
+        // 已在播放中出错 → 结束；show() 进行中出错 → 交给 show 的失败重试；加载中出错 → 立刻结束等待
+        if (shown) settle(adError(err, 'AD_SHOW_FAILED'));
+        else if (showing) showErr = adError(err, 'AD_SHOW_FAILED');
+        else failLoad?.(adError(err, 'AD_LOAD_FAILED'));
+      },
     };
     entry.current = handlers;
     signal?.addEventListener('abort', onAbort, { once: true });
 
     const showOnce = () => {
       showing = true;
+      showErr = null;
       return withTimeout(entry.ad.show(), AD_SHOW_TIMEOUT_MS, 'AD_SHOW_TIMEOUT', signal);
     };
 
     (async () => {
       try {
-        await withTimeout(loadTapAdEntry(entry), AD_LOAD_TIMEOUT_MS, 'AD_LOAD_TIMEOUT', signal);
+        await withTimeout(waitLoad(), AD_LOAD_TIMEOUT_MS, 'AD_LOAD_TIMEOUT', signal);
         if (settled) return;
         try {
           await showOnce();
         } catch (firstErr) {
           if (settled || firstErr?.aborted) return;
+          // show 超时可能是广告其实已在播、只是回调慢：不重拉，交给超时失败处理，避免重复拉起
+          if (firstErr?.errCode === 'AD_SHOW_TIMEOUT') throw firstErr;
           // 官方做法：show 失败则重新 load 再 show 一次
           showing = false;
           entry.ready = false;
-          await withTimeout(loadTapAdEntry(entry), AD_LOAD_TIMEOUT_MS, 'AD_LOAD_TIMEOUT', signal);
+          await withTimeout(waitLoad(), AD_LOAD_TIMEOUT_MS, 'AD_LOAD_TIMEOUT', signal);
           if (settled) return;
           await showOnce();
         }
         if (settled) return;
+        // show() 返回成功、但期间平台报了错：按失败处理
+        if (showErr) throw showErr;
+        shown = true;
         closeTimer = setTimeout(() => settle(adError(null, 'AD_CLOSE_TIMEOUT')), AD_CLOSE_TIMEOUT_MS);
       } catch (err) {
         if (err?.aborted) { settle(null, false); return; }

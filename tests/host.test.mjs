@@ -26,7 +26,7 @@ function memKv() {
 test('存档双写：网页存储被清空后能从 TapTap 容器存储找回并继续游戏', () => {
   const ls = memStore();
   const kv = memKv();
-  const store = new SaveStore(createMirroredStorage(ls, () => kv));
+  const store = new SaveStore(createMirroredStorage(ls, () => kv, { flushDelayMs: 0 }));
   const g = new Game();
   g.newRun({ seed: 9, name: '留档', gender: '男', originId: 'farmer', rootId: 'shuangling' });
   assert.ok(store.save(0, g));
@@ -44,6 +44,26 @@ test('存档双写：网页存储被清空后能从 TapTap 容器存储找回并
   // 删除存档两边都删
   store2.storage.removeItem(store2.key(0));
   assert.equal(store2.load(0), null);
+});
+
+test('存档双写：镜像延后合并写入，不阻塞；切后台前可立即写完', async () => {
+  const ls = memStore();
+  const kv = memKv();
+  const mirror = createMirroredStorage(ls, () => kv, { flushDelayMs: 30 });
+  mirror.setItem('a', '1');
+  mirror.setItem('a', '2');
+  assert.equal(ls.getItem('a'), '2', '网页存储同步写入');
+  assert.equal(kv.m.size, 0, '镜像尚未写入');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(kv.m.get('a'), '2', '镜像合并后写入最新值');
+  mirror.removeItem('a');
+  mirror.flush();
+  assert.equal(kv.m.has('a'), false);
+  // 网页存储写失败时镜像立刻写，保证有一份
+  const bad = { getItem: () => null, setItem: () => { throw new Error('quota'); }, removeItem() {} };
+  const m2 = createMirroredStorage(bad, () => kv, { flushDelayMs: 1000 });
+  m2.setItem('b', 'x');
+  assert.equal(kv.m.get('b'), 'x');
 });
 
 test('存档双写：没有容器存储时和原来一样只用网页存储', () => {
@@ -128,4 +148,31 @@ test('激励视频：玩家取消等待立刻返回', async () => {
   setTimeout(() => ac.abort(), 20);
   const r = await p;
   assert.equal(r.rewarded, false);
+});
+
+test('激励视频：加载时平台只报 onError、load 不返回，也要立刻结束等待', async () => {
+  let errCb = null;
+  const tap = {
+    createRewardedVideoAd: () => ({
+      onClose() {}, onLoad() {}, onError(f) { errCb = f; },
+      load: () => { setTimeout(() => errCb?.({ errCode: 1004 }), 20); return new Promise(() => {}); },
+      show: () => Promise.resolve(),
+    }),
+  };
+  const t0 = Date.now();
+  await assert.rejects(playTapTapRewardedAd(tap, 'u6', null, 'portrait'), (err) => err.errCode === 1004);
+  assert.ok(Date.now() - t0 < 2000, '不应等满 15 秒');
+});
+
+test('存档双写：删除立即写穿；容器没有删除接口时写空值，删掉的档不会复活', () => {
+  const ls = memStore();
+  const m = new Map();
+  const kvNoRemove = { getStorageSync: (k) => (m.has(k) ? m.get(k) : ''), setStorageSync: (k, v) => m.set(k, v) };
+  const mirror = createMirroredStorage(ls, () => kvNoRemove, { flushDelayMs: 0 });
+  mirror.setItem('slot', 'data');
+  assert.equal(m.get('slot'), 'data');
+  mirror.removeItem('slot');
+  assert.equal(m.get('slot'), '');
+  ls.m.clear();
+  assert.equal(mirror.getItem('slot'), null, '删掉的档不能从镜像里复活');
 });
