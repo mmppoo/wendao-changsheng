@@ -91,7 +91,8 @@ export function enemyGrowth(realm) {
  * 境界压制：随境界单调递增的天堑曲线（彻底消除元婴 0.0 塌陷洞），
  * 并随大境界差距 gap 呈非线性指数加深压制（越 1 境尚可凭天骄底蕴搏杀，越 2 境以上如隔天堑）。
  */
-export const SUPPRESS = [0.20, 0.22, 0.25, 0.28, 0.32, 0.36, 0.41, 0.47, 0.54, 0.60, 0.66, 0.72, 0.78];
+// v9.8.1：结丹以后越境压制明显加深（玩家反馈「高一个大境界也随便打」）
+export const SUPPRESS = [0.20, 0.24, 0.32, 0.40, 0.48, 0.55, 0.62, 0.70, 0.78, 0.86, 0.94, 1.02, 1.10];
 export function realmSuppression(playerRealm, enemyRealm) {
   const gap = (enemyRealm | 0) - (playerRealm | 0);
   if (gap <= 0) return { dealt: 1, taken: 1 };

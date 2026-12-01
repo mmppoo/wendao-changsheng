@@ -6511,8 +6511,11 @@ export class Game {
       const to = REALMS[matchTo]?.powerMult || 1;
       const k = to / from;
       const isMidHigh = !def.mortal && !spec.mortal && matchTo >= 1;
-      const hpBoost = isMidHigh ? 1.12 : 1;
-      const atkBoost = isMidHigh ? 1.10 : 1;
+      // v9.8.1：与 scaleEnemy 一致，结丹以后的对手再强一截，化神以后更甚
+      const lateHp = (!def.mortal && !spec.mortal) ? (matchTo >= 4 ? 1.6 : matchTo >= 2 ? 1.35 : 1) : 1;
+      const lateAtk = (!def.mortal && !spec.mortal) ? (matchTo >= 4 ? 1.9 : matchTo >= 2 ? 1.5 : 1) : 1;
+      const hpBoost = (isMidHigh ? 1.12 : 1) * lateHp;
+      const atkBoost = (isMidHigh ? 1.10 : 1) * lateAtk;
       enemy = {
         ...enemy,
         realm: matchTo,

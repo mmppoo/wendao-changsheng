@@ -429,8 +429,12 @@ export function scaleEnemy(def, realm) {
   // v9.3 难度提升：筑基及以上妖兽与敌手整体更具压迫感，鼓励玩家重视根基品质、功法与战术防御反击
   const midHighBoost = (!def.mortal && (def.realm || 0) >= 1) ? 1.12 : 1;
   const atkBoost = (!def.mortal && (def.realm || 0) >= 1) ? 1.10 : 1;
-  const mult = (1 + diff * 0.15) * midHighBoost;
-  const atkMult = (1 + diff * 0.15) * atkBoost;
+  // v9.8.1：结丹以后的对手再强一截，化神以后更甚（玩家反馈「同阶敌人随便打」）
+  const r0 = def.mortal ? 0 : (def.realm || 0);
+  const lateHp = r0 >= 4 ? 1.6 : r0 >= 2 ? 1.35 : 1;
+  const lateAtk = r0 >= 4 ? 1.9 : r0 >= 2 ? 1.5 : 1;
+  const mult = (1 + diff * 0.15) * midHighBoost * lateHp;
+  const atkMult = (1 + diff * 0.15) * atkBoost * lateAtk;
   return {
     ...def,
     hp: Math.round(def.hp * mult),
