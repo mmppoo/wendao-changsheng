@@ -145,6 +145,35 @@ function alchemyLawNeed(rec) {
 /** 冲关丹对应哪个大境（亲手炼出极品时给那一境的品阶评定加分）。 */
 const BREAK_PILL_REALM = { zhuji_dan: 1, jiejin_dan: 2, huaying_dan: 3, huashen_dan: 4 };
 
+// v9.8.1 炼器：法宝成色与各阶关键灵材
+const ARTIFACT_GRADES = [
+  { name: '下品', mult: 0.85 },
+  { name: '中品', mult: 1 },
+  { name: '上品', mult: 1.12 },
+  { name: '极品', mult: 1.25 },
+];
+/** 老法宝没有成色记录，按中品算（不吃亏）。器灵另加一成。 */
+function artifactGradeMult(c) {
+  const g = c?.artifactGrade;
+  const base = g == null ? 1 : (ARTIFACT_GRADES[g]?.mult || 1);
+  return base * (c?.artifactSpirit ? 1.1 : 1);
+}
+const REFINE_KEY_MATS = [
+  ['xuantie'],
+  ['leimu', 'bihai_xuanbing'],
+  ['jiuyou_mingjing', 'xuesha_jing', 'longxue_jing'],
+  ['yuwaixinghe', 'taichu_xingsui', 'xukong_jing'],
+];
+function refineKeyBand(lvl) {
+  return lvl < 3 ? 0 : lvl < 6 ? 1 : lvl < 9 ? 2 : 3;
+}
+function refineKeyMatText(lvl) {
+  return REFINE_KEY_MATS[refineKeyBand(lvl)].map((id) => `「${ITEM_BY_ID[id]?.name || id}」`).join('或') + '一份';
+}
+function pickRefineKeyMat(state, lvl) {
+  return REFINE_KEY_MATS[refineKeyBand(lvl)].find((id) => ITEM_BY_ID[id] && hasItem(state, id)) || null;
+}
+
 export class Game {
   constructor({ meta = {}, registry = null } = {}) {
     this.meta = {
@@ -276,6 +305,7 @@ export class Game {
       case 'techEquip': return this.buildTechEquipNode();
       case 'alchemy': return this.buildAlchemyNode();
       case 'alchemyBrew': return this.buildAlchemyBrewNode();
+      case 'forge': return this.buildForgeNode();
       case 'regionHub': return this.buildRegionNode();
       case 'regionMap': return this.buildRegionMapNode();
       case 'expedition': return buildExpeditionNode(this);
@@ -916,8 +946,8 @@ export class Game {
       label: lvl >= 9 && c.realm >= 9 ? `仙器重铸（${lvl}阶）` : `祭炼法宝（${lvl}阶）`,
       hint: lvl >= maxArtLvl
         ? (c.realm < 9 ? '凡间祭炼已达九阶极境，证就真仙后可重铸 10~12 阶仙器' : '本命仙兵已臻十二阶鸿蒙极境')
-        : `三个月 · 花 ${refineCost.toLocaleString()} 灵石（有炼器材料先抵）· 攻、术、防各升约 ${Math.max(1, Math.round((Math.pow((1 + (lvl + 1) * 0.08) / (1 + lvl * 0.08), BUILD_WEIGHT) - 1) * 100))}%`,
-      action: 'refine',
+        : `三个月 · 花 ${refineCost.toLocaleString()} 灵石（有炼器材料先抵）${isNewRulesRun(s) ? ` · 另需${refineKeyMatText(lvl)}` : ''} · 可能失败 · 攻、术、防各升约 ${Math.max(1, Math.round((Math.pow((1 + (lvl + 1) * 0.08) / (1 + lvl * 0.08), BUILD_WEIGHT) - 1) * 100))}%`,
+      action: 'openForge',
       params: { returnTo: 'cave' },
       disabled: lvl >= maxArtLvl || totalRefineWorth < refineCost,
       reason: lvl >= maxArtLvl
@@ -5248,6 +5278,13 @@ export class Game {
       this.emit();
       return;
     }
+    const method = ch.params?.method || null;
+    const keyMat = method && isNewRulesRun(s) ? pickRefineKeyMat(s, lvl) : null;
+    if (method && isNewRulesRun(s) && !keyMat) {
+      s.scene.result = { text: `这一阶祭炼少不了${refineKeyMatText(lvl)}，手头没有。可在坊市、秘境或矿脉里找。`, lines: [], returnTo: 'forge' };
+      this.emit();
+      return;
+    }
     const stoneCost = this.refineStoneCost();
     // 审计修复：灵材按市价 1.65 倍折抵（一块玄铁恰够起锻一阶剑胎，同时大幅收紧旧 4 倍折抵的高阶套利空间，且绝不误烧高价天材补小额零头）
     let remaining = stoneCost;
@@ -5278,21 +5315,95 @@ export class Game {
     if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
     c.stones -= remaining;
     s.stats.goldSpent = (s.stats.goldSpent || 0) + remaining;
-    const matUsed = [usedMats.length ? `灵材 ${usedMats.length} 份` : '', remaining ? `${remaining.toLocaleString()} 灵石` : ''].filter(Boolean).join(' + ');
+    if (keyMat) removeItem(s, keyMat, 1);
+    const matUsed = [usedMats.length ? `灵材 ${usedMats.length} 份` : '', keyMat ? (ITEM_BY_ID[keyMat]?.name || keyMat) : '', remaining ? `${remaining.toLocaleString()} 灵石` : ''].filter(Boolean).join(' + ');
+    let gradeIdx = null;
+    if (method) {
+      const p = this.refineSuccessChance(lvl, method);
+      if (!this.rng.chance(p)) {
+        s.counters.craft_fail = (s.counters.craft_fail || 0) + 1;
+        let crackLine = '';
+        if (method === 'gamble' && isNewRulesRun(s) && lvl > 0 && this.rng.chance(0.3)) {
+          c.artifactLevel = lvl - 1;
+          c.artifactName = ARTIFACT_TIERS[c.artifactLevel];
+          crackLine = `器身崩出一道裂纹，退回【${c.artifactName}】。`;
+        }
+        lines.push(`消耗 ${matUsed}，祭炼失败。${crackLine}`);
+        recomputeDerived(c);
+        s.scene.result = {
+          text: `地火烧了三个月，最后一道纹刻下去，器身嗡的一声，灵光散了。${crackLine ? '\n\n你捧起法宝，指腹摸到一道细细的裂痕。' : '\n\n材料白费了，法宝倒还完好。'}`,
+          lines,
+          fx: 'combat_hit',
+          returnTo: 'forge',
+        };
+        this.afterAction();
+        this.emit();
+        return;
+      }
+      const r = this.rng.next();
+      gradeIdx = method === 'safe' ? (r < 0.6 ? 0 : 1) : method === 'fine' ? (r < 0.5 ? 1 : 2) : (r < 0.6 ? 2 : 3);
+      c.artifactGrade = gradeIdx;
+    }
     c.artifactLevel = lvl + 1;
     c.artifactName = ARTIFACT_TIERS[c.artifactLevel];
     s.counters.craft = (s.counters.craft || 0) + 1;
     if (c.artifactLevel >= 5) s.flags['得地阶法宝'] = true;
-    lines.push(`消耗 ${matUsed}，本命法宝晋升为【${c.artifactName}】（战力共 +${c.artifactLevel * 8}%）。`);
+    lines.push(`消耗 ${matUsed}，本命法宝晋升为【${c.artifactName}】${gradeIdx != null ? `，成色「${ARTIFACT_GRADES[gradeIdx].name}」` : ''}（战力共 +${Math.round(c.artifactLevel * 8 * artifactGradeMult(c))}%）。`);
+    if (gradeIdx === 3 && c.artifactLevel >= 6 && !c.artifactSpirit) {
+      c.artifactSpirit = true;
+      lines.push('【器灵初醒】极品祭成的那一刻，器身里有什么东西睁开了眼。此后它会在斗法中替你挡下一些。');
+    }
     this.pushRumor(`【器道风闻】「${c.name}」以地火祭炼出「${c.artifactName}」，剑鸣震彻云霄。`);
     s.scene.result = {
       text: `三昧真火昼夜不熄，你在剑胎上刻下最后一道本命道纹。\n\n清越剑鸣震落屋檐积灰——你的本命法宝已晋升为【${c.artifactName}】。`,
       lines,
       fx: 'breakthrough',
-      returnTo: ch.params?.returnTo || null,
+      returnTo: method ? 'forge' : (ch.params?.returnTo || null),
     };
+    recomputeDerived(c);
     this.afterAction();
     this.emit();
+  }
+
+  refineSuccessChance(lvl, method) {
+    const c = this.state.char;
+    const base = lvl < 3 ? 0.95 : lvl < 6 ? 0.8 : lvl < 9 ? 0.62 : 0.45;
+    const m = method === 'safe' ? 0.12 : method === 'gamble' ? -0.2 : 0;
+    const bonus = Math.min(0.12, effectiveAttr(c, '神识') * 0.0015) + Math.min(0.1, sectPerks(c).craft || 0) + (c.rootId === 'huo' ? 0.05 : 0);
+    return clamp(base + m + bonus, 0.1, 0.98);
+  }
+
+  act_openForge() {
+    this.state.scene = { id: 'forge', result: null };
+    this.emit();
+  }
+
+  buildForgeNode() {
+    const s = this.state;
+    const c = s.char;
+    const lvl = c.artifactLevel || 0;
+    const maxArtLvl = c.realm >= 9 ? ARTIFACT_TIERS.length - 1 : 9;
+    const cost = this.refineStoneCost();
+    const worth = this.availableRefineWorth();
+    const needKey = isNewRulesRun(s);
+    const keyMat = needKey ? pickRefineKeyMat(s, lvl) : true;
+    const capped = lvl >= maxArtLvl;
+    const pct = (m) => Math.round(this.refineSuccessChance(lvl, m) * 100);
+    const reason = capped ? '已到这一境能祭炼的顶' : worth < cost ? `灵石与灵材不足，需折合 ${cost.toLocaleString()} 灵石` : `缺${refineKeyMatText(lvl)}`;
+    const disabled = capped || worth < cost || !keyMat;
+    const mk = (method, label, hint) => ({ id: `forge_${method}`, label: `${label}（成 ${pct(method)}%）`, hint, action: 'refine', params: { method }, disabled, reason });
+    const gradeNow = c.artifactGrade != null ? ARTIFACT_GRADES[c.artifactGrade]?.name : '中品';
+    return {
+      id: 'forge',
+      title: '炼器房',
+      text: `本命法宝【${c.artifactName || ARTIFACT_TIERS[lvl]}】${lvl} 阶 · 成色「${gradeNow}」${c.artifactSpirit ? ' · 器灵已醒' : ''}\n\n祭炼到下一阶要三个月、${cost.toLocaleString()} 灵石${needKey ? `，外加${refineKeyMatText(lvl)}` : ''}。阶数越高越容易失败，失败了材料和灵石都白费。\n\n稳着炼成功率高，但成色一般；搏一把成色好，失败还可能把法宝炼裂、退回一阶。成色影响法宝加成，极品祭到六阶以上能唤醒器灵。`,
+      choices: [
+        mk('safe', '稳炼', '成色多为下品、中品'),
+        mk('fine', '精炼', '成色多为中品、上品'),
+        mk('gamble', '搏一把', '成色多为上品、极品 · 失败三成会炼裂退阶'),
+        { id: 'back_cave', label: '离开炼器房', hint: '返回洞府', action: 'openCave' },
+      ],
+    };
   }
 
   /* ---------------- 十年一届限量竞价拍卖会 ---------------- */
@@ -7105,7 +7216,7 @@ export class Game {
     const qMult = qualityMultiplier(c);
     const gear = equippedGearBonuses(c);
     const craftBoost = sectPerks(c).craft ? 1.1 : 1;
-    const artifactMult = 1 + (c.artifactLevel || 0) * 0.08 * craftBoost;
+    const artifactMult = 1 + (c.artifactLevel || 0) * 0.08 * craftBoost * artifactGradeMult(c);
     const sectAtk = sectPerks(c).atk || 0;
     const techAtk = activeTechniques(c).reduce((acc, t) => acc + (t.atk || 0) * techStatMult(c, t.id), 0)
       + techCollectionBonus(c)
@@ -7131,7 +7242,7 @@ export class Game {
     const qMult = qualityMultiplier(c);
     const gear = equippedGearBonuses(c);
     const craftBoost = sectPerks(c).craft ? 1.1 : 1;
-    const artifactMult = 1 + (c.artifactLevel || 0) * 0.08 * craftBoost;
+    const artifactMult = 1 + (c.artifactLevel || 0) * 0.08 * craftBoost * artifactGradeMult(c);
     const techAtk = activeTechniques(c).reduce((acc, t) => acc + (t.atk || 0) * techStatMult(c, t.id), 0) + techCollectionBonus(c);
     const lawAtk = lawBonusSum(c, 'atk');
     const titleAtk = titleBonuses(c).atk || 0;
@@ -7153,7 +7264,7 @@ export class Game {
     const qMult = qualityMultiplier(c);
     const gear = equippedGearBonuses(c);
     const craftBoost = sectPerks(c).craft ? 1.1 : 1;
-    const artifactMult = 1 + (c.artifactLevel || 0) * 0.08 * craftBoost;
+    const artifactMult = 1 + (c.artifactLevel || 0) * 0.08 * craftBoost * artifactGradeMult(c);
     const sectDef = sectPerks(c).def || 0;
     const techDef = activeTechniques(c).reduce((acc, t) => acc + (t.def || 0) * techStatMult(c, t.id), 0);
     const petDef = petBonuses(c).def || 0;

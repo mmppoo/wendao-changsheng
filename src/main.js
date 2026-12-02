@@ -1226,6 +1226,7 @@ function renderSubhubBar() {
     immortalTrials: { icon: 'breakthrough', title: '仙道试炼 · 问道台', badge: realmLabel(c), cls: '', back: 'cave', backLabel: '← 洞府' },
     techEquip: { icon: 'book', title: '功法', badge: `在用 ${activeTechniques(c).length}/${maxTechSlots(c.realm)}`, cls: '', back: 'cave', backLabel: '← 洞府' },
     alchemy: { icon: 'pill', title: '丹房开炉', badge: `成丹 ${s.counters?.alchemy || 0}`, cls: 'jade', back: 'cave', backLabel: '← 洞府' },
+    forge: { icon: 'sword', title: '炼器房', badge: `法宝 ${c.artifactLevel || 0} 阶`, cls: '', back: 'cave', backLabel: '← 洞府' },
     alchemyBrew: { icon: 'pill', title: '开炉看火', badge: `丹毒 ${Math.round(s.char?.danDu || 0)}`, cls: 'jade', back: 'alchemy', backLabel: '← 弃炉' },
     regionHub: { icon: 'region', title: c.location, badge: `探索 ${Math.min(100, Math.round(c.regionProgress?.[c.regionId] || 0))}%`, cls: 'jade', back: 'hub', backLabel: '← 主界' },
     regionMap: { icon: 'region', title: '远行他乡', badge: `已到过 ${(c.visitedLocations || []).length}/8 处`, cls: 'jade', back: 'regionHub', backLabel: '← 五域' },
@@ -1397,7 +1398,7 @@ function kickerFor(node) {
   if (!node) return '五域';
   const id = node.id;
   if (id === 'hub') return game.state.char.location;
-  if (id === 'cave' || id === 'techEquip' || id === 'alchemy' || id === 'alchemyBrew' || id === 'lawFocus' || id === 'immortalTrials') return '洞府修行';
+  if (id === 'cave' || id === 'techEquip' || id === 'alchemy' || id === 'alchemyBrew' || id === 'forge' || id === 'lawFocus' || id === 'immortalTrials') return '洞府修行';
   if (id === 'regionHub' || id === 'regionMap') return '五域行走';
   if (id === 'expedition') return '域外征战';
   if (id === 'delve') return '秘境探幽';
@@ -1982,7 +1983,7 @@ function renderLifeReview(node) {
 function choiceIconFor(ch) {
   const map = {
     breakthrough: 'breakthrough', revisitGate: 'breakthrough',
-    openCave: 'cave', cultivate: 'cave', seclusion: 'cave', smartCultivate: 'cave', longSeclusion: 'cave', comprehend: 'book', openLawFocus: 'book', setMainLaw: 'book', openImmortalTrials: 'breakthrough', startImmortalTrial: 'sword', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', brewStep: 'pill', brewRepeat: 'pill', alchemy: 'pill', refine: 'sword', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art', foundSect: 'sect', bingjie: 'fate', leaveEvent: 'flee',
+    openCave: 'cave', cultivate: 'cave', seclusion: 'cave', smartCultivate: 'cave', longSeclusion: 'cave', comprehend: 'book', openLawFocus: 'book', setMainLaw: 'book', openImmortalTrials: 'breakthrough', startImmortalTrial: 'sword', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', brewStep: 'pill', brewRepeat: 'pill', alchemy: 'pill', refine: 'sword', openForge: 'sword', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art', foundSect: 'sect', bingjie: 'fate', leaveEvent: 'flee',
     openRegion: 'region', regionExplore: 'region', regionHunt: 'sword', regionVein: 'vein', secretRealm: 'region', openRegionMap: 'region', gotoRegion: 'region', openExpedition: 'sword', expeditionAction: 'sword', expeditionReset: 'fate', expeditionBuy: 'treasury', startDelve: 'region', delveStep: 'sword', delveExtract: 'flee',
     openSectHall: 'sect', sectRecruit: 'sect', joinSect: 'sect', upgradePlayerSect: 'vein', collectTribute: 'treasury',
     openSectMissions: 'mission', runSectMission: 'mission', sectTask: 'mission',

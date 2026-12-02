@@ -436,3 +436,30 @@ test('炼丹：三步火候全对成丹多、成色好，记下火候可一键�
   const res = g.useInventoryItem('juling_dan');
   assert.ok((res?.lines || []).some((l) => /丹毒/.test(l)), '丹毒过重时要提示药力减半');
 });
+
+test('炼器：洞府按钮进炼器房，三种炼法成功率稳>精>搏；新规矩要关键灵材；成色影响加成；搏一把失败可能退阶', () => {
+  const g = freshGame();
+  const c = g.state.char;
+  c.realm = 4; c.artifactLevel = 6; recomputeDerived(c); c.stones = 1e9;
+  g.state.scene = { id: 'cave', result: null };
+  const btn = g.choices().find((x) => x.id === 'refine');
+  assert.equal(btn.action, 'openForge');
+  g.act_openForge();
+  const ch = g.choices();
+  const pct = (id) => Number(/成 (\d+)%/.exec(ch.find((x) => x.id === id).label)[1]);
+  assert.ok(pct('forge_safe') > pct('forge_fine') && pct('forge_fine') > pct('forge_gamble'));
+  assert.ok(ch.find((x) => x.id === 'forge_safe').disabled, '没有关键灵材时灰掉');
+  c.inventory.push({ id: 'jiuyou_mingjing', qty: 200 });
+  let ups = 0, fails = 0, cracks = 0;
+  for (let i = 0; i < 120; i++) {
+    c.artifactLevel = 6; c.stones = 1e9; recomputeDerived(c);
+    g.state.scene = { id: 'forge', result: null };
+    g.act_refine({ params: { method: 'gamble' } });
+    if (c.artifactLevel === 7) ups++; else if (c.artifactLevel === 5) cracks++; else fails++;
+  }
+  assert.ok(ups > 20 && cracks > 3 && fails > 10, `成 ${ups} 裂 ${cracks} 败 ${fails}`);
+  assert.ok([2, 3].includes(c.artifactGrade) || c.artifactLevel !== 7);
+  // 老法宝没有成色记录，不吃亏
+  const g2 = freshGame(); g2.state.char.artifactLevel = 5; delete g2.state.char.artifactGrade;
+  assert.ok(g2.playerAtk() > 0);
+});
