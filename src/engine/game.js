@@ -5720,7 +5720,11 @@ export class Game {
       if (p.kind === 'pay') return { ...base, hint: `${p.desc} · ${cost.toLocaleString()} 灵石`, action: 'calamityPrep', params: { id: p.id }, disabled: c.stones < cost, reason: `需 ${cost.toLocaleString()} 灵石` };
       if (p.kind === 'item') return { ...base, hint: `${p.desc}（持有 ${itemCount(s, p.item)} 枚）`, action: 'calamityPrep', params: { id: p.id }, disabled: itemCount(s, p.item) < p.qty, reason: `需地脉灵晶 ${p.qty} 枚（去探索满了的地方采灵脉）` };
       if (p.kind === 'fight') return { ...base, action: 'calamityPrep', params: { id: p.id } };
-      return { ...base, action: 'openCalamityPrep', disabled: true, reason: p.desc };
+      let now = '';
+      if (p.id === 'arms') now = `眼下：成色「${ARTIFACT_GRADES[c.artifactGrade ?? 1]?.name || '中品'}」· 祭炼 ${c.artifactLevel || 0} 阶，需 ${Math.min(12, (c.realm || 0) + 1)} 阶`;
+      else if (p.id === 'veinfull') now = `眼下当地灵脉 ${Math.round(localV)}%`;
+      else if (p.id === 'clean') now = `眼下丹毒 ${Math.round(c.danDu || 0)}、心魔 ${Math.round(c.demon || 0)}`;
+      return { ...base, hint: now ? `${p.desc} · ${now}` : p.desc, action: 'openCalamityPrep', disabled: true, reason: p.desc };
     });
     choices.push({ id: 'back_cave', label: '返回洞府', hint: '', action: 'openCave' });
     return {
