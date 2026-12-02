@@ -95,6 +95,11 @@ export const ITEMS = [
     use: { breakBonus: 26, expPct: 0.12, lifespan: 15 }, stack: true,
   },
   {
+    // v9.8.1 重铸根基专用，不在任何坊市出售，只能自己炼
+    id: 'xisui_chongzhu_dan', name: '洗髓重铸丹', type: '奇珍', tier: '天', price: 60000,
+    desc: '散去旧根基、重铸道基或重凝金丹时服用。药力霸道，十人服下，能成的不到一半。',
+  },
+  {
     id: 'huashen_dan', name: '化神丹', type: '丹药', tier: '地', price: 36000,
     desc: '古籍残方，说是采高山罡气入炉，冲击化神时服下，成功率大增。世上有没有人炼成过，没人说得清。',
     use: { breakBonus: 28, lawExp: 35 }, stack: true,
@@ -682,6 +687,16 @@ export const ALCHEMY_RECIPES = [
     baseRate: 0.38,
     ingredients: [{ id: 'hundun_lingye', qty: 1 }, { id: 'jiuzhuan_jinxian_dan', qty: 1 }, { id: 'taiyi_hunyuan_guo', qty: 1 }],
     desc: '化混沌灵液与两大仙品圣物归源返初，凝出一缕鸿蒙紫气，乃太乙证就大罗的绝世道引。',
+  },
+  {
+    id: 'xisui_chongzhu_dan',
+    outputId: 'xisui_chongzhu_dan',
+    name: '洗髓重铸丹',
+    tier: '天',
+    minRealm: 3,
+    baseRate: 0.3,
+    ingredients: [{ id: 'qiannian_lingcao', qty: 6 }, { id: 'longxue_jing', qty: 2 }, { id: 'faze_canpian', qty: 1 }],
+    desc: '千年灵草六株、古蛟血晶两枚、法则残片一片同炉，火候稍差便前功尽弃。重铸根基用。',
   },
 ];
 

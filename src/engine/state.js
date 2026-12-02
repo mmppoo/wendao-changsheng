@@ -969,6 +969,52 @@ export function qualityMultiplier(char) {
  * 每一大境都有 4~5 个细分品质（如筑基：凡品/人道/地道/上品/天道筑基；结丹：虚丹→九纹天道结丹；元婴→真仙全覆盖）。
  * 想要成就顶阶品质需要真功夫：属性打磨、本境专丹、法宝/洞府底蕴、法则悟性、前境传承与清净道心（无心魔/内伤/功法相冲）。
  */
+/** 是否按 9.8.1 新规矩走的一世（更新前就在走的老一世为 false）。 */
+export function isNewRulesRun(state) {
+  return state?.flags?.__paceV981 === true;
+}
+
+/** 天道契机：返回 null 表示该境界不受此限；否则 { ok, need }。 */
+export function topQualityChance(state, targetRealm, extraBonus = 0) {
+  if (!isNewRulesRun(state) || (targetRealm !== 1 && targetRealm !== 2)) return null;
+  const c = state.char;
+  const lawNeed = targetRealm === 1 ? 2 : 3;
+  const pill = extraBonus >= 16;
+  const inner = Boolean(state.buffs?.majorEpiphany) || maxLawLevel(c) >= lawNeed;
+  const top = targetRealm === 1 ? '天道筑基' : '九纹天道结丹';
+  const need = `${top}须服冲关丹叩关，且身怀重大顿悟或某道法则达「${LAW_STAGES[lawNeed]}」`;
+  return { ok: pill && inner, need };
+}
+
+/**
+ * v9.8.1 道基门槛（新规矩的一世才有）：真仙须天道筑基；金仙及以上还须九纹天道结丹。
+ * 返回缺的那一条说明，满足则返回 ''。品阶缺失（极少见）不按最低算，直接放行。
+ */
+export function foundationGateMissing(state, targetRealm) {
+  if (!isNewRulesRun(state)) return '';
+  const c = state.char;
+  const rq = c.realmQualities || {};
+  const dao = c.daoBaseQuality || rq[1];
+  const core = c.goldenCoreQuality || rq[2];
+  if (targetRealm >= 9 && dao && dao !== 'tiandao') {
+    const name = getRealmQualityDef(1, dao)?.name || dao;
+    return `道基不足：真仙只认天道筑基，你是「${name}」（可在洞府「重铸根基」重铸）`;
+  }
+  if (targetRealm >= 10 && core && core !== 'jiuwen') {
+    const name = getRealmQualityDef(2, core)?.name || core;
+    return `金丹不足：金仙以上只认九纹天道结丹，你是「${name}」（可在洞府「重铸根基」重凝）`;
+  }
+  return '';
+}
+
+/** 这副根基此生最高能修到哪个境界（给筑基、结丹成就时提示用）。 */
+export function foundationCeilingText(state, targetRealm, qualityId) {
+  if (!isNewRulesRun(state)) return '';
+  if (targetRealm === 1) return qualityId === 'tiandao' ? '此道基可问真仙' : '此道基此生止步渡劫（真仙只认天道筑基，可重铸）';
+  if (targetRealm === 2) return qualityId === 'jiuwen' ? '此金丹可问金仙以上' : '此金丹至多止步真仙（金仙以上只认九纹天道结丹，可重凝）';
+  return '';
+}
+
 export function evaluateRealmQuality(state, targetRealm, extraBonus = 0) {
   const table = REALM_QUALITIES[targetRealm];
   if (!table || !table.length) return null;
@@ -1025,6 +1071,14 @@ export function evaluateRealmQuality(state, targetRealm, extraBonus = 0) {
   for (let i = 0; i < table.length; i++) {
     if (score >= table[i].minScore) idx = i;
   }
+  // v9.8.1 天道契机：新规矩的一世，天道筑基 / 九纹结丹不能只靠分数，还要刻意准备——
+  // 服冲关丹（筑基丹、凝丹散等）叩关，且身怀重大顿悟或某道法则够高（筑基「略有小成」、结丹「融会贯通」）。
+  const topChance = topQualityChance(state, targetRealm, extraBonus);
+  let topBlocked = '';
+  if (topChance && !topChance.ok && idx === table.length - 1) {
+    idx = table.length - 2;
+    topBlocked = topChance.need;
+  }
   const quality = table[idx];
   const nextQuality = table[idx + 1] || null;
   const topQuality = table[table.length - 1];
@@ -1038,6 +1092,8 @@ export function evaluateRealmQuality(state, targetRealm, extraBonus = 0) {
     topQuality,
     gapToNext: nextQuality ? Math.max(0, nextQuality.minScore - score) : 0,
     gapToTop: Math.max(0, topQuality.minScore - score),
+    topBlocked,
+    topNeed: topChance ? topChance.need : '',
     table,
   };
 }
@@ -1387,8 +1443,10 @@ export function bottleneckStatus(state) {
   const c = state.char;
   if (!isRealmMaxLayer(c)) return { ok: true, missing: [], bottleneck: null };
   const bn = REALMS[c.realm]?.bottleneck;
-  if (!bn) return { ok: true, missing: [], bottleneck: null };
+  const gate = foundationGateMissing(state, (c.realm || 0) + 1);
+  if (!bn) return gate ? { ok: false, missing: [gate], bottleneck: null } : { ok: true, missing: [], bottleneck: null };
   const missing = [];
+  if (gate) missing.push(gate);
   const effDaoxin = effectiveAttr(c, '道心');
   if (bn.minDaoxin && effDaoxin < bn.minDaoxin) missing.push(`道心需达 ${bn.minDaoxin}（当前 ${Math.round(effDaoxin)}）`);
   if (bn.minFullLaws) {

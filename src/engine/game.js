@@ -7,7 +7,7 @@ import {
   equipTechnique, unequipTechnique, autoEquipBestTechniques, titleBonuses, petBonuses,
   lifespanAlert, sectPerks, currentWorldEra, activeDaoGoal, SAVE_VERSION, lingqiAt, lingqiWord,
   perceivedRealmLabel, CAVE_LINGQI_BONUS, breakthroughLingqiPlan, evaluateRealmQuality,
-  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone, caveCapForRealm, lateExpDamp, takeExternalExp, isLegacyPaceRun,
+  hasFutureLingqiRecovery, migrateStateInPlace, fullLawCount, IMMORTAL_TRIAL_DEFS, isImmortalTrialDone, caveCapForRealm, lateExpDamp, takeExternalExp, isLegacyPaceRun, foundationCeilingText, foundationGateMissing, isNewRulesRun, topQualityChance,
   isGoldenFingerActive, isGoldenFingerAscended, gfStatusText,
   fromStandard, maxPetLevel, equippedGearBonuses, effectiveAttr, panelMasteryCap,
   techProficiencyOf, techStatMult, gainTechProficiency,
@@ -911,6 +911,8 @@ export class Game {
     const caveCost = CAVE_UPGRADE_COSTS[cLvl] || 0;
     const curArrayQi = CAVE_LINGQI_BONUS[cLvl] || 0;
     const nextArrayQi = CAVE_LINGQI_BONUS[Math.min(12, cLvl + 1)] || curArrayQi;
+    // v9.8.1 重铸根基：新规矩的一世，道基不够天道或金丹不够九纹时的回头路
+    for (const rb of this.rebuildOptions()) choices.push(rb);
     choices.push({
       id: 'upgrade_cave',
       label: cLvl >= maxCaveLvl
@@ -1936,6 +1938,76 @@ export class Game {
         returnTo: 'alchemy',
       };
     }
+    this.afterAction();
+    this.emit();
+  }
+
+  /** 洞府里「重铸根基」的选项（没有需要重铸的就是空数组）。 */
+  rebuildOptions() {
+    const s = this.state;
+    const c = s.char;
+    if (!isNewRulesRun(s)) return [];
+    const out = [];
+    const rq = c.realmQualities || {};
+    const dao = c.daoBaseQuality || rq[1];
+    const core = c.goldenCoreQuality || rq[2];
+    const hasPill = hasItem(s, 'xisui_chongzhu_dan');
+    const busy = (c.lifespan - c.age) < 80 * 12;
+    const mk = (target, cur, top) => ({
+      id: `rebuild_${target}`,
+      label: target === 1 ? `重铸道基（现为「${REALM_QUALITIES[1].find((q) => q.id === cur)?.name || cur}」）` : `重凝金丹（现为「${REALM_QUALITIES[2].find((q) => q.id === cur)?.name || cur}」）`,
+      hint: `耗洗髓重铸丹一枚、闭关三十年、本层修为清零 · 约四成五能成${top} · 失败品阶再降一等、重伤、折寿六十年`,
+      action: 'rebuildFoundation',
+      params: { target },
+      disabled: !hasPill || busy,
+      reason: !hasPill ? '需洗髓重铸丹（坊市不卖，只能自己炼：千年灵草、古蛟血晶、法则残片）' : '余寿不足八十年，经不起散功重铸',
+    });
+    if (c.realm >= 2 && dao && dao !== 'tiandao') out.push(mk(1, dao, '天道筑基'));
+    if (c.realm >= 3 && core && core !== 'jiuwen') out.push(mk(2, core, '九纹天道结丹'));
+    return out;
+  }
+
+  act_rebuildFoundation(ch = {}) {
+    const s = this.state;
+    const c = s.char;
+    const target = Number(ch.params?.target);
+    if (!isNewRulesRun(s) || (target !== 1 && target !== 2)) return { error: '此生根基不必重铸' };
+    if (c.realm <= target) return { error: '境界还不够，重铸不了' };
+    if (!hasItem(s, 'xisui_chongzhu_dan')) return { error: '需洗髓重铸丹' };
+    if ((c.lifespan - c.age) < 80 * 12) return { error: '余寿不足八十年，经不起散功重铸' };
+    const table = REALM_QUALITIES[target];
+    c.realmQualities = c.realmQualities || {};
+    const curId = target === 1 ? (c.daoBaseQuality || c.realmQualities[1]) : (c.goldenCoreQuality || c.realmQualities[2]);
+    const curIdx = Math.max(0, table.findIndex((q) => q.id === curId));
+    removeItem(s, 'xisui_chongzhu_dan', 1);
+    const lines = advanceMonths(s, 360, this.rng);
+    if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
+    c.exp = 0;
+    const ev = evaluateRealmQuality(s, target, 28);
+    const setQ = (q) => {
+      c.realmQualities[target] = q.id;
+      if (target === 1) c.daoBaseQuality = q.id; else c.goldenCoreQuality = q.id;
+    };
+    let text;
+    if (this.rng.chance(0.45) && ev && ev.idx > curIdx) {
+      setQ(ev.quality);
+      text = `三十年后你出关，旧的${target === 1 ? '道基' : '金丹'}散尽，新的那一副稳稳立住了：成「${ev.quality.name}」。`;
+      lines.push(`【重铸成功】${ev.quality.name}（底蕴 ${ev.score} 分）`);
+      const ceil = foundationCeilingText(s, target, ev.quality.id);
+      if (ceil) lines.push(`【根基前途】${ceil}`);
+      if (ev.topBlocked) lines.push(`【差一点】缺天道契机：${ev.topBlocked}`);
+      this.pushLog(`第${worldYear(s)}年，重铸${target === 1 ? '道基' : '金丹'}成「${ev.quality.name}」`);
+    } else {
+      const down = table[Math.max(0, curIdx - 1)];
+      setQ(down);
+      c.injuries = (c.injuries || 0) + 2;
+      lines.push(...applyEffects(s, { lifespan: -60 }, this.effectCtx()));
+      text = `散功容易，重铸难。三十年里你几次以为要成了，最后还是没立住。${down.id !== curId ? `根基反倒坏了一层，成了「${down.name}」。` : '根基没坏，可也没好。'}`;
+      lines.push(`【重铸失败】${down.name} · 重伤 · 折寿六十年`);
+      this.pushLog(`第${worldYear(s)}年，重铸${target === 1 ? '道基' : '金丹'}失败`);
+    }
+    recomputeDerived(c);
+    s.scene.result = { text, lines, returnTo: 'cave' };
     this.afterAction();
     this.emit();
   }
@@ -5814,7 +5886,8 @@ export class Game {
           ? `\n距最高品阶「${refEval.topQuality.name}」（需 ${refEval.topQuality.minScore} 分）尚差 ${refEval.gapToTop} 分：可继续打磨道心/根骨/悟性/神识、清除心魔伤势、祭炼法宝、升级洞府或参悟法则后再叩关！`
           : `\n你的底蕴已达此境极巅，有望冲击至高品阶【${refEval.topQuality.name}】！`;
         const tribWarn = REALMS[targetR]?.tribulation ? '\n（此境必降天劫：渡劫每失稳一重，品阶将跌落一等；气血扛不住就会身死，血不够时可选「放弃渡劫」保命）' : '';
-        qualityPreview = `【品阶预估 · ${rawEval.label}】${tierChain}\n当前底蕴 ${rawEval.score} 分：直接冲关预计成【${rawEval.quality.name}】${withPillPart}${gapTip}${tribWarn}`;
+        const chanceTip = rawEval.topNeed ? `\n【天道契机】${rawEval.topNeed}。${targetR === 1 ? '只有天道筑基此生才能冲击真仙。' : '只有九纹天道结丹此生才能冲击金仙以上。'}` : '';
+        qualityPreview = `【品阶预估 · ${rawEval.label}】${tierChain}\n当前底蕴 ${rawEval.score} 分：直接冲关预计成【${rawEval.quality.name}】${withPillPart}${gapTip}${chanceTip}${tribWarn}`;
       }
     }
     const mustUseSpecPill = Boolean(major && bn.bottleneck?.requireNeedItem && needItemId);
@@ -6034,6 +6107,9 @@ export class Game {
               chosenDaoBase = chosen;
             }
             extraMajor.push(`【${preQualityEval.label}】底蕴 ${preQualityEval.score} 分，成「${chosen.name}」（战力倍率 ×${chosen.mult.toFixed(2)}）。${chosen.desc}`);
+            const ceil = foundationCeilingText(s, c.realm, chosen.id);
+            if (ceil) extraMajor.push(`【根基前途】${ceil}`);
+            if (preQualityEval.topBlocked) extraMajor.push(`【差一点】底蕴已够最高品阶，但缺天道契机：${preQualityEval.topBlocked}`);
           }
         }
         recomputeDerived(c);
@@ -6376,6 +6452,9 @@ export class Game {
         } else {
           extraTrib.push(`【${pq.label}】底蕴 ${pq.score} 分、渡劫圆满，成「${finalQ.name}」（战力倍率 ×${finalQ.mult.toFixed(2)}）！${finalQ.desc}`);
         }
+        const ceil = foundationCeilingText(s, s.char.realm, finalQ.id);
+        if (ceil) extraTrib.push(`【根基前途】${ceil}`);
+        if (pq.topBlocked && finalIdx === rawIdx) extraTrib.push(`【差一点】底蕴已够最高品阶，但缺天道契机：${pq.topBlocked}`);
       }
     } else if (t.pendingGoldCore && s.char.realm === 2 && !s.char.goldenCoreQuality) {
       const table = GOLDEN_CORE_QUALITIES;
@@ -6384,6 +6463,8 @@ export class Game {
       s.char.goldenCoreQuality = finalQ.id;
       s.char.realmQualities[2] = finalQ.id;
       extraTrib.push(`【结丹】丹成「${finalQ.name}」，此后战力长久提升。${finalQ.desc}`);
+      const ceil2 = foundationCeilingText(s, 2, finalQ.id);
+      if (ceil2) extraTrib.push(`【根基前途】${ceil2}`);
     }
     if (failedCount === 0) {
       s.char.attrs.道心 += s.char.rootId === 'hundun' ? 10 : 5;

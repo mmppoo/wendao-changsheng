@@ -357,3 +357,44 @@ test('v9.8.1 更新前就在走的这一世按旧节奏走完；新开的一世�
   for (let i = 0; i < 10; i++) applyEffects(old, { expPct: 1 });
   assert.ok(old.char.layer > 0 || old.char.exp > 0, '老存档这一世奇遇修为不受每层上限');
 });
+
+test('v9.8.1 道基门槛：真仙只认天道筑基、金仙以上只认九纹结丹；老一世不受限', async () => {
+  const { bottleneckStatus } = await import('../src/engine/state.js');
+  const { REALMS } = await import('../src/data/realms.js');
+  const g = freshGame();
+  const c = g.state.char;
+  c.realm = 8; c.layer = REALMS[8].layers - 1; c.daoBaseQuality = 'ren'; c.realmQualities = { 1: 'ren', 2: 'jiuwen' }; c.goldenCoreQuality = 'jiuwen';
+  recomputeDerived(c);
+  assert.ok(bottleneckStatus(g.state).missing.some((m) => /真仙只认天道筑基/.test(m)));
+  c.daoBaseQuality = 'tiandao'; c.realmQualities[1] = 'tiandao';
+  assert.ok(!bottleneckStatus(g.state).missing.some((m) => /道基不足/.test(m)));
+  c.realm = 9; c.layer = REALMS[9].layers - 1; c.goldenCoreQuality = 'shang'; c.realmQualities[2] = 'shang'; recomputeDerived(c);
+  assert.ok(bottleneckStatus(g.state).missing.some((m) => /金仙以上只认九纹/.test(m)));
+  g.state.flags.__paceV981 = false;
+  assert.ok(!bottleneckStatus(g.state).missing.some((m) => /只认/.test(m)), '更新前就在走的一世不受门槛限制');
+});
+
+test('v9.8.1 重铸根基：要洗髓重铸丹，耗三十年；成则品阶升，败则降一等折寿', () => {
+  // 洗髓重铸丹不在任何坊市出售
+  let ups = 0, downs = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = freshGame();
+    g.rng = new (g.rng.constructor)(seed);
+    const c = g.state.char;
+    c.realm = 4; c.layer = 0; c.daoBaseQuality = 'ren'; c.realmQualities = { 1: 'ren' };
+    for (const k of Object.keys(c.attrs)) c.attrs[k] = 90;
+    g.state.buffs.majorEpiphany = { label: 't' };
+    c.age = 300 * 12; recomputeDerived(c); c.lifespan = Math.max(c.lifespan, 900 * 12);
+    g.state.scene = { id: 'cave', result: null };
+    const opt = g.rebuildOptions().find((o) => o.params.target === 1);
+    assert.ok(opt && opt.disabled, '没有丹时选项灰着');
+    const age0 = c.age;
+    c.inventory.push({ id: 'xisui_chongzhu_dan', qty: 1 });
+    assert.equal(g.rebuildOptions().find((o) => o.params.target === 1).disabled, false);
+    const r = g.act_rebuildFoundation({ params: { target: 1 } });
+    assert.ok(!r?.error, r?.error);
+    assert.ok(c.age - age0 >= 360);
+    if (c.daoBaseQuality === 'tiandao') ups++; else if (c.daoBaseQuality === 'fan') downs++;
+  }
+  assert.ok(ups > 5 && downs > 5, `成 ${ups} 败 ${downs}`);
+});

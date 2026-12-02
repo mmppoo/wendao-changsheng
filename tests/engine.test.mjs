@@ -545,6 +545,7 @@ test('v4.0 大境瓶颈、道基品质与百分比疗伤丹药', async () => {
   g2.state.char.attrs.道心 = 50;
   g2.state.char.attrs.根骨 = 40;
   g2.state.char.exp = needExp(g2.state.char);
+  g2.state.buffs.majorEpiphany = { label: '测试顿悟' }; // v9.8.1 天道契机：服冲关丹 + 重大顿悟/法则
   g2.resolveBreakthrough(1, '', 28);
   assert.equal(g2.state.char.realm, 1);
   assert.equal(g2.state.char.daoBaseQuality, 'tiandao');
