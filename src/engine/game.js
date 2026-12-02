@@ -1751,7 +1751,8 @@ export class Game {
     const veinOn = veinsOn(s);
     const veinRid = c.regionId;
     const veinStart = regionVein(s, veinRid);
-    let veinPauseArmed = veinOn && veinStart >= VEIN_PAUSE_ARM;
+    // 灵脉跌破三成叫出关，每一世只提醒前三次（教会了就不再打断，结果里照样写灵脉变化）
+    let veinPauseArmed = veinOn && veinStart >= VEIN_PAUSE_ARM && (s.counters.vein_pauses || 0) < 3;
     if (veinOn) s._veinDraining = veinRid;
     for (let step = 0; step < maxSteps; step++) {
       const m = 6;
@@ -1767,6 +1768,7 @@ export class Game {
         setRegionVein(s, veinRid, regionVein(s, veinRid) - veinDrainPerYear(c) * (m / 12));
         if (veinPauseArmed && regionVein(s, veinRid) < VEIN_PAUSE_AT) {
           veinPauseArmed = false;
+          s.counters.vein_pauses = (s.counters.vein_pauses || 0) + 1;
           stopReason = `当地灵脉被吸到 ${Math.round(regionVein(s, veinRid))}%，闭关修为只剩六成五。可去别处采灵脉取地脉灵晶回来注灵，或换个地方闭关`;
           advanceMonths(s, m, this.rng);
           totalMonths += m;

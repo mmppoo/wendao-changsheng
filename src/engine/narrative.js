@@ -151,7 +151,7 @@ export function innerEventRate(state) {
  * v9.9 内省奇遇改成「关键节点才来」：闭关、修炼、参悟时的随机内省受境界冷却约束（境界越高隔得越久），
  * 破大境之后、心魔首次越线时由主界节点触发（force 绕过冷却）。
  */
-export const INNER_COOLDOWN_YEARS = [30, 30, 50, 50, 80, 80, 100, 100, 120, 250, 300, 400, 500];
+export const INNER_COOLDOWN_YEARS = [30, 30, 50, 50, 100, 150, 200, 250, 300, 600, 900, 1200, 2000];
 export function innerCooldownOk(state) {
   const intro = state.introspection;
   if (!intro || !Number.isFinite(intro.lastAge)) return true;

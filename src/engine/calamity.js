@@ -51,7 +51,7 @@ function band(r) {
   if (r <= 3) return { gap: [180, 250], lead: 60 };
   if (r <= 6) return { gap: [280, 380], lead: 90 };
   if (r <= 8) return { gap: [360, 480], lead: 90 };
-  return { gap: [600, 950], lead: 120 };
+  return { gap: [1200, 1800], lead: 120 };
 }
 
 /** 排下一次大劫（年龄按月）。至少给 lead + 25 年，且不早于缓冲期。 */
