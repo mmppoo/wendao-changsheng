@@ -78,7 +78,10 @@ export function todayKey(now = new Date()) {
 
 export function dailyAdBonusUsed(meta, date = todayKey()) {
   const rec = meta?.adDailyBonus;
-  if (!rec || rec.date !== date) return 0;
+  if (!rec) return 0;
+  // 试玩修复：手机日期往回拨时按已领满算（不能在两天之间来回切重复领）
+  if (typeof rec.date === 'string' && rec.date > date) return AD_DAILY_KARMA_LIMIT;
+  if (rec.date !== date) return 0;
   return Math.max(0, Math.min(AD_DAILY_KARMA_LIMIT, Number(rec.count) || 0));
 }
 

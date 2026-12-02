@@ -351,6 +351,7 @@ test('v9.8.1 更新前就在走的这一世按旧节奏走完；新开的一世�
   const fresh = monthlyExp(g.state);
   const old = JSON.parse(JSON.stringify(g.state));
   delete old.flags.__paceV981; // 9.7.1 / 9.8 的存档没有这个标记
+  old.runId = `11_${Date.UTC(2026, 10, 30)}_1`; // 而且是 9.8.1 上线前开的
   migrateStateInPlace(old);
   assert.equal(old.flags.__paceV981, false);
   assert.ok(monthlyExp(old) > fresh * 2, '老存档这一世保持旧的修炼速度');
@@ -380,6 +381,7 @@ test('v9.8.1 重铸根基：要洗髓重铸丹，耗三十年；成则品阶升�
   for (let seed = 1; seed <= 40; seed++) {
     const g = freshGame();
     g.rng = new (g.rng.constructor)(seed);
+    g.state.seed = seed; // 重铸成败由这一世的种子与第几次重铸决定
     const c = g.state.char;
     c.realm = 4; c.layer = 0; c.daoBaseQuality = 'ren'; c.realmQualities = { 1: 'ren' };
     for (const k of Object.keys(c.attrs)) c.attrs[k] = 90;
@@ -692,4 +694,56 @@ test('v9.9 灵脉余量：闭关吸当地灵脉、越闭越慢、跌破三成出
   g2.state.flags.__calamityGraceAge = 1e9;
   seclude(g2);
   assert.equal(regionVein(g2.state, g2.state.char.regionId), 100, '老存档不吸灵脉');
+});
+
+test('试玩修复：删掉新规矩标记导回来，按开局时间判断，9.8.1 之后开的一世照样是新规矩；更早的老档仍豁免', () => {
+  const g = freshGame();
+  const saved = JSON.parse(JSON.stringify(g.state));
+  delete saved.flags.__paceV981;
+  migrateStateInPlace(saved);
+  assert.equal(saved.flags.__paceV981, true, '刚开的一世删了标记也还是新规矩');
+  const old = JSON.parse(JSON.stringify(g.state));
+  delete old.flags.__paceV981;
+  old.runId = `11_${Date.UTC(2026, 10, 30)}_1`;
+  migrateStateInPlace(old);
+  assert.equal(old.flags.__paceV981, false, '11 月开的老档仍按旧规矩');
+});
+
+test('试玩修复：读档重来重铸根基，结果不变', () => {
+  const g = freshGame();
+  const c = g.state.char;
+  c.realm = 4; c.layer = 0; c.daoBaseQuality = 'ren'; c.realmQualities = { 1: 'ren' };
+  for (const k of Object.keys(c.attrs)) c.attrs[k] = 90;
+  g.state.buffs.majorEpiphany = { label: 't' };
+  c.age = 300 * 12; recomputeDerived(c); c.lifespan = Math.max(c.lifespan, 900 * 12);
+  c.inventory.push({ id: 'xisui_chongzhu_dan', qty: 1 });
+  const snap = JSON.parse(JSON.stringify(g.state));
+  g.act_rebuildFoundation({ params: { target: 1 } });
+  const first = c.daoBaseQuality;
+  for (let i = 0; i < 5; i++) {
+    const g2 = new Game(); g2.setState(JSON.parse(JSON.stringify(snap)));
+    g2.act_openCity?.();
+    g2.state.scene = { id: 'cave', result: null };
+    g2.act_rebuildFoundation({ params: { target: 1 } });
+    assert.equal(g2.state.char.daoBaseQuality, first, '读档后先做别的事再重铸，结果也一样');
+  }
+});
+
+test('试玩修复：每日广告改日期回拨领不了；商行只卖当地货、价格当场算；不在关口不能站队；没到纪元末不能进新纪元；零分的一世不占结算记录', async () => {
+  const { claimDailyAdKarma } = await import('../src/engine/ads.js');
+  const meta = { karmaPoints: 0 };
+  for (let i = 0; i < 10; i++) claimDailyAdKarma(meta, '2026-12-03');
+  const before = meta.karmaPoints;
+  assert.equal(claimDailyAdKarma(meta, '2026-12-02').ok, false, '日期往回拨不能再领');
+  assert.equal(meta.karmaPoints, before);
+  const g = freshGame();
+  const s = g.state;
+  s.char.stones = 1e9;
+  assert.ok(g.act_buyItem({ params: { id: 'tiandao_lotus', price: 0 } })?.error, '本地不卖的买不到');
+  const st0 = s.char.stones;
+  g.act_buyItem({ params: { id: 'yinqi_dan', price: -999999 } });
+  assert.ok(s.char.stones < st0, '传负价也按实价扣');
+  assert.ok(g.act_eraTide({ params: { tag: '协作稳态' } })?.error);
+  s.scene = { id: 'hub', result: null };
+  assert.ok(g.act_eraContinue()?.error);
 });

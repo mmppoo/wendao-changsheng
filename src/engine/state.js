@@ -28,6 +28,8 @@ export const BODY_SAINT_TECH_IDS = ['wt_tieniu_ti', 'wt_xuanjia_gong', 'wt_jinzh
 
 export const SAVE_VERSION = 8; // v8：世界换成宁朝五域，v7 及以前的「进行中的一世」不再载入（跨世进度保留）
 export const START_AGE_MONTHS = 16 * 12;
+/** 9.8.1 正式上线的时刻（北京时间 2026-12-02 11:00）：这之后开的一世一律按新规矩。 */
+export const PACE_V981_CUTOFF_MS = Date.UTC(2026, 11, 2, 3, 0, 0);
 let runSeq = 0;
 
 /* ---------------- v8 大历史：年份、篇章、灵气 ---------------- */
@@ -1255,7 +1257,11 @@ export function migrateStateInPlace(state) {
   // v9.8.1：大劫是新机制，旧存档读档后给三十年缓冲，不让老玩家一更新就撞上
   if (state.flags.__calamityGraceAge == null) state.flags.__calamityGraceAge = (c.age || 0) + 30 * 12;
   // v9.8.1：更新前就在走的这一世，后期修行节奏、外力修为上限、奇遇折减都按旧规矩走完；下一世起才用新规矩
-  if (state.flags.__paceV981 == null) state.flags.__paceV981 = false;
+  // 试玩修复：没有标记时看这一世的开局时间（runId 里带开局毫秒数），9.8.1 上线以后开的一律按新规矩，删标记、旧客户端导档都豁免不了
+  if (state.flags.__paceV981 == null) {
+    const startedAt = Number(String(state.runId || '').split('_')[1]);
+    state.flags.__paceV981 = Number.isFinite(startedAt) && startedAt >= PACE_V981_CUTOFF_MS;
+  }
   if (wasAlive && c.hp <= 0) c.hp = Math.max(1, Math.round(c.maxHp * 0.2));
   return state;
 }
@@ -1673,6 +1679,17 @@ export function gainTechProficiency(state, delta = 4) {
  * 余下必须闭关/修炼慢慢磨。9.7.1 里刷探索奇遇（按本层百分比给、不封顶）一百多年就能到大罗，就是这个口子。
  * 返回实际可得的修为与是否被卡；会记账到 char._extExpKey / _extExpUsed（按小层清零）。
  */
+/**
+ * 试玩修复：宗门灵脉、域外征战这类「比闭关快」的修行，超出闭关速度（倍率 1）的那部分算外力，受每层外力上限约束。
+ * 返回实际可得的修为（还没加进去，调用方自己 gainExp）。
+ */
+export function cultivationExp(state, months, mult = 1) {
+  const base = Math.round(monthlyExp(state) * months);
+  if (!(mult > 1)) return Math.round(base * Math.max(0, mult));
+  const extra = takeExternalExp(state, Math.round(base * (mult - 1))).exp;
+  return base + extra;
+}
+
 export function takeExternalExp(state, want, { bottle = false } = {}) {
   const c = state.char;
   const w = Math.max(0, Math.round(want || 0));

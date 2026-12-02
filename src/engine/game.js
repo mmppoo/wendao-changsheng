@@ -1,6 +1,6 @@
 import { RNG, clamp } from './rng.js';
 import {
-  createRun, advanceMonths, recomputeDerived, needExp, canBreakthrough, isRealmMaxLayer,
+  createRun, advanceMonths, recomputeDerived, needExp, canBreakthrough, isRealmMaxLayer, cultivationExp,
   breakthroughChance, monthlyExp, gainExp, isDead, addItem, removeItem, hasItem, itemCount,
   qualityMultiplier, lawBonusSum, maxLawLevel, defaultLawFor, gainLawExp, bottleneckStatus,
   maxTechSlots, activeTechniques, techCollectionBonus, techAlignmentConflict, techAlign,
@@ -222,8 +222,10 @@ function refineMatUsable(state, id) {
   if (!isNewRulesRun(state)) return true;
   return !REFINE_KEY_MATS.some((band) => band.includes(id)) && !recipeMatIds().has(id);
 }
-function refineMatWorth(state, id) {
-  return Math.max(1, Math.round((ITEM_BY_ID[id]?.price || 50) * (isNewRulesRun(state) ? 1 : 1.65)));
+function refineMatWorth(state, id, game = null) {
+  // 新规矩按回收价抵（买来再抵只会亏），老一世照旧 1.65 倍
+  const rate = isNewRulesRun(state) ? (game ? game.sellRate() : 0.55) : 1.65;
+  return Math.max(1, Math.round((ITEM_BY_ID[id]?.price || 50) * rate));
 }
 // v9.8.1 坊市压价：同一种丹药这阵子卖得越多，掌柜压价越狠（每年消一半）；只管新规矩的一世
 function marketGlutCount(state, id) {
@@ -947,7 +949,7 @@ export class Game {
     let matWorth = 0;
     for (const id of REFINE_MATS_BY_PRICE) {
       const cnt = itemCount(s, id);
-      if (cnt > 0 && refineMatUsable(s, id)) matWorth += cnt * refineMatWorth(s, id);
+      if (cnt > 0 && refineMatUsable(s, id)) matWorth += cnt * refineMatWorth(s, id, this);
     }
     return (s.char.stones || 0) + matWorth;
   }
@@ -2244,7 +2246,10 @@ export class Game {
       if (target === 1) c.daoBaseQuality = q.id; else c.goldenCoreQuality = q.id;
     };
     let text;
-    if (this.rng.chance(0.45) && ev && ev.idx > curIdx) {
+    // 试玩修复：成败由「这一世的种子 + 第几次重铸」定死，读档重来结果一样，刷不出来
+    s.counters.rebuild_tries = (s.counters.rebuild_tries || 0) + 1;
+    const fate = new RNG(((Number(s.seed) || 0) ^ Math.imul(0x9e3779b1, s.counters.rebuild_tries * 7 + target)) >>> 0);
+    if (fate.chance(0.45) && ev && ev.idx > curIdx) {
       setQ(ev.quality);
       text = `三十年后你出关，旧的${target === 1 ? '道基' : '金丹'}散尽，新的那一副稳稳立住了：成「${ev.quality.name}」。`;
       lines.push(`【重铸成功】${ev.quality.name}（底蕴 ${ev.score} 分）`);
@@ -3676,7 +3681,7 @@ export class Game {
     s.counters.night_cultivate = (s.counters.night_cultivate || 0) + 4;
     const lines = advanceMonths(s, 12, this.rng);
     const mult = 1.5 + rankIdx * 0.22;
-    const got = gainExp(s, Math.round(monthlyExp(s) * 12 * mult));
+    const got = gainExp(s, cultivationExp(s, 12, mult));
     const lawLines = gainLawExp(s, 22 + rankIdx * 12);
     lines.push(`聚灵大阵全开一年：修为 +${got.toLocaleString()}`, ...lawLines);
     s.scene.result = {
@@ -4523,8 +4528,10 @@ export class Game {
     lines.push(`与${snap.name}（${snap.realmStr}）对坐论道，交情 +${addRel}（当前 ${rel}/100）。`);
 
     // 同一人一年只有一次真正的「论道所得」，一世至多十二次
-    const cdKey = `论道冷却:${npc.id}`;
-    const cntKey = `论道:${npc.id}`;
+    // 试玩修复：按人记（动态天骄绝交再结交会换编号，但还是同一个人）
+    const who = snap?.name ? `名:${snap.name}` : npc.id;
+    const cdKey = `论道冷却:${who}`;
+    const cntKey = `论道:${who}`;
     const onCooldown = (s.flags[cdKey] || 0) > c.age;
     const exhausted = (s.counters[cntKey] || 0) >= 12;
     const minRealm = npc.minRealm || 0;
@@ -5216,13 +5223,17 @@ export class Game {
         ...(isImmortalTalisman && def.use.shield ? { immortalShield: def.use.shield } : {}),
       };
       // v9.8.1 丹毒：服丹积毒，过六十药效减半、心魔滋长，随年月慢慢散去（新规矩的一世）
-      if (def.type === '丹药' && isNewRulesRun(s)) {
+      const attrItem = def.use.attrs && Object.values(def.use.attrs).some((v) => v > 0);
+      if ((def.type === '丹药' || attrItem) && isNewRulesRun(s)) {
         const c0 = s.char;
         const tox = ({ 凡: 1, 黄: 2, 玄: 4, 地: 7, 天: 12, 仙: 18 })[def.tier] || 3;
         if ((c0.danDu || 0) >= 60) {
           for (const k of ['exp', 'expPct', 'hpPct', 'mpPct', 'hp', 'mp', 'lawExp']) {
             if (typeof eff[k] === 'number' && eff[k] > 0) eff[k] = k.endsWith('Pct') ? Number((eff[k] / 2).toFixed(4)) : Math.round(eff[k] / 2);
           }
+          // 试玩修复：属性和压心魔也只化开一半，不能靠连吞把属性堆满、把心魔一口清空
+          if (eff.attrs) eff.attrs = Object.fromEntries(Object.entries(eff.attrs).map(([k, v]) => [k, v > 0 ? Math.max(0, Math.floor(v / 2)) : v]));
+          if (typeof eff.demon === 'number' && eff.demon < 0) eff.demon = Math.round(eff.demon / 2);
           eff.demon = (eff.demon || 0) + 2;
           eff._toxNote = `丹毒积了 ${Math.round(c0.danDu)}，药力只化开一半，心魔也跟着躁动。`;
         }
@@ -5419,7 +5430,7 @@ export class Game {
     for (const id of REFINE_MATS_BY_PRICE) {
       if (!refineMatUsable(s, id)) continue;
       while (remaining > 0 && hasItem(s, id)) {
-        const worth = refineMatWorth(s, id);
+        const worth = refineMatWorth(s, id, this);
         if (worth > remaining * 1.5 && usedMats.length && c.stones >= remaining) break; // 灵石够补零头时才省下贵料
         if (worth > remaining * 4 && usedMats.length) break; // 绝不烧掉比缺口贵 4 倍以上的天材地宝
         removeItem(s, id, 1);
@@ -5577,7 +5588,7 @@ export class Game {
     const s = this.state;
     const c = s.char;
     const rec = currentEraRec(s);
-    if (!rec) return { error: '眼下没有要站队的事' };
+    if (!rec || s.scene.id !== 'eraTide') return { error: '眼下没有要站队的事' };
     const tag = ch.params?.tag || null;
     rec.tides = Math.min(ERA_TIDES, (rec.tides || 0) + 1);
     if (!tag || !ERA_TAGS.includes(tag)) {
@@ -5632,6 +5643,7 @@ export class Game {
 
   act_eraContinue() {
     const s = this.state;
+    if (s.scene.id !== 'eraEnd') return { error: '纪元还没到头' };
     if (!s.eras) s.eras = { list: [] };
     const list = s.eras.list;
     const prevRec = list.length ? list[list.length - 1] : null;
@@ -8514,7 +8526,7 @@ export class Game {
     s.flags.endingKarmaDoubled = true;
     s.endingReport.doubledBonus = bonus;
     if (s.runId) {
-      s.meta.doubledRuns = Array.from(new Set([...(s.meta.doubledRuns || []), s.runId])).slice(-64);
+      s.meta.doubledRuns = Array.from(new Set([...(s.meta.doubledRuns || []), s.runId])).slice(-512);
     }
     this.emit();
     return { ok: true, bonus, totalPoints: s.meta.karmaPoints };
@@ -8606,13 +8618,14 @@ export class Game {
       s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karma.total;
       s.meta.karmaEarned += karma.total;
     }
-    if (s.runId) {
-      if (!repeatRun) s.meta.settledRuns = [...settledRuns, s.runId].slice(-64);
+    // 试玩修复：零分的一世不占结算记录（防止开一堆空号把高分那一世挤出记录、读档再结算一遍）；记录上限 512
+    if (s.runId && ((karma.rawBase || 0) > 0 || repeatRun || hasRecordedMax)) {
+      if (!repeatRun) s.meta.settledRuns = [...settledRuns, s.runId].slice(-512);
       const curMax = hasRecordedMax ? Number(s.meta.settledRunKarma[s.runId] || 0) : 0;
       s.meta.settledRunKarma[s.runId] = Math.max(curMax, karma.rawBase || 0);
       const keys = Object.keys(s.meta.settledRunKarma);
-      if (keys.length > 64) {
-        for (const k of keys.slice(0, keys.length - 64)) delete s.meta.settledRunKarma[k];
+      if (keys.length > 512) {
+        for (const k of keys.slice(0, keys.length - 512)) delete s.meta.settledRunKarma[k];
       }
     }
     recordLifeStats(s.meta, s);
@@ -8863,7 +8876,12 @@ export class Game {
 
   act_buyItem(ch) {
     const s = this.state;
-    const { id, price } = ch.params;
+    const id = ch.params?.id;
+    // 试玩修复：只认本地商行真在卖的货，价格当场重算，不信传进来的数
+    const region = REGION_BY_ID[s.char.regionId] || REGION_BY_ID.qingniu;
+    const stock = region.marketItems?.length ? region.marketItems : ['liaoshang_dan', 'huiling_dan', 'yinqi_dan', 'zhuji_dan', 'huxin_fu', 'xuantie', 'leimu'];
+    if (!ITEM_BY_ID[id] || !stock.includes(id)) return { error: '这里不卖这个' };
+    const price = Math.round(ITEM_BY_ID[id].price * this.shopDiscountMult());
     if (s.char.stones < price) return { error: '灵石不够' };
     s.char.stones -= price;
     s.stats.goldSpent = (s.stats.goldSpent || 0) + price;

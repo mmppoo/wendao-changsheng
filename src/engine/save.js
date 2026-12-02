@@ -85,7 +85,7 @@ export function mergeMeta(primary = {}, secondary = {}) {
   const pendingLegacy = Array.isArray(a.pendingLegacy)
     ? a.pendingLegacy
     : (Array.isArray(b.pendingLegacy) ? b.pendingLegacy : []);
-  const settledRuns = Array.from(new Set([...(b.settledRuns || []), ...(a.settledRuns || [])])).slice(-64);
+  const settledRuns = Array.from(new Set([...(b.settledRuns || []), ...(a.settledRuns || [])])).slice(-512);
   const settledRunKarma = {};
   if (b.settledRunKarma && typeof b.settledRunKarma === 'object' && !Array.isArray(b.settledRunKarma)) {
     for (const [k, v] of Object.entries(b.settledRunKarma)) settledRunKarma[k] = Math.max(settledRunKarma[k] || 0, Number(v) || 0);
@@ -93,7 +93,7 @@ export function mergeMeta(primary = {}, secondary = {}) {
   if (a.settledRunKarma && typeof a.settledRunKarma === 'object' && !Array.isArray(a.settledRunKarma)) {
     for (const [k, v] of Object.entries(a.settledRunKarma)) settledRunKarma[k] = Math.max(settledRunKarma[k] || 0, Number(v) || 0);
   }
-  const doubledRuns = Array.from(new Set([...(b.doubledRuns || []), ...(a.doubledRuns || [])])).slice(-64);
+  const doubledRuns = Array.from(new Set([...(b.doubledRuns || []), ...(a.doubledRuns || [])])).slice(-512);
   // 每日激励视频赐福次数合并：取最新日期；同一天取较大已领次数，防读档重置每日上限
   const dbA = a.adDailyBonus;
   const dbB = b.adDailyBonus;

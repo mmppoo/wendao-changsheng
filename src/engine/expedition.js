@@ -9,7 +9,7 @@ import {
   EXPEDITION_ZONES, EXPEDITION_ZONE_BY_ID, EXPEDITION_PATROL_EVENTS, EXPEDITION_SHOP,
 } from '../data/expeditions.js';
 import {
-  advanceMonths, monthlyExp, gainExp, gainLawExp, addItem, needExp, fullLawCount,
+  advanceMonths, monthlyExp, gainExp, gainLawExp, addItem, needExp, fullLawCount, cultivationExp, takeExternalExp,
   recomputeDerived, isGoldenFingerActive, isGoldenFingerAscended, isDead, techAlignmentConflict, yearOf, lingqiAt,
 } from './state.js';
 import { jieshuMods } from './meta.js';
@@ -325,7 +325,7 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
     const ev = rng.pick(freshPool.length ? freshPool : EXPEDITION_PATROL_EVENTS);
     const evKey = ev.id || ev.title;
     ex.recentPatrols = [evKey, ...recent.filter((k) => k !== evKey)].slice(0, Math.min(5, Math.max(1, EXPEDITION_PATROL_EVENTS.length - 1)));
-    const expGain = gainExp(s, Math.round(monthlyExp(s) * months * zone.expMonthMult * (ev.expMult || 1)));
+    const expGain = gainExp(s, cultivationExp(s, months, zone.expMonthMult * (ev.expMult || 1)));
     const meritGain = Math.round(zone.baseMerit * (ev.meritMult || 0.7) * mMult);
     ex.merit += meritGain;
     const stonesGain = Math.round(zone.baseStones * (ev.stonesMult || 0.5));
@@ -445,7 +445,7 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
   ex.totalCampaigns++;
   s.counters.expedition_runs = (s.counters.expedition_runs || 0) + 1;
   const stName = zone.stageNames[stageIndexOf(zs.progress || 0)];
-  const expGain = gainExp(s, Math.round(monthlyExp(s) * months * zone.expMonthMult));
+  const expGain = gainExp(s, cultivationExp(s, months, zone.expMonthMult));
   const meritGain = Math.round(zone.baseMerit * mMult);
   ex.merit += meritGain;
   const stonesGain = zone.baseStones;
@@ -574,7 +574,7 @@ export function buyExpeditionShopItem(game, { shopId } = {}) {
     if (c.realm >= REALMS.length - 1) {
       out.push(...gainLawExp(s, 180));
     } else {
-      const targetGain = Math.round(monthlyExp(s) * 144);
+      const targetGain = takeExternalExp(s, Math.round(monthlyExp(s) * 144)).exp; // 不耗时的十二载修为，整笔算外力（化神起受每层上限）
       const got = gainExp(s, targetGain);
       out.push(`杀伐战意化入丹田：修为 +${got.toLocaleString()}（相当于十二载沙场苦修！）`);
     }
