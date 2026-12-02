@@ -140,7 +140,9 @@ export function markChoiceTaken(state, node, choice) {
 export function innerEventRate(state) {
   const ic = state.innerCycles;
   const n = ic && typeof ic === 'object' ? (ic[state.char.realm] || 0) : 0;
-  return 1 / (1 + 4 * n);
+  // v9.8.2 真仙以后寿元以万年计，闭关里的内省奇遇降到四分之一（约八十年一回），免得每闭关十几年就被叫出来
+  const high = (state.char.realm || 0) >= 9 ? 0.25 : 1;
+  return high / (1 + 4 * n);
 }
 
 export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
