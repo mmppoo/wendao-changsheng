@@ -1,3 +1,4 @@
+import { regionDescFor, sectDescFor, regionSpecialtyFor } from './worldText.js';
 import { RNG, clamp } from './rng.js';
 import {
   createRun, advanceMonths, recomputeDerived, needExp, canBreakthrough, isRealmMaxLayer, cultivationExp,
@@ -150,6 +151,14 @@ function alchemyLawNeed(rec) {
 const BREAK_PILL_REALM = { zhuji_dan: 1, jiejin_dan: 2, huaying_dan: 3, huashen_dan: 4 };
 
 // v9.8.1 炼器：法宝成色与各阶关键灵材
+function freezeOutcomeText(o, state) {
+  if (!o || typeof o !== 'object') return o || null;
+  if (typeof o.text !== 'function') return o;
+  let text = '';
+  try { text = o.text(state) || ''; } catch { text = ''; }
+  return { ...o, text };
+}
+
 const ARTIFACT_GRADES = [
   { name: '下品', mult: 0.85 },
   { name: '中品', mult: 1 },
@@ -1028,8 +1037,9 @@ export class Game {
       ...(this.state.calamity?.type ? [{ id: 'open_calamity_prep', label: `大劫筹备 · ${GC_TYPES[this.state.calamity.type].name}`, hint: `约 ${yearsUntil(this.state)} 年后到 · 已备 ${prepStatus(this.state, regionVein(this.state, c.regionId)).filter((p) => p.ok).length}/3`, action: 'openCalamityPrep', effect: 'primary' }] : []),
       ...(veinsOn(this.state) ? [{ id: 'open_vein_care', label: '养脉注灵', hint: veinLine(this.state, c.regionId), action: 'openVeinCare' }] : []),
     ];
-    if (c.demon > 0 || c.injuries > 0) {
-      choices.push({ id: 'settle', label: '静养', hint: `三个月 · 心魔降 5 到 11 点，内伤好一处（现在心魔 ${Math.round(c.demon)}、内伤 ${c.injuries || 0} 处）`, action: 'settle', params: { returnTo: 'cave' } });
+    const heartOmen = this.state.calamity?.type === 'heart' && !this.state.calamity.done?.calm;
+    if (c.demon > 0 || c.injuries > 0 || heartOmen) {
+      choices.push({ id: 'settle', label: heartOmen ? '静养（心魔劫的准备）' : '静养', hint: `三个月 · 心魔降 5 到 11 点，内伤好一处（现在心魔 ${Math.round(c.demon)}、内伤 ${c.injuries || 0} 处）`, action: 'settle', params: { returnTo: 'cave' } });
     }
     const lvl = c.artifactLevel || 0;
     const maxArtLvl = c.realm >= 9 ? ARTIFACT_TIERS.length - 1 : 9;
@@ -2100,7 +2110,7 @@ export class Game {
     return {
       id: 'alchemy',
       title: '丹房',
-      text: `三昧地火在丹炉下静静跳动。每炉分三步：起火、凝丹、收丹，每一步都要看丹炉的反应调火。每张丹方的最佳火候不同，摸准了就记下来，下次可以照着炼。火候全对才可能出上品、极品，一炉多出几颗；亲手炼出的极品筑基丹、凝丹散，还能让下次筑基、结丹的品阶评定更高。\n\n高阶丹方要丹道修到家：玄品要「初窥门径」，地品「略有小成」，天品「融会贯通」。\n\n累计成丹：${s.counters.alchemy || 0} 炉 · 炸炉：${s.counters.alchemy_fail || 0} 次${tox > 0 ? ` · 体内丹毒 ${tox}${tox >= 60 ? '（偏重：服丹药效减半、心魔滋长，过些年月会慢慢散去）' : ''}` : ''}`,
+      text: `三昧地火在丹炉下静静跳动。每炉分三步：起火、凝丹、收丹，每一步都要看丹炉的反应调火。每张丹方的最佳火候不同，摸准了就记下来，下次可以照着炼。火候对得越多，越容易出上品；三步全对才可能出极品，一炉也多出几颗；亲手炼出的极品筑基丹、凝丹散，还能让下次筑基、结丹的品阶评定更高。\n\n高阶丹方要丹道修到家：玄品要「初窥门径」，地品「略有小成」，天品「融会贯通」。\n\n累计成丹：${s.counters.alchemy || 0} 炉 · 炸炉：${s.counters.alchemy_fail || 0} 次${tox > 0 ? ` · 体内丹毒 ${tox}${tox >= 60 ? '（偏重：服丹药效减半、心魔滋长，过些年月会慢慢散去）' : ''}` : ''}`,
       choices,
     };
   }
@@ -2233,17 +2243,29 @@ export class Game {
     const core = c.goldenCoreQuality || rq[2];
     const hasPill = hasItem(s, 'xisui_chongzhu_dan');
     const busy = (c.lifespan - c.age) < 95 * 12;
-    const mk = (target, cur, top) => ({
-      id: `rebuild_${target}`,
-      label: target === 1 ? `重铸道基（现为「${REALM_QUALITIES[1].find((q) => q.id === cur)?.name || cur}」）` : `重凝金丹（现为「${REALM_QUALITIES[2].find((q) => q.id === cur)?.name || cur}」）`,
-      hint: `耗洗髓重铸丹一枚、闭关三十年、本层修为清零 · 约${rebuildChanceText(c.realm - target)}能成${top}（越早重铸越容易）· 失败品阶再降一等、重伤、折寿六十年`,
-      action: 'rebuildFoundation',
-      params: { target },
-      disabled: !hasPill || busy,
-      reason: !hasPill ? '需洗髓重铸丹（坊市不卖，元婴境且丹道融会贯通才能炼：千年灵草、古蛟血晶、法则残片）' : '余寿不足九十五年，经不起散功重铸',
-    });
-    if (c.realm >= 2 && dao && dao !== 'tiandao') out.push(mk(1, dao, '天道筑基'));
-    if (c.realm >= 3 && core && core !== 'jiuwen') out.push(mk(2, core, '九纹天道结丹'));
+    const mk = (target, cur) => {
+      const table = REALM_QUALITIES[target];
+      const curIdx = Math.max(0, table.findIndex((q) => q.id === cur));
+      // 成败除了抽签，还要底蕴评估出的品阶高过现在的：提示里照实说能成哪一档
+      const ev = evaluateRealmQuality(s, target, 28);
+      const canBetter = Boolean(ev && ev.idx > curIdx);
+      const gotName = ev?.quality?.name || '';
+      return {
+        id: `rebuild_${target}`,
+        label: target === 1 ? `重铸道基（现为「${table[curIdx]?.name || cur}」）` : `重凝金丹（现为「${table[curIdx]?.name || cur}」）`,
+        hint: canBetter
+          ? `耗洗髓重铸丹一枚、闭关三十年、本层修为清零 · 以眼下底蕴，约${rebuildChanceText(c.realm - target)}能成「${gotName}」（越早重铸越容易）${ev.topBlocked ? `· 想成最高一档还缺：${ev.topBlocked}` : ''} · 失败品阶再降一等、重伤、折寿六十年`
+          : `以眼下底蕴只够「${gotName}」，不比现在好，重铸只会更差`,
+        action: 'rebuildFoundation',
+        params: { target },
+        disabled: !hasPill || busy || !canBetter,
+        reason: !canBetter
+          ? `底蕴不够：先把道心、悟性、法则、法宝养上去（眼下只够「${gotName}」）`
+          : !hasPill ? '需洗髓重铸丹（坊市不卖，元婴境且丹道融会贯通才能炼：千年灵草、古蛟血晶、法则残片）' : '余寿不足九十五年，经不起散功重铸',
+      };
+    };
+    if (c.realm >= 2 && dao && dao !== 'tiandao') out.push(mk(1, dao));
+    if (c.realm >= 3 && core && core !== 'jiuwen') out.push(mk(2, core));
     return out;
   }
 
@@ -2566,7 +2588,7 @@ export class Game {
     return {
       id: 'regionHub',
       title: region.name,
-      text: `${region.desc}\n\n出产：${region.specialty}　·　已走过 ${prog}%${prog >= 100 ? '（可采灵脉）' : ''}　·　凶险 ${'★'.repeat(region.danger)}`,
+      text: `${regionDescFor(s, region)}\n\n出产：${regionSpecialtyFor(s, region)}　·　已走过 ${prog}%${prog >= 100 ? '（可采灵脉）' : ''}　·　凶险 ${'★'.repeat(region.danger)}`,
       choices,
       subhub: true,
     };
@@ -3255,7 +3277,7 @@ export class Game {
       this.emit();
       return;
     }
-    s.scene.result = { text: region.desc, lines, returnTo: 'regionHub' };
+    s.scene.result = { text: regionDescFor(s, region), lines, returnTo: 'regionHub' };
     this.afterAction();
     this.emit();
   }
@@ -3311,7 +3333,7 @@ export class Game {
     return {
       id: 'sectHall',
       title: `${sect.name} · ${sect.seat}`,
-      text: `${sect.desc}\n\n当前身份：${sectRankName(c.sectId, rankIdx, c.gender)}（第 ${rankIdx + 1}/${SECT_RANKS.length} 级）\n贡献：${c.contribution.toLocaleString()}　·　本门传承：${sect.technique}`,
+      text: `${sectDescFor(s, sect)}\n\n当前身份：${sectRankName(c.sectId, rankIdx, c.gender)}（第 ${rankIdx + 1}/${SECT_RANKS.length} 级）\n贡献：${c.contribution.toLocaleString()}　·　本门传承：${sect.technique}`,
       choices,
       subhub: true,
     };
@@ -4316,7 +4338,7 @@ export class Game {
     }
     return {
       id: 'npcHub',
-      title: `人脉交游 · 第${yr}年`,
+      title: `人脉交游 · ${formatWorldYear(yr, true)}`,
       text: parts.join('\n\n'),
       choices,
       subhub: true,
@@ -5604,7 +5626,7 @@ export class Game {
       action: 'eraTide',
       params: { tag: e.tag },
     }));
-    choices.push({ id: 'tide_none', label: '置身事外，回洞府修行', hint: '不站队，也不耗时日', action: 'eraTide', params: { tag: null } });
+    choices.push({ id: 'tide_none', label: '置身事外', hint: '不站队，也不耗时日，回主界', action: 'eraTide', params: { tag: null } });
     return { id: 'eraTide', title: `${m.name} · 第${k + 1}个千年关口`, text: lines.join('\n\n'), choices };
   }
 
@@ -6424,12 +6446,15 @@ export class Game {
   act_settle(ch = {}) {
     const s = this.state;
     noteDeed(s, 'settle');
+    const demon0 = Math.round(s.char.demon || 0);
+    const inj0 = s.char.injuries || 0;
     const lines = advanceMonths(s, 3, this.rng);
     const d = this.rng.int(5, 11);
     s.char.demon = Math.max(0, s.char.demon - d);
     s.char.injuries = Math.max(0, s.char.injuries - 1);
     s.counters.settle = (s.counters.settle || 0) + 1;
-    lines.push(`焚香调息三月，心魔 -${d}，内伤渐愈。`);
+    const demon1 = Math.round(s.char.demon || 0);
+    lines.push(`焚香调息三月，心魔 ${demon0} → ${demon1}${inj0 > 0 ? `，内伤 ${inj0} → ${s.char.injuries} 处` : ''}。`);
     s.scene.result = {
       text: '你熄去灵火，于静室中独坐听松。识海翻涌的杂念如潮退去，道心重归清朗。',
       lines,
@@ -7561,9 +7586,10 @@ export class Game {
       returnMetaOnFlee: typeof spec === 'object' ? (spec.returnMetaOnFlee || null) : null,
       onFleeLoseDefend: typeof spec === 'object' ? (spec.onFleeLoseDefend || null) : null,
       storySceneId: typeof spec === 'object' ? (spec.storySceneId || null) : null,
-      onWin: typeof spec === 'object' ? spec.win || null : null,
-      onLose: typeof spec === 'object' ? spec.lose || null : null,
-      onDraw: typeof spec === 'object' ? spec.draw || null : null,
+      // 按性别临时生成的胜负文本是函数，存档存不进去：进斗法时就先生成好文字。
+      onWin: typeof spec === 'object' ? freezeOutcomeText(spec.win, s) : null,
+      onLose: typeof spec === 'object' ? freezeOutcomeText(spec.lose, s) : null,
+      onDraw: typeof spec === 'object' ? freezeOutcomeText(spec.draw, s) : null,
     };
     cbInit.intent = this.rollEnemyIntent(enemy, 1, 1, cbInit);
     s.combat = cbInit;

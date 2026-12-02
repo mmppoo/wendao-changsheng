@@ -1184,7 +1184,7 @@ export const ERA_MOTIFS = [
 export const ERA_POWERS = ['胤朝', '衡国', '翊朝', '沧国', '岚朝', '嵩国', '澜国', '珩朝', '昱朝', '岫国'];
 export const ERA_SECTS = ['太初宗', '归元宗', '云栖宗', '照海阁', '玄枢门', '栖霞派', '天衍宗', '苍梧剑派', '青崖宗', '玄衡宗'];
 export const ERA_CITIES = ['青石城', '临河城', '新宁京', '雁门城', '白驼城', '铜谷城'];
-export const ERA_RUINS = ['宁京故城', '赤霞旧府', '玄衡宗旧山门', '浮天公局旧港', '白驼沙壁天镜'];
+export const ERA_RUINS = ['宁京故城', '赤霞旧府', '雁门旧关', '浮天公局旧港', '白驼沙壁天镜'];
 export const ERA_DOMAINS = ['中州', '北境', '东岭', '西陲', '南泽'];
 
 /** 灵气相位句：四相位各三句。 */

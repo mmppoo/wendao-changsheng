@@ -102,6 +102,19 @@ function scaleLeakedLowRealmRequire(reqSrc, state, node) {
   );
 }
 
+/** 门槛随境界上调后，理由里写的数字也跟着改成真实门槛。 */
+function scaleRequireHint(hint, src, scaled) {
+  if (!hint || typeof src !== 'string' || src === scaled) return hint;
+  const re = /(?:悟性|根骨|神识|道心|气运|魅力)["']?\s*\)?\s*(?:>=|>)\s*(\d+)/g;
+  const a = [...src.matchAll(re)].map((m) => Number(m[1]));
+  const b = [...scaled.matchAll(re)].map((m) => Number(m[1]));
+  if (!a.length || a.length !== b.length) return hint;
+  const map = new Map();
+  a.forEach((n, i) => { if (n !== b[i]) map.set(n, b[i]); });
+  if (!map.size) return hint;
+  return String(hint).replace(/\d+/g, (d) => (map.has(Number(d)) ? String(map.get(Number(d))) : d));
+}
+
 export function choiceAvailable(state, node, choice, game) {
   const ctx = contextOf(state, game);
   if (choice.once) {
@@ -112,7 +125,7 @@ export function choiceAvailable(state, node, choice, game) {
     let pass = false;
     const reqExpr = scaleLeakedLowRealmRequire(choice.require, state, node);
     try { pass = compileCondition(reqExpr)(ctx); } catch (e) { console.warn('条件错误', node.id, choice.require, e.message); }
-    if (!pass) return { ok: false, reason: choice.requireHint || '条件不足', locked: true };
+    if (!pass) return { ok: false, reason: scaleRequireHint(choice.requireHint, choice.require, reqExpr) || '条件不足', locked: true };
   }
   if (choice.disabled) {
     return { ok: false, reason: choice.reason || '暂不可用', locked: true };
@@ -169,7 +182,7 @@ export function pickEvent(state, rng, game, kind = 'wild', regionId = null, forc
     if (ev.minRealm != null && state.char.realm < ev.minRealm) return false;
     if (ev.maxRealm != null && state.char.realm > ev.maxRealm) return false;
     if (ev.once && state.flags[`ev:${ev.id}`]) return false;
-    if (ev.region && regionId && ev.region !== regionId) return false;
+    if (ev.region && ev.region !== curRegion) return false; // 只属于某个州域的事，只在人在那里时出现
     if (ev.require) {
       try { if (!compileCondition(ev.require)(ctx)) return false; } catch { return false; }
     }
@@ -262,7 +275,7 @@ export function buildHub(game) {
   const { state } = game;
   const c = state.char;
   const sect = c.sectId ? SECT_BY_ID[c.sectId] : null;
-  const rankName = sect ? (sectRankName(c.sectId, c.sectRank || 0)) : '散修';
+  const rankName = sect ? (sectRankName(c.sectId, c.sectRank || 0, c.gender)) : '散修';
   const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
   const progress = Math.min(100, Math.round(c.regionProgress?.[region.id] || 0));
   const bn = bottleneckStatus(state);

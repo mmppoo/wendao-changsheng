@@ -35,7 +35,7 @@ export function hubAtmosphereLine(state, regionId, fallbackLine) {
   const c = state.char;
   const r = c.realm || 0;
   const sect = c.sectId ? SECT_BY_ID[c.sectId] : null;
-  const rank = sect ? sectRankName(c.sectId, c.sectRank || 0) : (c.playerSectName ? '开山祖师' : null);
+  const rank = sect ? sectRankName(c.sectId, c.sectRank || 0, c.gender) : (c.playerSectName ? '开山祖师' : null);
   const stance = c.auraStance || 'normal';
   const honor = realmHonorific(r, c.gender);
   const turn = state.turn || 0;

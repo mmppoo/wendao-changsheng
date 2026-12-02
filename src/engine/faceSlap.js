@@ -1,3 +1,4 @@
+import { eraSwap } from './worldText.js';
 import { cleanHint } from '../data/events/hintClean.js';
 import { formatWorldYear } from './eras.js';
 /**
@@ -612,7 +613,7 @@ function templateVars(game, fs) {
     stakes: sc.stakes,
     fiance: c.gender === '女' ? '公子' : '小姐',
     sect: game.currentSectName(),
-    rank: c.sectId ? (c.sectId === 'player_sect' ? '开山祖师' : sectRankName(c.sectId, c.sectRank || 0)) : '散修',
+    rank: c.sectId ? (c.sectId === 'player_sect' ? '开山祖师' : sectRankName(c.sectId, c.sectRank || 0, c.gender)) : '散修',
   };
 }
 
@@ -644,7 +645,7 @@ function identityCloutLabel(game) {
   const c = game.state.char;
   if (c.playerSectName) return `${c.playerSectName}开山祖师`;
   if (c.sectId && c.sectId !== 'sanxiu' && (c.sectRank || 0) >= 2) {
-    return `${game.currentSectName()}·${sectRankName(c.sectId, c.sectRank)}`;
+    return `${game.currentSectName()}·${sectRankName(c.sectId, c.sectRank, c.gender)}`;
   }
   return c.titles?.[c.titles.length - 1] || '名震五域之辈';
 }
@@ -653,7 +654,12 @@ function identityCloutLabel(game) {
 // 遇事选项的提示同样只写做法与考验，不写结果
 export function buildFaceSlapNode(game) {
   const node = buildFaceSlapNodeRaw(game);
-  if (node?.choices) for (const ch of node.choices) if (typeof ch.hint === 'string') ch.hint = cleanHint(ch.hint);
+  const st = game.state;
+  if (node) { node.text = eraSwap(st, node.text); node.title = eraSwap(st, node.title); }
+  if (node?.choices) for (const ch of node.choices) {
+    if (typeof ch.hint === 'string') ch.hint = eraSwap(st, cleanHint(ch.hint));
+    ch.label = eraSwap(st, ch.label);
+  }
   return node;
 }
 
@@ -734,7 +740,7 @@ function buildFaceSlapNodeRaw(game) {
     if (hasIdentityClout(s) && !sameBoss) {
       choices.push({
         id: 'fs_elder_clout',
-        label: `亮出「${c.playerSectName ? `${c.playerSectName}祖师` : (c.sectId && c.sectId !== 'sanxiu' ? `${game.currentSectName()}·${sectRankName(c.sectId, c.sectRank || 0)}` : c.titles[c.titles.length - 1] || '五域威名')}」的身份压他`,
+        label: `亮出「${c.playerSectName ? `${c.playerSectName}祖师` : (c.sectId && c.sectId !== 'sanxiu' ? `${game.currentSectName()}·${sectRankName(c.sectId, c.sectRank || 0, c.gender)}` : c.titles[c.titles.length - 1] || '五域威名')}」的身份压他`,
         hint: '以势压势 · 让对方掂量分量',
         action: 'faceSlapResolve',
         params: { tactic: 'elder_clout' },
@@ -938,6 +944,8 @@ function buildFaceSlapNodeRaw(game) {
 
 function finalizeFaceSlap(game, { text, lines = [], fx = null, escalate = false, victory = false }) {
   const s = game.state;
+  text = eraSwap(s, text);
+  lines = lines.map((l) => eraSwap(s, l));
   const fs = s.faceSlap;
   const blocked = fs?._blockedAttrs || [];
   if (blocked.length) {
@@ -987,6 +995,7 @@ function maybeLootItem(game, fs, chance = 0.38) {
 }
 
 function launchFaceSlapCombat(game, fs, sc, backing, isElder = false, introLines = []) {
+  introLines = introLines.map((l) => eraSwap(game.state, l));
   const s = game.state;
   const c = s.char;
   const vars = templateVars(game, fs);

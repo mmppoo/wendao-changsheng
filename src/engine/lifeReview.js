@@ -148,7 +148,7 @@ export function scoreLife(state, cause = null) {
   if (dao) bondFacts.push('有道侣');
   if (disciples) bondFacts.push(`门徒 ${disciples} 人`);
   if (kaizong) bondFacts.push('开宗立派');
-  else if (hasSect) bondFacts.push(`${SECT_BY_ID[c.sectId]?.name || '门户'}·${sectRankName(c.sectId, c.sectRank || 0)}`);
+  else if (hasSect) bondFacts.push(`${SECT_BY_ID[c.sectId]?.name || '门户'}·${sectRankName(c.sectId, c.sectRank || 0, c.gender)}`);
   lines.push({ key: 'bond', name: '人脉', max: 15, score: Math.min(15, bondPts), fact: bondFacts.join('，') });
 
   for (const l of lines) l.score = Math.round(l.score * 10) / 10;
@@ -230,7 +230,7 @@ function summaryText(state, review) {
   }
   const sect = c.sectId && c.sectId !== 'sanxiu' && c.sectId !== 'player_sect' ? SECT_BY_ID[c.sectId] : null;
   if (state.flags?.['开宗立派']) parts.push(`后来自立门户${c.playerSectName ? `「${c.playerSectName}」` : ''}。`);
-  else if (sect) parts.push((c.sectRank || 0) > 0 ? `身在${sect.name}，做到${sectRankName(c.sectId, c.sectRank)}。` : `身在${sect.name}，一直是${sectRankName(c.sectId, 0)}。`);
+  else if (sect) parts.push((c.sectRank || 0) > 0 ? `身在${sect.name}，做到${sectRankName(c.sectId, c.sectRank, c.gender)}。` : `身在${sect.name}，一直是${sectRankName(c.sectId, 0)}。`);
   else if (c.sectId === 'sanxiu' || !c.sectId) parts.push('一生没有门户依靠。');
   const bonds = [];
   if (state.flags?.['道侣']) bonds.push(`与${spouseName(state) || '道侣'}结为道侣`);

@@ -247,7 +247,7 @@ function applyNpcAgingOut(state, def, st, yr, silent = false) {
     st.agedOut = true;
     const baseSuccName = def.successor.name;
     st.name = st.generation <= 2 ? baseSuccName : `${baseSuccName}（第${st.generation - 1}代传人）`;
-    st.title = def.successor.title;
+    st.title = st.generation <= 2 ? def.successor.title : def.successor.title.replace(/（.*?）/g, '');
     st.bornYear = yr - 26;
     if (state.char?.relations && def.relationKey) {
       const rel = state.char.relations[def.relationKey] || 0;
@@ -267,6 +267,7 @@ function applyNpcAgingOut(state, def, st, yr, silent = false) {
     st.warnedOldAge = false;
     st.activity = `刚接掌${oldName}留下的旧业，正在整理先辈遗札`;
     pushHistory(st, yr, `故人${oldName}寿终坐化，由${st.name}接掌旧业与传承`);
+    if (state.metNpcs?.[def.id]) state.metNpcs[def.id] = { metYear: yr, note: `${oldName}的传人` };
     if (!silent) {
       return `【故人仙逝】相识多年的「${oldName}」终究寿尽归尘，其旧业与传承现已由「${st.name}」（${formatFriendRealm(st.realm, st.layer)}）接掌。`;
     }
@@ -327,7 +328,9 @@ export function liveNpcSnapshot(state, id, { persist = true } = {}) {
     gender: npcGenderOf(def),
     title: st.title,
     originalName: def.name,
-    desc: useSucc ? def.successor.desc : def.desc,
+    desc: useSucc
+      ? ((st.generation || 2) > 2 ? `${def.successor.title.replace(/（.*?）/g, '')}一脉传到这一代，由${st.name.replace(/（.*?）/g, '')}接掌。先辈的旧业还在，认得你的老人却已经不多了。` : def.successor.desc)
+      : (age >= 300 ? `（初识时）${def.desc}` : def.desc),
     chatLines: useSucc ? def.successor.chatLines : (def.chatLines || ['「大道漫漫，幸得与道友同行一程。」']),
     age,
     lifespan,
