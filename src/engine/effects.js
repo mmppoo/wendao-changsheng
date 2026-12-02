@@ -1,3 +1,4 @@
+import { stonesGainMult } from './tides.js';
 import {
   addItem, removeItem, gainExp, needExp, recomputeDerived, advanceMonths, gainLawExp, lateExpDamp, takeExternalExp, isLegacyPaceRun,
   maxTechSlots, titleBonuses, currentWorldEra, isGoldenFingerActive, isGoldenFingerAscended,
@@ -87,6 +88,7 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     }
   }
   if (effects.stones) {
+    if (effects.stones > 0 && stonesGainMult(state) > 1) effects = { ...effects, stones: Math.round(effects.stones * stonesGainMult(state)) }; // 千年之势·垄断繁盛
     if (effects.stones < 0) {
       state.stats.goldSpent = (state.stats.goldSpent || 0) + Math.abs(effects.stones);
     }

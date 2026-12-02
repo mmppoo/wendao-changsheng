@@ -2,6 +2,7 @@
  * v9.9 天机简：主界常驻最多三条「快要发生的事」——大劫劫象、千年大势关口、八十年内的天下大事。
  * 永远不打断闭关；只在主界列出来，并给一个「闭关到这件事之前」的按钮，让玩家自己决定赴不赴。
  */
+import { tidesOn, TIDE_MIN_REALM } from './tides.js';
 import { REGION_BY_ID } from '../data/regions.js';
 import { DOMAIN_NAMES, historyIndex, worldYear } from './history.js';
 import { GC_TYPES, prepStatus } from './calamity.js';
@@ -31,6 +32,11 @@ export function tianjiEntries(state, registry, limit = 3) {
     const nextEy = 600 + rec.tides * 1000;
     const ey = eraYearOf(year);
     if (nextEy >= ey) out.push({ kind: '大势', years: nextEy - ey, title: `${eraName(rec.no)}第 ${rec.tides + 1} 个千年关口`, where: '天下', note: '站队' });
+  }
+  if (!rec && tidesOn(state) && year < 10000 && (state.char.realm || 0) >= TIDE_MIN_REALM && !state.flags?.e1d_end) {
+    const k = Math.max(state.counters?.e1_tides || 0, 0);
+    const ny = 1600 + k * 1000;
+    if (k < 9) out.push({ kind: '大势', years: Math.max(0, ny - year), title: `第一纪元第 ${k + 1} 个千年关口`, where: '天下', note: '站队' });
   }
   if (registry && year <= 10000) {
     const realm = state.char.realm || 0;

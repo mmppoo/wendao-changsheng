@@ -1,4 +1,5 @@
 import { regionDescFor, sectDescFor, regionSpecialtyFor } from './worldText.js';
+import { TIDE_FX, TIDE_MIN_REALM, TRANSCEND_MARKS, tidesOn, activeTide, tideTag, beginTide, settleTide, tideDueSettle, seclusionTideMult, markExpMult, harvestMin, combatLootMult, travelBlocked, markCount, daoState } from './tides.js';
 import { RNG, clamp } from './rng.js';
 import {
   createRun, advanceMonths, recomputeDerived, needExp, canBreakthrough, isRealmMaxLayer, cultivationExp,
@@ -151,6 +152,8 @@ function alchemyLawNeed(rec) {
 const BREAK_PILL_REALM = { zhuji_dan: 1, jiejin_dan: 2, huaying_dan: 3, huashen_dan: 4 };
 
 // v9.8.1 炼器：法宝成色与各阶关键灵材
+const TRAVEL_ACTIONS = new Set(['regionExplore', 'explore', 'openRegion', 'openRegionMap', 'gotoRegion', 'travel', 'openExpedition', 'expeditionAction', 'npcCoopExplore', 'regionVein', 'revisitGate']);
+const TRANSCEND_BASE = 1.6; // 破界终战：守界者是你自身的 1.6 倍，再乘（0.6 + 0.4 × 劫威）；实测三印约四成胜、五印约八成
 const WORLDLY_ACTIONS = new Set(['npcGift', 'npcHelpBreak', 'npcCoopExplore', 'npcMourn', 'npcTeach']);
 
 function freezeOutcomeText(o, state) {
@@ -526,6 +529,7 @@ export class Game {
     if (ch.action && ch.action !== 'choose') {
       const handler = this[`act_${ch.action}`];
       if (!handler) return;
+      if (TRAVEL_ACTIONS.has(ch.action) && travelBlocked(s)) return { error: '封闭自守中，不出门。要出门，先在主界「破关出世」' };
       const res = handler.call(this, ch, node);
       // v9.7：弹出广告确认（needAd）或前置报错时，不提前白加 turn / actions 亦不提前标掉 once
       if (res && (res.needAd || res.error)) return res;
@@ -1139,6 +1143,8 @@ export class Game {
         hint: '五大递进战区 · 推进/突袭斩首/战地巡查，以战养道加速小境界打磨并赢取仙材',
         action: 'openExpedition',
         params: { expView: 'zones', from: 'cave' },
+        disabled: travelBlocked(s),
+        reason: '封闭自守中：要出征，先在主界「破关出世」',
       });
     }
     if (c.realm >= 1) {
@@ -1195,6 +1201,20 @@ export class Game {
         action: 'foundSect',
         disabled: (Boolean(c.sectId) && (c.sectRank || 0) < 5) || c.stones < 10000,
         reason: c.sectId && (c.sectRank || 0) < 5 ? '须先离开原门户，或升到最高职阶' : '需 10,000 灵石',
+      });
+    }
+    if (tidesOn(s) && (c.realm || 0) >= REALMS.length - 1) {
+      const tc = this.transcendInfo();
+      choices.push({
+        id: 'transcend',
+        label: '破界超脱',
+        hint: tc.ready
+          ? `合三道印记破开这一界 · 劫威 ${Math.round(tc.threat * 100)}%（印记越多越弱）· 胜则超脱本世，轮回点另加；败则折寿六千年，一千年内不能再试`
+          : tc.reason,
+        action: 'transcend',
+        effect: tc.ready ? 'primary' : '',
+        disabled: !tc.ready,
+        reason: tc.reason,
       });
     }
     const earlyReset = worldYear(s) < 5 && (c.realm || 0) === 0 && (s.stats?.kills || 0) === 0 && (s.rewrites || []).length === 0;
@@ -1770,7 +1790,7 @@ export class Game {
     for (let step = 0; step < maxSteps; step++) {
       const m = 6;
       if (untilAge && step > 0 && c.age + m > untilAge) { stopReason = `按计划出关，「${untilTitle}」快到了`; break; }
-      const vEff = veinOn ? veinEff(regionVein(s, veinRid)) : 1;
+      const vEff = (veinOn ? veinEff(regionVein(s, veinRid)) : 1) * seclusionTideMult(s) * markExpMult(s);
       totalExp += gainExp(s, Math.round(monthlyExp(s) * m * taiyinMult * vEff));
       if (calamityOn(s) && s.calamity) {
         const cal = s.calamity;
@@ -2572,7 +2592,7 @@ export class Game {
         label: `采灵脉 · ${region.veinYield.label}`,
         hint: veinsOn(s) ? `半年 · 采当地灵材与一枚地脉灵晶 · 吸掉当地灵脉三成（现 ${Math.round(regionVein(s, region.id))}%）` : '半年 · 采当地灵材',
         action: 'regionVein',
-        disabled: veinsOn(s) && regionVein(s, region.id) < VEIN_HARVEST_MIN,
+        disabled: veinsOn(s) && regionVein(s, region.id) < harvestMin(s, VEIN_HARVEST_MIN),
         reason: `当地灵脉只剩 ${Math.round(regionVein(s, region.id))}%，不到四成采不动，过些年再来`,
       });
     }
@@ -2779,6 +2799,7 @@ export class Game {
     const s = this.state;
     const c = s.char;
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
+    s.counters.region_explore = (s.counters.region_explore || 0) + 1;
     const lines = advanceMonths(s, 3, this.rng);
     if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
     c.regionProgress = c.regionProgress || {};
@@ -3146,9 +3167,15 @@ export class Game {
     const c = s.char;
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
     if ((c.regionProgress?.[region.id] || 0) < 100 || !region.veinYield) return { error: '须探索度满 100% 方可采撷' };
-    if (veinsOn(s) && regionVein(s, region.id) < VEIN_HARVEST_MIN) return { error: '当地灵脉太薄，采不动' };
+    if (veinsOn(s) && regionVein(s, region.id) < harvestMin(s, VEIN_HARVEST_MIN)) return { error: '当地灵脉太薄，采不动' };
+    const overdraw = veinsOn(s) && regionVein(s, region.id) < VEIN_HARVEST_MIN;
     const lines = advanceMonths(s, 6, this.rng);
     noteDeed(s, 'vein');
+    if (activeTide(s)) s.tide.harvested = true;
+    if (overdraw && s.calamity) {
+      s.calamity.overdraw = Math.min(0.18, (Number(s.calamity.overdraw) || 0) + 0.06);
+      lines.push(`【透支地脉】灵脉不足四成还硬采，下一次大劫劫威 +${Math.round(s.calamity.overdraw * 100)}%。`);
+    }
     if (veinsOn(s)) {
       setRegionVein(s, region.id, regionVein(s, region.id) - VEIN_HARVEST_COST);
       addItem(s, VEIN_ITEM, 1);
@@ -5066,7 +5093,7 @@ export class Game {
     const deepMult = isDeep ? 1.15 : 1;
     const taiyinMult = (s.char.rootId === 'taiyin' && months >= 24) ? 1.15 : 1;
     const cVeinOn = veinsOn(s);
-    const cVeinEff = cVeinOn ? veinEff(regionVein(s, s.char.regionId)) : 1;
+    const cVeinEff = (cVeinOn ? veinEff(regionVein(s, s.char.regionId)) : 1) * seclusionTideMult(s) * markExpMult(s);
     const gain = Math.round(monthlyExp(s) * months * deepMult * taiyinMult * cVeinEff);
     const got = gainExp(s, gain);
     if (cVeinOn) setRegionVein(s, s.char.regionId, regionVein(s, s.char.regionId) - veinDrainPerYear(s.char) * (months / 12));
@@ -5608,26 +5635,106 @@ export class Game {
     this.emit();
   }
 
+  /** 破界超脱：能不能打、劫威多少。 */
+  transcendInfo() {
+    const s = this.state;
+    const marks = markCount(s);
+    const tr = s.transcend || {};
+    const threat = Math.max(1, ({ 3: 1.6, 4: 1.45 })[Math.min(5, marks)] ?? (marks >= 5 ? 1.3 : 1.6)) - 0.1 * Math.min(2, tr.losses || 0);
+    if (marks < TRANSCEND_MARKS) return { ready: false, threat, reason: `需集齐 ${TRANSCEND_MARKS} 枚不同的大道印记（现有 ${marks} 枚；千年关口站队、做成千年试炼得道痕）` };
+    if ((tr.coolUntil || 0) > worldYear(s)) return { ready: false, threat, reason: `道伤未愈，还要 ${tr.coolUntil - worldYear(s)} 年才能再试` };
+    return { ready: true, threat, reason: '' };
+  }
+
+  act_transcend() {
+    const s = this.state;
+    const c = s.char;
+    const tc = this.transcendInfo();
+    if (!tidesOn(s) || (c.realm || 0) < REALMS.length - 1) return { error: '还没到大罗' };
+    if (!tc.ready) return { error: tc.reason };
+    s.flags.__gcThreat = tc.threat;
+    return this.startCombat({
+      enemy: 'heaven_envoy',
+      matchRealm: 'player',
+      // 守界者照着你自己的气血、攻防成比例生成（大罗时各人强弱差太远，固定对手要么白给要么必败），再按劫威放大
+      overrideStats: (() => { const k = TRANSCEND_BASE * (0.6 + 0.4 * tc.threat); return { hp: c.maxHp * k, atk: this.playerAtk() * k, def: this.playerDef() * k, exp: 0, stones: 0 }; })(),
+      displayName: '归墟守界者',
+      desc: '界壁背后归墟里涌出来的东西，没有名字，也不说话，只拦着往外走的人。',
+      nonLethal: true,
+      noFlee: true,
+      noFleeText: '破界之战，退无可退',
+      win: {
+        text: '归墟守界者散成一片灰光。你面前那道看不见的壁垒，裂开了一道缝。',
+        effects: { flag: { 破界超脱: true } },
+      },
+      lose: {
+        text: '你被打回了界内，伤得很重。那道壁垒还在原处，像什么都没发生过。',
+        effects: { flag: { 超脱受挫: true } },
+      },
+    }, { lines: [`【破界超脱】劫威 ${Math.round(tc.threat * 100)}%`] });
+  }
+
+  act_breakTide() {
+    const s = this.state;
+    const t = activeTide(s);
+    if (!t || t.tag !== '封闭自守') return { error: '眼下没有在封闭自守' };
+    t.broke = true;
+    const lines = settleTide(s);
+    s.scene = { id: 'hub', result: { text: '你推开封了多年的石门，外头的风灌了进来。这一千年的自守就此作罢。', lines, returnTo: null } };
+    this.afterAction();
+    this.emit();
+  }
+
+  /** 千年关口：顺势还是逆势（第一纪元都算顺势）。 */
+  tideLeadTag(rec) {
+    if (!rec) return null;
+    const anyCount = Object.values(rec.counts || {}).some((v) => v > 0);
+    if (anyCount) return eraEndingFor(this.state, rec, this.state.seed)?.tag || null;
+    return MOTIF_BY_ID[rec.motif]?.endings?.[0]?.tag || null;
+  }
+
+  tideChoiceHint(tag, contra) {
+    const fx = TIDE_FX[tag];
+    if (!fx || !tidesOn(this.state)) return '耗三年';
+    return `此后千年：${fx.gain}；代价：${fx.cost} · ${contra ? '逆势（试炼成了得两道痕，这一千年劫威 +10%）' : '顺势（试炼成了得一道痕）'} · 耗三年`;
+  }
+
   buildEraTideNode() {
     const s = this.state;
     const c = s.char;
     const rec = currentEraRec(s);
+    const curTide = activeTide(s);
+    const curLine = curTide ? `眼下还借着「${curTide.tag}」的势，再站一次队，那一段就提前了结、当场结算。` : '';
+    if (!rec) {
+      const k = Math.max(0, (s.counters.e1_tides || 0) - (s.scene.result ? 1 : 0));
+      const lines = [
+        `第一纪元第 ${worldYear(s).toLocaleString()} 年。又一个千年过去，五域各方都在掂量下一步怎么走。你这样的人往哪边使力，往后一千年的风向就偏一分。`,
+        '站到哪一边，接下来一千年就得那一边的「势」：一样好处，一样代价，外加一项千年试炼。试炼做到了得一道道痕，同一走向两道痕炼成一枚大道印记；集齐三枚不同的印记，大罗境可以破界超脱。',
+        curLine,
+      ].filter(Boolean);
+      const choices = ERA_TAGS.map((tag, idx) => ({ id: `tide_${idx}`, label: `顺应「${tag}」`, hint: this.tideChoiceHint(tag, false), action: 'eraTide', params: { tag } }));
+      choices.push({ id: 'tide_none', label: '置身事外', hint: '不站队，也不耗时日，回主界', action: 'eraTide', params: { tag: null } });
+      return { id: 'eraTide', title: `第一纪元 · 第${k + 1}个千年关口`, text: lines.join('\n\n'), choices };
+    }
     const m = MOTIF_BY_ID[rec.motif];
     const minor = rec.minor ? MOTIF_BY_ID[rec.minor] : null;
-    const k = rec.tides;
+    const k = Math.max(0, rec.tides - (s.scene.result ? 1 : 0));
     const lead = eraEndingFor(s, rec, s.seed);
     const anyCount = Object.values(rec.counts || {}).some((v) => v > 0);
     const weight = c.realm >= 9 ? 2 : 1;
+    const leadTag = this.tideLeadTag(rec);
     const lines = [
       `${eraName(rec.no)}第 ${(k + 1) * 1000 - 400} 年前后。${k < 3 ? `${m.conflict}，这股势头刚刚起来，各方还在试探。` : k < 6 ? `${m.conflict}，几方僵持了几千年，谁也吃不下谁。` : `${m.conflict}，拖到这时，已到见分晓的时候。`}`,
       minor && k % 3 === 1 ? minor.insert : '',
       `${rec.names.power}与${rec.names.sect}各有打算，五域都在等一个说法。你这样的人站到哪一边，分量不轻${weight > 1 ? '（仙人一言，抵得上凡间一国）' : ''}。`,
       anyCount ? `眼下的大势，偏向「${lead.name}」。` : '眼下的大势还没有定。',
+      tidesOn(s) ? '站到哪一边，接下来一千年就得那一边的「势」。顺着大势走稳当；逆着走，试炼成了道痕翻倍，只是这一千年大劫更凶。' : '',
+      curLine,
     ].filter(Boolean);
     const choices = m.endings.map((e, idx) => ({
       id: `tide_${idx}`,
       label: `促成「${e.name}」`,
-      hint: `${e.desc} · 耗三年`,
+      hint: this.tideChoiceHint(e.tag, Boolean(leadTag) && e.tag !== leadTag),
       action: 'eraTide',
       params: { tag: e.tag },
     }));
@@ -5638,29 +5745,46 @@ export class Game {
   act_eraTide(ch = {}) {
     const s = this.state;
     const c = s.char;
+    if (s.scene.id !== 'eraTide') return { error: '眼下没有要站队的事' };
     const rec = currentEraRec(s);
-    if (!rec || s.scene.id !== 'eraTide') return { error: '眼下没有要站队的事' };
+    if (!rec && !tidesOn(s)) return { error: '眼下没有要站队的事' };
     const tag = ch.params?.tag || null;
-    rec.tides = Math.min(ERA_TIDES, (rec.tides || 0) + 1);
-    if (!tag || !ERA_TAGS.includes(tag)) {
+    let contra = false;
+    let e = null;
+    if (rec) {
+      const leadTag = this.tideLeadTag(rec);
+      rec.tides = Math.min(ERA_TIDES, (rec.tides || 0) + 1);
+      if (tag) {
+        e = MOTIF_BY_ID[rec.motif].endings.find((x) => x.tag === tag);
+        contra = Boolean(leadTag) && tag !== leadTag;
+      }
+    } else {
+      s.counters.e1_tides = (s.counters.e1_tides || 0) + 1;
+    }
+    if (!tag || !ERA_TAGS.includes(tag) || (rec && !e)) {
       s.scene = { id: 'hub', result: null };
       this.afterAction();
       this.emit();
       return;
     }
-    const m = MOTIF_BY_ID[rec.motif];
-    const e = m.endings.find((x) => x.tag === tag);
-    rec.counts = rec.counts || {};
-    rec.counts[tag] = (rec.counts[tag] || 0) + (c.realm >= 9 ? 2 : 1);
+    if (rec) {
+      rec.counts = rec.counts || {};
+      rec.counts[tag] = (rec.counts[tag] || 0) + (c.realm >= 9 ? 2 : 1);
+    }
     const lines = [...advanceMonths(s, 36, this.rng)];
     const scale = Math.max(1, c.realm - 5);
     lines.push(...applyEffects(s, { reputation: 80 * scale, lawExp: 40 * scale, stones: 2000 * scale }, this.effectCtx()));
     s.counters.era_tides = (s.counters.era_tides || 0) + 1;
-    s.scene.result = {
-      text: `你用了三年，替「${e.name}」那一方奔走：${e.desc}。\n\n这件事不会写进哪一本书里，可是往后几千年的走向，有一分是你推出来的。`,
-      lines,
-      returnTo: null,
-    };
+    let tideText = '';
+    if (tidesOn(s)) {
+      lines.push(...beginTide(s, tag, contra));
+      const fx = TIDE_FX[tag];
+      tideText = `\n\n接下来一千年，你借着「${tag}」的势${contra ? '（逆势）' : ''}：${fx.gain}；代价是${fx.cost}。\n千年试炼：${fx.trial}。${(c.realm || 0) < TIDE_MIN_REALM ? '（元婴以后站队才结道痕）' : ''}`;
+    }
+    const story = e
+      ? `你用了三年，替「${e.name}」那一方奔走：${e.desc}。\n\n这件事不会写进哪一本书里，可是往后几千年的走向，有一分是你推出来的。`
+      : `你用了三年，在五域各处替「${tag}」那一边说话、出力。这件事不会写进哪一本书里，可是往后一千年的风向，有一分是你推出来的。`;
+    s.scene.result = { text: `${story}${tideText}`, lines, returnTo: null };
     this.afterAction();
     this.emit();
   }
@@ -5740,7 +5864,7 @@ export class Game {
     const localV = regionVein(s, c.regionId);
     const st = prepStatus(s, localV);
     const threat = calamityThreat(s, localV);
-    const cost = fortifyCost(c);
+    const cost = fortifyCost(c, s);
     const choices = st.map((p) => {
       const base = { id: `prep_${p.id}`, label: `${p.ok ? '✓ ' : ''}${p.label}`, hint: p.desc };
       if (p.ok) return { ...base, action: 'openCalamityPrep', disabled: true, reason: '已备好' };
@@ -5772,7 +5896,7 @@ export class Game {
     const p = def.preps.find((x) => x.id === id);
     if (!p) return { error: '没有这项准备' };
     if (p.kind === 'pay') {
-      const cost = fortifyCost(c);
+      const cost = fortifyCost(c, s);
       if (c.stones < cost) return { error: '灵石不够' };
       c.stones -= cost;
       s.stats.goldSpent = (s.stats.goldSpent || 0) + cost;
@@ -5804,7 +5928,7 @@ export class Game {
     const c = s.char;
     const v = regionVein(s, c.regionId);
     const have = itemCount(s, VEIN_ITEM);
-    const cost = veinStoneCost(c);
+    const cost = veinStoneCost(c, s);
     const full = v >= 100;
     return {
       id: 'veinCare',
@@ -5833,7 +5957,7 @@ export class Game {
       add = VEIN_CRYSTAL_GAIN;
       used = '一枚地脉灵晶';
     } else if (mode === 'stone') {
-      const cost = veinStoneCost(c);
+      const cost = veinStoneCost(c, s);
       if (c.stones < cost) return { error: '灵石不够' };
       c.stones -= cost;
       s.stats.goldSpent = (s.stats.goldSpent || 0) + cost;
@@ -7551,6 +7675,9 @@ export class Game {
       enemy.hp = Math.round(enemy.hp * jm.enemyMult);
       enemy.atk = Math.round(enemy.atk * jm.enemyMult);
     }
+    const loot = combatLootMult(s); // 千年之势·分裂耗竭：以战养战
+    if (loot.stones !== 1) enemy.stones = Math.round((enemy.stones || 0) * loot.stones);
+    if (loot.exp !== 1) enemy.exp = Math.round((enemy.exp || 0) * loot.exp);
     return enemy;
   }
 
@@ -8739,6 +8866,8 @@ export class Game {
       earlyBingjie,
       repeatRun,
       prevMaxBase,
+      marks: markCount(s),
+      transcend: ending.id === 'e_transcend',
     });
     if (s.meta.karmaEarned == null) s.meta.karmaEarned = (s.meta.karmaPoints || 0) + spentTotalKarma(s.meta);
     if (karma.total > 0) {
@@ -9155,8 +9284,34 @@ export class Game {
     }
     const calm = !s.scene.result && !s.combat && !s.tribulation && !s.delve && !s.faceSlap;
     const onSafeHub = (s.scene.id === 'hub' || s.scene.id === 'regionHub' || s.scene.id === 'cave' || s.scene.id === 'expedition');
+    // v9.9 千年之势到期：结算道痕（不打断，写进风闻和这一步的结果里）
+    if (tideDueSettle(s)) {
+      const tl = settleTide(s, { localVein: regionVein(s, s.char.regionId), fortify: fortifyCost(s.char) });
+      for (const l of tl) { this.pushRumor(l); this.pushLog(`${formatWorldYear(worldYear(s), true)}，${l}`); }
+      if (tl.length && s.scene.result) s.scene.result.lines = [...(s.scene.result.lines || []), ...tl];
+    }
+    if (s.flags['超脱受挫']) {
+      delete s.flags['超脱受挫'];
+      s.transcend = s.transcend || {};
+      s.transcend.losses = (s.transcend.losses || 0) + 1;
+      s.transcend.coolUntil = worldYear(s) + 1000;
+      const tl = [...applyEffects(s, { lifespan: -6000 }, this.effectCtx()), `【道伤】一千年内不能再破界；界壁也被你打出了裂痕，下次劫威 -10%（最多 -20%）。`];
+      if (s.scene.result) s.scene.result.lines = [...(s.scene.result.lines || []), ...tl];
+    }
+    if (s.flags['破界超脱'] && calm) {
+      return this.finishEnding('e_transcend', { kind: 'transcend' });
+    }
     // v9.8.1 第二纪元起：新纪元导语、每千年一次大势、满一万年纪元落幕
     const eraRec = currentEraRec(s);
+    // v9.9 第一纪元也有千年关口（元婴以后；第 1600、2600……9600 年），只给势，不记纪元结局的票
+    if (!eraRec && tidesOn(s) && calm && onSafeHub && worldYear(s) < 10000 && c0Realm(s) >= TIDE_MIN_REALM && !s.flags.e1d_end) {
+      const idx = Math.floor((worldYear(s) - 1600) / 1000);
+      if (idx >= 0 && idx < 9 && idx >= (s.counters.e1_tides || 0)) {
+        s.counters.e1_tides = idx;
+        s.scene = { id: 'eraTide', result: null };
+        return;
+      }
+    }
     if (eraRec && calm && onSafeHub) {
       if (!eraRec.intro) { s.scene = { id: 'eraIntro', result: null }; return; }
       if (worldYear(s) >= eraRec.no * ERA_LEN) { s.scene = { id: 'eraEnd', result: null }; return; }
@@ -9193,6 +9348,7 @@ export class Game {
         } else {
           const threat = calamityThreat(s, localV);
           s.flags.__gcThreat = threat;
+          if (activeTide(s) && prepStatus(s, localV).every((p) => p.ok)) s.tide.prepFull = true;
           s.calamityLast = cal.type;
           s.counters.great_calamities = (s.counters.great_calamities || 0) + 1;
           const node = this.registry.get(GC_TYPES[cal.type].event);

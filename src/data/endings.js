@@ -1430,6 +1430,15 @@ ${endLine(s)}`,
 ${endLine(s)}`,
   },
   {
+    id: 'e_transcend', name: '破界超脱', priority: 140, tier: '仙',
+    condition: 'flag("破界超脱")',
+    summary: '你合三道印记，破开了这一界。',
+    text: (s) => {
+      const marks = (s.dao?.marks || []).join('、');
+      return `${formatWorldYear(yearOf(s), true)}，你把${marks || '三道'}印记合在一处，朝天上那道看不见的壁垒走过去。\n\n归墟里涌出来的东西拦了你一程，你一路打穿了它。壁垒在身后合拢的那一刻，五域的灯火、青石镇河湾渡的水声、这些年认得的人，都还在原处，只是你再也回不去了。\n\n后世的史书里没有你的名字。只有几处古卷上记着，某一年天上裂开过一道缝，透下来的光三天没有散。`;
+    },
+  },
+  {
     id: 'e_era_beyond', name: '纪元行者', priority: 120, tier: '仙',
     condition: 'year() > 10100',
     summary: '你活过了不止一个纪元。',

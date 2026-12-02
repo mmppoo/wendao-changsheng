@@ -201,6 +201,7 @@ function causeSentence(cause, state) {
     case 'tribulation': return `${formatWorldYear(year)}冲击${REALMS[c.realm]?.name || '下一境'}渡劫失败，身死道消`;
     case 'bingjie': return `${formatWorldYear(year)}主动兵解，转入轮回`;
     case 'era_end': return `随${eraName(cause.era || 1)}一同落幕`;
+    case 'transcend': return `${formatWorldYear(year)}合三道印记，破界超脱`;
     default: return `${formatWorldYear(year)}走到了尽头`;
   }
 }
@@ -208,7 +209,7 @@ function causeSentence(cause, state) {
 export function causeLabel(cause) {
   return ({
     old_age: '寿终坐化', combat: '战死', wound: '伤重不治', demon: '走火入魔', tribulation: '渡劫身死',
-    bingjie: '主动兵解', era_end: '纪元终结', event: '命数如此',
+    bingjie: '主动兵解', era_end: '纪元终结', transcend: '破界超脱', event: '命数如此',
   })[cause?.kind] || '命数如此';
 }
 

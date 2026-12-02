@@ -1,3 +1,4 @@
+import { travelBlocked, tideStatusLine } from './tides.js';
 import { compileCondition, buildContext } from './expr.js';
 import { veinsOn, veinLine } from './veins.js';
 import { tianjiEntries, tianjiLine, seclusionStopTarget } from './tianji.js';
@@ -303,14 +304,16 @@ export function buildHub(game) {
       params: { untilAge: stopAt.untilAge, untilTitle: stopAt.title },
       effect: 'quick',
     }] : []),
-    {
-      id: 'quick_explore',
-      label: `游历${region.name}`,
-      hint: '三月 · 见闻奇遇、偶逢风波',
-      action: 'regionExplore',
-      params: { returnTo: 'hub' },
-      effect: 'quick',
-    },
+    travelBlocked(state)
+      ? { id: 'break_tide', label: '破关出世', hint: '结束「封闭自守」，出门走动 · 这一千年的试炼作废', action: 'breakTide' }
+      : {
+        id: 'quick_explore',
+        label: `游历${region.name}`,
+        hint: '三月 · 见闻奇遇、偶逢风波',
+        action: 'regionExplore',
+        params: { returnTo: 'hub' },
+        effect: 'quick',
+      },
   );
   const lifeWarn = lifespanAlert(c);
   if ((lifeWarn.level === 'critical' || lifeWarn.level === 'warn') && !state.flags?.adLifespanExtended && (!game?.isAdReady || game.isAdReady())) {
@@ -336,8 +339,10 @@ export function buildHub(game) {
     {
       id: 'open_region',
       label: '五域行走',
-      hint: `秘境、远行 · 本地走过 ${progress}%`,
+      hint: travelBlocked(state) ? '封闭自守中，不出门' : `秘境、远行 · 本地走过 ${progress}%`,
       action: 'openRegion',
+      disabled: travelBlocked(state),
+      reason: '封闭自守中：要出门，先「破关出世」',
     },
   );
 
@@ -457,7 +462,9 @@ export function buildHub(game) {
       const freshNews = state.rumorAt != null && c.age - state.rumorAt <= 36;
       const recent = freshNews ? (state.rumors || []).slice(1, 4).map((r) => `· ${r}`) : [];
       const tj = game?.registry ? tianjiEntries(state, game.registry, 3) : [];
-      const tjText = tj.length ? `\n\n天机\n${tj.map((e) => `· ${tianjiLine(e)}`).join('\n')}` : '';
+      const tideLine = tideStatusLine(state);
+      const tjItems = [...tj.map((e) => `· ${tianjiLine(e)}`), ...(tideLine ? tideLine.split('\n').map((l) => `· ${l}`) : [])];
+      const tjText = tjItems.length ? `\n\n天机\n${tjItems.join('\n')}` : '';
       return `${sceneLine}${notes.length ? `\n\n${notes.join('\n')}` : ''}${tjText}${recent.length ? `\n\n近来\n${recent.join('\n')}` : ''}\n\n眼下 · ${goal.label}：${goal.detail}`;
     },
     choices,

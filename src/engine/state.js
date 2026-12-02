@@ -1,3 +1,4 @@
+import { lawTideMult, markExpMult } from './tides.js';
 import { RNG, clamp } from './rng.js';
 import {
   REALMS, expToNext, realmLabel, LAWS, LAW_BY_ID, LAW_STAGES,
@@ -1287,6 +1288,7 @@ export function defaultLawFor(char) {
 
 export function gainLawExp(state, amount, preferredLawId = null, { allowCascade = true } = {}) {
   const c = state.char;
+  if (amount > 0 && lawTideMult(state) !== 1) amount = Math.round(amount * lawTideMult(state)); // 千年之势·封闭自守
   c.laws = c.laws || {};
   state.counters = state.counters || {};
   const defLaw = defaultLawFor(c);
@@ -1684,6 +1686,7 @@ export function gainTechProficiency(state, delta = 4) {
  * 返回实际可得的修为（还没加进去，调用方自己 gainExp）。
  */
 export function cultivationExp(state, months, mult = 1) {
+  mult *= markExpMult(state); // 大道印记每枚 +4%
   const base = Math.round(monthlyExp(state) * months);
   if (!(mult > 1)) return Math.round(base * Math.max(0, mult));
   const extra = takeExternalExp(state, Math.round(base * (mult - 1))).exp;

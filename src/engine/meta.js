@@ -443,7 +443,7 @@ function gradeBonusKarma(score = 0) {
 export function endingKarma({
   ending, firstTime, realm = 0, jieshu = 0, pureMortal = false, pureMortalAscended = false,
   lifeScore = 0, years = 0, rewrites = 0, meta = null,
-  earlyBingjie = false, repeatRun = false, prevMaxBase = 0,
+  earlyBingjie = false, repeatRun = false, prevMaxBase = 0, marks = 0, transcend = false,
 }) {
   const items = [];
   const first = firstTime ? (ENDING_TIER_KARMA[ending?.tier] || 3) : 0;
@@ -466,6 +466,10 @@ export function endingKarma({
 
     const rewritePts = Math.min(10, Math.max(0, rewrites | 0) * 2);
     if (rewritePts > 0) normalItems.push({ label: `改写史册 ×${rewrites}`, pts: rewritePts });
+
+    const markPts = Math.min(10, Math.max(0, marks | 0) * 2);
+    if (markPts > 0) normalItems.push({ label: `大道印记 ×${marks}`, pts: markPts });
+    if (transcend) normalItems.push({ label: '破界超脱', pts: 10 + 3 * Math.min(5, Math.max(0, marks | 0)) });
 
     const mortalPts = pureMortal ? (pureMortalAscended ? 10 : 4) : 0;
     if (mortalPts > 0) normalItems.push({ label: pureMortalAscended ? '无垢道骨·赤手金仙' : '赤手凡骨挑战', pts: mortalPts });

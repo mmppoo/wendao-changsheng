@@ -9,6 +9,7 @@
  * - 采灵脉：当地余量要有四成，采一次吸掉三成，得一枚地脉灵晶；回洞府注灵 +25%。也可以花灵石灌脉。
  * - 只对 9.8.1 以后新开的一世生效（flags.__paceV981 === true）；进行中的老存档照旧。
  */
+import { veinRecoverMult, prepCostMult } from './tides.js';
 export const VEIN_ITEM = 'dimai_lingjing';
 export const VEIN_HARVEST_MIN = 40;
 export const VEIN_HARVEST_COST = 30;
@@ -53,7 +54,7 @@ export function veinDrainPerYear(char) {
 /** 时间流逝时各地灵脉恢复；正在被闭关吸的那一处不恢复。 */
 export function recoverVeins(state, months, lingqi) {
   if (!veinsOn(state) || !state.veins) return;
-  const rate = 0.6 * Math.max(0.15, Math.min(1.5, (Number(lingqi) || 0) / 50));
+  const rate = 0.6 * Math.max(0.15, Math.min(1.5, (Number(lingqi) || 0) / 50)) * veinRecoverMult(state);
   const skip = state._veinDraining || null;
   for (const rid of Object.keys(state.veins)) {
     if (rid === skip) continue;
@@ -63,8 +64,8 @@ export function recoverVeins(state, months, lingqi) {
 }
 
 /** 花灵石灌脉一次（+10%）要多少灵石。 */
-export function veinStoneCost(char) {
-  return Math.round(300 * Math.pow(2.2, Math.min(12, Number(char?.realm) || 0)));
+export function veinStoneCost(char, state = null) {
+  return Math.round(300 * Math.pow(2.2, Math.min(12, Number(char?.realm) || 0)) * (state ? prepCostMult(state) : 1));
 }
 
 /** 界面上的一句话。 */

@@ -812,3 +812,88 @@ test('v9.9 天机简：主界列出快要发生的大事；闭关可以只闭到
   assert.ok(c.age <= ch.params.untilAge, '没有闭过头');
   assert.ok(c.age > age0);
 });
+
+test('v9.9 千年之势：第一纪元元婴后有关口；势生效、到期结算道痕，两道炼成印记', async () => {
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  g.pendingStory = () => null;
+  for (const k of Object.keys(s.history || {})) delete s.history[k];
+  c.realm = 6; recomputeDerived(c);
+  c.age = 192 + 1700 * 12;
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  assert.equal(s.scene.id, 'eraTide', '第 1700 年、化神：第一纪元的千年关口');
+  const pick = g.choices().find((x) => x.label.includes('分裂耗竭'));
+  g.choose(pick.index);
+  assert.equal(s.tide.tag, '分裂耗竭');
+  const T = await import('../src/engine/tides.js');
+  assert.equal(T.tideTag(s), '分裂耗竭');
+  // 斩敌八次以上，千年满了结算 +1 道痕
+  s.stats.kills = (s.stats.kills || 0) + 9;
+  c.age += 1001 * 12;
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  assert.equal(s.dao.traces['分裂耗竭'], 1);
+  assert.equal(T.tideTag(s), null, '一千年后势就散了');
+  // 再来一段顺势试炼成了：两道痕炼成印记
+  T.beginTide(s, '分裂耗竭', false);
+  s.stats.kills += 9;
+  const lines = T.settleTide(s);
+  assert.deepEqual(s.dao.marks, ['分裂耗竭']);
+  assert.ok(lines.some((l) => /大道印记/.test(l)));
+});
+
+test('v9.9 封闭自守：不能出门，破关出世则试炼作废；逆势道痕翻倍', async () => {
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  const T = await import('../src/engine/tides.js');
+  c.realm = 6; recomputeDerived(c);
+  c.age = 192 + 2000 * 12;
+  T.beginTide(s, '封闭自守', false);
+  s.scene = { id: 'hub', result: null };
+  assert.ok(g.choices().find((x) => x.id === 'open_region').disabled, '五域行走灰掉');
+  assert.ok(g.choices().find((x) => x.id === 'break_tide'), '有破关出世');
+  g.choose(g.choices().find((x) => x.id === 'break_tide').index);
+  assert.equal(s.tide.broke, true);
+  assert.ok(!T.travelBlocked(s));
+  assert.ok(!s.dao?.traces?.['封闭自守']);
+  // 逆势：试炼成了得两道痕，当场成印
+  T.beginTide(s, '对外开拓', true);
+  s.tide.harvested = true;
+  T.settleTide(s);
+  assert.deepEqual(s.dao.marks, ['对外开拓']);
+});
+
+test('v9.9 破界超脱：大罗且三枚印记才能打；赢了是超脱结局，输了折寿、一千年内不能再试', async () => {
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  c.realm = 12; recomputeDerived(c);
+  c.age = 192 + 6000 * 12;
+  c.bonusLifespan = 60000 * 12; recomputeDerived(c);
+  s.scene = { id: 'cave', result: null };
+  assert.ok(g.choices().find((x) => x.id === 'transcend').disabled, '没有印记打不了');
+  s.dao = { traces: {}, marks: ['协作稳态', '分裂耗竭', '封闭自守'] };
+  assert.ok(!g.choices().find((x) => x.id === 'transcend').disabled);
+  g.act_transcend();
+  assert.equal(s.scene.id, 'combat');
+  assert.equal(s.combat.nonLethal, true);
+  // 输了
+  s.flags['超脱受挫'] = true;
+  delete s.combat;
+  const life0 = c.lifespan;
+  s.scene = { id: 'hub', result: { text: 'x', lines: [] } };
+  g.afterAction();
+  assert.ok(c.lifespan < life0, '折寿');
+  assert.equal(s.transcend.losses, 1);
+  s.scene = { id: 'cave', result: null };
+  assert.ok(g.choices().find((x) => x.id === 'transcend').disabled, '道伤未愈');
+  // 赢了
+  s.flags['破界超脱'] = true;
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  assert.equal(s.flags.endingId, 'e_transcend');
+  assert.ok(s.endingReport.karma.items.some((x) => x.label === '破界超脱'));
+});

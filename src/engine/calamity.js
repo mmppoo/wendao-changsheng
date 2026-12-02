@@ -7,6 +7,7 @@
  * - 到期那一刻不管在做什么（闭关、修炼半年、游历）都会来，躲不掉。
  * 状态存在 state.calamity：{ at, lead, type, foreAt, done:{}, witnessAt, tidesAt }；state.calamityLast 记上一次劫种。
  */
+import { calamityGapMult, tideThreatAdj, prepCostMult } from './tides.js';
 import { REALMS } from '../data/realms.js';
 
 export const GC_TYPES = {
@@ -58,7 +59,7 @@ function band(r) {
 export function scheduleCalamity(state, rng) {
   const c = state.char;
   const b = band(c.realm || 0);
-  const gapYears = b.gap[0] + Math.floor(rng.next() * (b.gap[1] - b.gap[0] + 1));
+  const gapYears = Math.round((b.gap[0] + Math.floor(rng.next() * (b.gap[1] - b.gap[0] + 1))) * calamityGapMult(state));
   const minAt = (c.age || 0) + (b.lead + 25) * 12;
   const grace = Number(state.flags?.__calamityGraceAge) || 0;
   state.calamity = { at: Math.max(minAt, grace + b.lead * 12, (c.age || 0) + gapYears * 12), lead: b.lead, type: null, done: {} };
@@ -121,12 +122,13 @@ export function calamityThreat(state, localVein) {
   const st = prepStatus(state, localVein);
   let t = 1;
   st.forEach((p, i) => { if (p.ok) t -= PREP_WEIGHT[i]; });
-  return Math.max(0.35, t);
+  // 千年之势：分裂耗竭 +15%、封闭自守 -20%、逆势 +10%、对外开拓透支采脉每次 +6%
+  return Math.max(0.25, Math.min(1.6, Math.max(0.35, t) + tideThreatAdj(state)));
 }
 
 /** 加固禁制要多少灵石。 */
-export function fortifyCost(char) {
-  return Math.round(600 * Math.pow(2.2, Math.min(12, Number(char?.realm) || 0)));
+export function fortifyCost(char, state = null) {
+  return Math.round(600 * Math.pow(2.2, Math.min(12, Number(char?.realm) || 0)) * (state ? prepCostMult(state) : 1));
 }
 
 export function threatWord(t) {
