@@ -5123,6 +5123,10 @@ export class Game {
       return { ok: true, fx: 'breakthrough', lines };
     }
     if (def.use) {
+      // v9.8.1 丹毒攻心：丹毒过六十、心魔将满时不再让人吞丹（防止连点服丹当场走火入魔）
+      if (def.type === '丹药' && isNewRulesRun(s) && (s.char.danDu || 0) >= 60 && (s.char.demon || 0) >= 88 && !(def.use.demon < 0)) {
+        return { error: `丹毒攻心（丹毒 ${Math.round(s.char.danDu)}、心魔 ${Math.round(s.char.demon)}），再吞一颗就要走火入魔。先闭关静养，让丹毒散去，或服清心类丹药压住心魔。` };
+      }
       removeItem(s, id, 1);
       if (def.type === '丹药') s.stats.pills = (s.stats.pills || 0) + 1;
       const isExpConsumable = Boolean(def.type === '丹药' || def.use.exp || def.use.expPct || id === 'xisui_lingye');

@@ -545,3 +545,17 @@ test('多纪元：第一纪元落幕可选活进第二纪元；纪元有母题�
   g.act_eraFinish();
   assert.ok(s.flags.finished || s.pendingDeath || s.endingReport, '这一世结束');
 });
+
+test('丹毒攻心：丹毒过六十且心魔将满时拒绝再服丹（防连点暴毙），清心丹照样能吃', () => {
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  c.danDu = 80; c.demon = 90;
+  c.inventory.push({ id: 'juling_dan', qty: 3 });
+  const r = g.useInventoryItem('juling_dan');
+  assert.ok(r?.error && /丹毒攻心/.test(r.error), '应拒绝');
+  assert.equal(c.demon, 90);
+  c.demon = 80;
+  const r2 = g.useInventoryItem('juling_dan');
+  assert.ok(!r2?.error, '心魔未到边上仍可服');
+});
