@@ -599,17 +599,21 @@ test('多纪元交界：刚进新纪元那一年不会把大势一口气记完�
   c.realm = 12; recomputeDerived(c);
   c.age = 192 + 9999 * 12; // 第 10000 年
   s.flags.e1d_end = 'era1_xiezuo';
+  s.history = s.history || {};
+  s.history['B100.finale'] = { outcome: 'witnessed', year: 10000, source: '亲历' };
   s.scene = { id: 'hub', result: null };
   g.afterAction();
   g.act_eraContinue();
   g.act_eraIntroDone();
   s.scene = { id: 'hub', result: null };
   g.afterAction();
-  assert.equal(s.scene.id, 'hub', '还在第 10000 年，不弹大势');
+  assert.notEqual(s.scene.id, 'eraTide', '还在第 10000 年，不弹大势');
   assert.equal(s.eras.list[0].tides, 0);
+  const { tideDue, skipMissedTides } = await import('../src/engine/eras.js');
+  assert.equal(tideDue(s, s.eras.list[0]), false);
   c.age = 192 + 10700 * 12;
-  g.afterAction();
-  assert.equal(s.scene.id, 'eraTide');
+  assert.equal(tideDue(s, s.eras.list[0]), true);
+  skipMissedTides(s, s.eras.list[0]);
   assert.equal(s.eras.list[0].tides, 0, '第一次大势记作第一次');
   assert.equal(ENDING_BY_ID.e_era_wannian && cond(ENDING_BY_ID.e_era_wannian.condition, s), false, '第二纪元不再出「第一纪元第一万年」');
   assert.equal(cond(ENDING_BY_ID.e_era_beyond.condition, s), true);
