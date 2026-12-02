@@ -37,7 +37,7 @@ export const GC_TYPES = {
     preps: [
       { id: 'clean', label: '清丹毒、压心魔', desc: '劫到时丹毒低于二十五、心魔低于三十', kind: 'auto' },
       { id: 'calm', label: '静下心来', desc: '劫象出现后，静养一回或十载深度悟道一回', kind: 'deed' },
-      { id: 'worldly', label: '了一桩红尘事', desc: '劫象出现后，亲历一件天下大事，或在纪元大势里站一次队', kind: 'deed' },
+      { id: 'worldly', label: '了一桩红尘事', desc: '劫象出现后，亲历一件天下大事、在纪元大势里站一次队，或替故人办一件事（赠礼、助其破境、同行探秘、传道、吊唁）', kind: 'deed' },
     ],
   },
 };
@@ -94,6 +94,7 @@ export function noteDeed(state, deed) {
   if (!cal?.type) return;
   if (deed === 'vein' && cal.type === 'vein') cal.done.divert = true;
   if ((deed === 'settle' || deed === 'deep') && cal.type === 'heart') cal.done.calm = true;
+  if (deed === 'worldly' && cal.type === 'heart') cal.done.worldly = true;
 }
 
 /** 三项准备各自是否已完成。 */

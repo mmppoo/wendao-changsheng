@@ -151,6 +151,8 @@ function alchemyLawNeed(rec) {
 const BREAK_PILL_REALM = { zhuji_dan: 1, jiejin_dan: 2, huaying_dan: 3, huashen_dan: 4 };
 
 // v9.8.1 炼器：法宝成色与各阶关键灵材
+const WORLDLY_ACTIONS = new Set(['npcGift', 'npcHelpBreak', 'npcCoopExplore', 'npcMourn', 'npcTeach']);
+
 function freezeOutcomeText(o, state) {
   if (!o || typeof o !== 'object') return o || null;
   if (typeof o.text !== 'function') return o;
@@ -527,6 +529,7 @@ export class Game {
       const res = handler.call(this, ch, node);
       // v9.7：弹出广告确认（needAd）或前置报错时，不提前白加 turn / actions 亦不提前标掉 once
       if (res && (res.needAd || res.error)) return res;
+      if (WORLDLY_ACTIONS.has(ch.action)) noteDeed(s, 'worldly'); // 替故人办事，算了一桩红尘事
       s.stats.actions++;
       s.turn++;
       markChoiceTaken(s, node, ch);
@@ -2260,7 +2263,7 @@ export class Game {
         params: { target },
         disabled: !hasPill || busy || !canBetter,
         reason: !canBetter
-          ? `底蕴不够：先把道心、悟性、法则、法宝养上去（眼下只够「${gotName}」）`
+          ? (ev?.topBlocked ? `眼下只够「${gotName}」；想再往上，还缺：${ev.topBlocked}` : `底蕴不够：先把道心、悟性、法则、法宝养上去（眼下只够「${gotName}」）`)
           : !hasPill ? '需洗髓重铸丹（坊市不卖，元婴境且丹道融会贯通才能炼：千年灵草、古蛟血晶、法则残片）' : '余寿不足九十五年，经不起散功重铸',
       };
     };
@@ -2281,11 +2284,13 @@ export class Game {
     c.realmQualities = c.realmQualities || {};
     const curId = target === 1 ? (c.daoBaseQuality || c.realmQualities[1]) : (c.goldenCoreQuality || c.realmQualities[2]);
     const curIdx = Math.max(0, table.findIndex((q) => q.id === curId));
+    // 按点下去那一刻的底蕴评定（和按钮上写的一样），再闭关三十年
+    const ev = evaluateRealmQuality(s, target, 28);
+    if (!ev || ev.idx <= curIdx) return { error: '以眼下的底蕴，重铸不会比现在好' };
     removeItem(s, 'xisui_chongzhu_dan', 1);
     const lines = advanceMonths(s, 360, this.rng);
     if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
     c.exp = 0;
-    const ev = evaluateRealmQuality(s, target, 28);
     const setQ = (q) => {
       c.realmQualities[target] = q.id;
       if (target === 1) c.daoBaseQuality = q.id; else c.goldenCoreQuality = q.id;
