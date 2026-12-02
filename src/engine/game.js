@@ -126,6 +126,25 @@ function endingCauseClass(e) {
   return 'other';
 }
 
+// v9.8.1 炼丹：三步火候用词（下标 0/1/2 = 偏弱/适中/偏旺）
+const HEAT_WORDS = [
+  ['文火温养', '稳火起炉', '武火急催'],
+  ['减火', '守火', '加火'],
+  ['早收', '适时收丹', '晚收'],
+];
+/** 每张丹方的最佳火候（由丹方编号定死，玩家可以摸出来记住）。 */
+function alchemyIdeal(recipeId) {
+  let h = 2166136261;
+  for (const ch of String(recipeId)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return [h % 3, Math.floor(h / 3) % 3, Math.floor(h / 9) % 3].map((x) => x - 1);
+}
+/** 丹方要多高的丹道：玄品初窥、地品小成、天品融会；凡黄不限；仙品是破境必需，不卡丹道免得卡死。 */
+function alchemyLawNeed(rec) {
+  return ({ 玄: 1, 地: 2, 天: 3 })[rec?.tier] || 0;
+}
+/** 冲关丹对应哪个大境（亲手炼出极品时给那一境的品阶评定加分）。 */
+const BREAK_PILL_REALM = { zhuji_dan: 1, jiejin_dan: 2, huaying_dan: 3, huashen_dan: 4 };
+
 export class Game {
   constructor({ meta = {}, registry = null } = {}) {
     this.meta = {
@@ -256,6 +275,7 @@ export class Game {
       case 'immortalTrials': return this.buildImmortalTrialsNode();
       case 'techEquip': return this.buildTechEquipNode();
       case 'alchemy': return this.buildAlchemyNode();
+      case 'alchemyBrew': return this.buildAlchemyBrewNode();
       case 'regionHub': return this.buildRegionNode();
       case 'regionMap': return this.buildRegionMapNode();
       case 'expedition': return buildExpeditionNode(this);
@@ -1876,31 +1896,51 @@ export class Game {
     const s = this.state;
     const c = s.char;
     const baseBonus = this.alchemyBonus();
-    const choices = ALCHEMY_RECIPES.map((rec) => {
+    const mem = s.alchemyMemory || {};
+    const choices = [];
+    for (const rec of ALCHEMY_RECIPES) {
       const outId = rec.outputId || rec.output;
       const outDef = ITEM_BY_ID[outId];
       const rate = Math.round(clamp(rec.baseRate + baseBonus, 0.25, 0.97) * 100);
       const ingText = rec.ingredients.map((ing) => `${ITEM_BY_ID[ing.id]?.name || ing.id}×${ing.qty}(有${itemCount(s, ing.id)})`).join(' + ');
-      const canAfford = c.realm >= rec.minRealm && rec.ingredients.every((ing) => itemCount(s, ing.id) >= ing.qty);
-      return {
+      const lawNeed = alchemyLawNeed(rec);
+      const lawOk = (c.laws?.pill || 0) >= lawNeed;
+      const haveMats = rec.ingredients.every((ing) => itemCount(s, ing.id) >= ing.qty);
+      const canAfford = c.realm >= rec.minRealm && haveMats && lawOk;
+      const reason = c.realm < rec.minRealm ? `需${REALMS[rec.minRealm]?.name}境`
+        : !lawOk ? `丹道须达「${LAW_STAGES[lawNeed]}」（现为「${LAW_STAGES[c.laws?.pill || 0]}」，在洞府参悟丹道或多开炉）`
+          : '药材不足';
+      choices.push({
         id: `alch_${rec.id}`,
-        label: `炼制 · ${outDef?.name || rec.name || outId}（成丹 ${rate}%）`,
-        hint: `需 ${ingText}`,
+        label: `开炉 · ${outDef?.name || rec.name || outId}（底子 ${rate}%）`,
+        hint: `需 ${ingText} · 分三步看火候`,
         action: 'brewRecipe',
         params: { recipeId: rec.id },
         disabled: !canAfford,
-        reason: c.realm < rec.minRealm ? `需${REALMS[rec.minRealm]?.name}境` : '药材不足',
-      };
-    });
+        reason,
+      });
+      if (mem[rec.id] && canAfford) {
+        const pat = mem[rec.id].map((v, idx) => HEAT_WORDS[idx][v + 1]).join('·');
+        choices.push({
+          id: `alchr_${rec.id}`,
+          label: `照上次火候再炼 · ${outDef?.name || rec.name}`,
+          hint: `上次：${pat}（上回成「${mem[rec.id + ':grade'] || '没成'}」）`,
+          action: 'brewRepeat',
+          params: { recipeId: rec.id },
+        });
+      }
+    }
     choices.push({ id: 'back_cave', label: '熄火离开', hint: '返回洞府', action: 'openCave' });
+    const tox = Math.round(c.danDu || 0);
     return {
       id: 'alchemy',
       title: '丹房',
-      text: `三昧地火在丹炉下静静跳动。择定丹方、配齐主辅药材方可定向成丹；丹道法则、火灵根、青崖宗传承都能提高成丹率。\n\n累计成丹：${s.counters.alchemy || 0} 炉 · 炸炉：${s.counters.alchemy_fail || 0} 次`,
+      text: `三昧地火在丹炉下静静跳动。每炉分三步：起火、凝丹、收丹，每一步都要看丹炉的反应调火。每张丹方的最佳火候不同，摸准了就记下来，下次可以照着炼。火候全对才可能出上品、极品，一炉多出几颗；亲手炼出的极品筑基丹、凝丹散，还能让下次筑基、结丹的品阶评定更高。\n\n高阶丹方要丹道修到家：玄品要「初窥门径」，地品「略有小成」，天品「融会贯通」。\n\n累计成丹：${s.counters.alchemy || 0} 炉 · 炸炉：${s.counters.alchemy_fail || 0} 次${tox > 0 ? ` · 体内丹毒 ${tox}${tox >= 60 ? '（偏重：服丹药效减半、心魔滋长，过些年月会慢慢散去）' : ''}` : ''}`,
       choices,
     };
   }
 
+  /** 开炉：扣药材、进入三步火候。 */
   act_brewRecipe(ch) {
     const s = this.state;
     const c = s.char;
@@ -1909,38 +1949,113 @@ export class Game {
     const outId = rec.outputId || rec.output;
     if (!outId || !ITEM_BY_ID[outId]) return { error: '丹方产物无效' };
     if (c.realm < rec.minRealm) return { error: `需${REALMS[rec.minRealm]?.name}境` };
+    const lawNeed = alchemyLawNeed(rec);
+    if ((c.laws?.pill || 0) < lawNeed) return { error: `丹道须达「${LAW_STAGES[lawNeed]}」` };
     if (!rec.ingredients.every((ing) => itemCount(s, ing.id) >= ing.qty)) return { error: '所需药材不足' };
     for (const ing of rec.ingredients) removeItem(s, ing.id, ing.qty);
     const lines = advanceMonths(s, 1, this.rng);
-    if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
-    const rate = clamp(rec.baseRate + this.alchemyBonus(), 0.25, 0.97);
+    if (isDead(s) || (c.demon || 0) >= 100) { s.brew = null; this.afterAction(); this.emit(); return; }
+    s.brew = { recipeId: rec.id, stage: 0, picks: [], matches: 0, notes: [], lines };
+    s.scene = { id: 'alchemyBrew', result: null };
+    this.emit();
+  }
+
+  buildAlchemyBrewNode() {
+    const s = this.state;
+    const b = s.brew;
+    const rec = b && ALCHEMY_RECIPE_BY_ID[b.recipeId];
+    if (!rec) return { id: 'alchemyBrew', title: '丹房', text: '丹炉已冷。', choices: [{ id: 'back_alch', label: '回丹房', hint: '', action: 'openAlchemy' }] };
+    const outName = ITEM_BY_ID[rec.outputId || rec.output]?.name || rec.name;
+    const stageName = ['起火', '凝丹', '收丹'][b.stage];
+    const words = HEAT_WORDS[b.stage];
+    const choices = [-1, 0, 1].map((v) => ({
+      id: `heat_${v + 1}`,
+      label: words[v + 1],
+      hint: ['第一步', '第二步', '最后一步'][b.stage],
+      action: 'brewStep',
+      params: { v },
+    }));
+    return {
+      id: 'alchemyBrew',
+      title: `开炉 · ${outName} · ${stageName}`,
+      text: `${['药材依次入炉，地火渐起。先定火势。', '药液在炉中翻滚，开始凝成丹胚。', '丹胚已成形，什么时候收丹，决定最后的成色。'][b.stage]}${b.notes.length ? `\n\n${b.notes.join('\n')}` : ''}`,
+      choices,
+    };
+  }
+
+  act_brewStep(ch = {}) {
+    const s = this.state;
+    const b = s.brew;
+    const rec = b && ALCHEMY_RECIPE_BY_ID[b.recipeId];
+    if (!rec || b.stage > 2) { s.brew = null; s.scene = { id: 'alchemy', result: null }; this.emit(); return; }
+    const v = clamp(Number(ch.params?.v) || 0, -1, 1);
+    const ideal = alchemyIdeal(rec.id)[b.stage];
+    const tag = `【${['起火', '凝丹', '收丹'][b.stage]}】`;
+    b.picks.push(v);
+    if (v === ideal) { b.matches += 1; b.notes.push(`${tag}药香清正，火候正好。`); }
+    else if (v > ideal) b.notes.push(`${tag}炉中噼啪作响，药气焦躁——火偏旺了。`);
+    else b.notes.push(`${tag}药性迟迟不化——火偏弱了。`);
+    b.stage += 1;
+    if (b.stage < 3) { this.emit(); return; }
+    return this.finishBrew();
+  }
+
+  /** 照上次火候整炉炼完。 */
+  act_brewRepeat(ch = {}) {
+    const s = this.state;
+    const rec = ALCHEMY_RECIPE_BY_ID[ch.params?.recipeId];
+    const pat = s.alchemyMemory?.[rec?.id];
+    if (!rec || !Array.isArray(pat) || pat.length !== 3) return { error: '还没有记下这张丹方的火候' };
+    const r = this.act_brewRecipe({ params: { recipeId: rec.id } });
+    if (r?.error || !s.brew) return r;
+    const ideal = alchemyIdeal(rec.id);
+    pat.forEach((v, idx) => { s.brew.picks.push(v); if (v === ideal[idx]) s.brew.matches += 1; });
+    s.brew.stage = 3;
+    s.brew.notes.push(`照上次的火候走了一遍（${pat.map((x, idx) => HEAT_WORDS[idx][x + 1]).join(' → ')}）。`);
+    return this.finishBrew();
+  }
+
+  finishBrew() {
+    const s = this.state;
+    const c = s.char;
+    const b = s.brew;
+    const rec = ALCHEMY_RECIPE_BY_ID[b.recipeId];
+    const outId = rec.outputId || rec.output;
+    const pillName = ITEM_BY_ID[outId]?.name || rec.name || outId;
+    const lines = [...(b.lines || []), ...b.notes];
+    s.alchemyMemory = s.alchemyMemory || {};
+    s.alchemyMemory[rec.id] = [...b.picks];
+    s.brew = null;
+    const bonus = this.alchemyBonus();
+    const rate = clamp(rec.baseRate + bonus + (b.matches - 1) * 0.08, 0.15, 0.97);
     if (this.rng.chance(rate)) {
+      const score = b.matches + this.rng.next() * 1.2 + bonus * 2;
+      const grade = b.matches === 3 && score >= 3.3 ? '极品' : score >= 2.6 ? '上品' : score >= 1.4 ? '中品' : '下品';
+      const qty = grade === '极品' ? 3 : grade === '上品' ? 2 : 1;
       s.counters.alchemy = (s.counters.alchemy || 0) + 1;
-      addItem(s, outId, 1);
-      const pillName = ITEM_BY_ID[outId]?.name || rec.name || outId;
-      const lawNote = gainLawExp(s, 14 + rec.minRealm * 8, 'pill');
-      lines.push(`开炉丹成：获得 ${pillName} ×1（累计炼丹 ${s.counters.alchemy} 次）。`, ...lawNote);
-      s.scene.result = {
-        text: `炉盖掀开，青烟笔直冲梁。一枚圆润饱满的「${pillName}」落入玉盘，丹香盈室。`,
-        lines,
-        fx: 'alchemy',
-        returnTo: 'alchemy',
-      };
+      addItem(s, outId, qty);
+      s.alchemyMemory[rec.id + ':grade'] = grade;
+      const lawNote = gainLawExp(s, 14 + rec.minRealm * 8 + b.matches * 6, 'pill');
+      lines.push(`开炉丹成：${grade}「${pillName}」×${qty}（累计炼丹 ${s.counters.alchemy} 炉）。`, ...lawNote);
+      const forRealm = BREAK_PILL_REALM[outId];
+      if (grade === '极品' && forRealm != null) {
+        s.buffs = s.buffs || {};
+        s.buffs.jipinPill = { ...(s.buffs.jipinPill || {}), [forRealm]: 8 };
+        lines.push(`丹成九转，药纹圆满：下次冲击${REALMS[forRealm]?.name}时品阶评定 +8。`);
+      }
+      s.scene = { id: 'alchemy', result: { text: `炉盖掀开，${grade === '极品' ? '一道丹光直冲屋梁，' : grade === '上品' ? '丹香盈室，' : ''}${qty > 1 ? `${qty} 枚` : '一枚'}「${pillName}」落入玉盘。`, lines, fx: 'alchemy', returnTo: 'alchemy' } };
     } else {
       s.counters.alchemy_fail = (s.counters.alchemy_fail || 0) + 1;
-      const dmg = Math.round(c.maxHp * 0.08);
+      const dmg = Math.round(c.maxHp * (0.08 + (3 - b.matches) * 0.03));
       c.hp = Math.max(1, c.hp - dmg);
-      lines.push(`火候失衡，炸炉了。气血 -${dmg}。`);
-      s.scene.result = {
-        text: '一声闷响，炉盖掀飞半丈，满室焦苦。你拂去袖上灰烟，记下火候失误。',
-        lines,
-        fx: 'combat_hit',
-        returnTo: 'alchemy',
-      };
+      lines.push(`火候失衡，炸炉了。药材全毁，气血 -${dmg}。`);
+      lines.push(...gainLawExp(s, 6 + b.matches * 4, 'pill'));
+      s.scene = { id: 'alchemy', result: { text: '一声闷响，炉盖掀飞半丈，满室焦苦。你拂去袖上灰烟，把这回的火候记在心里。', lines, fx: 'combat_hit', returnTo: 'alchemy' } };
     }
     this.afterAction();
     this.emit();
   }
+
 
   /** 洞府里「重铸根基」的选项（没有需要重铸的就是空数组）。 */
   rebuildOptions() {
@@ -4945,6 +5060,19 @@ export class Game {
         _fromPill: isExpConsumable,
         ...(isImmortalTalisman && def.use.shield ? { immortalShield: def.use.shield } : {}),
       };
+      // v9.8.1 丹毒：服丹积毒，过六十药效减半、心魔滋长，随年月慢慢散去（新规矩的一世）
+      if (def.type === '丹药' && isNewRulesRun(s)) {
+        const c0 = s.char;
+        const tox = ({ 凡: 1, 黄: 2, 玄: 4, 地: 7, 天: 12, 仙: 18 })[def.tier] || 3;
+        if ((c0.danDu || 0) >= 60) {
+          for (const k of ['exp', 'expPct', 'hpPct', 'mpPct', 'hp', 'mp', 'lawExp']) {
+            if (typeof eff[k] === 'number' && eff[k] > 0) eff[k] = k.endsWith('Pct') ? Number((eff[k] / 2).toFixed(4)) : Math.round(eff[k] / 2);
+          }
+          eff.demon = (eff.demon || 0) + 2;
+          eff._toxNote = `丹毒积了 ${Math.round(c0.danDu)}，药力只化开一半，心魔也跟着躁动。`;
+        }
+        c0.danDu = Math.min(100, (c0.danDu || 0) + tox);
+      }
       let purifyLine = null;
       if (id === 'xisui_lingye') {
         const c = s.char;
@@ -4995,8 +5123,11 @@ export class Game {
           pillEffNote = `经脉驳杂，仅化开 ${Math.round(effMult * 100)}% 药力`;
         }
       }
+      const toxNote = eff._toxNote;
+      delete eff._toxNote;
       const lines = applyEffects(s, eff, this.effectCtx());
       if (purifyLine) lines.unshift(purifyLine);
+      if (toxNote) lines.push(toxNote);
       if (pillEffNote) lines.push(pillEffNote);
       // 非战斗服丹/启符不会自损致死，至少保留 1 点气血
       if (s.char.hp <= 0) s.char.hp = 1;
@@ -6090,6 +6221,7 @@ export class Game {
         if (!hasTrib) {
           extraMajor.push(...this.grantMajorRealmRewards(c.realm));
         }
+        if (s.buffs?.jipinPill?.[c.realm]) { const jp = { ...s.buffs.jipinPill }; delete jp[c.realm]; s.buffs.jipinPill = jp; }
         let chosenDaoBase = null;
         let chosenGoldCore = null;
         let pendingQuality = null;

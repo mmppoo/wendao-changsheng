@@ -1042,7 +1042,8 @@ export function evaluateRealmQuality(state, targetRealm, extraBonus = 0) {
   const artifactBonus = Math.min(20, Math.round((c?.artifactLevel || 0) * (targetRealm === 1 ? 3 : 2.5)));
   const caveBonus = Math.min(14, Math.round(((c?.caveLevel || 1) - 1) * (targetRealm === 1 ? 2 : 1.8)));
   const lawBonus = targetRealm === 1 ? maxLawLevel(c) * 4 : targetRealm === 2 ? maxLawLevel(c) * 6 : maxLawLevel(c) * 10;
-  const epiphanyBonus = (state?.buffs?.majorEpiphany ? (targetRealm <= 2 ? 14 : 16) : 0) + (state?.buffs?.adBreakBless ? 10 : 0);
+  const epiphanyBonus = (state?.buffs?.majorEpiphany ? (targetRealm <= 2 ? 14 : 16) : 0) + (state?.buffs?.adBreakBless ? 10 : 0)
+    + (Number(state?.buffs?.jipinPill?.[targetRealm]) || 0); // v9.8.1 亲手炼出的极品冲关丹
   const penalty = (c?.demon || 0) * (targetRealm <= 1 ? 0.55 : 0.65)
     + (c?.injuries || 0) * 5
     + (conflict.conflict ? (targetRealm <= 1 ? 12 : 15) : 0);
@@ -1760,6 +1761,7 @@ export function advanceMonths(state, months, rng) {
   const notes = [];
   char.age += months;
   char.stayRegionMonths = (char.stayRegionMonths || 0) + months;
+  if (char.danDu) char.danDu = Math.max(0, char.danDu - 2 * months); // v9.8.1 丹毒随年月慢慢散去
   state.counters = state.counters || {};
   state.counters.stay_home = Math.max(state.counters.stay_home || 0, Math.floor(char.stayRegionMonths / 12));
 

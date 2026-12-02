@@ -398,3 +398,41 @@ test('v9.8.1 重铸根基：要洗髓重铸丹，耗三十年；成则品阶升�
   }
   assert.ok(ups > 5 && downs > 5, `成 ${ups} 败 ${downs}`);
 });
+
+test('炼丹：三步火候全对成丹多、成色好，记下火候可一键再炼；地品丹方要丹道小成；丹毒过六十药效减半', () => {
+  const g = freshGame();
+  const c = g.state.char;
+  c.realm = 2; c.sectId = 'danxia'; c.attrs.悟性 = 80; recomputeDerived(c);
+  c.inventory.push({ id: 'lingcao', qty: 200 });
+  // 先用试错找出引气丹的最佳火候：每步三种都试
+  const best = [];
+  for (let stage = 0; stage < 3; stage++) {
+    for (const v of [-1, 0, 1]) {
+      g.act_brewRecipe({ params: { recipeId: 'yinqi_dan' } });
+      for (let k = 0; k < stage; k++) g.act_brewStep({ params: { v: best[k] } });
+      g.act_brewStep({ params: { v } });
+      const note = g.state.brew?.notes?.[stage] || (g.state.scene.result?.lines || []).find((l) => l.includes(['【起火】', '【凝丹】', '【收丹】'][stage]));
+      for (let k = stage + 1; k < 3 && g.state.scene.id === 'alchemyBrew'; k++) g.act_brewStep({ params: { v: 0 } });
+      if (note && note.includes('火候正好')) { best[stage] = v; break; }
+    }
+    assert.ok(best[stage] !== undefined, `第 ${stage + 1} 步应能试出正确火候`);
+  }
+  // 照最佳火候炼 30 炉，成丹数应明显多于炼了 30 炉
+  const before = (c.inventory.find((x) => x.id === 'yinqi_dan')?.qty) || 0;
+  g.state.alchemyMemory.yinqi_dan = best;
+  for (let i = 0; i < 30; i++) g.act_brewRepeat({ params: { recipeId: 'yinqi_dan' } });
+  const after = (c.inventory.find((x) => x.id === 'yinqi_dan')?.qty) || 0;
+  assert.ok(after - before > 30, `火候全对 30 炉应出 30 颗以上，实际 ${after - before}`);
+  // 地品丹方要丹道小成
+  c.inventory.push({ id: 'lingcao', qty: 9 }, { id: 'yaoshou_neidan', qty: 9 }, { id: 'qiannian_lingcao', qty: 9 });
+  c.laws = { ...(c.laws || {}), pill: 0 };
+  g.state.scene = { id: 'alchemy', result: null };
+  const dahuan = g.choices().find((x) => x.label.includes('大还丹'));
+  assert.ok(dahuan?.disabled && /丹道须达/.test(dahuan.reason), '地品丹方没有丹道时灰掉并写明原因');
+  // 丹毒
+  c.realm = 4; c.layer = 0; c.exp = 0; recomputeDerived(c);
+  c.danDu = 70;
+  c.inventory.push({ id: 'juling_dan', qty: 1 });
+  const res = g.useInventoryItem('juling_dan');
+  assert.ok((res?.lines || []).some((l) => /丹毒/.test(l)), '丹毒过重时要提示药力减半');
+});

@@ -423,6 +423,8 @@ test('灵根特性与开炉炼丹、动态飞升、轮回世数', () => {
   g.state.char.inventory.push({ id: 'lingcao', qty: 1 });
   g.state.char.sectId = 'danxia';
   g.act_alchemy();
+  // v9.8.1 炼丹分三步看火候
+  for (let k = 0; k < 3 && g.state.scene.id === 'alchemyBrew'; k++) g.act_brewStep({ params: { v: 0 } });
   assert.ok(g.state.counters.alchemy >= 1 || g.state.counters.alchemy_fail >= 1);
 
   // 动态飞升：太玄剑宗触发一剑破天
@@ -707,6 +709,7 @@ test('v7.0 P0 回归：炼丹真成丹、非致死战败不暴毙、逆命天赋
   let brewed = false;
   for (let i = 0; i < 5; i++) {
     gAlch.act_brewRecipe({ params: { recipeId: 'yinqi_dan' } });
+    for (let k = 0; k < 3 && gAlch.state.scene.id === 'alchemyBrew'; k++) gAlch.act_brewStep({ params: { v: 0 } });
     if (gAlch.state.char.inventory.some((it) => it.id === 'yinqi_dan')) { brewed = true; break; }
   }
   assert.ok(brewed, '炼丹成功后必须向储物袋加入真实丹药');
