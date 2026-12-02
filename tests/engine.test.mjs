@@ -1402,7 +1402,7 @@ test('内省奇遇：一世里没见过的先出，轮完一遍才重复；大�
   g.state.char.realm = 3;
   const ids = [];
   for (let i = 0; i < 400; i++) {
-    const ev = pickEvent(g.state, g.rng, g, 'inner');
+    const ev = pickEvent(g.state, g.rng, g, 'inner', null, true); // 测挑选顺序，绕过 v9.9 的境界冷却
     if (!ev) break;
     ids.push(ev.id);
     if (g.state.innerCycles) break;

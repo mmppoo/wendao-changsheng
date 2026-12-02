@@ -145,7 +145,20 @@ export function innerEventRate(state) {
   return high / (1 + 4 * n);
 }
 
-export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
+/**
+ * v9.9 内省奇遇改成「关键节点才来」：闭关、修炼、参悟时的随机内省受境界冷却约束（境界越高隔得越久），
+ * 破大境之后、心魔首次越线时由主界节点触发（force 绕过冷却）。
+ */
+export const INNER_COOLDOWN_YEARS = [30, 30, 50, 50, 80, 80, 100, 100, 120, 250, 300, 400, 500];
+export function innerCooldownOk(state) {
+  const intro = state.introspection;
+  if (!intro || !Number.isFinite(intro.lastAge)) return true;
+  const cd = INNER_COOLDOWN_YEARS[Math.min(INNER_COOLDOWN_YEARS.length - 1, state.char.realm || 0)] * 12;
+  return (state.char.age || 0) - intro.lastAge >= cd;
+}
+
+export function pickEvent(state, rng, game, kind = 'wild', regionId = null, force = false) {
+  if (kind === 'inner' && !force && !innerCooldownOk(state)) return null;
   const ctx = contextOf(state, game);
   const curRegion = regionId || state.char.regionId || 'qingniu';
   const pool = EVENTS.filter((ev) => {
@@ -186,7 +199,10 @@ export function pickEvent(state, rng, game, kind = 'wild', regionId = null) {
   });
   if (picked) {
     recordRecentEvent(state, picked);
-    if (kind === 'inner') state.innerSeen = [...(Array.isArray(state.innerSeen) ? state.innerSeen : []), picked.id];
+    if (kind === 'inner') {
+      state.innerSeen = [...(Array.isArray(state.innerSeen) ? state.innerSeen : []), picked.id];
+      state.introspection = { ...(state.introspection || {}), lastAge: state.char.age || 0 };
+    }
   }
   return picked;
 }

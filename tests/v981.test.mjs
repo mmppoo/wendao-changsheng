@@ -619,3 +619,20 @@ test('多纪元交界：刚进新纪元那一年不会把大势一口气记完�
   assert.equal(cond(ENDING_BY_ID.e_era_beyond.condition, s), true);
   assert.match(ENDING_BY_ID.e_era_beyond.text(s), /第二纪元/);
 });
+
+test('v9.9 内省奇遇只在关键节点来：冷却内不出；破大境后在主界来一次', async () => {
+  const { pickEvent } = await import('../src/engine/narrative.js');
+  const g = freshGame();
+  const s = g.state;
+  s.char.realm = 3;
+  s.introspection = { lastAge: s.char.age, lastRealm: 3 };
+  assert.equal(pickEvent(s, g.rng, g, 'inner'), null, '元婴五十年冷却内不出');
+  s.char.age += 51 * 12;
+  assert.ok(pickEvent(s, g.rng, g, 'inner'), '冷却过了可以出');
+  // 破境节点
+  s.char.realm = 4;
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  assert.match(String(s.scene.preface || ''), /破境立心 · 晋入化神/);
+  assert.equal(s.introspection.lastRealm, 4);
+});

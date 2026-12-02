@@ -241,6 +241,9 @@ function noteMarketSale(state, id) {
   state.marketGlut[id] = { n: marketGlutCount(state, id) + 1, at: state.char.age };
 }
 
+/** 当前已真正成就的境界（渡劫未扛过时 realm 已指向目标境，不算）。 */
+function c0Realm(s) { return s.tribulation ? Math.max(0, (s.char.realm || 0) - 1) : (s.char.realm || 0); }
+
 export class Game {
   constructor({ meta = {}, registry = null } = {}) {
     this.meta = {
@@ -8937,6 +8940,27 @@ export class Game {
       }
       s.flags.e1d_end = 'era1_xiezuo';
       return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end' }), { kind: 'era_end' });
+    }
+    // v9.9 内省节点：破大境之后、心魔首次越过七十，各来一次（不受冷却限制，每境一次）
+    if (calm && onSafeHub) {
+      const intro = s.introspection || (s.introspection = {});
+      if (!Number.isFinite(intro.lastRealm)) intro.lastRealm = c0Realm(s);
+      let node = null;
+      if (c0Realm(s) > intro.lastRealm && c0Realm(s) >= 1) {
+        intro.lastRealm = c0Realm(s);
+        node = `【破境立心 · 晋入${REALMS[c0Realm(s)]?.name || ''}】`;
+      } else if ((s.char.demon || 0) >= 70 && !(intro.demonRealms || []).includes(c0Realm(s))) {
+        intro.demonRealms = [...(intro.demonRealms || []), c0Realm(s)];
+        node = '【心魔越线】';
+      }
+      if (node) {
+        const ev = pickEvent(s, this.rng, this, 'inner', null, true);
+        if (ev) {
+          this.openEvent(ev);
+          s.scene.preface = s.scene.preface ? `${node}\n\n${s.scene.preface}` : node;
+          return;
+        }
+      }
     }
     // v8 大历史：到年份的大事——不在场则化为风闻，在场则亲历
     const hist = tickHistory(s, this.registry);
