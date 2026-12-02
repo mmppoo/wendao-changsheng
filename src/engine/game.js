@@ -5697,7 +5697,7 @@ export class Game {
     const fx = TIDE_FX[tag];
     if (!fx || !tidesOn(this.state)) return '耗三年';
     const marked = (this.state.dao?.marks || []).includes(tag);
-    const trace = marked ? '这一走向已成印，不再得道痕' : contra ? '逆势（试炼成了得两道痕，这一千年劫威 +10%）' : '顺势（试炼成了得一道痕）';
+    const trace = marked ? '这一走向已成印，不再得道痕' : contra ? '逆势（试炼成了得道痕两道，这一千年劫威 +10%）' : '顺势（试炼成了得道痕一道）';
     return `此后千年：${fx.gain}；代价：${fx.cost} · ${trace} · 耗三年`;
   }
 
@@ -5711,7 +5711,7 @@ export class Game {
       const k = Math.max(0, (s.counters.e1_tides || 0) - (s.scene.result ? 1 : 0));
       const lines = [
         `第一纪元第 ${worldYear(s).toLocaleString()} 年。又一个千年过去，五域各方都在掂量下一步怎么走。你这样的人往哪边使力，往后一千年的风向就偏一分。`,
-        '站到哪一边，接下来一千年就得那一边的「势」：一样好处，一样代价，外加一项千年试炼。试炼做到了得一道道痕，同一走向两道痕炼成一枚大道印记；集齐三枚不同的印记，大罗境可以破界超脱。',
+        '站到哪一边，接下来一千年就得那一边的「势」：一样好处，一样代价，外加一项千年试炼。试炼做到了得道痕一道，同一走向两道痕炼成一枚大道印记；集齐三枚不同的印记，大罗境可以破界超脱。',
         curLine,
       ].filter(Boolean);
       const choices = ERA_TAGS.map((tag, idx) => ({ id: `tide_${idx}`, label: `顺应「${tag}」`, hint: this.tideChoiceHint(tag, false), action: 'eraTide', params: { tag } }));
