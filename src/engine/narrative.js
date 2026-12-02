@@ -1,5 +1,6 @@
 import { compileCondition, buildContext } from './expr.js';
 import { veinsOn, veinLine } from './veins.js';
+import { tianjiEntries, tianjiLine, seclusionStopTarget } from './tianji.js';
 import { eraYearOf } from './eras.js';
 import { LEGACY_EVENT_IDS } from '../data/events/index.js';
 import { REALMS, realmLabel, LAW_BY_ID, LAW_STAGES } from '../data/realms.js';
@@ -277,8 +278,18 @@ export function buildHub(game) {
   } else {
     first = seclusionChoice(state, { effect: 'quick' });
   }
+  // v9.9 天机简：闭关前能看到快要发生的事，可以只闭关到那之前（留两年赶路）
+  const stopAt = first?.id === 'seclusion' && first.label === '闭关到修为满' && game?.registry ? seclusionStopTarget(state, game.registry) : null;
   choices.push(
     first,
+    ...(stopAt ? [{
+      id: 'seclusion_until',
+      label: `闭关到「${stopAt.title}」之前`,
+      hint: `约 ${Math.max(1, stopAt.years - 2)} 年 · 留两年赶到${stopAt.where} · 修为满了也会出关`,
+      action: 'seclusion',
+      params: { untilAge: stopAt.untilAge, untilTitle: stopAt.title },
+      effect: 'quick',
+    }] : []),
     {
       id: 'quick_explore',
       label: `游历${region.name}`,
@@ -432,7 +443,9 @@ export function buildHub(game) {
       // 近来：最近听到的三条消息（世事在走，主界就该看得见）
       const freshNews = state.rumorAt != null && c.age - state.rumorAt <= 36;
       const recent = freshNews ? (state.rumors || []).slice(1, 4).map((r) => `· ${r}`) : [];
-      return `${sceneLine}${notes.length ? `\n\n${notes.join('\n')}` : ''}${recent.length ? `\n\n近来\n${recent.join('\n')}` : ''}\n\n眼下 · ${goal.label}：${goal.detail}`;
+      const tj = game?.registry ? tianjiEntries(state, game.registry, 3) : [];
+      const tjText = tj.length ? `\n\n天机\n${tj.map((e) => `· ${tianjiLine(e)}`).join('\n')}` : '';
+      return `${sceneLine}${notes.length ? `\n\n${notes.join('\n')}` : ''}${tjText}${recent.length ? `\n\n近来\n${recent.join('\n')}` : ''}\n\n眼下 · ${goal.label}：${goal.detail}`;
     },
     choices,
     hub: true,

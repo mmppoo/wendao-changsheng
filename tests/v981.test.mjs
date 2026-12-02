@@ -792,3 +792,23 @@ test('v9.9 大劫预告：结丹后排期、劫象初现后能准备、准备越
   assert.match(String(s.scene.preface || ''), /大劫临头/);
   assert.ok(!s.calamity, '这一劫用掉了，下一次重新排');
 });
+
+test('v9.9 天机简：主界列出快要发生的大事；闭关可以只闭到那之前', async () => {
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  g.pendingStory = () => null;
+  c.realm = 1; recomputeDerived(c);
+  c.age = 192 + 150 * 12; // 第 151 年
+  s.scene = { id: 'hub', result: null };
+  const text = g.currentText();
+  assert.match(text, /天机\n· 【天机】\d+ 年后/);
+  const until = g.choices().find((x) => /^闭关到「/.test(x.label));
+  assert.ok(until, '有「闭关到某事之前」');
+  const node = g.currentNode();
+  const ch = node.choices.find((x) => x.id === 'seclusion_until');
+  const age0 = c.age;
+  g.act_seclusion(ch);
+  assert.ok(c.age <= ch.params.untilAge, '没有闭过头');
+  assert.ok(c.age > age0);
+});

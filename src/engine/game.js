@@ -1692,9 +1692,11 @@ export class Game {
    * 闭关到修为满：修为没满就一直修，满了就出关；修为已满但瓶颈未解（灵气、道心、法则不够）时，闭关等到条件够了再出关。
    * 中途出关：有大事、心魔到 45、寿元不多、内省奇遇；最长一百年。
    */
-  act_seclusion() {
+  act_seclusion(ch = {}) {
     const s = this.state;
     const c = s.char;
+    const untilAge = Number(ch?.params?.untilAge) || null;
+    const untilTitle = ch?.params?.untilTitle || '';
     if (canBreakthrough(c) && bottleneckStatus(s).ok) {
       s.scene.result = {
         text: '修为已经满了，不用再闭关，可以直接冲击境界。',
@@ -1753,6 +1755,7 @@ export class Game {
     if (veinOn) s._veinDraining = veinRid;
     for (let step = 0; step < maxSteps; step++) {
       const m = 6;
+      if (untilAge && step > 0 && c.age + m > untilAge) { stopReason = `按计划出关，「${untilTitle}」快到了`; break; }
       const vEff = veinOn ? veinEff(regionVein(s, veinRid)) : 1;
       totalExp += gainExp(s, Math.round(monthlyExp(s) * m * taiyinMult * vEff));
       if (calamityOn(s) && s.calamity) {
