@@ -11,6 +11,8 @@
  */
 import { worldYear } from './history.js';
 import { maxLawLevel } from './state.js';
+import { regionVein } from './veins.js';
+import { fortifyCost } from './calamity.js';
 
 export const TIDE_LEN = 1000;
 export const MARK_NEED = 2;
@@ -163,9 +165,12 @@ export function beginTide(state, tag, contra) {
 }
 
 /** 这一段势的试炼做到没有。 */
-export function tideTrialMet(state, t = state.tide, { localVein = 100, fortify = 0 } = {}) {
+export function tideTrialMet(state, t = state.tide, opts = {}) {
   if (!t || t.broke) return false;
   const c = state.char;
+  // 没传就按眼下实情算（之前漏传时协作、垄断两项会白送）
+  const localVein = Number.isFinite(opts.localVein) ? opts.localVein : regionVein(state, c.regionId);
+  const fortify = Number.isFinite(opts.fortify) ? opts.fortify : fortifyCost(c);
   switch (t.tag) {
     case '协作稳态': return localVein >= 80 || Boolean(t.prepFull);
     case '垄断繁盛': return (Number(state.stats?.goldSpent) || 0) - (t.startGold || 0) >= 3 * fortify;

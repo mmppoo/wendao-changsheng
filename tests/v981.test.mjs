@@ -897,3 +897,27 @@ test('v9.9 破界超脱：大罗且三枚印记才能打；赢了是超脱结局
   assert.equal(s.flags.endingId, 'e_transcend');
   assert.ok(s.endingReport.karma.items.some((x) => x.label === '破界超脱'));
 });
+
+test('v9.9 千年之势：提前换势时按实情结算，协作、垄断不白送；势与印记存读档不丢', async () => {
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  const T = await import('../src/engine/tides.js');
+  const V = await import('../src/engine/veins.js');
+  c.realm = 9; recomputeDerived(c);
+  c.age = 192 + 3000 * 12;
+  V.setRegionVein(s, c.regionId, 50);
+  T.beginTide(s, '协作稳态', false);
+  T.beginTide(s, '垄断繁盛', false); // 提前换：协作这一段当地灵脉只有五成，不该过
+  assert.ok(!s.dao?.traces?.['协作稳态'], '协作没白送');
+  T.beginTide(s, '分裂耗竭', false); // 垄断没花钱，也不该过
+  assert.ok(!s.dao?.traces?.['垄断繁盛'], '垄断没白送');
+  s.dao = { traces: { 对外开拓: 1 }, marks: ['协作稳态'] };
+  s.transcend = { losses: 1, coolUntil: 4000 };
+  const g2 = new Game();
+  g2.setState(JSON.parse(JSON.stringify(g.serialize())));
+  assert.equal(g2.state.tide.tag, '分裂耗竭');
+  assert.deepEqual(g2.state.dao.marks, ['协作稳态']);
+  assert.equal(g2.state.transcend.losses, 1);
+  assert.equal(T.tideTag(g2.state), '分裂耗竭');
+});

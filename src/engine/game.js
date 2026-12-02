@@ -5653,7 +5653,6 @@ export class Game {
     const tc = this.transcendInfo();
     if (!tidesOn(s) || (c.realm || 0) < REALMS.length - 1) return { error: '还没到大罗' };
     if (!tc.ready) return { error: tc.reason };
-    s.flags.__gcThreat = tc.threat;
     return this.startCombat({
       enemy: 'heaven_envoy',
       matchRealm: 'player',
