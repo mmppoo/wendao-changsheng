@@ -155,6 +155,11 @@ export const ITEMS = [
     stack: true,
   },
   {
+    id: 'dimai_lingjing', name: '地脉灵晶', type: '灵材', tier: '玄', price: 400,
+    desc: '从地脉灵眼里采出的灵晶，带回洞府化开，可补回被闭关吸薄的灵脉。',
+    stack: true,
+  },
+  {
     id: 'longxue_jing', name: '古蛟血晶', type: '灵材', tier: '天', price: 18000,
     desc: '古蛟遗骨里凝出的血晶，直接吞服可强筋壮骨、延寿三十年。',
     use: { attrs: { 根骨: 6 }, hpPct: 0.5, lifespan: 30 }, stack: true,

@@ -54,6 +54,7 @@ import { ENEMIES, ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
 import { toStandard, enemyGrowth, realmSuppression, standardOf, BUILD_WEIGHT } from '../data/powerCurve.js';
 import { computeTheoreticalCeiling } from '../data/multiverse_board.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './history.js';
+import { VEIN_ITEM, VEIN_HARVEST_MIN, VEIN_HARVEST_COST, VEIN_CRYSTAL_GAIN, VEIN_STONE_GAIN, VEIN_PAUSE_ARM, VEIN_PAUSE_AT, veinsOn, regionVein, setRegionVein, veinEff, veinWord, veinDrainPerYear, veinStoneCost, veinLine } from './veins.js';
 import { ERA1_FINALE } from '../data/history/era1_b076_b100.js';
 import { MOTIF_BY_ID, ERA_LEN, ERA_TIDES, ERA_TAGS, eraName, eraYearOf, formatWorldYear, phaseFor, rollEra, eraList, currentEraRec, currentEraNo, syncEraTimeline, eraEndingFor, tideDue, skipMissedTides } from './eras.js';
 import { trackLife, buildLifeReview } from './lifeReview.js';
@@ -379,6 +380,7 @@ export class Game {
       case 'alchemyBrew': return this.buildAlchemyBrewNode();
       case 'forge': return this.buildForgeNode();
       case 'garden': return this.buildGardenNode();
+      case 'veinCare': return this.buildVeinCareNode();
       case 'eraIntro': return this.buildEraIntroNode();
       case 'eraTide': return this.buildEraTideNode();
       case 'eraEnd': return this.buildEraEndNode();
@@ -1010,6 +1012,7 @@ export class Game {
       },
       { id: 'open_alchemy', label: '开炉炼丹', hint: '照丹方炼破境、疗伤丹', action: 'openAlchemy' },
       { id: 'open_garden', label: `药园（${gardenPlotCount(c)} 块地）`, hint: gardenSummary(this.state), action: 'openGarden' },
+      ...(veinsOn(this.state) ? [{ id: 'open_vein_care', label: '养脉注灵', hint: veinLine(this.state, c.regionId), action: 'openVeinCare' }] : []),
     ];
     if (c.demon > 0 || c.injuries > 0) {
       choices.push({ id: 'settle', label: '静养', hint: `三个月 · 心魔降 5 到 11 点，内伤好一处（现在心魔 ${Math.round(c.demon)}、内伤 ${c.injuries || 0} 处）`, action: 'settle', params: { returnTo: 'cave' } });
@@ -1728,9 +1731,26 @@ export class Game {
     const notes = [];
     const heard = [];
     s.counters.deep_streak = (s.counters.deep_streak || 0) + 1;
+    // v9.9 灵脉余量：闭关吸当地灵脉，越闭越慢
+    const veinOn = veinsOn(s);
+    const veinRid = c.regionId;
+    const veinStart = regionVein(s, veinRid);
+    let veinPauseArmed = veinOn && veinStart >= VEIN_PAUSE_ARM;
+    if (veinOn) s._veinDraining = veinRid;
     for (let step = 0; step < maxSteps; step++) {
       const m = 6;
-      totalExp += gainExp(s, Math.round(monthlyExp(s) * m * taiyinMult));
+      const vEff = veinOn ? veinEff(regionVein(s, veinRid)) : 1;
+      totalExp += gainExp(s, Math.round(monthlyExp(s) * m * taiyinMult * vEff));
+      if (veinOn) {
+        setRegionVein(s, veinRid, regionVein(s, veinRid) - veinDrainPerYear(c) * (m / 12));
+        if (veinPauseArmed && regionVein(s, veinRid) < VEIN_PAUSE_AT) {
+          veinPauseArmed = false;
+          stopReason = `当地灵脉被吸到 ${Math.round(regionVein(s, veinRid))}%，闭关修为只剩六成五。可去别处采灵脉取地脉灵晶回来注灵，或换个地方闭关`;
+          advanceMonths(s, m, this.rng);
+          totalMonths += m;
+          break;
+        }
+      }
       totalMonths += m;
       s.counters.night_cultivate = (s.counters.night_cultivate || 0) + 2;
       if (isGoldenFingerActive(s, 'gf_bottle') && step % 2 === 1) {
@@ -1821,6 +1841,11 @@ export class Game {
         const innerEv = pickEvent(s, this.rng, this, 'inner');
         if (innerEv) { this.openEvent(innerEv); this.afterAction(); this.emit(); return; }
       }
+    }
+    if (veinOn) {
+      delete s._veinDraining;
+      const vEnd = regionVein(s, veinRid);
+      notes.unshift(`当地灵脉 ${Math.round(veinStart)}% → ${Math.round(vEnd)}%（${veinWord(vEnd)}）`);
     }
     const yearsStr = totalMonths >= 12 ? `${(totalMonths / 12).toFixed(totalMonths % 12 ? 1 : 0)} 年` : `${totalMonths} 个月`;
     const gfNote = this.rng.chance(0.75) ? goldenFingerVoice(s, 'cultivate', this.rng) : null;
@@ -2490,8 +2515,10 @@ export class Game {
       choices.push({
         id: 'region_vein',
         label: `采灵脉 · ${region.veinYield.label}`,
-        hint: '半年 · 采当地灵材',
+        hint: veinsOn(s) ? `半年 · 采当地灵材与一枚地脉灵晶 · 吸掉当地灵脉三成（现 ${Math.round(regionVein(s, region.id))}%）` : '半年 · 采当地灵材',
         action: 'regionVein',
+        disabled: veinsOn(s) && regionVein(s, region.id) < VEIN_HARVEST_MIN,
+        reason: `当地灵脉只剩 ${Math.round(regionVein(s, region.id))}%，不到四成采不动，过些年再来`,
       });
     }
     choices.push(
@@ -3064,7 +3091,13 @@ export class Game {
     const c = s.char;
     const region = REGION_BY_ID[c.regionId] || REGION_BY_ID.qingniu;
     if ((c.regionProgress?.[region.id] || 0) < 100 || !region.veinYield) return { error: '须探索度满 100% 方可采撷' };
+    if (veinsOn(s) && regionVein(s, region.id) < VEIN_HARVEST_MIN) return { error: '当地灵脉太薄，采不动' };
     const lines = advanceMonths(s, 6, this.rng);
+    if (veinsOn(s)) {
+      setRegionVein(s, region.id, regionVein(s, region.id) - VEIN_HARVEST_COST);
+      addItem(s, VEIN_ITEM, 1);
+      lines.push(`采得地脉灵晶 ×1，当地灵脉降到 ${Math.round(regionVein(s, region.id))}%。`);
+    }
     if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
     const vy = region.veinYield;
     const eraVein = currentWorldEra(s).veinMult || 1;
@@ -4974,8 +5007,11 @@ export class Game {
     const isDeep = Boolean(ch.params?.demonRisk && months >= 24);
     const deepMult = isDeep ? 1.15 : 1;
     const taiyinMult = (s.char.rootId === 'taiyin' && months >= 24) ? 1.15 : 1;
-    const gain = Math.round(monthlyExp(s) * months * deepMult * taiyinMult);
+    const cVeinOn = veinsOn(s);
+    const cVeinEff = cVeinOn ? veinEff(regionVein(s, s.char.regionId)) : 1;
+    const gain = Math.round(monthlyExp(s) * months * deepMult * taiyinMult * cVeinEff);
     const got = gainExp(s, gain);
+    if (cVeinOn) setRegionVein(s, s.char.regionId, regionVein(s, s.char.regionId) - veinDrainPerYear(s.char) * (months / 12));
     s.counters.night_cultivate = (s.counters.night_cultivate || 0) + Math.max(1, Math.round(months / 3));
     const bonusTag = `${isDeep ? '（闭关苦修 +15%' : ''}${taiyinMult > 1 ? `${isDeep ? '、' : '（'}太阴月华 +15%` : ''}${isDeep || taiyinMult > 1 ? '）' : ''}`;
     const lines = [`${isDeep ? '闭关苦修' : '修炼'}${months}个月${bonusTag}${got > 0 ? `，修为 +${got.toLocaleString()}` : '（已臻极境，吐纳静心）'}。`];
@@ -5624,6 +5660,57 @@ export class Game {
     if (rec) rec.ending = eraEndingFor(s, rec, s.seed).tag;
     const no = rec ? rec.no : 1;
     return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end', era: no }), { kind: 'era_end', era: no });
+  }
+
+  act_openVeinCare() {
+    this.state.scene = { id: 'veinCare', result: null };
+    this.emit();
+  }
+
+  buildVeinCareNode() {
+    const s = this.state;
+    const c = s.char;
+    const v = regionVein(s, c.regionId);
+    const have = itemCount(s, VEIN_ITEM);
+    const cost = veinStoneCost(c);
+    const full = v >= 100;
+    return {
+      id: 'veinCare',
+      title: '养脉注灵',
+      text: `${veinLine(s, c.regionId)}\n\n在一个地方闭关久了，灵脉会被吸薄，修得越来越慢；离开以后它会慢慢回来，天地灵气越足回得越快。\n\n地脉灵晶要去探索满了的地方「采灵脉」得来，一枚能补回两成五。手头紧也可以拿灵石硬灌，只是贵。`,
+      choices: [
+        { id: 'vein_crystal', label: `注入地脉灵晶（持有 ${have} 枚）`, hint: `当地灵脉 +${VEIN_CRYSTAL_GAIN}%，不耗时`, action: 'veinInfuse', params: { mode: 'crystal' }, disabled: full || have < 1, reason: full ? '灵脉已满' : '手头没有地脉灵晶' },
+        { id: 'vein_stone', label: `以灵石灌脉（${cost.toLocaleString()} 灵石）`, hint: `当地灵脉 +${VEIN_STONE_GAIN}%，不耗时`, action: 'veinInfuse', params: { mode: 'stone' }, disabled: full || c.stones < cost, reason: full ? '灵脉已满' : `需 ${cost.toLocaleString()} 灵石` },
+        { id: 'back_cave', label: '返回洞府', hint: '', action: 'openCave' },
+      ],
+    };
+  }
+
+  act_veinInfuse(ch = {}) {
+    const s = this.state;
+    const c = s.char;
+    if (!veinsOn(s)) return { error: '此生不必养脉' };
+    const mode = ch.params?.mode;
+    const v = regionVein(s, c.regionId);
+    if (v >= 100) return { error: '灵脉已满' };
+    let add = 0;
+    let used = '';
+    if (mode === 'crystal') {
+      if (!hasItem(s, VEIN_ITEM)) return { error: '手头没有地脉灵晶' };
+      removeItem(s, VEIN_ITEM, 1);
+      add = VEIN_CRYSTAL_GAIN;
+      used = '一枚地脉灵晶';
+    } else if (mode === 'stone') {
+      const cost = veinStoneCost(c);
+      if (c.stones < cost) return { error: '灵石不够' };
+      c.stones -= cost;
+      s.stats.goldSpent = (s.stats.goldSpent || 0) + cost;
+      add = VEIN_STONE_GAIN;
+      used = `${cost.toLocaleString()} 灵石`;
+    } else return { error: '没有这种法子' };
+    setRegionVein(s, c.regionId, v + add);
+    s.scene.result = { text: `你化开${used}，顺着阵纹送进地脉。`, lines: [`当地灵脉 ${Math.round(v)}% → ${Math.round(regionVein(s, c.regionId))}%`], returnTo: 'veinCare' };
+    this.emit();
   }
 
   act_openGarden() {

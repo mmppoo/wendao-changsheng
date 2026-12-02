@@ -636,3 +636,60 @@ test('v9.9 内省奇遇只在关键节点来：冷却内不出；破大境后在
   assert.match(String(s.scene.preface || ''), /破境立心 · 晋入化神/);
   assert.equal(s.introspection.lastRealm, 4);
 });
+
+test('v9.9 灵脉余量：闭关吸当地灵脉、越闭越慢、跌破三成出关一次；离开后恢复；采灵脉得灵晶回洞府注灵；老存档不受影响', async () => {
+  const { regionVein, veinEff } = await import('../src/engine/veins.js');
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  c.realm = 3; c.layer = 0; c.exp = 0; c.caveLevel = 1; recomputeDerived(c);
+  s.flags.__calamityGraceAge = 1e9;
+  s.introspection = { lastAge: 1e9, lastRealm: 3 };
+  const rid = c.regionId;
+  g.pendingStory = () => null; // 测灵脉，不让主线剧情插队
+  s.history = s.history || {};
+  for (const ev of g.registry.values()) if (ev.history?.key) s.history[ev.history.key] = { outcome: 'baseline', year: 1, source: '风闻' };
+  assert.equal(regionVein(s, rid), 100);
+  // 新角色可能先被主线剧情叫走，闭关到出现闭关结果为止
+  const seclude = (gg) => { for (let k = 0; k < 8; k++) { gg.state.scene = { id: 'cave', result: null }; gg.act_seclusion(); if (/你闭关/.test(gg.state.scene.result?.text || '')) return gg.state.scene.result; } return gg.state.scene.result; };
+  seclude(g);
+  const v1 = regionVein(s, rid);
+  assert.ok(v1 < 100, `闭关后灵脉下降：${v1}`);
+  assert.match(s.scene.result.lines.join(' '), /当地灵脉 \d+% →/);
+  // 一直闭到跌破三成会被叫出来一次
+  s.veins[rid] = 31;
+  c.exp = 0;
+  // 起点低于四成五不会报警
+  assert.doesNotMatch(seclude(g).text, /灵脉被吸到/);
+  let paused = '';
+  c.realm = 9; c.layer = 0; recomputeDerived(c); s.introspection = { lastAge: 1e9, lastRealm: 9 };
+  for (let k = 0; k < 30 && !/灵脉被吸到/.test(paused); k++) { s.veins[rid] = 46; c.exp = 0; paused = seclude(g)?.text || ''; }
+  assert.match(paused, /灵脉被吸到/);
+  assert.equal(veinEff(10), 0.35);
+  c.realm = 3; recomputeDerived(c);
+  // 离开后恢复
+  const other = 'luoxia';
+  s.veins[other] = 50;
+  const { advanceMonths } = await import('../src/engine/state.js');
+  advanceMonths(s, 120, g.rng);
+  assert.ok(regionVein(s, other) > 50, '不在那里闭关的地方会恢复');
+  // 采灵脉
+  c.regionProgress = { ...(c.regionProgress || {}), [rid]: 100 };
+  s.veins[rid] = 90;
+  s.scene = { id: 'regionHub', result: null };
+  g.act_regionVein();
+  assert.ok(c.inventory.some((x) => x.id === 'dimai_lingjing'));
+  assert.ok(regionVein(s, rid) <= 61);
+  s.veins[rid] = 30;
+  assert.ok(g.act_regionVein()?.error, '不到四成采不动');
+  // 注灵
+  s.scene = { id: 'veinCare', result: null };
+  g.act_veinInfuse({ params: { mode: 'crystal' } });
+  assert.equal(regionVein(s, rid), 55);
+  // 老存档照旧
+  const g2 = freshGame();
+  g2.state.flags.__paceV981 = false;
+  g2.state.flags.__calamityGraceAge = 1e9;
+  seclude(g2);
+  assert.equal(regionVein(g2.state, g2.state.char.regionId), 100, '老存档不吸灵脉');
+});

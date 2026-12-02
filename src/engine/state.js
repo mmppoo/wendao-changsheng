@@ -15,6 +15,7 @@ import {
 } from './meta.js';
 import { ERA1_CHAPTERS, chapterForYear } from '../data/history/chronicle.js';
 import { eraLingqi, eraChapter, syncEraTimeline, eraNoOfYear, ERA_LEN } from './eras.js';
+import { recoverVeins } from './veins.js';
 import { freshCentury1World } from '../data/history/index.js';
 import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
 import { REGIONS, REGION_BY_ID } from '../data/regions.js';
@@ -1779,6 +1780,7 @@ export function advanceMonths(state, months, rng) {
   char.age += months;
   char.stayRegionMonths = (char.stayRegionMonths || 0) + months;
   if (char.danDu) char.danDu = Math.max(0, char.danDu - 2 * months); // v9.8.1 丹毒随年月慢慢散去
+  recoverVeins(state, months, lingqiAt(yearOf(state))); // v9.9 不在那里闭关的地方，灵脉慢慢回来
   state.counters = state.counters || {};
   state.counters.stay_home = Math.max(state.counters.stay_home || 0, Math.floor(char.stayRegionMonths / 12));
 

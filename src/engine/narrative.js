@@ -1,4 +1,5 @@
 import { compileCondition, buildContext } from './expr.js';
+import { veinsOn, veinLine } from './veins.js';
 import { eraYearOf } from './eras.js';
 import { LEGACY_EVENT_IDS } from '../data/events/index.js';
 import { REALMS, realmLabel, LAW_BY_ID, LAW_STAGES } from '../data/realms.js';
@@ -246,7 +247,9 @@ export function seclusionChoice(state, { inCave = false, ...extra } = {}) {
   const capText = c.realm >= 9 ? '最长三百年' : '最长一百年';
   return {
     id: 'seclusion', label: '闭关到修为满',
-    hint: `一直修到这一层修为满（${capText}）；遇到大事、心魔过重或大限告急会自动出关`,
+    hint: veinsOn(state)
+      ? `${veinLine(state, c.regionId)} · 一直修到这一层修为满（${capText}）`
+      : `一直修到这一层修为满（${capText}）；遇到大事、心魔过重或大限告急会自动出关`,
     action: 'seclusion', effect: 'quiet', ...extra,
   };
 }
