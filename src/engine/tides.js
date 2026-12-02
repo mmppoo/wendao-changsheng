@@ -10,7 +10,8 @@
  *      state.dao = { traces: { 走向: 道数 }, marks: [走向…] }
  */
 import { worldYear } from './history.js';
-import { maxLawLevel } from './state.js';
+import { maxLawLevel, fullLawCount } from './state.js';
+import { LAWS } from '../data/realms.js';
 import { regionVein } from './veins.js';
 import { fortifyCost } from './calamity.js';
 
@@ -43,7 +44,7 @@ export const TIDE_FX = {
   封闭自守: {
     gain: '法则感悟 ×1.6，闭关吸灵脉减半，大劫劫威 -20%',
     cost: '不能游历、探索、出征、采灵脉（可以搬洞府）；可以破关出世，但这一千年的试炼作废',
-    trial: '这一千年里法则升过一级，且没有破关',
+    trial: '这一千年里任意一道法则升过一层，且没有破关',
   },
 };
 
@@ -137,6 +138,15 @@ export function markExpMult(state) {
   return 1 + 0.04 * markCount(state);
 }
 
+/** 各道法则层数之和（主修圆满了，参别的道也算进展）。 */
+function lawProgress(char) {
+  return Object.values(char?.laws || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+}
+
+function allLawsFull(char) {
+  return fullLawCount(char) >= LAWS.length;
+}
+
 function exploreCount(state) {
   return Number(state?.counters?.region_explore) || 0;
 }
@@ -155,6 +165,7 @@ export function beginTide(state, tag, contra) {
     startKills: Number(state.stats?.kills) || 0,
     startGold: Number(state.stats?.goldSpent) || 0,
     startLaw: maxLawLevel(c),
+    startLawSum: lawProgress(c),
     startExplore: exploreCount(state),
     harvested: false,
     prepFull: false,
@@ -176,7 +187,7 @@ export function tideTrialMet(state, t = state.tide, opts = {}) {
     case '垄断繁盛': return (Number(state.stats?.goldSpent) || 0) - (t.startGold || 0) >= 3 * fortify;
     case '分裂耗竭': return (Number(state.stats?.kills) || 0) - (t.startKills || 0) >= 8;
     case '对外开拓': return Boolean(t.harvested) || exploreCount(state) - (t.startExplore || 0) >= 5;
-    case '封闭自守': return maxLawLevel(c) > (t.startLaw || 0);
+    case '封闭自守': return lawProgress(c) > (t.startLawSum ?? Infinity) || maxLawLevel(c) > (t.startLaw || 0) || allLawsFull(c);
     default: return false;
   }
 }
