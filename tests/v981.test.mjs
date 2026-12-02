@@ -559,3 +559,34 @@ test('丹毒攻心：丹毒过六十且心魔将满时拒绝再服丹（防连�
   const r2 = g.useInventoryItem('juling_dan');
   assert.ok(!r2?.error, '心魔未到边上仍可服');
 });
+
+test('试玩修复：炼器不吃囤的关键灵材；升阶成色最多降一档；重铸要余寿九十五年；同种丹连卖压价；药园下标须整数', () => {
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  // 关键灵材只按这一阶扣一份，不被当成抵灵石的材料吃光
+  c.artifactLevel = 3; c.artifactGrade = 3; c.stones = 1e12;
+  c.inventory.push({ id: 'leimu', qty: 3 });
+  s.scene = { id: 'forge', result: null };
+  g.act_refine({ params: { method: 'safe' } });
+  const leimu = c.inventory.find((x) => x.id === 'leimu')?.qty || 0;
+  assert.equal(leimu, 2, '只扣一份雷击木');
+  if (c.artifactLevel === 4) assert.ok(c.artifactGrade >= 2, '极品续炼成色至少上品');
+  assert.ok(g.act_refine({ params: { method: 'xx' } })?.error, '未知炼法报错');
+  // 重铸余寿门槛
+  c.realm = 3; c.daoBaseQuality = 'fan';
+  c.inventory.push({ id: 'xisui_chongzhu_dan', qty: 1 });
+  c.age = c.lifespan - 90 * 12;
+  assert.ok(g.act_rebuildFoundation({ params: { target: 1 } })?.error, '余寿九十年不让重铸');
+  // 压价
+  c.inventory.push({ id: 'juling_dan', qty: 10 });
+  s.scene = { id: 'sell', result: null, page: 0 };
+  const p1 = g.currentNode().choices.find((x) => x.id === 'sell_juling_dan');
+  for (let i = 0; i < 4; i++) { g.act_sellItem({ params: { id: 'juling_dan' } }); s.scene = { id: 'sell', result: null, page: 0 }; }
+  const p2 = g.currentNode().choices.find((x) => x.id === 'sell_juling_dan');
+  const num = (ch) => Number(ch.label.match(/（([\d,]+) 灵石/)[1].replace(/,/g, ''));
+  assert.ok(num(p2) <= num(p1) * 0.55, `连卖四颗后约半价：${num(p1)} → ${num(p2)}`);
+  // 药园
+  c.inventory.push({ id: 'lingcao', qty: 2 });
+  assert.ok(g.act_gardenPlant({ params: { idx: 0.5, seed: 'lingcao' } })?.error);
+});

@@ -461,6 +461,8 @@ test('网文系统：金手指（绿瓶/剑老）、拍卖会、本命法宝祭�
   g.act_bottleRipen();
   assert.ok(g.state.char.inventory.some((i) => i.id === 'yinqi_dan'));
 
+  // 以下按旧规矩（9.8.1 以前开的一世）验证：不选炼法、无关键灵材
+  g.state.flags.__paceV981 = false;
   // 祭炼本命法宝提升战力
   g.state.char.stones = 2000;
   const atkBefore = g.playerAtk();
@@ -654,6 +656,8 @@ test('v6.0 审计专项回归：功法槽位防叠加、按境礼聘、叛门黑
 
   // 3. 省料优先：同时有龙血精和玄铁时，先消耗玄铁
   const g3 = fresh();
+  // 以下按旧规矩（9.8.1 以前开的一世）验证：不选炼法、无关键灵材
+  g3.state.flags.__paceV981 = false;
   g3.state.char.inventory.push({ id: 'longxue_jing', qty: 1 }, { id: 'xuantie', qty: 1 });
   g3.act_refine();
   assert.ok(g3.state.char.inventory.some((i) => i.id === 'longxue_jing'), '绝不能误烧龙血精');
@@ -754,6 +758,8 @@ test('v7.0 P0 回归：炼丹真成丹、非致死战败不暴毙、逆命天赋
 
   // 5. player_sect 拥有完整宗门加成 + 叛离不重新装备原宗功法 + 辞别散修无惩罚 + 10阶法宝达成 craft>=10
   const gSect = fresh();
+  // 以下按旧规矩（9.8.1 以前开的一世）验证：不选炼法、无关键灵材
+  gSect.state.flags.__paceV981 = false;
   gSect.state.char.realm = 4;
   gSect.state.char.stones = 9999999;
   gSect.act_foundSect();

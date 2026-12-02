@@ -211,6 +211,36 @@ function gardenYield(seed, years, rng = null) {
   return [];
 }
 
+// v9.8.1 炼器折抵：新规矩下关键灵材、丹方药材不拿来抵灵石；按市价折抵（老一世照旧 1.65 倍）
+let _recipeMatIds = null;
+function recipeMatIds() {
+  if (!_recipeMatIds) _recipeMatIds = new Set(ALCHEMY_RECIPES.flatMap((r) => (r.ingredients || []).map((x) => x.id)));
+  return _recipeMatIds;
+}
+function refineMatUsable(state, id) {
+  if (!isNewRulesRun(state)) return true;
+  return !REFINE_KEY_MATS.some((band) => band.includes(id)) && !recipeMatIds().has(id);
+}
+function refineMatWorth(state, id) {
+  return Math.max(1, Math.round((ITEM_BY_ID[id]?.price || 50) * (isNewRulesRun(state) ? 1 : 1.65)));
+}
+// v9.8.1 坊市压价：同一种丹药这阵子卖得越多，掌柜压价越狠（每年消一半）；只管新规矩的一世
+function marketGlutCount(state, id) {
+  const g = state.marketGlut?.[id];
+  if (!g) return 0;
+  const years = Math.max(0, ((state.char?.age || 0) - g.at) / 12);
+  return g.n * Math.pow(0.5, years);
+}
+function marketGlutMult(state, id) {
+  if (!isNewRulesRun(state) || ITEM_BY_ID[id]?.type !== '丹药') return 1;
+  return 1 / (1 + marketGlutCount(state, id) / 4);
+}
+function noteMarketSale(state, id) {
+  if (!isNewRulesRun(state) || ITEM_BY_ID[id]?.type !== '丹药') return;
+  state.marketGlut = state.marketGlut || {};
+  state.marketGlut[id] = { n: marketGlutCount(state, id) + 1, at: state.char.age };
+}
+
 export class Game {
   constructor({ meta = {}, registry = null } = {}) {
     this.meta = {
@@ -912,7 +942,7 @@ export class Game {
     let matWorth = 0;
     for (const id of REFINE_MATS_BY_PRICE) {
       const cnt = itemCount(s, id);
-      if (cnt > 0) matWorth += cnt * Math.max(1, Math.round((ITEM_BY_ID[id]?.price || 50) * 1.65));
+      if (cnt > 0 && refineMatUsable(s, id)) matWorth += cnt * refineMatWorth(s, id);
     }
     return (s.char.stones || 0) + matWorth;
   }
@@ -2141,7 +2171,7 @@ export class Game {
     const dao = c.daoBaseQuality || rq[1];
     const core = c.goldenCoreQuality || rq[2];
     const hasPill = hasItem(s, 'xisui_chongzhu_dan');
-    const busy = (c.lifespan - c.age) < 80 * 12;
+    const busy = (c.lifespan - c.age) < 95 * 12;
     const mk = (target, cur, top) => ({
       id: `rebuild_${target}`,
       label: target === 1 ? `重铸道基（现为「${REALM_QUALITIES[1].find((q) => q.id === cur)?.name || cur}」）` : `重凝金丹（现为「${REALM_QUALITIES[2].find((q) => q.id === cur)?.name || cur}」）`,
@@ -2149,7 +2179,7 @@ export class Game {
       action: 'rebuildFoundation',
       params: { target },
       disabled: !hasPill || busy,
-      reason: !hasPill ? '需洗髓重铸丹（坊市不卖，只能自己炼：千年灵草、古蛟血晶、法则残片）' : '余寿不足八十年，经不起散功重铸',
+      reason: !hasPill ? '需洗髓重铸丹（坊市不卖，元婴境且丹道融会贯通才能炼：千年灵草、古蛟血晶、法则残片）' : '余寿不足九十五年，经不起散功重铸',
     });
     if (c.realm >= 2 && dao && dao !== 'tiandao') out.push(mk(1, dao, '天道筑基'));
     if (c.realm >= 3 && core && core !== 'jiuwen') out.push(mk(2, core, '九纹天道结丹'));
@@ -2163,7 +2193,7 @@ export class Game {
     if (!isNewRulesRun(s) || (target !== 1 && target !== 2)) return { error: '此生根基不必重铸' };
     if (c.realm <= target) return { error: '境界还不够，重铸不了' };
     if (!hasItem(s, 'xisui_chongzhu_dan')) return { error: '需洗髓重铸丹' };
-    if ((c.lifespan - c.age) < 80 * 12) return { error: '余寿不足八十年，经不起散功重铸' };
+    if ((c.lifespan - c.age) < 95 * 12) return { error: '余寿不足九十五年，经不起散功重铸（闭关三十年，失败还要折寿六十年）' };
     const table = REALM_QUALITIES[target];
     c.realmQualities = c.realmQualities || {};
     const curId = target === 1 ? (c.daoBaseQuality || c.realmQualities[1]) : (c.goldenCoreQuality || c.realmQualities[2]);
@@ -5326,7 +5356,9 @@ export class Game {
       this.emit();
       return;
     }
-    const method = ch.params?.method || null;
+    let method = ch.params?.method || null;
+    if (method && !['safe', 'fine', 'gamble'].includes(method)) return { error: '没有这种炼法' };
+    if (!method && isNewRulesRun(s)) method = 'fine';
     const keyMat = method && isNewRulesRun(s) ? pickRefineKeyMat(s, lvl) : null;
     if (method && isNewRulesRun(s) && !keyMat) {
       s.scene.result = { text: `这一阶祭炼少不了${refineKeyMatText(lvl)}，手头没有。可在坊市、秘境或矿脉里找。`, lines: [], returnTo: 'forge' };
@@ -5338,8 +5370,9 @@ export class Game {
     let remaining = stoneCost;
     const usedMats = [];
     for (const id of REFINE_MATS_BY_PRICE) {
+      if (!refineMatUsable(s, id)) continue;
       while (remaining > 0 && hasItem(s, id)) {
-        const worth = Math.max(1, Math.round((ITEM_BY_ID[id]?.price || 50) * 1.65));
+        const worth = refineMatWorth(s, id);
         if (worth > remaining * 1.5 && usedMats.length && c.stones >= remaining) break; // 灵石够补零头时才省下贵料
         if (worth > remaining * 4 && usedMats.length) break; // 绝不烧掉比缺口贵 4 倍以上的天材地宝
         removeItem(s, id, 1);
@@ -5355,7 +5388,7 @@ export class Game {
         const id = REFINE_MATS_BY_PRICE.find((x) => (ITEM_BY_ID[x]?.name || x) === name);
         if (id) addItem(s, id, 1);
       }
-      s.scene.result = { text: `此阶祭炼需折合 ${stoneCost.toLocaleString()} 灵石（自备灵材按市价 1.65 倍折抵），还差 ${(remaining - c.stones).toLocaleString()} 灵石。`, lines: [], returnTo: ch.params?.returnTo || null };
+      s.scene.result = { text: `此阶祭炼需折合 ${stoneCost.toLocaleString()} 灵石（自备灵材可折抵${isNewRulesRun(s) ? '，关键灵材与丹方药材不拿来抵' : ''}），还差 ${(remaining - c.stones).toLocaleString()} 灵石。`, lines: [], returnTo: ch.params?.returnTo || null };
       this.emit();
       return;
     }
@@ -5390,13 +5423,15 @@ export class Game {
       }
       const r = this.rng.next();
       gradeIdx = method === 'safe' ? (r < 0.6 ? 0 : 1) : method === 'fine' ? (r < 0.5 ? 1 : 2) : (r < 0.6 ? 2 : 3);
+      // 升阶是在原器上续炼，成色最多比原来降一档（老法宝没有成色记录按中品算）
+      gradeIdx = Math.max(gradeIdx, (c.artifactGrade ?? 1) - 1);
       c.artifactGrade = gradeIdx;
     }
     c.artifactLevel = lvl + 1;
     c.artifactName = ARTIFACT_TIERS[c.artifactLevel];
     s.counters.craft = (s.counters.craft || 0) + 1;
     if (c.artifactLevel >= 5) s.flags['得地阶法宝'] = true;
-    lines.push(`消耗 ${matUsed}，本命法宝晋升为【${c.artifactName}】${gradeIdx != null ? `，成色「${ARTIFACT_GRADES[gradeIdx].name}」` : ''}（战力共 +${Math.round(c.artifactLevel * 8 * artifactGradeMult(c))}%）。`);
+    lines.push(`消耗 ${matUsed}，本命法宝晋升为【${c.artifactName}】${gradeIdx != null ? `，成色「${ARTIFACT_GRADES[gradeIdx].name}」` : ''}（战力共 +${Math.round(c.artifactLevel * 8 * artifactGradeMult(c) * (sectPerks(c).craft ? 1.1 : 1))}%）。`);
     if (gradeIdx === 3 && c.artifactLevel >= 6 && !c.artifactSpirit) {
       c.artifactSpirit = true;
       lines.push('【器灵初醒】极品祭成的那一刻，器身里有什么东西睁开了眼。此后它会在斗法中替你挡下一些。');
@@ -5623,7 +5658,7 @@ export class Game {
     const plots = ensureGarden(s);
     const idx = Number(ch.params?.idx);
     const seed = ch.params?.seed;
-    if (!GARDEN_SEEDS[seed] || !(idx >= 0 && idx < plots.length) || plots[idx]) return { error: '这块地种不了' };
+    if (!GARDEN_SEEDS[seed] || !Number.isInteger(idx) || !(idx >= 0 && idx < plots.length) || plots[idx]) return { error: '这块地种不了' };
     if (!hasItem(s, seed)) return { error: '没有种子' };
     removeItem(s, seed, 1);
     plots[idx] = { seed, at: s.char.age };
@@ -5674,11 +5709,11 @@ export class Game {
     return {
       id: 'forge',
       title: '炼器房',
-      text: `本命法宝【${c.artifactName || ARTIFACT_TIERS[lvl]}】${lvl} 阶 · 成色「${gradeNow}」${c.artifactSpirit ? ' · 器灵已醒' : ''}\n\n祭炼到下一阶要三个月、${cost.toLocaleString()} 灵石${needKey ? `，外加${refineKeyMatText(lvl)}` : ''}。阶数越高越容易失败，失败了材料和灵石都白费。\n\n稳着炼成功率高，但成色一般；搏一把成色好，失败还可能把法宝炼裂、退回一阶。成色影响法宝加成，极品祭到六阶以上能唤醒器灵。`,
+      text: `本命法宝【${c.artifactName || ARTIFACT_TIERS[lvl]}】${lvl} 阶 · 成色「${gradeNow}」${c.artifactSpirit ? ' · 器灵已醒' : ''}\n\n${capped ? (c.realm < 9 ? '凡间法宝到九阶就是顶了，证得真仙后才能往上重铸仙器。' : '法宝已到十二阶，再没有可炼的了。') : `祭炼到下一阶要三个月、${cost.toLocaleString()} 灵石${needKey ? `，外加${refineKeyMatText(lvl)}` : ''}。阶数越高越容易失败，失败了材料和灵石都白费。`}\n\n稳着炼成功率高，但成色一般；搏一把成色好${needKey ? '，失败还可能把法宝炼裂、退回一阶' : ''}。升阶时成色最多比原来降一档。成色影响法宝加成，极品祭到六阶以上能唤醒器灵。`,
       choices: [
         mk('safe', '稳炼', '成色多为下品、中品'),
         mk('fine', '精炼', '成色多为中品、上品'),
-        mk('gamble', '搏一把', '成色多为上品、极品 · 失败三成会炼裂退阶'),
+        mk('gamble', '搏一把', needKey ? '成色多为上品、极品 · 失败三成会炼裂退阶' : '成色多为上品、极品'),
         { id: 'back_cave', label: '离开炼器房', hint: '返回洞府', action: 'openCave' },
       ],
     };
@@ -8649,11 +8684,12 @@ export class Game {
     const slice = sellable.slice(page * perPage, (page + 1) * perPage);
     const choices = slice.map((it) => {
       const def = ITEM_BY_ID[it.id];
-      const price = Math.round(def.price * rate);
+      const glut = marketGlutMult(s, it.id);
+      const price = Math.max(1, Math.round(def.price * rate * glut));
       return {
         id: `sell_${it.id}`,
         label: `卖 ${def.name} ×1（${price.toLocaleString()} 灵石）`,
-        hint: `持有 ${it.qty} 件 · 回收价 ${Math.round(rate * 100)}%`,
+        hint: `持有 ${it.qty} 件 · 回收价 ${Math.round(rate * glut * 100)}%${glut < 0.95 ? ' · 这阵子卖得多，掌柜压价' : ''}`,
         action: 'sellItem',
         params: { id: it.id, price, page },
       };
@@ -8751,8 +8787,13 @@ export class Game {
 
   act_sellItem(ch) {
     const s = this.state;
-    const { id, price, page = 0 } = ch.params;
+    const { id, page = 0 } = ch.params;
+    const def = ITEM_BY_ID[id];
+    if (!def) return { error: '没有这件东西' };
+    // 价格按当下重算，不信传进来的数
+    const price = Math.max(1, Math.round((def.price || 0) * this.sellRate() * marketGlutMult(s, id)));
     if (!removeItem(s, id, 1)) return { error: '没有这件东西' };
+    noteMarketSale(s, id);
     s.char.stones += price;
     recomputeDerived(s.char);
     s.scene.result = {
