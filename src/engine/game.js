@@ -247,6 +247,14 @@ function noteMarketSale(state, id) {
 /** 当前已真正成就的境界（渡劫未扛过时 realm 已指向目标境，不算）。 */
 function c0Realm(s) { return s.tribulation ? Math.max(0, (s.char.realm || 0) - 1) : (s.char.realm || 0); }
 
+/** v9.9 重铸根基的成功率：根基刚立不久时容易重来，境界越往上越难（鼓励早做决定）。gap = 当前境界 − 要重铸的那一境。 */
+function rebuildChance(gap) {
+  return gap <= 2 ? 0.6 : gap <= 4 ? 0.45 : gap <= 6 ? 0.35 : 0.25;
+}
+function rebuildChanceText(gap) {
+  return ({ 0.6: '六成', 0.45: '四成五', 0.35: '三成五', 0.25: '两成五' })[rebuildChance(gap)];
+}
+
 export class Game {
   constructor({ meta = {}, registry = null } = {}) {
     this.meta = {
@@ -2213,7 +2221,7 @@ export class Game {
     const mk = (target, cur, top) => ({
       id: `rebuild_${target}`,
       label: target === 1 ? `重铸道基（现为「${REALM_QUALITIES[1].find((q) => q.id === cur)?.name || cur}」）` : `重凝金丹（现为「${REALM_QUALITIES[2].find((q) => q.id === cur)?.name || cur}」）`,
-      hint: `耗洗髓重铸丹一枚、闭关三十年、本层修为清零 · 约四成五能成${top} · 失败品阶再降一等、重伤、折寿六十年`,
+      hint: `耗洗髓重铸丹一枚、闭关三十年、本层修为清零 · 约${rebuildChanceText(c.realm - target)}能成${top}（越早重铸越容易）· 失败品阶再降一等、重伤、折寿六十年`,
       action: 'rebuildFoundation',
       params: { target },
       disabled: !hasPill || busy,
@@ -2249,7 +2257,7 @@ export class Game {
     // 试玩修复：成败由「这一世的种子 + 第几次重铸」定死，读档重来结果一样，刷不出来
     s.counters.rebuild_tries = (s.counters.rebuild_tries || 0) + 1;
     const fate = new RNG(((Number(s.seed) || 0) ^ Math.imul(0x9e3779b1, s.counters.rebuild_tries * 7 + target)) >>> 0);
-    if (fate.chance(0.45) && ev && ev.idx > curIdx) {
+    if (fate.chance(rebuildChance(c.realm - target)) && ev && ev.idx > curIdx) {
       setQ(ev.quality);
       text = `三十年后你出关，旧的${target === 1 ? '道基' : '金丹'}散尽，新的那一副稳稳立住了：成「${ev.quality.name}」。`;
       lines.push(`【重铸成功】${ev.quality.name}（底蕴 ${ev.score} 分）`);
