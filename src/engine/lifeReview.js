@@ -223,7 +223,7 @@ function summaryText(state, review) {
   const ry = Object.entries(t.realmYears || {}).map(([r, y]) => ({ r: Number(r), y })).sort((a, b) => a.r - b.r);
   if (ry.length) {
     const shown = ry.length <= 4 ? ry : [...ry.slice(0, 2), ry[ry.length - 1]];
-    const txt = shown.map((x) => `第 ${x.y} 年${REALMS[x.r]?.name}`).join('，');
+    const txt = shown.map((x) => `${formatWorldYear(x.y)}${REALMS[x.r]?.name}`).join('，');
     parts.push(`${txt}${ry.length > shown.length ? '（中间几境从略）' : ''}。`);
   } else if ((c.realm || 0) === 0) {
     parts.push('终其一生未能筑基。');

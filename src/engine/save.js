@@ -124,6 +124,7 @@ export function mergeMeta(primary = {}, secondary = {}) {
     unlockedOrigins: Array.from(new Set([...(b.unlockedOrigins || []), ...(a.unlockedOrigins || []), ...purchasedOrigins])),
     unlockedGF: Array.from(new Set([...(b.unlockedGF || []), ...(a.unlockedGF || []), ...purchasedGF])),
     era1Endings: Array.from(new Set([...(b.era1Endings || []), ...(a.era1Endings || [])])),
+    maxEra: Math.max(Number(a.maxEra) || 1, Number(b.maxEra) || 1),
     maxRealm: Math.max(a.maxRealm || 0, b.maxRealm || 0),
     maxAge: Math.max(a.maxAge || 0, b.maxAge || 0),
     maxYear: Math.max(a.maxYear || 0, b.maxYear || 0),

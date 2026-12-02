@@ -590,3 +590,28 @@ test('试玩修复：炼器不吃囤的关键灵材；升阶成色最多降一�
   c.inventory.push({ id: 'lingcao', qty: 2 });
   assert.ok(g.act_gardenPlant({ params: { idx: 0.5, seed: 'lingcao' } })?.error);
 });
+
+test('多纪元交界：刚进新纪元那一年不会把大势一口气记完；第二纪元以后的结局写对纪元', async () => {
+  const { chooseEnding: ce } = await import('../src/engine/meta.js');
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  c.realm = 12; recomputeDerived(c);
+  c.age = 192 + 9999 * 12; // 第 10000 年
+  s.flags.e1d_end = 'era1_xiezuo';
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  g.act_eraContinue();
+  g.act_eraIntroDone();
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  assert.equal(s.scene.id, 'hub', '还在第 10000 年，不弹大势');
+  assert.equal(s.eras.list[0].tides, 0);
+  c.age = 192 + 10700 * 12;
+  g.afterAction();
+  assert.equal(s.scene.id, 'eraTide');
+  assert.equal(s.eras.list[0].tides, 0, '第一次大势记作第一次');
+  assert.equal(ENDING_BY_ID.e_era_wannian && cond(ENDING_BY_ID.e_era_wannian.condition, s), false, '第二纪元不再出「第一纪元第一万年」');
+  assert.equal(cond(ENDING_BY_ID.e_era_beyond.condition, s), true);
+  assert.match(ENDING_BY_ID.e_era_beyond.text(s), /第二纪元/);
+});

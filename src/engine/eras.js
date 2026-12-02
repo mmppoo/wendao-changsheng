@@ -155,7 +155,8 @@ function buildIntro(rec, seed, prevSummary) {
   const m = MOTIF_BY_ID[rec.motif];
   const minor = rec.minor ? MOTIF_BY_ID[rec.minor] : null;
   const ck = catKey(m);
-  const route = ck === '修仙' ? ROUTE_LINES.修仙 : ck === '科技' ? ROUTE_LINES.科技 : (rec.phase === '高潮' || rec.phase === '回升') ? ROUTE_LINES.修仙 : ROUTE_LINES.混合;
+  const rising = rec.phase === '高潮' || rec.phase === '回升';
+  const route = ck === '科技' ? ROUTE_LINES.科技 : rising ? ROUTE_LINES.修仙 : ROUTE_LINES.混合;
   const tpl = (rec.motif === 'M19' && m.introAlt && hash(`${seed}:era:${rec.no}:m19`) % 2) ? m.introAlt : m.intro;
   const slots = {
     上纪元结局摘要: (prevSummary || '上一纪元已经落幕').replace(/[。.]$/, ''),
@@ -214,7 +215,9 @@ export function eraLingqi(year, fallback) {
 /** 第二纪元起的「篇章」：给 currentWorldEra 用，字段对齐第一纪元的章。 */
 export function eraChapter(state, year) {
   const n = eraNoOfYear(year);
-  const rec = eraList(state).find((e) => e.no === n);
+  // 闭关越过纪元末、新纪元还没开启时，沿用最后一个已知纪元
+  const list = eraList(state);
+  const rec = list.find((e) => e.no === n) || [...list].reverse().find((e) => e.no < n);
   if (!rec) return null;
   const m = MOTIF_BY_ID[rec.motif];
   const ck = catKey(m);
@@ -248,6 +251,8 @@ export function eraEndingFor(state, rec, seed) {
 /** 下一次大势抉择到期了吗（纪元第 600、1600 … 8600 年各一次；闭关错过的只补最近一次）。 */
 export function tideDue(state, rec) {
   if (!rec || rec.tides >= ERA_TIDES) return false;
+  // 刚进新纪元、年份还停在上一纪元最后一年时不算
+  if (worldYearLocal(state) <= (rec.no - 1) * ERA_LEN) return false;
   const ey = eraYearOf(Math.min(Math.max(1, worldYearLocal(state)), rec.no * ERA_LEN));
   if (worldYearLocal(state) > rec.no * ERA_LEN) return false;
   return ey >= 600 + rec.tides * 1000;
@@ -259,6 +264,7 @@ function worldYearLocal(state) {
 
 /** 闭关错过的大势只补最近一次：把已过期的次数直接记成「置身事外」。 */
 export function skipMissedTides(state, rec) {
+  if (worldYearLocal(state) <= (rec.no - 1) * ERA_LEN) return;
   const ey = eraYearOf(worldYearLocal(state));
   const shouldHave = Math.min(ERA_TIDES, Math.floor((ey - 600) / 1000) + 1);
   if (shouldHave - 1 > rec.tides) rec.tides = shouldHave - 1;

@@ -55,7 +55,7 @@ import { toStandard, enemyGrowth, realmSuppression, standardOf, BUILD_WEIGHT } f
 import { computeTheoreticalCeiling } from '../data/multiverse_board.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './history.js';
 import { ERA1_FINALE } from '../data/history/era1_b076_b100.js';
-import { MOTIF_BY_ID, ERA_LEN, ERA_TIDES, ERA_TAGS, eraName, eraYearOf, rollEra, eraList, currentEraRec, currentEraNo, syncEraTimeline, eraEndingFor, tideDue, skipMissedTides } from './eras.js';
+import { MOTIF_BY_ID, ERA_LEN, ERA_TIDES, ERA_TAGS, eraName, eraYearOf, formatWorldYear, phaseFor, rollEra, eraList, currentEraRec, currentEraNo, syncEraTimeline, eraEndingFor, tideDue, skipMissedTides } from './eras.js';
 import { trackLife, buildLifeReview } from './lifeReview.js';
 import { NEMESIS_ARCHETYPES } from '../data/events/nemesis.js';
 import { freshCentury1World } from '../data/history/index.js';
@@ -790,7 +790,7 @@ export class Game {
     }
     if (outcome.faceSlapSettleGrudge) {
       const doneG = settleGrudge(s, outcome.faceSlapSettleGrudge);
-      if (doneG) lines.push(`【旧怨了结】第${doneG.year}年的账已一笔勾销。`);
+      if (doneG) lines.push(`【旧怨了结】${formatWorldYear(doneG.year, true)}的账已一笔勾销。`);
     }
     if (outcome.faceSlapRecordGrudge && s.faceSlap) {
       recordGrudge(s, s.faceSlap, outcome.faceSlapRecordGrudge);
@@ -1777,7 +1777,7 @@ export class Game {
       if (pending) {
         const durStr = totalMonths >= 12 ? `${(totalMonths / 12).toFixed(totalMonths % 12 ? 1 : 0)} 年` : `${totalMonths} 个月`;
         this.openScene(pending);
-        const pref = `闭关 ${durStr}（第${startYear}年 → 第${worldYear(s)}年）之际，忽有要事登门——`;
+        const pref = `闭关 ${durStr}（${formatWorldYear(startYear, true)} → ${formatWorldYear(worldYear(s), true)}）之际，忽有要事登门——`;
         s.scene.preface = s.scene.preface ? `${pref}\n\n${s.scene.preface}` : pref;
         this.afterAction();
         this.emit();
@@ -1804,7 +1804,15 @@ export class Game {
       }
       if (c.demon >= 45) { stopReason = `心魔涨到 ${Math.round(c.demon)}，先出关压一压`; break; }
       const lifeNow = lifespanAlert(c);
-      if ((lifeNow.level === 'critical' || lifeNow.remainMonths <= 180) && totalMonths >= 12) { stopReason = '寿元不多了，出关想办法破境或延寿'; break; }
+      // 余寿告急提醒：第一次进入告急线提醒一次，之后余寿每再减半才再提醒（高境界不会每闭关一年就被叫出来）
+      if (lifeNow.remainMonths <= Math.min(100 * 12, Math.max(180, c.lifespan * 0.1)) && totalMonths >= 12) {
+        const lastWarn = Number(c._lifeWarnRemain);
+        if (!(lastWarn > 0) || lifeNow.remainMonths <= lastWarn / 2 || lifeNow.remainMonths > lastWarn) {
+          c._lifeWarnRemain = lifeNow.remainMonths;
+          stopReason = `寿元不多了（余约 ${Math.max(1, lifeNow.remainYears)} 年），出关想办法破境或延寿`;
+          break;
+        }
+      }
       // 闭关两年以上，每年约一成的机会遇上一次内省奇遇（悟道、心魔、旧事）；这一境已经轮过一遍的，之后少见得多
       if (totalMonths >= 24 && step % 2 === 1 && this.rng.chance(0.1 * innerEventRate(s))) {
         const innerEv = pickEvent(s, this.rng, this, 'inner');
@@ -1814,7 +1822,7 @@ export class Game {
     const yearsStr = totalMonths >= 12 ? `${(totalMonths / 12).toFixed(totalMonths % 12 ? 1 : 0)} 年` : `${totalMonths} 个月`;
     const gfNote = this.rng.chance(0.75) ? goldenFingerVoice(s, 'cultivate', this.rng) : null;
     s.scene.result = {
-      text: `你闭关 ${yearsStr}（第${startYear}年 → 第${worldYear(s)}年）。\n\n出关原因：${stopReason}。${gfNote ? `\n\n${gfNote}` : ''}`,
+      text: `你闭关 ${yearsStr}（${formatWorldYear(startYear, true)} → ${formatWorldYear(worldYear(s), true)}）。\n\n出关原因：${String(stopReason).replace(/[！。]+$/, '')}。${gfNote ? `\n\n${gfNote}` : ''}`,
       lines: [...(c.realm >= REALMS.length - 1 ? [] : [`修为 +${Math.round(totalExp).toLocaleString()}${taiyinMult > 1 ? '（太阴灵根 +30%）' : ''}`]), ...notes.slice(0, 4), ...heard.slice(-6)],
       fx: canBreakthrough(c) && bottleneckStatus(s).ok ? 'breakthrough' : null,
       returnTo: 'hub',
@@ -1844,7 +1852,7 @@ export class Game {
     const lastAge = Number(s.flags.__lastCalamityAge);
     // 大罗寿元以万年计，间隔拉到一百五十年，免得万年挂机撞上几百次
     // 化神起修行节奏放慢了四五倍，大劫间隔跟着拉长，免得一个境界撞上几十次
-    const gapYears = (c.realm || 0) >= REALMS.length - 1 ? 150 : (c.realm || 0) >= 4 ? 60 : 30;
+    const gapYears = (c.realm || 0) >= REALMS.length - 1 ? 1000 : (c.realm || 0) >= 9 ? 300 : (c.realm || 0) >= 4 ? 60 : 30;
     if (Number.isFinite(lastAge) && c.age - lastAge < gapYears * 12) return null;
     const r = c.realm || 0;
     const perDecade = r >= 9 ? 0.08 : r >= 5 ? 0.065 : r >= 4 ? 0.055 : r >= 3 ? 0.08 : 0.06;
@@ -1865,7 +1873,7 @@ export class Game {
   act_bingjie() {
     const s = this.state;
     s.flags.bingjie = true;
-    this.pushLog(`第${worldYear(s)}年，兵解入轮回`);
+    this.pushLog(`${formatWorldYear(worldYear(s), true)}，兵解入轮回`);
     return this.finishEnding(this.pickNaturalEnding({ kind: 'bingjie' }), { kind: 'bingjie' });
   }
 
@@ -2215,7 +2223,7 @@ export class Game {
       const ceil = foundationCeilingText(s, target, ev.quality.id);
       if (ceil) lines.push(`【根基前途】${ceil}`);
       if (ev.topBlocked) lines.push(`【差一点】缺天道契机：${ev.topBlocked}`);
-      this.pushLog(`第${worldYear(s)}年，重铸${target === 1 ? '道基' : '金丹'}成「${ev.quality.name}」`);
+      this.pushLog(`${formatWorldYear(worldYear(s), true)}，重铸${target === 1 ? '道基' : '金丹'}成「${ev.quality.name}」`);
     } else {
       const down = table[Math.max(0, curIdx - 1)];
       setQ(down);
@@ -2223,7 +2231,7 @@ export class Game {
       lines.push(...applyEffects(s, { lifespan: -60 }, this.effectCtx()));
       text = `散功容易，重铸难。三十年里你几次以为要成了，最后还是没立住。${down.id !== curId ? `根基反倒坏了一层，成了「${down.name}」。` : '根基没坏，可也没好。'}`;
       lines.push(`【重铸失败】${down.name} · 重伤 · 折寿六十年`);
-      this.pushLog(`第${worldYear(s)}年，重铸${target === 1 ? '道基' : '金丹'}失败`);
+      this.pushLog(`${formatWorldYear(worldYear(s), true)}，重铸${target === 1 ? '道基' : '金丹'}失败`);
     }
     recomputeDerived(c);
     s.scene.result = { text, lines, returnTo: 'cave' };
@@ -4441,11 +4449,11 @@ export class Game {
     }
 
     const metInfo = s.metNpcs?.[npc.id];
-    const metText = metInfo ? `（第${metInfo.metYear}年结识${metInfo.note ? ` · ${metInfo.note}` : ''}）` : '';
+    const metText = metInfo ? `（${formatWorldYear(metInfo.metYear, true)}结识${metInfo.note ? ` · ${metInfo.note}` : ''}）` : '';
     const realmInfo = snap.realm < 0
       ? `${snap.realmStr}（未引气入体 · 赠丹可点化踏入仙途）`
       : `${snap.realmStr}（当前小境进境 ${snap.expPct}%${snap.stuck ? ` · 瓶颈卡关${snap.stuckReason ? `：${snap.stuckReason}` : ''}` : ''}）`;
-    const histLines = (snap.history || []).slice(0, 5).map((h) => `· 第${h.year}年：${h.text}`);
+    const histLines = (snap.history || []).slice(0, 5).map((h) => `· ${formatWorldYear(h.year, true)}：${h.text}`);
     const histBlock = histLines.length ? `\n\n【故人生平纪事】\n${histLines.join('\n')}` : '';
 
     return {
@@ -5471,6 +5479,14 @@ export class Game {
     return e ? `${eraName(no - 1)}在「${m.name}」中走到尽头，终以「${e.name}」收场：${e.desc}` : '上一纪元已经落幕';
   }
 
+  /** 落幕画面上推演下一纪元的灵气走向（灵气往下走时提醒寿元会缩短）。 */
+  eraForecast(no) {
+    const ph = phaseFor(this.state.seed, no);
+    const word = { 回升: '灵气会一年年回涨', 高潮: '灵气会涨到极盛', 回落: '灵气会一年年退去', 低谷: '灵气会跌进谷底' }[ph];
+    const warn = ph === '回落' || ph === '低谷' ? '灵气一薄，修仙得来的寿元也会跟着缩短，境界不够高的要早做打算。' : '';
+    return `观天象推演，${eraName(no)}${word}。${warn}`;
+  }
+
   buildEraIntroNode() {
     const s = this.state;
     const rec = currentEraRec(s);
@@ -5502,7 +5518,7 @@ export class Game {
     const anyCount = Object.values(rec.counts || {}).some((v) => v > 0);
     const weight = c.realm >= 9 ? 2 : 1;
     const lines = [
-      `${eraName(rec.no)}第 ${(k + 1) * 1000 - 400} 年前后。${m.conflict}，到这时已经到了要见分晓的关口。`,
+      `${eraName(rec.no)}第 ${(k + 1) * 1000 - 400} 年前后。${k < 3 ? `${m.conflict}，这股势头刚刚起来，各方还在试探。` : k < 6 ? `${m.conflict}，几方僵持了几千年，谁也吃不下谁。` : `${m.conflict}，拖到这时，已到见分晓的时候。`}`,
       minor && k % 3 === 1 ? minor.insert : '',
       `${rec.names.power}与${rec.names.sect}各有打算，五域都在等一个说法。你这样的人站到哪一边，分量不轻${weight > 1 ? '（仙人一言，抵得上凡间一国）' : ''}。`,
       anyCount ? `眼下的大势，偏向「${lead.name}」。` : '眼下的大势还没有定。',
@@ -5557,12 +5573,12 @@ export class Game {
     let text;
     if (!rec) {
       const f = ERA1_FINALE.find((x) => x.id === s.flags.e1d_end) || ERA1_FINALE.find((x) => x.id === 'era1_xiezuo');
-      text = `第一纪元落幕了，以「${f.name}」收场。${f.summary}\n\n天地合拢又分开之后，日子还在往下过。你还剩约 ${remainYears.toLocaleString()} 年寿数。`;
+      text = `第一纪元落幕了，以「${f.name}」收场。${f.summary}\n\n天地合拢又分开之后，日子还在往下过。${this.eraForecast(no + 1)}你还剩约 ${remainYears.toLocaleString()} 年寿数。`;
     } else {
       const m = MOTIF_BY_ID[rec.motif];
       const e = eraEndingFor(s, rec, s.seed);
       const minor = rec.minor ? MOTIF_BY_ID[rec.minor] : null;
-      text = `${eraName(no)}满一万年。这一纪元在「${m.name}」里走到了尽头，终以「${e.name}」收场：${e.desc}。${minor ? `\n\n这一纪里还有${minor.name}的事，${minor.conflict.replace(/。$/, '')}，也都随着纪元一起翻过去了。` : ''}\n\n你还剩约 ${remainYears.toLocaleString()} 年寿数。`;
+      text = `${eraName(no)}满一万年。这一纪元在「${m.name}」里走到了尽头，终以「${e.name}」收场：${e.desc}。${minor ? `\n\n这一纪里还有${minor.name}的事，${minor.conflict.replace(/。$/, '')}，也都随着纪元一起翻过去了。` : ''}\n\n${this.eraForecast(no + 1)}你还剩约 ${remainYears.toLocaleString()} 年寿数。`;
     }
     return {
       id: 'eraEnd',
@@ -8293,7 +8309,7 @@ export class Game {
       notes.push(...this.bankDelveHaul(1, false));
       returnTo = 'regionHub';
     }
-    this.pushLog(`第${worldYear(s)}年，逆天改命于绝境生还`);
+    this.pushLog(`${formatWorldYear(worldYear(s), true)}，逆天改命于绝境生还`);
     s.scene = {
       id: returnTo,
       result: {
@@ -8332,7 +8348,7 @@ export class Game {
     c.hp = c.maxHp;
     c.mp = c.maxMp;
     const back = s.scene?.id === 'cave' ? 'cave' : 'hub';
-    this.pushLog(`第${worldYear(s)}年，向天借寿 +${extendYears} 年`);
+    this.pushLog(`${formatWorldYear(worldYear(s), true)}，向天借寿 +${extendYears} 年`);
     s.scene = {
       id: back,
       result: {
@@ -8362,7 +8378,7 @@ export class Game {
     s.counters = s.counters || {};
     s.buffs.adBreakBless = true;
     s.counters.ad_break_bless = used + 1;
-    this.pushLog(`第${worldYear(s)}年，叩关前启「天机护道」`);
+    this.pushLog(`${formatWorldYear(worldYear(s), true)}，叩关前启「天机护道」`);
     this.emit();
     return { ok: true, remaining: AD_BREAK_BLESS_MAX_PER_RUN - s.counters.ad_break_bless };
   }
@@ -8386,7 +8402,7 @@ export class Game {
     s.tribulation.logs = s.tribulation.logs || [];
     s.tribulation.logs.push(`【紫霄护道】紫霄清辉垂落护身：气血 +${hpAdd.toLocaleString()}、灵力 +${mpAdd.toLocaleString()}，本重稳住把握 +25%、雷威 -30%！`);
     s.scene.fx = 'heal';
-    this.pushLog(`第${worldYear(s)}年，天劫中启「紫霄护道」`);
+    this.pushLog(`${formatWorldYear(worldYear(s), true)}，天劫中启「紫霄护道」`);
     this.emit();
     return { ok: true, hpAdd, mpAdd };
   }
@@ -8898,7 +8914,7 @@ export class Game {
     }
     this.checkAchievements();
     // v9.8.1 多纪元：第一纪元终局落定后，问一句是随纪元落幕，还是活进第二纪元
-    if (s.flags.e1d_end && !s.scene.result && worldYear(s) >= 10000 && !eraList(s).length) {
+    if (s.flags.e1d_end && !s.scene.result && worldYear(s) >= 10000 && !eraList(s).length && !s.combat && !s.tribulation && !s.delve && !s.faceSlap) {
       if (s.scene.id !== 'eraEnd') s.scene = { id: 'eraEnd', result: null };
       return;
     }

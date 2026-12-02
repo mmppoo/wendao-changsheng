@@ -21,7 +21,7 @@
  * 不限死因的结局，文本末尾用 endLine(s) 按真实死因补一句。
  */
 import { ERA1_CHAPTERS } from './history/chronicle.js';
-import { MOTIF_BY_ID, eraName, eraNoOfYear, formatWorldYear } from '../engine/eras.js';
+import { MOTIF_BY_ID, eraName, eraNoOfYear, eraYearOf, formatWorldYear } from '../engine/eras.js';
 import { NEMESIS_ENDINGS } from './events/nemesis.js';
 
 const START_AGE = 192;
@@ -1430,8 +1430,20 @@ ${endLine(s)}`,
 ${endLine(s)}`,
   },
   {
+    id: 'e_era_beyond', name: '纪元行者', priority: 120, tier: '仙',
+    condition: 'year() > 10100',
+    summary: '你活过了不止一个纪元。',
+    text: (s) => {
+      const list = s.eras?.list || [];
+      const n = eraNoOfYear(yearOf(s));
+      const seen = list.filter((e) => e.no <= n).map((e) => `${eraName(e.no)}的${MOTIF_BY_ID[e.motif]?.name || ''}`);
+      const seenLine = seen.length ? `你见过${seen.slice(-4).join('、')}。` : '';
+      return `${eraName(n)}第${eraYearOf(yearOf(s))}年。你从十六岁的青石镇少年，一直走到了这一年，身后已经隔着${n - 1}个纪元。\n\n第一纪元的宁朝、末法、灵潮，早成了史书里最薄的几页。${seenLine}朝代换了名字，宗门换了山头，只有你还记得青石镇河湾渡的水声。\n\n${endLine(s)}`;
+    },
+  },
+  {
     id: 'e_era_wannian', name: '万载玄极', priority: 119, tier: '仙',
-    condition: 'year() >= 10000',
+    condition: 'year() >= 10000 && year() <= 10100',
     summary: '你活过了整整一个纪元。',
     text: (s) => `第一纪元第一万年。你从十六岁的青石镇少年，一直走到了这一年。
 
@@ -1443,7 +1455,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_era_lingchao', name: '灵潮复起', priority: 118, tier: '仙',
-    condition: 'year() >= 8001',
+    condition: 'year() >= 8001 && year() <= 10000',
     summary: '你熬过了几千年的末法，看见灵气重新涌回来。',
     text: (s) => `灵气枯了几千年。那些年里你修为一寸寸往下掉，跟凡人一起挤火轮车，一起排公局的队。
 
@@ -1470,7 +1482,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_era_jiqiao', name: '机巧之世', priority: 117, tier: '天',
-    condition: 'year() >= 4501',
+    condition: 'year() >= 4501 && year() <= 10000',
     summary: '灵气枯了，凡人造出了自己的力量。你混在他们中间活着。',
     text: (s) => `第四千五百年后，灵气薄得几乎感觉不到。宗门封了山，功法锁进了石室。
 

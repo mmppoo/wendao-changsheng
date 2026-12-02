@@ -667,11 +667,12 @@ export function lifespanAlert(char) {
   const remainMonths = Math.max(0, lifespan - age);
   const remainYears = Math.floor(remainMonths / 12);
   const ratio = remainMonths / lifespan;
+  const qiNote = (Number(char?.mofaMult) || 1) < 0.98 ? '天地灵气衰退，修仙得来的寿元正跟着缩短。' : '';
   if (remainMonths <= 60 || ratio <= 0.1) {
-    return { level: 'critical', remainYears, remainMonths, text: '寿元将尽，需尽快破境或寻延寿丹药。' };
+    return { level: 'critical', remainYears, remainMonths, text: `寿元将尽，需尽快破境或寻延寿丹药。${qiNote}` };
   }
   if (remainMonths <= 180 || ratio <= 0.25) {
-    return { level: 'warn', remainYears, remainMonths, text: '大限渐近，余寿不足四分之一。' };
+    return { level: 'warn', remainYears, remainMonths, text: `大限渐近，余寿不足四分之一。${qiNote}` };
   }
   return { level: 'ok', remainYears, remainMonths, text: '' };
 }
@@ -1403,7 +1404,19 @@ export function recomputeDerived(char) {
   // v8 末法折寿：灵气低于 50 时，超出凡人 80 岁之上的修仙延寿随灵气折损至四成（确保突破高境永不倒扣寿元！）
   const yearNow = Math.max(1, Math.floor(((char.age ?? START_AGE_MONTHS) - START_AGE_MONTHS) / 12) + 1);
   const Lnow = lingqiAt(yearNow);
-  const mofaMult = 0.4 + 0.6 * clamp(Lnow / 50, 0, 1);
+  let mofaMult = 0.4 + 0.6 * clamp(Lnow / 50, 0, 1);
+  // v9.8.1 灵气减寿限速：灵气下滑时，这部分折寿最多按流逝时间的四倍走（防止高境界在灵气小起伏里一年少掉几百年，显示的余寿说没就没）
+  {
+    const extra = Math.max(1, char.lifespanBase + clamp(char.bonusLifespan, bonusMinMonths, bonusCapMonths) - 80 * 12);
+    if (Number.isFinite(char._mofaEff) && Number.isFinite(char._mofaAge) && mofaMult < char._mofaEff) {
+      const elapsed = Math.max(0, (char.age || 0) - char._mofaAge);
+      mofaMult = Math.max(mofaMult, char._mofaEff - (elapsed * 4) / extra);
+    }
+    if (!Number.isFinite(char._mofaAge) || (char.age || 0) !== char._mofaAge || mofaMult > char._mofaEff) {
+      char._mofaEff = mofaMult;
+      char._mofaAge = char.age || 0;
+    }
+  }
   char.mofaMult = mofaMult;
   const mortalBaseMonths = 80 * 12;
   const totalBaseMonths = char.lifespanBase + effectiveBonus;

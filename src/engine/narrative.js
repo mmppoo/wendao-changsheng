@@ -1,4 +1,5 @@
 import { compileCondition, buildContext } from './expr.js';
+import { eraYearOf } from './eras.js';
 import { LEGACY_EVENT_IDS } from '../data/events/index.js';
 import { REALMS, realmLabel, LAW_BY_ID, LAW_STAGES } from '../data/realms.js';
 import { ROOT_BY_ID } from '../data/roots.js';
@@ -52,7 +53,7 @@ export function formatText(text, state) {
     .replaceAll('{sect}', sectDisplay)
     .replaceAll('{rank}', rankName)
     .replaceAll('{age}', String(Math.floor(c.age / 12)))
-    .replaceAll('{year}', String(cultYear))
+    .replaceAll('{year}', String(eraYearOf(cultYear)))
     .replaceAll('{stones}', String(c.stones))
     .replaceAll('{exp}', String(Math.floor(c.exp)))
     .replaceAll('{need}', String(Number.isFinite(needExp(c)) ? needExp(c) : '∞'))

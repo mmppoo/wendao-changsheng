@@ -1,4 +1,5 @@
 import { cleanHint } from '../data/events/hintClean.js';
+import { formatWorldYear } from './eras.js';
 /**
  * 千变因果「打脸·装逼·博弈」动态剧本矩阵引擎（v8.2）：
  *
@@ -467,7 +468,7 @@ export function buildGrudgeBookNode(game) {
     return {
       id: `revenge_${g.id}`,
       label: `登门清算 · ${g.provokerName}（${g.provokerRealmLabel} · ${REL_LABELS[tier]}）${dueTag}`,
-      hint: `第${g.year}年于${g.loc}（${g.reason || backing?.name || '旧怨'}）· 一月 · 一了百了`,
+      hint: `${formatWorldYear(g.year, true)}于${g.loc}（${g.reason || backing?.name || '旧怨'}）· 一月 · 一了百了`,
       action: 'grudgeRevenge',
       params: { grudgeId: g.id },
       effect: (g.dueYear && yrNow >= g.dueYear) || tier === 'much_higher' || tier === 'higher' ? 'primary' : '',
@@ -777,7 +778,7 @@ function buildFaceSlapNodeRaw(game) {
   let setupText;
   let provokeText;
   if (fs.isGrudge) {
-    setupText = `冤家路窄。你在${fs.loc}迎面撞见了第${fs.grudgeYear}年曾让你吃瘪的${fs.provokerTitle}「${fs.provokerName}」。他如今修为仍在【${fs.provokerRealmLabel}】，而你已是【${realmLabel(c)}】（${REL_LABELS[rTier]}）。`;
+    setupText = `冤家路窄。你在${fs.loc}迎面撞见了${formatWorldYear(fs.grudgeYear, true)}曾让你吃瘪的${fs.provokerTitle}「${fs.provokerName}」。他如今修为仍在【${fs.provokerRealmLabel}】，而你已是【${realmLabel(c)}】（${REL_LABELS[rTier]}）。`;
     provokeText = rTier === 'much_higher' || rTier === 'higher'
       ? `「是你？」${fs.provokerName}先是一愣，随即察觉你周身深不可测的气机，手中茶盏脱手摔碎，嘴唇发颤退了半步。`
       : `「哟，这不是当年那个手下败将么？」${fs.provokerName}抱臂拦在街心，斜睨着你，「怎么，今日还想再讨一顿打？」`;
@@ -949,7 +950,7 @@ function finalizeFaceSlap(game, { text, lines = [], fx = null, escalate = false,
     addFactionDread(s, fs.backingId, fs.stage === 'elder' ? 2 : 1);
     if (fs.isGrudge && fs.grudgeId && !escalate) {
       const doneG = settleGrudge(s, fs.grudgeId);
-      if (doneG) lines.push(`【旧怨了结】当年第${doneG.year}年之辱已连本带利讨回。`);
+      if (doneG) lines.push(`【旧怨了结】当年${formatWorldYear(doneG.year, true)}之辱已连本带利讨回。`);
     }
   }
 
@@ -1259,7 +1260,7 @@ export function resolveFaceSlapChoice(game, tactic) {
     if (rTier === 'much_higher' || rTier === 'higher') {
       if (fs.isGrudge && fs.grudgeId) {
         const doneG = settleGrudge(s, fs.grudgeId);
-        lines.push(`你已高出对方一筹，一笑置之不再纠缠。${doneG ? `【旧怨了结】第${doneG.year}年的旧账就此一笔勾销。` : ''}`);
+        lines.push(`你已高出对方一筹，一笑置之不再纠缠。${doneG ? `【旧怨了结】${formatWorldYear(doneG.year, true)}的旧账就此一笔勾销。` : ''}`);
       } else {
         bumpFaceSlapAttr(game, '道心', 1);
         lines.push('你不屑与井蛙纠缠，拂袖而去，道心 +1。');
