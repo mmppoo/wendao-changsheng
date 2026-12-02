@@ -18,7 +18,7 @@ export const VEIN_PAUSE_ARM = 45;
 export const VEIN_PAUSE_AT = 30;
 
 export function veinsOn(state) {
-  return state?.flags?.__paceV981 === true;
+  return state?.flags?.__paceV981 === true && !globalThis.__wendaoNoVeins; // 后一个开关只给测试对照用
 }
 
 export function regionVein(state, regionId) {
