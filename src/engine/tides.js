@@ -175,6 +175,7 @@ export function settleTide(state, opts = {}) {
   if ((t.startRealm || 0) < TIDE_MIN_REALM) return [];
   if (!tideTrialMet(state, t, opts)) return [`【千年之势】「${t.tag}」这一千年的试炼没有做到，没有得到道痕。`];
   const dao = daoState(state);
+  if (dao.marks.includes(t.tag)) return [`【千年之势】「${t.tag}」的试炼做成了；这一走向早已成印，只当一场历练。`];
   const gain = t.contra ? 2 : 1;
   dao.traces[t.tag] = (dao.traces[t.tag] || 0) + gain;
   const lines = [`【道痕】「${t.tag}」道痕 +${gain}（${Math.min(MARK_NEED, dao.traces[t.tag])}/${MARK_NEED}）`];

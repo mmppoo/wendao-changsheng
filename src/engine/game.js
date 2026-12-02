@@ -5696,7 +5696,9 @@ export class Game {
   tideChoiceHint(tag, contra) {
     const fx = TIDE_FX[tag];
     if (!fx || !tidesOn(this.state)) return '耗三年';
-    return `此后千年：${fx.gain}；代价：${fx.cost} · ${contra ? '逆势（试炼成了得两道痕，这一千年劫威 +10%）' : '顺势（试炼成了得一道痕）'} · 耗三年`;
+    const marked = (this.state.dao?.marks || []).includes(tag);
+    const trace = marked ? '这一走向已成印，不再得道痕' : contra ? '逆势（试炼成了得两道痕，这一千年劫威 +10%）' : '顺势（试炼成了得一道痕）';
+    return `此后千年：${fx.gain}；代价：${fx.cost} · ${trace} · 耗三年`;
   }
 
   buildEraTideNode() {
