@@ -219,7 +219,7 @@ export function resolveFairPlay(game, params = {}) {
     const gfBoost = isGoldenFingerActive(s, 'gf_bottle') ? 18 : c.originId === 'artifact_spirit' ? 16 : 0;
     const mastery = Math.max(alchemySkill, forgeSkill) + sectBoost + rootBoost + gfBoost + (c.attrs.悟性 || 10) * 0.6;
     // 境界高出这些丹坊少主一大截，输面要小（元婴起每境 +5%）
-    const p = clamp(0.18 + mastery * 0.011 + 0.05 * Math.max(0, (c.realm || 0) - 3), 0.15, 0.94);
+    const p = (c.realm || 0) >= 6 ? 1 : clamp(0.18 + mastery * 0.011 + 0.05 * Math.max(0, (c.realm || 0) - 3), 0.15, 0.94);
 
     if (rng.chance(p)) {
       const rewardItem = rng.pick(rarePool);
@@ -258,7 +258,7 @@ export function resolveFairPlay(game, params = {}) {
   const lawLv = maxLawLevel(c);
   const scholarBoost = c.originId === 'scholar' ? 14 : c.originId === 'royal' ? 10 : 0;
   const totalScore = fScore + lawLv * 8 + scholarBoost + (c.attrs.悟性 || 10) * 0.4;
-  const p = clamp(0.24 + totalScore * 0.008 + 0.05 * Math.max(0, (c.realm || 0) - 3), 0.2, 0.94);
+  const p = (c.realm || 0) >= 6 ? 1 : clamp(0.24 + totalScore * 0.008 + 0.05 * Math.max(0, (c.realm || 0) - 3), 0.2, 0.94);
 
   if (rng.chance(p)) {
     const prizeStones = Math.round(cost * 2.2);

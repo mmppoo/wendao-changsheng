@@ -782,7 +782,7 @@ export const FACESLAP_SCENARIOS = [
     maxRealm: 4,
     regions: ['qingniu', 'luoxia', 'yaosen'],
     contexts: ['explore'],
-    crowd: '远处不敢靠近的采药散修',
+    crowd: '不敢靠近的采药散修',
     stakes: '刚采到的上等灵草与对方储物袋',
     enemyId: 'herb_thief',
     canEscalate: true,
@@ -1184,7 +1184,7 @@ export const FACESLAP_SCENARIOS = [
     stakes: '随身秘宝与古驿大堂威望',
     enemyId: 'old_monster',
     canEscalate: false,
-    setup: '{loc}夜风呼啸，残破古驿客栈内灯火明灭，{crowd}各自戒备歇脚。木门被狂风撞开，一名成名百年的怪僻老修——{provokerTitle}{provoker}迈步入内，阴冷目光扫过全场，将威压直压向独坐窗边的你。',
+    setup: '{loc}夜风呼啸，残破古驿客栈内灯火明灭，{crowd}各自戒备。木门被狂风撞开，一名成名百年的怪僻老修——{provokerTitle}{provoker}迈步入内，阴冷目光扫过全场，将威压直压向独坐窗边的你。',
     provokeLine: {
       hidden: '「桀桀，这等凶险地界竟藏着个{seenRealm}的小娃娃。把你身上那件散发灵光的宝贝交出来，老夫大发慈悲留你一具全尸。」',
       blind: '「哼，装得一副云淡风轻的模样，老夫在五域横行百年，什么角色没见过？滚出这个窗边位置，再把储物袋留下来买命。」',
