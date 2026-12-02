@@ -825,7 +825,7 @@ export const WORLD_SECTS_ALL = [
       {
         label: '拿着镇雷旗冲进矿里杀妖将', hint: '硬仗 · 元婴妖将',
         cost: { month: 2 },
-        combat: {
+        combat: { displayName: '古战场妖将', desc: '废矿底下古战场阴煞聚成的妖将。',
           enemy: 'demon_general',
           win: {
             text: '紫霄雷光炸碎矿窟黑雾，你一剑斩落妖将首级，镇雷旗插定灵脉之眼！七峰弟子齐声欢呼，三县百姓焚香遥拜观星峰。',
@@ -5154,7 +5154,7 @@ export const WORLD_SECTS_ALL = [
     choices: [
       {
         label: '二话不说，拔刀就砍', hint: '战斗 · 断魂刀客（赤霞邪修狩猎者）',
-        combat: {
+        combat: { displayName: '赤霞巡山魔修', desc: '赤霞遗脉放在北境荒道上的巡山狩猎者，骨甲暗红，刀上带血。',
           enemy: 'blade_rogue',
           win: {
             text: '你斩翻魔修首领，其余两人见踢到铁板惨叫逃遁！你搜刮战利品，竟摸出一颗罕见赤霞血晶与一袋赃款！',

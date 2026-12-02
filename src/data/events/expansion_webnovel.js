@@ -344,7 +344,7 @@ export const WEBNOVEL_EXPANSION = [
       {
         label: '「正愁没处试剑，来得好！」', hint: '斗法',
         combat: {
-          enemy: 'cultivator', matchRealm: 'player',
+          enemy: 'cultivator', matchRealm: 'player', displayName: '劫修头领', desc: '拦路截杀的劫修，修为跟你相仿。',
           win: {
             text: '三名劫修尽数伏诛，你从头领怀里摸出一袋灵石与一枚破障丹，吹着口哨继续赶路。',
             effects: { stones: 380, items: ['pozhang_dan'], reputation: 35 },

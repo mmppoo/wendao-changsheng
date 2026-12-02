@@ -5201,7 +5201,7 @@ export const WORLD_KARMA_NPCS = [
       },
       {
         label: '请他出一剑，亲身试试', hint: '巅峰切磋 · 坠世散仙 · 惊天收获',
-        combat: {
+        combat: { displayName: '九劫散仙', desc: '证过九次天劫的散仙，雷纹缠身，看着行将就木，出手却快得吓人。',
           enemy: 'fallen_immortal',
           win: {
             text: '老散仙大笑收剑，眼中爆出久违的炽热：「哈哈哈！连老夫九劫残剑都接得住，仙劫古关拦不住你！」他将私藏千年的渡劫仙丹抛入你怀！',
@@ -5300,7 +5300,7 @@ export const WORLD_KARMA_NPCS = [
     choices: [
       {
         label: '拔剑：「我的修为，你收不走。」', hint: '死战 · 天外巡猎使 · 逆天扬威',
-        combat: {
+        combat: { displayName: '天外巡猎使', desc: '身披银甲、手持天律锁链的天外巡使，说话不带一丝情感。',
           enemy: 'heaven_envoy',
           win: {
             text: '银甲碎裂，天律锁链被你一击震断！巡查使满脸难以置信地化作金光溃散。你收起他掉落的太虚秘宝与法则残片，仰天大笑！',
