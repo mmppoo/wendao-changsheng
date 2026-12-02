@@ -52,7 +52,7 @@ export function sectDescFor(state, sect) {
 export function eraSwap(state, text) {
   if (typeof text !== 'string' || !text || !laterEra(state)) return text;
   const power = currentEraRec(state)?.names?.power || '当朝';
-  return text.replaceAll('宁朝', power).replaceAll('宁京', '京城');
+  return text.replaceAll('宁京城', '京城').replaceAll('宁京', '京城').replaceAll('宁朝', power);
 }
 
 const SPEC_LATER = { zhongzhou: '河洛平原 · 宁京旧址 · 门阀庄园' };

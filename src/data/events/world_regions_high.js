@@ -5931,7 +5931,7 @@ export const WORLD_REGIONS_HIGH = [
     tier: 6,
     weight: 3,
     minRealm: 7,
-    maxRealm: 9,
+    maxRealm: 8,
     text: '苍穹星河交汇处垂下一架星光凝成的巨秤，秤盘一端闪耀着你自炼气至今积下的所有善缘功德，另一端翻涌着一路杀伐沾染的血债因果。证道成仙之前，天地必作清算。',
     choices: [
       {

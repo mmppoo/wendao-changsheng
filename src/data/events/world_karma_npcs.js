@@ -5070,7 +5070,7 @@ export const WORLD_KARMA_NPCS = [
    * ======================================================================== */
 
   {
-    id: 'wkn_trib_1', title: '天象 · 坠落残仙旨', pool: 'world', tier: 5, weight: 5, minRealm: 4,
+    id: 'wkn_trib_1', title: '天象 · 坠落残仙旨', pool: 'world', tier: 5, weight: 5, minRealm: 4, maxRealm: 8,
     once: true,
     text: '白日惊雷响彻五域，一道燃烧着残余淡金仙焰的焦黑玉帛撕裂云层坠入荒谷！你抢先赶到时，玉帛上只剩半行模糊的天外星海仙篆：「……下界灵潮已熟，乙丑年遣巡使收……」余字被某种狂暴剑气生生抹去。',
     choices: [
@@ -5098,7 +5098,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_2', title: '天象 · 三尸初显之善尸', pool: 'inner', tier: 5, weight: 5, minRealm: 5,
+    id: 'wkn_trib_2', title: '天象 · 三尸初显之善尸', pool: 'inner', tier: 5, weight: 5, minRealm: 5, maxRealm: 8,
     once: true,
     text: '入定极深时，你识海中浮出一道身披白袍、面容慈悲与你一模一样的虚影，正是古籍所载的善尸！它合掌轻叹：「你救人太多、怜悯太重，带着这些沉重慈悲，怎能轻身登仙？」',
     choices: [
@@ -5128,7 +5128,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_3', title: '天象 · 三尸初显之恶尸', pool: 'inner', tier: 5, weight: 5, minRealm: 6,
+    id: 'wkn_trib_3', title: '天象 · 三尸初显之恶尸', pool: 'inner', tier: 5, weight: 5, minRealm: 6, maxRealm: 8,
     once: true,
     text: '闭关第七月，丹田杀机骤爆，一道身披玄甲、眉目冷戾的赤瞳虚影破体而出，正是潜藏识海深处的恶尸！它手握你最惯用的兵器，森然大笑：「斩我？没有我的狠绝与贪婪，你早死在炼气期荒野里了！」',
     choices: [
@@ -5157,7 +5157,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_4', title: '天象 · 三尸终现之执念尸', pool: 'inner', tier: 6, weight: 4, minRealm: 7,
+    id: 'wkn_trib_4', title: '天象 · 三尸终现之执念尸', pool: 'inner', tier: 6, weight: 4, minRealm: 7, maxRealm: 8,
     once: true,
     text: '大乘之巅，天地俱静。你的识海中央悄然站立着第三道无面虚影——「执念尸」。它既不慈悲亦不凶戾，只握着你对长生、胜负、故人、天道的全部执着，低声问你：「倘若证道成仙需要彻底忘却尘世一切，你还走不走？」',
     choices: [
@@ -5187,7 +5187,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_5', title: '秘闻 · 九劫散仙的告诫', pool: 'world', tier: 5, weight: 5, minRealm: 5,
+    id: 'wkn_trib_5', title: '秘闻 · 九劫散仙的告诫', pool: 'world', tier: 5, weight: 5, minRealm: 5, maxRealm: 8,
     once: true,
     text: '荒山破亭里坐着一名浑身缠绕破碎雷纹的独眼老者，看似行将就木，周身气息却令方圆十里空间微微塌陷——那是一位证道成仙失败、被迫转修散仙的绝世老怪！见你停步，他扔来一坛焦糊雷酒：「小娃娃，离渡劫还有几步？陪老夫喝一杯，我告诉你仙劫古关背后真正的死穴。」',
     choices: [
@@ -5216,7 +5216,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_6', title: '天象 · 苍穹血蚀', pool: 'world', tier: 5, weight: 5, minRealm: 4,
+    id: 'wkn_trib_6', title: '天象 · 苍穹血蚀', pool: 'world', tier: 5, weight: 5, minRealm: 4, maxRealm: 8,
     text: '正午烈日毫无征兆地被一圈暗红日环吞噬，整片五域陷入诡异昏红。群山妖兽惶恐伏地，各大仙门护山大阵同时亮起警戒金光——天机阁急讯传遍天下：界壁薄弱处出现百年一遇的「血蚀天隙」，域外法则碎片正如流星雨般坠落！',
     choices: [
       {
@@ -5244,7 +5244,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_7', title: '秘闻 · 渡劫前辈交易会', pool: 'world', tier: 5, weight: 5, minRealm: 5,
+    id: 'wkn_trib_7', title: '秘闻 · 渡劫前辈交易会', pool: 'world', tier: 5, weight: 5, minRealm: 5, maxRealm: 8,
     text: '你收到一枚隐秘玉简邀请，抵达西陲古脉雪巅一处无名雾亭。亭中已坐着四位气息渊深如海、皆披斗篷的合体与大乘老怪——他们都是临近天劫、隐世不出的老前辈，在此秘密交换各自压箱底的保命秘宝与天外星海情报。',
     choices: [
       {
@@ -5267,7 +5267,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_8', title: '天象 · 断柱天河倒挂', pool: 'wild', tier: 5, weight: 5, minRealm: 5,
+    id: 'wkn_trib_8', title: '天象 · 断柱天河倒挂', pool: 'wild', tier: 5, weight: 5, minRealm: 5, maxRealm: 8,
     text: '极北冰原夜空突然撕开一道银白裂口，汹涌的九天银河之水竟然倒挂垂落三千丈！水幕之中浮现出一根刻满仙文、从中断裂的擎天玉柱，传闻是上古大能撑天时折断的旧柱。',
     choices: [
       {
@@ -5295,7 +5295,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_9', title: '秘闻 · 天外星海巡使截道', pool: 'wild', tier: 5, weight: 5, minRealm: 5,
+    id: 'wkn_trib_9', title: '秘闻 · 天外星海巡使截道', pool: 'wild', tier: 5, weight: 5, minRealm: 5, maxRealm: 8,
     text: '你刚出秘境，头顶云层便降下一道冷漠银光！一名身披银甲、手持天律锁链的天外巡猎使俯瞰于你，声音不带一丝情感：「下界修士{name}，你体内法则浓度已越下界限额。自封三成修为随我听候天外星海发落，或——就地格杀！」',
     choices: [
       {
@@ -5329,7 +5329,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_10', title: '天象 · 紫气东来三万里', pool: 'inner', tier: 5, weight: 5, minRealm: 6,
+    id: 'wkn_trib_10', title: '天象 · 紫气东来三万里', pool: 'inner', tier: 5, weight: 5, minRealm: 6, maxRealm: 8,
     once: true,
     text: '闭关百日后的黎明，你推开洞府石门，竟见东方天际铺开三万里绵延不绝的鸿蒙紫气！那片紫气径直朝你所在山峰倾泻而来，群山灵鹤齐鸣盘旋，正是大境将近、天道初认的祥瑞！',
     choices: [
@@ -5351,7 +5351,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_11', title: '天象 · 渡仙劫前夜了尘债', pool: 'world', tier: 6, weight: 4, minRealm: 7,
+    id: 'wkn_trib_11', title: '天象 · 渡仙劫前夜了尘债', pool: 'world', tier: 6, weight: 4, minRealm: 7, maxRealm: 8,
     once: true,
     text: '苍穹劫云已在你头顶万里之外隐隐汇聚，证道之日近在咫尺。临行前夜，你独步走过青石坡脚与临河长街——石阶上的青苔不知换了几茬，而你心中那些沉甸甸的恩怨旧债，也该做最后一次了断。',
     choices: [
@@ -5373,7 +5373,7 @@ export const WORLD_KARMA_NPCS = [
     ],
   },
   {
-    id: 'wkn_trib_12', title: '天象 · 仙劫古关倒影照人间', pool: 'inner', tier: 6, weight: 4, minRealm: 7,
+    id: 'wkn_trib_12', title: '天象 · 仙劫古关倒影照人间', pool: 'inner', tier: 6, weight: 4, minRealm: 7, maxRealm: 8,
     once: true,
     text: '雷雨将至前的极静深夜，五域所有江河湖海同时如镜面般静止，水中清晰倒映出一座巍峨冷峻、缠绕紫雷的苍穹南仙劫古关！门缝微开半寸，漏出一缕古老而陌生的真仙灵气，同时也传出一尊仙将冷漠的巡查神念。',
     choices: [

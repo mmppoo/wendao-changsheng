@@ -114,7 +114,7 @@ if (EVENTS.length === 0) registerEvents(ALL_EVENTS);
 function stanceHint(c) {
   const st = c.auraStance || 'normal';
   if (st === 'hide') return `别人看你只有「${perceivedRealmLabel(c)}」，游历时更常有人来找茬`;
-  if (st === 'show') return '别人一眼看出你的境界，游历时很少有人找茬，野兽也少；敢来的都不比你弱';
+  if (st === 'show') return '别人一眼看出你的境界，游历时很少有人找茬，野兽也少；还敢来的，多半是不长眼或仗着靠山的';
   return '别人看到的是你的真实境界，游历时偶尔有人找茬';
 }
 function nextStance(c) {
@@ -2772,9 +2772,14 @@ export class Game {
       scaleMult = Number((0.84 + targetLayer * 0.13 + extraMult).toFixed(2));
     }
 
+    // 对手境界在你之下时，不写「越境、凶横、强敌」，改按弱者口吻
+    const weakerThanYou = targetRealm < charR;
+    if (weakerThanYou) prefix = '';
     const displayName = prefix ? `${prefix}${def.name}` : def.name;
     const quant = isBeast ? '一头' : '一名';
-    const intro = tier === 'cross'
+    const intro = weakerThanYou
+      ? `前方撞见${quant}${def.name}（${realmLabelText}），境界远在你之下，却仗着地头熟，不肯让路。`
+      : tier === 'cross'
       ? `异动！撞见${displayName}（${realmLabelText}），气息凶横远胜寻常——若力有不逮可随时抽身退走，斩之则有重赏！`
       : tier === 'boss'
         ? `镇殿强敌「${def.name}」（${realmLabelText}）缓缓现身，煞气弥漫全殿！`
@@ -3824,6 +3829,7 @@ export class Game {
     const payCost = Math.round(trial.contribution * 0.5);
     return this.startCombat({
       enemy: trial.enemy,
+      matchRealm: 'player', // 「击败同阶考官」：考官跟你同境
       isDemon: false,
       nonLethal: true,
       returnToOnFlee: 'sectHall',

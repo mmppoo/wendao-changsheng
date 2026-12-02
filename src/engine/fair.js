@@ -14,7 +14,7 @@ import { REGION_BY_ID } from '../data/regions.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { PROVOKER_SURNAMES, PROVOKER_GIVENS } from '../data/faceSlapScenarios.js';
 import {
-  advanceMonths, addItem, gainExp, gainLawExp, monthlyExp, perceivedRealmLabel, maxLawLevel,
+  advanceMonths, addItem, gainExp, gainLawExp, monthlyExp, perceivedRealmLabel, perceivedRealmNum, maxLawLevel,
   isGoldenFingerActive,
 } from './state.js';
 import { bumpFaceSlapAttr, foundationScore } from './faceSlap.js';
@@ -86,7 +86,7 @@ export function buildFairHubNode(game) {
       hint: cdSalon > 0
         ? `今年已赴过会，还需 ${cdSalon} 月`
         : isHide
-          ? `你藏着修为（别人看你是${perceivedRealmLabel(c)}），会被排在末席`
+          ? `你藏着修为（别人看你是${perceivedRealmLabel(c)}），${perceivedRealmNum(c) >= 4 ? "会被排在次席" : "会被排在末席"}`
           : `看你的根基（${foundationScore(s)}）和法则感悟（${LAW_STAGES[maxLawLevel(c)]}）`,
       action: 'fairPlay',
       params: { kind: 'salon', mode: isHide ? 'underdog' : 'prestige', cost: salonCost },
@@ -164,7 +164,7 @@ export function resolveFairPlay(game, params = {}) {
         lines.push(`【一刀定输赢】切出稀世奇珍「${itemName}」×1，赢下对赌灵石 +${prizeStones.toLocaleString()}，声望 +${35 + c.realm * 8}。`);
         game.pushRumor(`【坊间奇闻】「${c.name}」在${region.name}赌石坊专拣废料原石，一刀切出「${itemName}」，把对赌的${rival}气得当场失态。`);
         s.scene.result = {
-          text: `${clueText}\n\n一旁的世家阔少${rival}笑得前仰后合：「花${cost}灵石抱块垫脚石，还敢跟我加赌？切不出灵光，你把石渣咽下去。」\n\n解石刀落下第三寸，一道清亮宝光冲出石缝，整块「${itemName}」完整现形。棚下静了两息，旋即哗声四起。${rival}脸色铁青，拍出赌资便低头挤出了人群。`,
+          text: `${clueText}\n\n${perceivedRealmNum(c) >= 4 ? `一旁的世家阔少${rival}认得你这身修为，不敢明着笑，只凑到同伴耳边嘀咕：「花${cost}灵石抱块垫脚石，高人也有走眼的时候。」` : `一旁的世家阔少${rival}笑得前仰后合：「花${cost}灵石抱块垫脚石，还敢跟我加赌？切不出灵光，你把石渣咽下去。」`}\n\n解石刀落下第三寸，一道清亮宝光冲出石缝，整块「${itemName}」完整现形。棚下静了两息，旋即哗声四起。${rival}脸色铁青，拍出赌资便低头挤出了人群。`,
           lines,
           fx: 'breakthrough',
           returnTo: 'fairHub',
@@ -218,7 +218,8 @@ export function resolveFairPlay(game, params = {}) {
     const rootBoost = c.rootId === 'huo' ? 14 : 0;
     const gfBoost = isGoldenFingerActive(s, 'gf_bottle') ? 18 : c.originId === 'artifact_spirit' ? 16 : 0;
     const mastery = Math.max(alchemySkill, forgeSkill) + sectBoost + rootBoost + gfBoost + (c.attrs.悟性 || 10) * 0.6;
-    const p = clamp(0.18 + mastery * 0.011, 0.15, 0.94);
+    // 境界高出这些丹坊少主一大截，输面要小（元婴起每境 +5%）
+    const p = clamp(0.18 + mastery * 0.011 + 0.05 * Math.max(0, (c.realm || 0) - 3), 0.15, 0.94);
 
     if (rng.chance(p)) {
       const rewardItem = rng.pick(rarePool);
@@ -233,7 +234,7 @@ export function resolveFairPlay(game, params = {}) {
       lines.push(`【技压群雄】胜出丹器斗法台，赢彩头灵石 +${prizeStones.toLocaleString()}、「${itemName}」×1，声望 +${32 + c.realm * 8}。`, ...lawLines);
       game.pushRumor(`【丹器风闻】「${c.name}」在${region.name}丹器斗法台一手控火成丹压倒四座，令自诩高手的${rival}当场服输。`);
       s.scene.result = {
-        text: `台上丹坊少主${rival}正炫耀控火手法，见你登台便嗤笑：「哪来的野路子，别在台上炸炉丢人现眼。」\n\n你未搭腔，抬手引火入炉，火候稳得纹丝不乱。半柱香后炉盖掀开，丹香漫过半条长街，成色硬生生压过对方一筹。几名白须评委起身赞叹，${rival}盯着自己炉底那几枚焦边废丹，黑着脸拂袖下台。`,
+        text: `${perceivedRealmNum(c) >= 4 ? `台上丹坊少主${rival}正炫耀控火手法，见你登台，脸色一变，硬着头皮拱手：「前辈也来凑这个热闹？晚辈献丑了。」` : `台上丹坊少主${rival}正炫耀控火手法，见你登台便嗤笑：「哪来的野路子，别在台上炸炉丢人现眼。」`}\n\n你未搭腔，抬手引火入炉，火候稳得纹丝不乱。半柱香后炉盖掀开，丹香漫过半条长街，成色硬生生压过对方一筹。几名白须评委起身赞叹，${rival}盯着自己炉底那几枚焦边废丹，黑着脸拂袖下台。`,
         lines,
         fx: 'breakthrough',
         returnTo: 'fairHub',
@@ -257,7 +258,7 @@ export function resolveFairPlay(game, params = {}) {
   const lawLv = maxLawLevel(c);
   const scholarBoost = c.originId === 'scholar' ? 14 : c.originId === 'royal' ? 10 : 0;
   const totalScore = fScore + lawLv * 8 + scholarBoost + (c.attrs.悟性 || 10) * 0.4;
-  const p = clamp(0.24 + totalScore * 0.008, 0.2, 0.94);
+  const p = clamp(0.24 + totalScore * 0.008 + 0.05 * Math.max(0, (c.realm || 0) - 3), 0.2, 0.94);
 
   if (rng.chance(p)) {
     const prizeStones = Math.round(cost * 2.2);
@@ -271,7 +272,9 @@ export function resolveFairPlay(game, params = {}) {
     const daoxinGot = bumpFaceSlapAttr(game, '道心', 2);
     const lawLines = gainLawExp(s, 20 + c.realm * 6);
     const body = mode === 'underdog'
-      ? `因你藏着修为，只显「${perceivedRealmLabel(c)}」，茶会执事随手将你排在门口末席。主座上的门阀子弟${rival}举杯嗤笑：「今年茶会门槛放得真低，什么小辈都放进来混茶喝。」\n\n论道过半，你搁下茶盏接了一句，直指他苦思三年的功法死结，顺势放出一缕${realmLabel(c)}道韵。满堂瓷盏齐声轻鸣，方才发笑的几人僵在座上，连执事都快步上前，躬身请你移步上座。`
+      ? (perceivedRealmNum(c) >= 4
+        ? `因你藏着修为，只显「${perceivedRealmLabel(c)}」，茶会执事把你排在次席。主座上的门阀子弟${rival}自恃根基，举杯道：「这位道友面生，今日论道，还请多指教。」话里客气，眼神却是要掂量你的意思。`
+        : `因你藏着修为，只显「${perceivedRealmLabel(c)}」，茶会执事随手将你排在门口末席。主座上的门阀子弟${rival}举杯嗤笑：「今年茶会门槛放得真低，什么小辈都放进来混茶喝。」`) + `\n\n论道过半，你搁下茶盏接了一句，直指他苦思三年的功法死结，顺势放出一缕${realmLabel(c)}道韵。满堂瓷盏齐声轻鸣，席间几人僵在座上，连执事都快步上前，躬身请你移步上座。`
       : `茶会高朋满座，门阀子弟${rival}仗着根基扎实，连辩数人未尝一败，正扬眉环顾四周。你起身接过话头，论道句句切中要害，周身法则气机更压得对方气脉滞涩。满席修士相继起身拱手敬茶，这回茶会头筹的灵石与名望，尽数落入你手。`;
     const expStr = expGain > 0 ? `，修为 +${expGain.toLocaleString()}` : '';
     const daoStr = daoxinGot > 0 ? `，道心 +${daoxinGot}` : '';

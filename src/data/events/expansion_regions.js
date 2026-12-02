@@ -1085,7 +1085,7 @@ export const REGION_EXPANSION = [
     tier: 5,
     weight: 6,
     minRealm: 3,
-    maxRealm: 6,
+    maxRealm: 4,
     once: true,
     text: '枯骨崖巅血云低垂，一名身披暗红大氅的赤霞遗脉长老负手而立，目光似刀落你肩头。\n\n「元婴境便敢孤身踏入北境，倒不像那些正道蠢物。拜入本座门下，百年内保你化神，如何？」',
     choices: [

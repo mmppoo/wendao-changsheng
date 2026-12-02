@@ -1399,7 +1399,7 @@ export function ensureUpsetBoard(game) {
     {
       tier: 1, label: stageLabels[0], enemyId: r + 1 >= 9 ? 'celestial_warden' : 'cultivator', scaleMult: 0.88,
       boast: isLegacyTier
-        ? `「老夫乃上个灵盛纪元便已破入${nextRealmName}的旧代遗老，此世灵气稀薄，你一介${REALMS[r].name}后辈竟敢叩门？」`
+        ? `「本座乃上个灵盛纪元便已破入${nextRealmName}的旧代遗老，此世灵气稀薄，你一介${REALMS[r].name}后辈竟敢叩门？」`
         : `「刚破${nextRealmName}也是高你一整个大境，岂容下境小辈挑衅！」`,
     },
     {
@@ -1410,7 +1410,7 @@ export function ensureUpsetBoard(game) {
     },
     {
       tier: 3, label: stageLabels[2], enemyId: r + 1 === 12 ? 'daluo_echo' : r + 1 >= 9 ? 'void_mofa_warden' : 'jindan_elder', scaleMult: 1.22,
-      boast: `「若能以${REALMS[r].name}之身正面胜过老夫，五域从此记你之名！」`,
+      boast: `「若能以${REALMS[r].name}之身正面胜过本座，五域从此记你之名！」`,
     },
   ];
   const prevCleared = new Set((s.ladderUpset[r]?.stages || []).filter((x) => x.cleared).map((x) => x.tier));

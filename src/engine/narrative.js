@@ -1,3 +1,5 @@
+import { eraSwap } from './worldText.js';
+import { ENEMY_BY_ID } from '../data/enemies.js';
 import { travelBlocked, tideStatusLine } from './tides.js';
 import { compileCondition, buildContext } from './expr.js';
 import { veinsOn, veinLine } from './veins.js';
@@ -40,6 +42,7 @@ export function formatText(text, state) {
   // 函数正文也要替换 {name} 这类占位符
   if (typeof text === 'function') text = text(state);
   if (!text) return '';
+  text = eraSwap(state, String(text)); // 第二纪元起，宁朝、宁京换成当世的朝代与京城
   const c = state.char;
   const root = ROOT_BY_ID[c.rootId];
   const sect = c.sectId ? SECT_BY_ID[c.sectId] : null;
@@ -173,6 +176,30 @@ export function innerCooldownOk(state) {
   return (state.char.age || 0) - intro.lastAge >= cd;
 }
 
+const ENEMY_REALM_CACHE = new Map();
+/** 事件里写死境界的斗法对手中最强的那个境界（按玩家境界匹配的不算）；没有就是 null。 */
+function eventEnemyRealm(ev) {
+  if (ENEMY_REALM_CACHE.has(ev.id)) return ENEMY_REALM_CACHE.get(ev.id);
+  let mx = null;
+  const visit = (o, depth) => {
+    if (!o || typeof o !== 'object' || depth > 8) return;
+    if (o.combat) {
+      const sp = o.combat;
+      const id = typeof sp === 'string' ? sp : sp?.enemy;
+      const d = ENEMY_BY_ID[id];
+      if (d && !(typeof sp === 'object' && sp.matchRealm === 'player')) {
+        const r = typeof sp === 'object' && Number.isFinite(sp.matchRealm) ? sp.matchRealm : (d.realm ?? 0);
+        mx = Math.max(mx ?? -1, r);
+      }
+    }
+    for (const v of Object.values(o)) if (v && typeof v === 'object') visit(v, depth + 1);
+  };
+  visit(ev.choices, 0);
+  visit(ev.nodes, 0);
+  ENEMY_REALM_CACHE.set(ev.id, mx);
+  return mx;
+}
+
 export function pickEvent(state, rng, game, kind = 'wild', regionId = null, force = false) {
   if (kind === 'inner' && !force && !innerCooldownOk(state)) return null;
   const ctx = contextOf(state, game);
@@ -182,6 +209,13 @@ export function pickEvent(state, rng, game, kind = 'wild', regionId = null, forc
     if (ev.pool && ev.pool !== kind) return false;
     if (ev.minRealm != null && state.char.realm < ev.minRealm) return false;
     if (ev.maxRealm != null && state.char.realm > ev.maxRealm) return false;
+    // 没写上限的宗门事件（师兄叫你上台、执事派差事），最多出现到起始境界往上三境
+    if (ev.pool === 'sect' && ev.maxRealm == null && state.char.realm > (ev.minRealm || 0) + 3) return false;
+    // 事件里写死的对手比你低三个大境界以上（筑基魔修拦大罗的路），不再抽到
+    if (ev.pool !== 'story' && ev.pool !== 'history' && ev.pool !== 'branch') {
+      const er = eventEnemyRealm(ev);
+      if (er != null && er < state.char.realm - 2) return false;
+    }
     if (ev.once && state.flags[`ev:${ev.id}`]) return false;
     if (ev.region && ev.region !== curRegion) return false; // 只属于某个州域的事，只在人在那里时出现
     if (ev.require) {

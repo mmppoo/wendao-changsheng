@@ -84,7 +84,7 @@ export const ENEMIES = [
   {
     id: 'cultivator', name: '筑基修士', realm: 1, hp: 440, atk: 50, def: 18, exp: 520, stones: 245,
     trait: '剑意',
-    desc: '对方的灵气比你先动，说明他的筑基比你稳。',
+    desc: '筑基修士，灵气运转已能先人一步，出手又快又稳。',
   },
   {
     id: 'blood_bat', name: '废矿血蝠', realm: 1, hp: 450, atk: 48, def: 15, exp: 460, stones: 185,
@@ -121,7 +121,7 @@ export const ENEMIES = [
   {
     id: 'jindan_elder', name: '结丹长老', realm: 2, hp: 1480, atk: 142, def: 58, exp: 2600, stones: 940,
     trait: '剑意',
-    desc: '对方只是抬了抬手，你脚下的地就陷了三寸。',
+    desc: '结丹长老，抬手之间便能压得脚下地面下陷三寸。',
   },
   {
     id: 'coral_demon', name: '浊浆水魅', realm: 2, hp: 1320, atk: 118, def: 52, exp: 1980, stones: 620,

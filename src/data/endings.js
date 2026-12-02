@@ -1452,7 +1452,7 @@ ${endLine(s)}`,
   },
   {
     id: 'e_era_wannian', name: '万载玄极', priority: 119, tier: '仙',
-    condition: 'year() >= 10000 && year() <= 10100',
+    condition: 'year() >= 10000 && year() <= 10001',
     summary: '你活过了整整一个纪元。',
     text: (s) => `第一纪元第一万年。你从十六岁的青石镇少年，一直走到了这一年。
 

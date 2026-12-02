@@ -69,6 +69,14 @@ const FRIEND_LETTERS = [
   { text: '昨夜在驿栈遇到个自称旧纪元遗老的怪人，一身深不可测的气息，却闭口不谈当代之事。这五域水深得很，道友保重。', daoxin: 1 },
 ];
 
+/** 凡人故人的家书：托商队捎来，不讲修行，不送法则感悟。 */
+const MORTAL_LETTERS = [
+  { text: '家里一切都好，今年收成还行。托商队捎去一包晒干的山货，你在外头别忘了吃饭。', gift: 'lingcao' },
+  { text: '听来往的客商说你如今很有出息，我们这些老人逢人就提。捎去几块碎银折的灵石，路上买碗热汤。', stones: 120 },
+  { text: '镇上新修了桥，河湾渡的老船夫前年走了。你若得空回来看看，还能认得路。', daoxin: 1 },
+  { text: '近来眼睛不大好，这封信是请人代笔的。没什么要紧事，就是想问问你过得怎样。', daoxin: 1 },
+];
+
 export function formatFriendRealm(realm, layer = 0, mortalTitle = '凡人') {
   if (realm == null || realm < 0) return mortalTitle || '凡人';
   const def = REALMS[clamp(realm, 0, REALMS.length - 1)];
@@ -631,14 +639,15 @@ export function tickFriends(game) {
     if (isClose && (yr - (st.lastLetterYear || 0)) >= 8 && rng && rng.chance(0.28) && notes.length < 2) {
       st.lastLetterYear = yr;
       const hasTopCave = (c.caveLevel || 1) >= 9;
-      const tpl = (st.stuck && st.stuckReason)
+      const isMortalFriend = (st.realm != null && st.realm < 0) || Boolean(getFriendDef(s, id)?.mortal);
+      const tpl = (st.stuck && st.stuckReason && !isMortalFriend)
         ? {
           text: hasTopCave
             ? `我已卡在${formatFriendRealm(st.realm, st.layer)}多载，闻道友九阶洞府聚灵大阵早已大成，他日若得便，盼能借宝地一护！`
             : `我已卡在${formatFriendRealm(st.realm, st.layer)}多载，苦于当世灵气撑不起破境。听闻高阶聚灵大阵可逆天引灵，不知你洞府如今可曾筑成？`,
           lawExp: 18,
         }
-        : rng.pick(FRIEND_LETTERS);
+        : rng.pick(isMortalFriend ? MORTAL_LETTERS : FRIEND_LETTERS);
       let extra = '';
       if (tpl.gift) {
         addItem(s, tpl.gift, 1);
@@ -655,8 +664,8 @@ export function tickFriends(game) {
         recomputeDerived(c);
         extra = `（阅信明心：道心 +${tpl.daoxin}）`;
       }
-      const msg = `【飞剑传书 · ${st.name}】「${tpl.text}」${extra}`;
-      pushHistory(st, yr, `遣飞剑向你传书问安${extra}`);
+      const msg = `【${isMortalFriend ? '家书' : '飞剑传书'} · ${st.name}】「${tpl.text}」${extra}`;
+      pushHistory(st, yr, `${isMortalFriend ? '托人捎来家书问安' : '遣飞剑向你传书问安'}${extra}`);
       game.pushRumor(msg);
       notes.push(msg);
     }
