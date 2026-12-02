@@ -1,4 +1,5 @@
 import { eraSwap } from './worldText.js';
+import { perceivedRealmNum } from './state.js';
 import { cleanHint } from '../data/events/hintClean.js';
 import { formatWorldYear } from './eras.js';
 /**
@@ -557,8 +558,10 @@ export function startFaceSlapEncounter(game, {
   const elderRealmLabel = formatFaceSlapRealmLabel(elderRealm, 'mid');
   // 没敛息却被修为更低的人挑衅，必须有个说得通的缘由：要么境界差太远看不出深浅，要么家底厚有恃无恐
   let motive = null;
-  if (stance !== 'hide' && (relTier === 'much_higher' || relTier === 'higher')) {
-    const gap = (c.realm || 0) - provokerRealm;
+  // 藏了修为、可别人看到的境界仍高过挑衅者：照样得有个说得通的缘由，不能张口叫「小娃娃」
+  const shownRealm = stance === 'hide' ? perceivedRealmNum(c) : (c.realm || 0);
+  if ((relTier === 'much_higher' || relTier === 'higher') && (stance !== 'hide' || shownRealm > provokerRealm)) {
+    const gap = shownRealm - provokerRealm;
     motive = gap >= 2 && rng.chance(provokerRealm === 0 ? 0.7 : 0.5) ? 'blind' : 'backed';
   }
 
@@ -772,7 +775,7 @@ function buildFaceSlapNodeRaw(game) {
 
   // —— 阶段一：初遇挑衅 / 恩怨清算重逢 ——
   const rTier = fs.relTier;
-  const isHiddenTrick = fs.stance === 'hide' && fs.seenRealm !== realmLabel(c) && (rTier === 'much_higher' || rTier === 'higher');
+  const isHiddenTrick = fs.stance === 'hide' && fs.seenRealm !== realmLabel(c) && (rTier === 'much_higher' || rTier === 'higher') && !fs.motive;
   const provokeKey = isHiddenTrick
     ? 'hidden'
     : (rTier === 'much_higher' || rTier === 'higher')
@@ -799,6 +802,10 @@ function buildFaceSlapNodeRaw(game) {
       stanceNote = isGoldenFingerActive(s, 'gf_stealth')
         ? `对方修为约在【${fs.provokerRealmLabel}】（高于你），凭「龟息藏锋诀」却瞒过了他大半神识，只当你是【${fs.seenRealm}】的寻常散修。`
         : `你虽然藏起了修为，但对方【${fs.provokerRealmLabel}】高你一筹，一眼便看穿了你的底细。`;
+    } else if (fs.motive === 'blind') {
+      stanceNote = `你藏起了修为，外人看你只有【${fs.seenRealm}】。可对方修为不过【${fs.provokerRealmLabel}】，连这点都看不明白，只当你是寻常过路人。`;
+    } else if (fs.motive === 'backed') {
+      stanceNote = `你藏起了修为，外人看你只有【${fs.seenRealm}】。对方修为不过【${fs.provokerRealmLabel}】，看得出你不好惹，却仗着「${backing.name}」家大业大，笃定没人敢动他。`;
     } else {
       stanceNote = `你藏起了修为，外人看你只有【${fs.seenRealm}】。对方真实修为约在【${fs.provokerRealmLabel}】（${REL_LABELS[rTier]}）。`;
     }

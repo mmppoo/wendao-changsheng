@@ -86,6 +86,15 @@ export function perceivedRealmLabel(char) {
   return shown === 0 ? '炼气后期' : `${REALMS[shown].name}初期`;
 }
 
+/** 藏修为时别人看到的大境界（数字，炼气类都算 0）。 */
+export function perceivedRealmNum(char) {
+  if (!char) return 0;
+  const r = char.realm || 0;
+  if ((char.auraStance || 'normal') !== 'hide' || r <= 2) return (char.auraStance || 'normal') === 'hide' ? 0 : r;
+  const stealth = char.goldenFingerId === 'gf_stealth' && !char.gfConcluded;
+  return Math.max(0, r - (stealth ? Math.min(3, r) : Math.min(2, r)));
+}
+
 /** 冲击某一大境所需的天地灵机（平滑化神与三仙境曲线，使灵潮峰值配合洞府/法则清晰可达）。 */
 export const LINGQI_FOR_REALM = [0, 10, 30, 45, 62, 72, 78, 82, 85, 86, 88, 90, 92];
 
