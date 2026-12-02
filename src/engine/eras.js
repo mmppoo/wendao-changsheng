@@ -176,6 +176,9 @@ function buildIntro(rec, seed, prevSummary) {
     const last = parts.pop();
     text = `${parts.join('。')}。${minor.insert.replace(/。$/, '')}。${last}${last.endsWith('。') ? '' : '。'}`;
   }
+  // 上一纪元的收场单独成段，读起来不那么密
+  const cut = text.indexOf('。');
+  if (cut > 0 && cut < text.length - 1) text = `${text.slice(0, cut + 1)}\n\n${text.slice(cut + 1)}`;
   return text;
 }
 

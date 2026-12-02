@@ -6,7 +6,7 @@ import {
   currentWorldEra, activeDaoGoal, lingqiWord, perceivedRealmLabel,
   CAVE_LINGQI_BONUS, qualityMultiplier, gfStatusText, gfCurrentPerk,
 } from './engine/state.js';
-import { formatWorldYear } from './engine/eras.js';
+import { eraName, eraNoOfYear, eraYearOf } from './engine/eras.js';
 import { getAllFriendDefs, liveNpcSnapshot } from './engine/friends.js';
 import { AURA_STANCES } from './engine/faceSlap.js';
 import { ROOTS, ROOT_BY_ID, GRADE_ORDER, ROOT_WEIGHT_TOTAL } from './data/roots.js';
@@ -1205,7 +1205,9 @@ function renderAll(deltas = []) {
     yearEl.classList.add('is-turning');
   }
   yearEl.dataset.year = String(yr);
-  yearEl.textContent = formatWorldYear(yr);
+  yearEl.textContent = `第 ${eraYearOf(yr).toLocaleString()} 年`;
+  const eraEl = document.querySelector('.year-era');
+  if (eraEl) eraEl.textContent = eraName(eraNoOfYear(yr));
   const season = ['春', '春', '春', '夏', '夏', '夏', '秋', '秋', '秋', '冬', '冬', '冬'][(c.age % 12 + 12) % 12];
   $('top-chapter').textContent = `${season} · 天地灵气${lingqiWord(era.lingqi)}`;
   $('top-chapter').title = '灵气越足，修行越快；灵气不够时，高境界冲不上去。';
