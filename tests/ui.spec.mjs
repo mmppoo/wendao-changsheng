@@ -314,7 +314,8 @@ async function main() {
       const portraitW = await client.eval('document.getElementById("char-portrait")?.width || 0');
       const rumor = await client.eval('document.getElementById("rumor-bar")?.textContent?.trim() || ""');
       const overflow = await client.eval('document.documentElement.scrollWidth > window.innerWidth');
-      if (s.char.name !== '沈砚' || s.choices.length !== 8) throw new Error(`主界面初始化异常 choices=${s.choices.length}`);
+      const extra = s.choices.filter((x) => /^闭关到「/.test(x.label || x.text || '')).length; // v9.9 天机简：有快到的大事时多一个「闭关到某事之前」
+      if (s.char.name !== '沈砚' || s.choices.length - extra !== 8) throw new Error(`主界面初始化异常 choices=${s.choices.length}（${s.choices.map((x) => x.label || x.text).join('/')}）`);
       if (canvasW < 180 || portraitW < 32 || !rumor) throw new Error(`canvas=${canvasW} portrait=${portraitW}`);
       if (overflow) throw new Error('桌面端横向溢出');
       return `${s.char.name} · ${s.choices.length}项行动 · 像素实景=${canvasW}px`;
