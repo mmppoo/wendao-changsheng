@@ -481,3 +481,67 @@ test('药园：种下灵草随年月长，十年可采，两百年长成千年�
   g.act_gardenHarvest({ params: { idx: 1 } });
   assert.equal((c.inventory.find((x) => x.id === 'qiannian_lingcao')?.qty || 0) - before, 2);
 });
+
+test('多纪元：第一纪元落幕可选活进第二纪元；纪元有母题、导语、千年大势、灵气曲线，满万年再落幕；也可随纪元结束', async () => {
+  const { lingqiAt } = await import('../src/engine/state.js');
+  const { ERA_LEN, MOTIF_BY_ID } = await import('../src/engine/eras.js');
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  c.realm = 12; c.layer = 0; recomputeDerived(c);
+  c.age = 192 + 10000 * 12; // 第 10001 年
+  s.flags.e1d_end = 'era1_kaituo';
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  assert.equal(s.scene.id, 'eraEnd', '第一纪元终局落定后问去留');
+  const endNode = g.currentNode();
+  assert.ok(endNode.choices.some((x) => x.action === 'eraContinue'));
+  g.act_eraContinue();
+  const rec = s.eras.list[0];
+  assert.equal(rec.no, 2);
+  assert.ok(MOTIF_BY_ID[rec.motif], '第二纪元有主母题');
+  assert.ok(!/\{[^}]+\}/.test(rec.introText), '导语槽位全部填上');
+  assert.match(rec.introText, /舟出八极/, '导语接上第一纪元的结局');
+  assert.equal(s.scene.id, 'eraIntro');
+  g.act_eraIntroDone();
+  assert.equal(s.scene.id, 'hub');
+  // 灵气随第二纪元的曲线变
+  assert.notEqual(lingqiAt(10001 + 9000), lingqiAt(10001), '第二纪元的灵气不是一条直线');
+  // 第 600 年起有大势抉择
+  c.age = 192 + (10000 + 650) * 12;
+  g.afterAction();
+  assert.equal(s.scene.id, 'eraTide');
+  const tide = g.currentNode();
+  assert.equal(tide.choices.length, 6, '五种结局各一个站队选项 + 置身事外');
+  const pickTag = MOTIF_BY_ID[rec.motif].endings[3].tag;
+  g.act_eraTide({ params: { tag: pickTag } });
+  assert.equal(rec.tides, 1);
+  assert.equal(rec.counts[pickTag], 2, '仙人站队算两分');
+  g.proceed();
+  // 闭关跳过几千年：只补最近一次
+  c.age = 192 + (10000 + 5700) * 12;
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  assert.equal(s.scene.id, 'eraTide');
+  assert.equal(rec.tides, 5, '错过的几次记作置身事外');
+  g.act_eraTide({ params: { tag: null } });
+  assert.equal(rec.tides, 6);
+  // 满一万年，纪元落幕；结局取站队得分最高的那种
+  c.age = 192 + (2 * ERA_LEN) * 12;
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  assert.equal(s.scene.id, 'eraEnd');
+  g.act_eraContinue();
+  assert.equal(rec.ending, pickTag);
+  assert.equal(s.eras.list[1].no, 3);
+  assert.notEqual(s.eras.list[1].motif, rec.motif, '相邻纪元主母题不重复');
+  assert.match(s.eras.list[1].introText, /第二纪元/);
+  g.act_eraIntroDone();
+  // 第三纪元末选择随纪元落幕
+  c.age = 192 + (3 * ERA_LEN) * 12;
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  assert.equal(s.scene.id, 'eraEnd');
+  g.act_eraFinish();
+  assert.ok(s.flags.finished || s.pendingDeath || s.endingReport, '这一世结束');
+});

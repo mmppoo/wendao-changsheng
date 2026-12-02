@@ -12,6 +12,7 @@ import { ROOT_BY_ID } from '../data/roots.js';
 import { SECT_BY_ID, sectRankName } from '../data/sects.js';
 import { NPC_BY_ID } from '../data/npcs.js';
 import { START_AGE_MONTHS } from './state.js';
+import { formatWorldYear, eraName } from './eras.js';
 
 const yearOfAge = (ageMonths) => Math.max(1, Math.floor(((ageMonths ?? START_AGE_MONTHS) - START_AGE_MONTHS) / 12) + 1);
 
@@ -193,14 +194,14 @@ function causeSentence(cause, state) {
   const c = state.char;
   const year = yearOfAge(c.age);
   switch (cause?.kind) {
-    case 'old_age': return `第 ${year} 年寿元耗尽，坐化而去`;
-    case 'combat': return `第 ${year} 年与${cause.enemy || '强敌'}一战，殒命当场`;
-    case 'wound': return `第 ${year} 年伤重不治`;
-    case 'demon': return `第 ${year} 年心魔反噬，走火入魔而亡`;
-    case 'tribulation': return `第 ${year} 年冲击${REALMS[c.realm]?.name || '下一境'}渡劫失败，身死道消`;
-    case 'bingjie': return `第 ${year} 年主动兵解，转入轮回`;
-    case 'era_end': return `随第一纪元一同落幕`;
-    default: return `第 ${year} 年走到了尽头`;
+    case 'old_age': return `${formatWorldYear(year)}寿元耗尽，坐化而去`;
+    case 'combat': return `${formatWorldYear(year)}与${cause.enemy || '强敌'}一战，殒命当场`;
+    case 'wound': return `${formatWorldYear(year)}伤重不治`;
+    case 'demon': return `${formatWorldYear(year)}心魔反噬，走火入魔而亡`;
+    case 'tribulation': return `${formatWorldYear(year)}冲击${REALMS[c.realm]?.name || '下一境'}渡劫失败，身死道消`;
+    case 'bingjie': return `${formatWorldYear(year)}主动兵解，转入轮回`;
+    case 'era_end': return `随${eraName(cause.era || 1)}一同落幕`;
+    default: return `${formatWorldYear(year)}走到了尽头`;
   }
 }
 

@@ -21,6 +21,7 @@
  * 不限死因的结局，文本末尾用 endLine(s) 按真实死因补一句。
  */
 import { ERA1_CHAPTERS } from './history/chronicle.js';
+import { MOTIF_BY_ID, eraName, eraNoOfYear, formatWorldYear } from '../engine/eras.js';
 import { NEMESIS_ENDINGS } from './events/nemesis.js';
 
 const START_AGE = 192;
@@ -29,7 +30,11 @@ const chapterOf = (s) => {
   const y = yearOf(s);
   return ERA1_CHAPTERS.find((c) => y >= c.from && y <= c.to) || ERA1_CHAPTERS[ERA1_CHAPTERS.length - 1];
 };
-const era = (s) => (yearOf(s) > 10000 ? '第一纪元之后' : `「${chapterOf(s).name}」之世`);
+const era = (s) => {
+  if (yearOf(s) <= 10000) return `「${chapterOf(s).name}」之世`;
+  const rec = (s.eras?.list || []).find((e) => e.no === eraNoOfYear(yearOf(s)));
+  return rec ? `${eraName(rec.no)}「${MOTIF_BY_ID[rec.motif]?.name || ''}」之世` : '第一纪元之后';
+};
 
 function causeOf(s) {
   if (s.flags?.bingjie) return 'bingjie';
@@ -42,13 +47,13 @@ function causeOf(s) {
 }
 
 const CAUSE_LINE = {
-  bingjie: (s) => `第${yearOf(s)}年，你挑了一个日子，散尽一身修为，兵解入轮回。`,
-  trib: (s) => `第${yearOf(s)}年，天劫落下，你没有扛过去。`,
-  demon: (s) => `第${yearOf(s)}年，心魔破关而出，你再没能把它压回去。`,
-  wound: (s) => `第${yearOf(s)}年，你伤重不治，气绝而逝。`,
-  killed: (s) => `第${yearOf(s)}年，你死在一场斗战里。`,
-  era_end: () => '你与第一纪元一同走到了尽头。',
-  old: (s) => `第${yearOf(s)}年，你的寿数走到了头。`,
+  bingjie: (s) => `${formatWorldYear(yearOf(s), true)}，你挑了一个日子，散尽一身修为，兵解入轮回。`,
+  trib: (s) => `${formatWorldYear(yearOf(s), true)}，天劫落下，你没有扛过去。`,
+  demon: (s) => `${formatWorldYear(yearOf(s), true)}，心魔破关而出，你再没能把它压回去。`,
+  wound: (s) => `${formatWorldYear(yearOf(s), true)}，你伤重不治，气绝而逝。`,
+  killed: (s) => `${formatWorldYear(yearOf(s), true)}，你死在一场斗战里。`,
+  era_end: (s) => `你与${eraName(s.endingReport?.review?.cause?.era || 1)}一同走到了尽头。`,
+  old: (s) => `${formatWorldYear(yearOf(s), true)}，你的寿数走到了头。`,
 };
 
 /** 按真实死因补一句收尾。 */
@@ -1621,7 +1626,7 @@ ${endLine(s)}`,
     id: 'e_bingjie_chapter', name: '章末兵解', priority: 92, tier: '玄', hidden: true,
     condition: 'flag("bingjie") && year() % 100 == 0',
     summary: '你在一个百年的最后一年兵解。',
-    text: (s) => `第${yearOf(s)}年，一个百年的最后一年。${era(s)}到这里收尾。
+    text: (s) => `${formatWorldYear(yearOf(s), true)}，一个百年的最后一年。${era(s)}到这里收尾。
 
 你等它收完了尾，才散去修为。
 
@@ -1649,7 +1654,7 @@ ${BACK}`,
     id: 'e_bingjie_early', name: '百年未满', priority: 84, tier: '黄',
     condition: 'flag("bingjie") && year() <= 100',
     summary: '第一个百年还没过完，你就选择了重来。',
-    text: (s) => `第${yearOf(s)}年，第一个百年还没过完。你看清了这一世走不到想要的地方，不再往下熬。
+    text: (s) => `${formatWorldYear(yearOf(s), true)}，第一个百年还没过完。你看清了这一世走不到想要的地方，不再往下熬。
 
 ${BACK}
 

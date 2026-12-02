@@ -54,6 +54,8 @@ import { ENEMIES, ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
 import { toStandard, enemyGrowth, realmSuppression, standardOf, BUILD_WEIGHT } from '../data/powerCurve.js';
 import { computeTheoreticalCeiling } from '../data/multiverse_board.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './history.js';
+import { ERA1_FINALE } from '../data/history/era1_b076_b100.js';
+import { MOTIF_BY_ID, ERA_LEN, ERA_TIDES, ERA_TAGS, eraName, eraYearOf, rollEra, eraList, currentEraRec, currentEraNo, syncEraTimeline, eraEndingFor, tideDue, skipMissedTides } from './eras.js';
 import { trackLife, buildLifeReview } from './lifeReview.js';
 import { NEMESIS_ARCHETYPES } from '../data/events/nemesis.js';
 import { freshCentury1World } from '../data/history/index.js';
@@ -236,6 +238,7 @@ export class Game {
     });
     this.rng = new RNG(s.seed);
     this.state = s;
+    syncEraTimeline(s);
     this.meta = s.meta;
     this.state.scene = { id: 'hub', result: null };
     this.state.rumors = [`【风闻】又有一个${ROOT_BY_ID[s.char.rootId]?.name || '凡体'}的少年人踏上了仙途，名叫「${s.char.name}」。`];
@@ -265,6 +268,7 @@ export class Game {
 
   setState(state) {
     this.state = state;
+    syncEraTimeline(state);
     const c = state.char;
     if (!c.regionId) c.regionId = 'qingniu';
     if (!c.regionProgress) c.regionProgress = { [c.regionId]: 0 };
@@ -342,6 +346,9 @@ export class Game {
       case 'alchemyBrew': return this.buildAlchemyBrewNode();
       case 'forge': return this.buildForgeNode();
       case 'garden': return this.buildGardenNode();
+      case 'eraIntro': return this.buildEraIntroNode();
+      case 'eraTide': return this.buildEraTideNode();
+      case 'eraEnd': return this.buildEraEndNode();
       case 'regionHub': return this.buildRegionNode();
       case 'regionMap': return this.buildRegionMapNode();
       case 'expedition': return buildExpeditionNode(this);
@@ -5410,6 +5417,157 @@ export class Game {
     return clamp(base + m + bonus, 0.1, 0.98);
   }
 
+  /* ---------------- v9.8.1 多纪元 ---------------- */
+
+  /** 上一纪元一句话的收场（第二纪元接第一纪元的终局，以后接上纪元母题的结局）。 */
+  eraPrevSummary(no) {
+    const s = this.state;
+    if (no <= 2) {
+      const f = ERA1_FINALE.find((x) => x.id === s.flags.e1d_end) || ERA1_FINALE.find((x) => x.id === 'era1_xiezuo');
+      return `第一纪元以「${f.name}」收场，${f.summary.replace(/。$/, '')}`;
+    }
+    const prev = eraList(s).find((e) => e.no === no - 1);
+    const m = prev && MOTIF_BY_ID[prev.motif];
+    const e = prev?.ending && m?.endings.find((x) => x.tag === prev.ending);
+    return e ? `${eraName(no - 1)}在「${m.name}」中走到尽头，终以「${e.name}」收场：${e.desc}` : '上一纪元已经落幕';
+  }
+
+  buildEraIntroNode() {
+    const s = this.state;
+    const rec = currentEraRec(s);
+    const m = MOTIF_BY_ID[rec.motif];
+    return {
+      id: 'eraIntro',
+      title: `${eraName(rec.no)} · ${m.name}`,
+      text: `${rec.introText}\n\n——这一纪元的大势：${m.conflict}。每过一千年，天下会到一个要站队的关口；你站到哪一边，这一纪元就更可能往哪种结局走。`,
+      choices: [{ id: 'era_enter', label: `入${eraName(rec.no)}`, hint: `灵气${rec.L1 > rec.L0 ? '会慢慢回涨' : rec.L1 < rec.L0 ? '会慢慢退去' : '大体持平'}`, action: 'eraIntroDone' }],
+    };
+  }
+
+  act_eraIntroDone() {
+    const s = this.state;
+    const rec = currentEraRec(s);
+    if (rec) rec.intro = true;
+    s.scene = { id: 'hub', result: null };
+    this.emit();
+  }
+
+  buildEraTideNode() {
+    const s = this.state;
+    const c = s.char;
+    const rec = currentEraRec(s);
+    const m = MOTIF_BY_ID[rec.motif];
+    const minor = rec.minor ? MOTIF_BY_ID[rec.minor] : null;
+    const k = rec.tides;
+    const lead = eraEndingFor(s, rec, s.seed);
+    const anyCount = Object.values(rec.counts || {}).some((v) => v > 0);
+    const weight = c.realm >= 9 ? 2 : 1;
+    const lines = [
+      `${eraName(rec.no)}第 ${(k + 1) * 1000 - 400} 年前后。${m.conflict}，到这时已经到了要见分晓的关口。`,
+      minor && k % 3 === 1 ? minor.insert : '',
+      `${rec.names.power}与${rec.names.sect}各有打算，五域都在等一个说法。你这样的人站到哪一边，分量不轻${weight > 1 ? '（仙人一言，抵得上凡间一国）' : ''}。`,
+      anyCount ? `眼下的大势，偏向「${lead.name}」。` : '眼下的大势还没有定。',
+    ].filter(Boolean);
+    const choices = m.endings.map((e, idx) => ({
+      id: `tide_${idx}`,
+      label: `促成「${e.name}」`,
+      hint: `${e.desc} · 耗三年`,
+      action: 'eraTide',
+      params: { tag: e.tag },
+    }));
+    choices.push({ id: 'tide_none', label: '置身事外，回洞府修行', hint: '不站队，也不耗时日', action: 'eraTide', params: { tag: null } });
+    return { id: 'eraTide', title: `${m.name} · 第${k + 1}个千年关口`, text: lines.join('\n\n'), choices };
+  }
+
+  act_eraTide(ch = {}) {
+    const s = this.state;
+    const c = s.char;
+    const rec = currentEraRec(s);
+    if (!rec) return { error: '眼下没有要站队的事' };
+    const tag = ch.params?.tag || null;
+    rec.tides = Math.min(ERA_TIDES, (rec.tides || 0) + 1);
+    if (!tag || !ERA_TAGS.includes(tag)) {
+      s.scene = { id: 'hub', result: null };
+      this.afterAction();
+      this.emit();
+      return;
+    }
+    const m = MOTIF_BY_ID[rec.motif];
+    const e = m.endings.find((x) => x.tag === tag);
+    rec.counts = rec.counts || {};
+    rec.counts[tag] = (rec.counts[tag] || 0) + (c.realm >= 9 ? 2 : 1);
+    const lines = [...advanceMonths(s, 36, this.rng)];
+    const scale = Math.max(1, c.realm - 5);
+    lines.push(...applyEffects(s, { reputation: 80 * scale, lawExp: 40 * scale, stones: 2000 * scale }, this.effectCtx()));
+    s.counters.era_tides = (s.counters.era_tides || 0) + 1;
+    s.scene.result = {
+      text: `你用了三年，替「${e.name}」那一方奔走：${e.desc}。\n\n这件事不会写进哪一本书里，可是往后几千年的走向，有一分是你推出来的。`,
+      lines,
+      returnTo: null,
+    };
+    this.afterAction();
+    this.emit();
+  }
+
+  buildEraEndNode() {
+    const s = this.state;
+    const c = s.char;
+    const rec = currentEraRec(s);
+    const no = rec ? rec.no : 1;
+    const remainYears = Math.max(0, Math.floor(((c.lifespan || 0) - c.age) / 12));
+    let text;
+    if (!rec) {
+      const f = ERA1_FINALE.find((x) => x.id === s.flags.e1d_end) || ERA1_FINALE.find((x) => x.id === 'era1_xiezuo');
+      text = `第一纪元落幕了，以「${f.name}」收场。${f.summary}\n\n天地合拢又分开之后，日子还在往下过。你还剩约 ${remainYears.toLocaleString()} 年寿数。`;
+    } else {
+      const m = MOTIF_BY_ID[rec.motif];
+      const e = eraEndingFor(s, rec, s.seed);
+      const minor = rec.minor ? MOTIF_BY_ID[rec.minor] : null;
+      text = `${eraName(no)}满一万年。这一纪元在「${m.name}」里走到了尽头，终以「${e.name}」收场：${e.desc}。${minor ? `\n\n这一纪里还有${minor.name}的事，${minor.conflict.replace(/。$/, '')}，也都随着纪元一起翻过去了。` : ''}\n\n你还剩约 ${remainYears.toLocaleString()} 年寿数。`;
+    }
+    return {
+      id: 'eraEnd',
+      title: `${eraName(no)}落幕`,
+      text,
+      choices: [
+        { id: 'era_next', label: `活下去，看${eraName(no + 1)}`, hint: '下一纪元的灵气、大势都会变，可能更好修，也可能更难', action: 'eraContinue' },
+        { id: 'era_finish', label: '随纪元落幕', hint: '就此结束这一世，记下纪元结局', action: 'eraFinish' },
+      ],
+    };
+  }
+
+  act_eraContinue() {
+    const s = this.state;
+    if (!s.eras) s.eras = { list: [] };
+    const list = s.eras.list;
+    const prevRec = list.length ? list[list.length - 1] : null;
+    const no = prevRec ? prevRec.no + 1 : 2;
+    let tag;
+    if (prevRec) {
+      prevRec.ending = eraEndingFor(s, prevRec, s.seed).tag;
+      tag = prevRec.ending;
+    } else {
+      tag = (ERA1_FINALE.find((x) => x.id === s.flags.e1d_end) || {}).tag || '协作稳态';
+      s.eras.era1Tag = tag;
+    }
+    const L0 = lingqiAt((no - 1) * ERA_LEN);
+    const rec = rollEra({ seed: s.seed, no, prev: prevRec, tag, recent: list.map((e) => e.motif), L0, prevSummary: this.eraPrevSummary(no) });
+    list.push(rec);
+    syncEraTimeline(s);
+    s.meta.maxEra = Math.max(s.meta.maxEra || 1, no);
+    this.pushRumor(`【天下】${eraName(no)}开启。${MOTIF_BY_ID[rec.motif].conflict}。`);
+    s.scene = { id: 'eraIntro', result: null };
+    this.emit();
+  }
+
+  act_eraFinish() {
+    const s = this.state;
+    const rec = currentEraRec(s);
+    if (rec) rec.ending = eraEndingFor(s, rec, s.seed).tag;
+    const no = rec ? rec.no : 1;
+    return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end', era: no }), { kind: 'era_end', era: no });
+  }
+
   act_openGarden() {
     ensureGarden(this.state);
     this.state.scene = { id: 'garden', result: null };
@@ -8694,12 +8852,20 @@ export class Game {
       s.scene.result.lines = [...(s.scene.result.lines || []), ...friendNotes.slice(0, 2)];
     }
     this.checkAchievements();
-    // v8：第一纪元终局（第 10000 年）落定后，此世随纪元一同终结（无尽纪元尚未开放）
-    if (s.flags.e1d_end && !s.scene.result && worldYear(s) >= 10000) {
-      return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end' }), { kind: 'era_end' });
+    // v9.8.1 多纪元：第一纪元终局落定后，问一句是随纪元落幕，还是活进第二纪元
+    if (s.flags.e1d_end && !s.scene.result && worldYear(s) >= 10000 && !eraList(s).length) {
+      if (s.scene.id !== 'eraEnd') s.scene = { id: 'eraEnd', result: null };
+      return;
     }
     const calm = !s.scene.result && !s.combat && !s.tribulation && !s.delve && !s.faceSlap;
     const onSafeHub = (s.scene.id === 'hub' || s.scene.id === 'regionHub' || s.scene.id === 'cave' || s.scene.id === 'expedition');
+    // v9.8.1 第二纪元起：新纪元导语、每千年一次大势、满一万年纪元落幕
+    const eraRec = currentEraRec(s);
+    if (eraRec && calm && onSafeHub) {
+      if (!eraRec.intro) { s.scene = { id: 'eraIntro', result: null }; return; }
+      if (worldYear(s) >= eraRec.no * ERA_LEN) { s.scene = { id: 'eraEnd', result: null }; return; }
+      if (tideDue(s, eraRec)) { skipMissedTides(s, eraRec); s.scene = { id: 'eraTide', result: null }; return; }
+    }
     if (worldYear(s) >= 10000 && !s.flags.e1d_end && calm && onSafeHub && s.scene.id !== 'e1d_b100_finale') {
       const finNode = this.registry.get('e1d_b100_finale');
       if (finNode) {

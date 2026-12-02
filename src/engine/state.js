@@ -14,6 +14,7 @@ import {
   freeAttrPointsOf, FREE_ATTR_SINGLE_CAP,
 } from './meta.js';
 import { ERA1_CHAPTERS, chapterForYear } from '../data/history/chronicle.js';
+import { eraLingqi, eraChapter, syncEraTimeline, eraNoOfYear, ERA_LEN } from './eras.js';
 import { freshCentury1World } from '../data/history/index.js';
 import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
 import { REGIONS, REGION_BY_ID } from '../data/regions.js';
@@ -44,7 +45,8 @@ const LINGQI_BY_CHAPTER = (() => {
 /** 某年的灵气：章内从上一章末值线性过渡到本章末值。 */
 export function lingqiAt(year) {
   const y = Math.max(1, year | 0);
-  if (y > 10000) return LINGQI_BY_CHAPTER[LINGQI_BY_CHAPTER.length - 1];
+  // v9.8.1 多纪元：第二纪元起按纪元母题的灵气曲线走
+  if (y > 10000) return eraLingqi(y, LINGQI_BY_CHAPTER[LINGQI_BY_CHAPTER.length - 1]);
   const idx = Math.min(LINGQI_BY_CHAPTER.length - 1, Math.floor((y - 1) / 100));
   const prev = idx === 0 ? 50 : LINGQI_BY_CHAPTER[idx - 1];
   const t = ((y - 1) % 100) / 100;
@@ -188,15 +190,16 @@ export function breakthroughLingqiPlan(state) {
   };
 }
 
-/** 检测此纪余年（至第 10000 年）天地灵气是否还能自然回升至支撑目标境界。 */
+/** 检测此纪余年（至本纪元末）天地灵气是否还能自然回升至支撑目标境界。 */
 export function hasFutureLingqiRecovery(state, targetRealm) {
   const need = LINGQI_FOR_REALM[clamp(Number(targetRealm) || 0, 0, LINGQI_FOR_REALM.length - 1)] ?? 0;
   const startYr = yearOf(state);
+  const endYr = eraNoOfYear(startYr) * ERA_LEN;
   if (lingqiAt(startYr) >= need) return true;
-  for (let y = startYr + 1; y <= 10000; y += 20) {
+  for (let y = startYr + 1; y <= endYr; y += 20) {
     if (lingqiAt(y) >= need) return true;
   }
-  return lingqiAt(10000) >= need;
+  return lingqiAt(endYr) >= need;
 }
 
 /**
@@ -205,7 +208,8 @@ export function hasFutureLingqiRecovery(state, targetRealm) {
  */
 export function currentWorldEra(state) {
   const year = yearOf(state);
-  const ch = chapterForYear(year);
+  syncEraTimeline(state);
+  const ch = (year > 10000 && eraChapter(state, year)) || chapterForYear(year);
   const L = lingqiAt(year);
   const speed = (0.15 + 1.7 * L / 100) - 1;
   const techUp = ch.tech > 0;
@@ -1808,7 +1812,8 @@ export function advanceMonths(state, months, rng) {
   }
   if (char.injuries > 0 && months >= 3) char.injuries = Math.max(0, char.injuries - 1);
   // v8：灵气随年代起落。不播报「篇章」，只在灵气明显变了的时候说一句人话
-  const chNow = chapterForYear(yearOf(state));
+  syncEraTimeline(state);
+  const chNow = (yearOf(state) > 10000 && eraChapter(state, yearOf(state))) || chapterForYear(yearOf(state));
   state.chapterId = chNow.id;
   const wordNow = lingqiWord(lingqiAt(yearOf(state)));
   if (state.lingqiWord && state.lingqiWord !== wordNow) {
