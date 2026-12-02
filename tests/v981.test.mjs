@@ -463,3 +463,21 @@ test('炼器：洞府按钮进炼器房，三种炼法成功率稳>精>搏；新
   const g2 = freshGame(); g2.state.char.artifactLevel = 5; delete g2.state.char.artifactGrade;
   assert.ok(g2.playerAtk() > 0);
 });
+
+test('药园：种下灵草随年月长，十年可采，两百年长成千年灵草；聚灵阵越高地越多', () => {
+  const g = freshGame();
+  const c = g.state.char;
+  c.caveLevel = 6;
+  c.inventory.push({ id: 'lingcao', qty: 3 });
+  g.act_openGarden();
+  assert.equal(g.state.garden.length, 3);
+  g.act_gardenPlant({ params: { idx: 0, seed: 'lingcao' } });
+  g.act_gardenPlant({ params: { idx: 1, seed: 'lingcao' } });
+  c.age += 12 * 5;
+  g.act_gardenHarvest({ params: { idx: 0 } });
+  assert.ok(!(c.inventory.find((x) => x.id === 'qiannian_lingcao')), '五年的苗采了就废');
+  c.age += 12 * 200;
+  const before = c.inventory.find((x) => x.id === 'qiannian_lingcao')?.qty || 0;
+  g.act_gardenHarvest({ params: { idx: 1 } });
+  assert.equal((c.inventory.find((x) => x.id === 'qiannian_lingcao')?.qty || 0) - before, 2);
+});

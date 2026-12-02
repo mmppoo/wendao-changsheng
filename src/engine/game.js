@@ -174,6 +174,41 @@ function pickRefineKeyMat(state, lvl) {
   return REFINE_KEY_MATS[refineKeyBand(lvl)].find((id) => ITEM_BY_ID[id] && hasItem(state, id)) || null;
 }
 
+// v9.8.1 药园：灵草种下随年月长，年份越久成色越好
+const GARDEN_SEEDS = {
+  lingcao: { tip: '十年可采，两百年可长成千年灵草' },
+  qiannian_lingcao: { tip: '五十年可采，五百年偶结菱湖莲心' },
+};
+function gardenPlotCount(c) {
+  return Math.max(1, Math.min(5, 1 + Math.floor((c?.caveLevel || 1) / 3)));
+}
+function ensureGarden(state) {
+  const n = gardenPlotCount(state.char);
+  if (!Array.isArray(state.garden)) state.garden = [];
+  while (state.garden.length < n) state.garden.push(null);
+  return state.garden;
+}
+function gardenSummary(state) {
+  const plots = ensureGarden(state);
+  const used = plots.filter(Boolean).length;
+  return used ? `种着 ${used} 块，闭关时自己长` : '空着，种上灵草让它随年月长';
+}
+/** 采收所得。rng 只在五百年千年灵草结莲心时用到；预览时不传 rng（按不结算）。 */
+function gardenYield(seed, years, rng = null) {
+  if (seed === 'lingcao') {
+    if (years < 10) return [];
+    if (years >= 200) return [{ id: 'qiannian_lingcao', qty: 2 }, { id: 'lingcao', qty: 2 }];
+    return [{ id: 'lingcao', qty: Math.min(6, 2 + Math.floor((years - 10) / 15)) }];
+  }
+  if (seed === 'qiannian_lingcao') {
+    if (years < 50) return [];
+    const out = [{ id: 'qiannian_lingcao', qty: Math.min(5, 2 + Math.floor((years - 50) / 40)) }];
+    if (years >= 500 && rng && rng.chance(0.35)) out.push({ id: 'guixu_shanhu', qty: 1 });
+    return out;
+  }
+  return [];
+}
+
 export class Game {
   constructor({ meta = {}, registry = null } = {}) {
     this.meta = {
@@ -306,6 +341,7 @@ export class Game {
       case 'alchemy': return this.buildAlchemyNode();
       case 'alchemyBrew': return this.buildAlchemyBrewNode();
       case 'forge': return this.buildForgeNode();
+      case 'garden': return this.buildGardenNode();
       case 'regionHub': return this.buildRegionNode();
       case 'regionMap': return this.buildRegionMapNode();
       case 'expedition': return buildExpeditionNode(this);
@@ -933,6 +969,7 @@ export class Game {
         action: 'cycleAuraStance',
       },
       { id: 'open_alchemy', label: '开炉炼丹', hint: '照丹方炼破境、疗伤丹', action: 'openAlchemy' },
+      { id: 'open_garden', label: `药园（${gardenPlotCount(c)} 块地）`, hint: gardenSummary(this.state), action: 'openGarden' },
     ];
     if (c.demon > 0 || c.injuries > 0) {
       choices.push({ id: 'settle', label: '静养', hint: `三个月 · 心魔降 5 到 11 点，内伤好一处（现在心魔 ${Math.round(c.demon)}、内伤 ${c.injuries || 0} 处）`, action: 'settle', params: { returnTo: 'cave' } });
@@ -5371,6 +5408,85 @@ export class Game {
     const m = method === 'safe' ? 0.12 : method === 'gamble' ? -0.2 : 0;
     const bonus = Math.min(0.12, effectiveAttr(c, '神识') * 0.0015) + Math.min(0.1, sectPerks(c).craft || 0) + (c.rootId === 'huo' ? 0.05 : 0);
     return clamp(base + m + bonus, 0.1, 0.98);
+  }
+
+  act_openGarden() {
+    ensureGarden(this.state);
+    this.state.scene = { id: 'garden', result: null };
+    this.emit();
+  }
+
+  buildGardenNode() {
+    const s = this.state;
+    const c = s.char;
+    const plots = ensureGarden(s);
+    const choices = [];
+    plots.forEach((p, idx) => {
+      if (!p) {
+        for (const seed of Object.keys(GARDEN_SEEDS)) {
+          const def = GARDEN_SEEDS[seed];
+          choices.push({
+            id: `plant_${idx}_${seed}`,
+            label: `第${idx + 1}块地 · 种下${ITEM_BY_ID[seed]?.name || seed}`,
+            hint: `耗一株作种 · ${def.tip}`,
+            action: 'gardenPlant',
+            params: { idx, seed },
+            disabled: !hasItem(s, seed),
+            reason: `手头没有${ITEM_BY_ID[seed]?.name || seed}作种`,
+          });
+        }
+      } else {
+        const years = Math.floor((c.age - p.at) / 12);
+        const y = gardenYield(p.seed, years);
+        choices.push({
+          id: `harvest_${idx}`,
+          label: `第${idx + 1}块地 · ${ITEM_BY_ID[p.seed]?.name || p.seed}已长 ${years} 年 · 采收`,
+          hint: y.length ? `现在采：${y.map((x) => `${ITEM_BY_ID[x.id]?.name || x.id}×${x.qty}`).join('、')}` : '还太嫩，现在采就废了',
+          action: 'gardenHarvest',
+          params: { idx },
+        });
+      }
+    });
+    choices.push({ id: 'back_cave', label: '离开药园', hint: '返回洞府', action: 'openCave' });
+    return {
+      id: 'garden',
+      title: '药园',
+      text: '洞府后头开出的几垄灵田，聚灵阵的余气养着。灵草种下去不用管，闭关的年月它自己长，长得越久成色越好：百年灵草熬过两百年能长成千年灵草，千年灵草熬到五百年，偶尔还能结出一颗菱湖莲心。聚灵阵每高三阶多一块地。',
+      choices,
+    };
+  }
+
+  act_gardenPlant(ch = {}) {
+    const s = this.state;
+    const plots = ensureGarden(s);
+    const idx = Number(ch.params?.idx);
+    const seed = ch.params?.seed;
+    if (!GARDEN_SEEDS[seed] || !(idx >= 0 && idx < plots.length) || plots[idx]) return { error: '这块地种不了' };
+    if (!hasItem(s, seed)) return { error: '没有种子' };
+    removeItem(s, seed, 1);
+    plots[idx] = { seed, at: s.char.age };
+    s.scene.result = { text: `你把${ITEM_BY_ID[seed]?.name || seed}埋进第${idx + 1}块地，浇了一瓢灵泉。剩下的交给年月。`, lines: [], returnTo: 'garden' };
+    this.emit();
+  }
+
+  act_gardenHarvest(ch = {}) {
+    const s = this.state;
+    const c = s.char;
+    const plots = ensureGarden(s);
+    const idx = Number(ch.params?.idx);
+    const p = plots[idx];
+    if (!p) return { error: '这块地是空的' };
+    const years = Math.floor((c.age - p.at) / 12);
+    const y = gardenYield(p.seed, years, this.rng);
+    plots[idx] = null;
+    const lines = y.map((x) => addItem(s, x.id, x.qty));
+    s.counters.garden_harvest = (s.counters.garden_harvest || 0) + 1;
+    s.scene.result = {
+      text: y.length ? `第${idx + 1}块地长了 ${years} 年，连根起出，药香扑鼻。` : '你把那株还没长开的苗拔了出来，药气未成，只能丢掉。',
+      lines,
+      returnTo: 'garden',
+    };
+    this.emit();
   }
 
   act_openForge() {
