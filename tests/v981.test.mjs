@@ -84,6 +84,8 @@ function calamityGame(realm = 4) {
   c.age = 200 * 12;
   g.state.flags.__calamityGraceAge = 0;
   delete g.state.flags.__lastCalamityAge;
+  // 闭关随机撞大劫在 v9.9 只留给老存档（新开的一世改为提前预告的排期大劫，另有测试）
+  g.state.flags.__paceV981 = false;
   return g;
 }
 
@@ -746,4 +748,47 @@ test('试玩修复：每日广告改日期回拨领不了；商行只卖当地�
   assert.ok(g.act_eraTide({ params: { tag: '协作稳态' } })?.error);
   s.scene = { id: 'hub', result: null };
   assert.ok(g.act_eraContinue()?.error);
+});
+
+test('v9.9 大劫预告：结丹后排期、劫象初现后能准备、准备越足劫威越低、到期修炼半年也躲不掉', async () => {
+  const { calamityThreat, prepStatus } = await import('../src/engine/calamity.js');
+  const g = freshGame();
+  const s = g.state;
+  const c = s.char;
+  g.pendingStory = () => null;
+  s.history = s.history || {};
+  for (const ev of g.registry.values()) if (ev.history?.key) s.history[ev.history.key] = { outcome: 'baseline', year: 1, source: '风闻' };
+  c.realm = 2; c.layer = 0; recomputeDerived(c);
+  s.flags.__calamityGraceAge = 0;
+  s.introspection = { lastAge: 1e9, lastRealm: 2 };
+  s.scene = { id: 'hub', result: null };
+  g.afterAction();
+  assert.ok(s.calamity && s.calamity.at > c.age, '结丹后排上了下一劫');
+  assert.ok(s.calamity.at - c.age >= 85 * 12, '至少给六十年预告加二十五年');
+  // 跳到预告点
+  c.age = s.calamity.at - s.calamity.lead * 12;
+  g.afterAction();
+  assert.ok(s.calamity.type, '劫象初现，定了劫种');
+  assert.ok((s.rumors || []).some((r) => /【劫象】/.test(r)));
+  s.scene = { id: 'cave', result: null };
+  assert.ok(g.choices().some((x) => /大劫筹备/.test(x.label)), '洞府里有大劫筹备入口');
+  const t0 = calamityThreat(s, 100);
+  // 强制成血修劫，做两项准备
+  s.calamity.type = 'blood';
+  c.stones = 1e9;
+  s.scene = { id: 'calamityPrep', result: null };
+  g.act_calamityPrep({ params: { id: 'fortify' } });
+  s.flags.gcprep_scout = true;
+  const st = prepStatus(s, 100);
+  assert.ok(st.find((p) => p.id === 'fortify').ok && st.find((p) => p.id === 'scout').ok);
+  const t1 = calamityThreat(s, 100);
+  assert.ok(t1 <= 0.6 + 1e-9 && t1 < t0, `准备两项劫威降到六成以下：${t1}`);
+  // 到期：修炼半年也会撞上
+  c.age = s.calamity.at;
+  s.scene = { id: 'cave', result: null };
+  g.act_cultivate({ params: { months: 6 } });
+  g.proceed();
+  assert.equal(s.scene.id, 'gc_blood_raid', '到期不管做什么都会来');
+  assert.match(String(s.scene.preface || ''), /大劫临头/);
+  assert.ok(!s.calamity, '这一劫用掉了，下一次重新排');
 });

@@ -54,6 +54,7 @@ import { ENEMIES, ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
 import { toStandard, enemyGrowth, realmSuppression, standardOf, BUILD_WEIGHT } from '../data/powerCurve.js';
 import { computeTheoreticalCeiling } from '../data/multiverse_board.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './history.js';
+import { GC_TYPES, calamityOn, scheduleCalamity, foreshadow, noteDeed, prepStatus, calamityThreat, fortifyCost, threatWord, yearsUntil } from './calamity.js';
 import { VEIN_ITEM, VEIN_HARVEST_MIN, VEIN_HARVEST_COST, VEIN_CRYSTAL_GAIN, VEIN_STONE_GAIN, VEIN_PAUSE_ARM, VEIN_PAUSE_AT, veinsOn, regionVein, setRegionVein, veinEff, veinWord, veinDrainPerYear, veinStoneCost, veinLine } from './veins.js';
 import { ERA1_FINALE } from '../data/history/era1_b076_b100.js';
 import { MOTIF_BY_ID, ERA_LEN, ERA_TIDES, ERA_TAGS, eraName, eraYearOf, formatWorldYear, phaseFor, rollEra, eraList, currentEraRec, currentEraNo, syncEraTimeline, eraEndingFor, tideDue, skipMissedTides } from './eras.js';
@@ -391,6 +392,7 @@ export class Game {
       case 'forge': return this.buildForgeNode();
       case 'garden': return this.buildGardenNode();
       case 'veinCare': return this.buildVeinCareNode();
+      case 'calamityPrep': return this.buildCalamityPrepNode();
       case 'eraIntro': return this.buildEraIntroNode();
       case 'eraTide': return this.buildEraTideNode();
       case 'eraEnd': return this.buildEraEndNode();
@@ -542,6 +544,7 @@ export class Game {
     let outcome = ch.outcome || null;
     if (ch.roll) {
       let p = computeRelativeRollP(ch.roll, s, contextOf(s, this), node?.minRealm || 0);
+      if (String(node?.id || '').startsWith('gc_') && Number.isFinite(s.flags.__gcThreat)) p = Math.min(0.95, p + (1 - s.flags.__gcThreat) * 0.45);
       const hasKarmaMirror = isGoldenFingerActive(s, 'gf_karma_mirror') || Boolean(s.flags?.['金手指_因果融魂']);
       if (hasKarmaMirror) p += 0.06;
       p += (petBonuses(s.char).luck || 0) * 0.003;
@@ -1022,6 +1025,7 @@ export class Game {
       },
       { id: 'open_alchemy', label: '开炉炼丹', hint: '照丹方炼破境、疗伤丹', action: 'openAlchemy' },
       { id: 'open_garden', label: `药园（${gardenPlotCount(c)} 块地）`, hint: gardenSummary(this.state), action: 'openGarden' },
+      ...(this.state.calamity?.type ? [{ id: 'open_calamity_prep', label: `大劫筹备 · ${GC_TYPES[this.state.calamity.type].name}`, hint: `约 ${yearsUntil(this.state)} 年后到 · 已备 ${prepStatus(this.state, regionVein(this.state, c.regionId)).filter((p) => p.ok).length}/3`, action: 'openCalamityPrep', effect: 'primary' }] : []),
       ...(veinsOn(this.state) ? [{ id: 'open_vein_care', label: '养脉注灵', hint: veinLine(this.state, c.regionId), action: 'openVeinCare' }] : []),
     ];
     if (c.demon > 0 || c.injuries > 0) {
@@ -1751,6 +1755,11 @@ export class Game {
       const m = 6;
       const vEff = veinOn ? veinEff(regionVein(s, veinRid)) : 1;
       totalExp += gainExp(s, Math.round(monthlyExp(s) * m * taiyinMult * vEff));
+      if (calamityOn(s) && s.calamity) {
+        const cal = s.calamity;
+        if (!cal.type && c.age + m >= cal.at - cal.lead * 12) { stopReason = '天边起了劫象，出关看看是什么劫'; advanceMonths(s, m, this.rng); totalMonths += m; if (veinOn) delete s._veinDraining; break; }
+        if (cal.type && c.age + m >= cal.at) { stopReason = `大劫「${GC_TYPES[cal.type].name}」到了`; advanceMonths(s, m, this.rng); totalMonths += m; if (veinOn) delete s._veinDraining; break; }
+      }
       if (veinOn) {
         setRegionVein(s, veinRid, regionVein(s, veinRid) - veinDrainPerYear(c) * (m / 12));
         if (veinPauseArmed && regionVein(s, veinRid) < VEIN_PAUSE_AT) {
@@ -1884,6 +1893,7 @@ export class Game {
     const s = this.state;
     const c = s.char;
     if (!c || s.flags.finished || (c.realm || 0) < 2 || !(years >= 1)) return null;
+    if (calamityOn(s)) return null; // v9.9 新开的一世改为提前预告的排期大劫（见 afterAction）
     if ((c.age || 0) < (Number(s.flags.__calamityGraceAge) || 0)) return null;
     // 余寿不足六十年时不来：保命选项要折寿，免得「选了保命反而寿终」
     if ((c.lifespan || 0) - (c.age || 0) < 60 * 12) return null;
@@ -3106,6 +3116,7 @@ export class Game {
     if ((c.regionProgress?.[region.id] || 0) < 100 || !region.veinYield) return { error: '须探索度满 100% 方可采撷' };
     if (veinsOn(s) && regionVein(s, region.id) < VEIN_HARVEST_MIN) return { error: '当地灵脉太薄，采不动' };
     const lines = advanceMonths(s, 6, this.rng);
+    noteDeed(s, 'vein');
     if (veinsOn(s)) {
       setRegionVein(s, region.id, regionVein(s, region.id) - VEIN_HARVEST_COST);
       addItem(s, VEIN_ITEM, 1);
@@ -5682,6 +5693,71 @@ export class Game {
     return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end', era: no }), { kind: 'era_end', era: no });
   }
 
+  act_openCalamityPrep() {
+    if (!this.state.calamity?.type) return { error: '眼下没有劫象' };
+    this.state.scene = { id: 'calamityPrep', result: null };
+    this.emit();
+  }
+
+  buildCalamityPrepNode() {
+    const s = this.state;
+    const c = s.char;
+    const cal = s.calamity;
+    if (!cal?.type) return { id: 'calamityPrep', title: '大劫筹备', text: '眼下天清地宁，没有劫象。', choices: [{ id: 'back_cave', label: '返回洞府', hint: '', action: 'openCave' }] };
+    const def = GC_TYPES[cal.type];
+    const localV = regionVein(s, c.regionId);
+    const st = prepStatus(s, localV);
+    const threat = calamityThreat(s, localV);
+    const cost = fortifyCost(c);
+    const choices = st.map((p) => {
+      const base = { id: `prep_${p.id}`, label: `${p.ok ? '✓ ' : ''}${p.label}`, hint: p.desc };
+      if (p.ok) return { ...base, action: 'openCalamityPrep', disabled: true, reason: '已备好' };
+      if (p.kind === 'pay') return { ...base, hint: `${p.desc} · ${cost.toLocaleString()} 灵石`, action: 'calamityPrep', params: { id: p.id }, disabled: c.stones < cost, reason: `需 ${cost.toLocaleString()} 灵石` };
+      if (p.kind === 'item') return { ...base, hint: `${p.desc}（持有 ${itemCount(s, p.item)} 枚）`, action: 'calamityPrep', params: { id: p.id }, disabled: itemCount(s, p.item) < p.qty, reason: `需地脉灵晶 ${p.qty} 枚（去探索满了的地方采灵脉）` };
+      if (p.kind === 'fight') return { ...base, action: 'calamityPrep', params: { id: p.id } };
+      return { ...base, action: 'openCalamityPrep', disabled: true, reason: p.desc };
+    });
+    choices.push({ id: 'back_cave', label: '返回洞府', hint: '', action: 'openCave' });
+    return {
+      id: 'calamityPrep',
+      title: `大劫预警 · ${def.name}`,
+      text: `约 ${yearsUntil(s)} 年后到。${def.omen}\n\n现在劫威 ${Math.round(threat * 100)}%（${threatWord(threat)}）。三项准备各降两成到两成五，做满最低到三成五。到期那一天，不管你在闭关、修炼还是在外游历，它都会找上门。`,
+      choices,
+    };
+  }
+
+  act_calamityPrep(ch = {}) {
+    const s = this.state;
+    const c = s.char;
+    const cal = s.calamity;
+    if (!cal?.type) return { error: '眼下没有劫象' };
+    const id = ch.params?.id;
+    const def = GC_TYPES[cal.type];
+    const p = def.preps.find((x) => x.id === id);
+    if (!p) return { error: '没有这项准备' };
+    if (p.kind === 'pay') {
+      const cost = fortifyCost(c);
+      if (c.stones < cost) return { error: '灵石不够' };
+      c.stones -= cost;
+      s.stats.goldSpent = (s.stats.goldSpent || 0) + cost;
+      cal.done[id] = true;
+      const lines = advanceMonths(s, 6, this.rng);
+      s.scene.result = { text: '你花了半年，把洞府的禁制一层层重新刻过，又在石门外埋了三道暗阵。', lines: [`消耗 ${cost.toLocaleString()} 灵石`, ...lines], returnTo: 'calamityPrep' };
+    } else if (p.kind === 'item') {
+      if (itemCount(s, p.item) < p.qty) return { error: '地脉灵晶不够' };
+      removeItem(s, p.item, p.qty);
+      cal.done[id] = true;
+      const lines = advanceMonths(s, 3, this.rng);
+      s.scene.result = { text: '你把两枚地脉灵晶埋进洞府四角，用阵纹连成一圈。地底的异响低了下去。', lines, returnTo: 'calamityPrep' };
+    } else if (p.kind === 'fight') {
+      this.openScene('gc_prep_scout');
+      this.emit();
+      return;
+    } else return { error: '这一项要在外面做' };
+    this.afterAction();
+    this.emit();
+  }
+
   act_openVeinCare() {
     this.state.scene = { id: 'veinCare', result: null };
     this.emit();
@@ -6218,6 +6294,7 @@ export class Game {
     const c = s.char;
     if ((c.realm || 0) < 4) return { error: '化神境以上方可开启十载深度悟道' };
     if (techAlignmentConflict(c).conflict) return { error: '正邪功法相冲，请先在功法界面调整' };
+    noteDeed(s, 'deep');
     if ((c.lifespan - c.age) <= 180) return { error: '余寿不足十五年，不宜十载深度悟道' };
 
     const attrCap = 30 + c.realm * 18;
@@ -6337,6 +6414,7 @@ export class Game {
 
   act_settle(ch = {}) {
     const s = this.state;
+    noteDeed(s, 'settle');
     const lines = advanceMonths(s, 3, this.rng);
     const d = this.rng.int(5, 11);
     s.char.demon = Math.max(0, s.char.demon - d);
@@ -7395,7 +7473,8 @@ export class Game {
     // v9.8.1：按玩家境界取不同强度倍率（大劫用，曲线由模拟标定：中等养成硬拼约四分之一会死）
     if (typeof spec === 'object' && Array.isArray(spec.scaleMultByRealm) && spec.scaleMultByRealm.length) {
       const arr = spec.scaleMultByRealm;
-      const sm2 = Number(arr[Math.max(0, Math.min(arr.length - 1, s.char.realm || 0))]) || 1;
+      let sm2 = Number(arr[Math.max(0, Math.min(arr.length - 1, s.char.realm || 0))]) || 1;
+      if (Number.isFinite(s.flags.__gcThreat)) sm2 *= 0.6 + 0.4 * s.flags.__gcThreat; // v9.9 准备得越足，大劫对手越弱
       enemy = { ...enemy, hp: Math.max(12, Math.round(enemy.hp * sm2)), atk: Math.max(4, Math.round(enemy.atk * sm2)), def: Math.max(1, Math.round(enemy.def * sm2)) };
     }
     if (typeof spec === 'object' && spec.scaleMult != null && spec.scaleMult !== 1) {
@@ -9053,6 +9132,38 @@ export class Game {
       }
       s.flags.e1d_end = 'era1_xiezuo';
       return this.finishEnding(this.pickNaturalEnding({ kind: 'era_end' }), { kind: 'era_end' });
+    }
+    // v9.9 大劫排期：结丹以后排下一劫；到期前几十年劫象初现；到期不管在做什么都会来
+    if (calamityOn(s) && c0Realm(s) >= 2) {
+      if (!s.calamity) scheduleCalamity(s, this.rng);
+      const cal = s.calamity;
+      const localV = regionVein(s, s.char.regionId);
+      if (!cal.type && s.char.age >= cal.at - cal.lead * 12) {
+        delete s.flags.gcprep_scout;
+        foreshadow(s, this.rng, localV);
+        const def = GC_TYPES[cal.type];
+        const msg = `【劫象】约 ${yearsUntil(s)} 年后，大劫「${def.name}」将至。${def.omen}可在洞府「大劫筹备」里提前准备。`;
+        this.pushRumor(msg);
+        this.pushLog(`${formatWorldYear(worldYear(s), true)}，劫象初现：${def.name}`);
+        if (s.scene.result) s.scene.result.lines = [...(s.scene.result.lines || []), msg];
+      }
+      if (cal.type && s.char.age >= cal.at && calm && onSafeHub) {
+        if ((s.char.lifespan || 0) - s.char.age < 60 * 12) {
+          cal.at += 20 * 12; // 余寿太短不来，免得保命选项一折寿就寿终
+        } else {
+          const threat = calamityThreat(s, localV);
+          s.flags.__gcThreat = threat;
+          s.calamityLast = cal.type;
+          s.counters.great_calamities = (s.counters.great_calamities || 0) + 1;
+          const node = this.registry.get(GC_TYPES[cal.type].event);
+          delete s.calamity;
+          if (node) {
+            this.openEvent(node);
+            s.scene.preface = `【大劫临头 · ${threatWord(threat)}，劫威 ${Math.round(threat * 100)}%】`;
+            return;
+          }
+        }
+      }
     }
     // v9.9 内省节点：破大境之后、心魔首次越过七十，各来一次（不受冷却限制，每境一次）
     if (calm && onSafeHub) {

@@ -1229,6 +1229,7 @@ function renderSubhubBar() {
     immortalTrials: { icon: 'breakthrough', title: '仙道试炼 · 问道台', badge: realmLabel(c), cls: '', back: 'cave', backLabel: '← 洞府' },
     techEquip: { icon: 'book', title: '功法', badge: `在用 ${activeTechniques(c).length}/${maxTechSlots(c.realm)}`, cls: '', back: 'cave', backLabel: '← 洞府' },
     alchemy: { icon: 'pill', title: '丹房开炉', badge: `成丹 ${s.counters?.alchemy || 0}`, cls: 'jade', back: 'cave', backLabel: '← 洞府' },
+    calamityPrep: { icon: 'breakthrough', title: '大劫筹备', badge: game.state.calamity?.at ? `约 ${Math.max(0, Math.ceil((game.state.calamity.at - c.age) / 12))} 年后` : '', cls: '', back: 'cave', backLabel: '← 洞府' },
     veinCare: { icon: 'vein', title: '养脉注灵', badge: `灵脉 ${Math.round(game.state.veins?.[c.regionId] ?? 100)}%`, cls: 'jade', back: 'cave', backLabel: '← 洞府' },
     garden: { icon: 'pill', title: '药园', badge: `${(s.garden || []).filter(Boolean).length} 块在长`, cls: 'jade', back: 'cave', backLabel: '← 洞府' },
     forge: { icon: 'sword', title: '炼器房', badge: `法宝 ${c.artifactLevel || 0} 阶`, cls: '', back: 'cave', backLabel: '← 洞府' },
@@ -1403,7 +1404,7 @@ function kickerFor(node) {
   if (!node) return '五域';
   const id = node.id;
   if (id === 'hub') return game.state.char.location;
-  if (id === 'cave' || id === 'techEquip' || id === 'alchemy' || id === 'alchemyBrew' || id === 'forge' || id === 'garden' || id === 'veinCare' || id === 'lawFocus' || id === 'immortalTrials') return '洞府修行';
+  if (id === 'cave' || id === 'techEquip' || id === 'alchemy' || id === 'alchemyBrew' || id === 'forge' || id === 'garden' || id === 'veinCare' || id === 'calamityPrep' || id === 'lawFocus' || id === 'immortalTrials') return '洞府修行';
   if (id === 'regionHub' || id === 'regionMap') return '五域行走';
   if (id === 'expedition') return '域外征战';
   if (id === 'delve') return '秘境探幽';
@@ -1988,7 +1989,7 @@ function renderLifeReview(node) {
 function choiceIconFor(ch) {
   const map = {
     breakthrough: 'breakthrough', revisitGate: 'breakthrough',
-    openCave: 'cave', cultivate: 'cave', seclusion: 'cave', smartCultivate: 'cave', longSeclusion: 'cave', comprehend: 'book', openLawFocus: 'book', setMainLaw: 'book', openImmortalTrials: 'breakthrough', startImmortalTrial: 'sword', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', brewStep: 'pill', brewRepeat: 'pill', alchemy: 'pill', refine: 'sword', openForge: 'sword', openGarden: 'pill', gardenPlant: 'pill', gardenHarvest: 'pill', openVeinCare: 'vein', veinInfuse: 'vein', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art', foundSect: 'sect', bingjie: 'fate', leaveEvent: 'flee',
+    openCave: 'cave', cultivate: 'cave', seclusion: 'cave', smartCultivate: 'cave', longSeclusion: 'cave', comprehend: 'book', openLawFocus: 'book', setMainLaw: 'book', openImmortalTrials: 'breakthrough', startImmortalTrial: 'sword', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', brewStep: 'pill', brewRepeat: 'pill', alchemy: 'pill', refine: 'sword', openForge: 'sword', openGarden: 'pill', gardenPlant: 'pill', gardenHarvest: 'pill', openVeinCare: 'vein', veinInfuse: 'vein', openCalamityPrep: 'breakthrough', calamityPrep: 'breakthrough', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art', foundSect: 'sect', bingjie: 'fate', leaveEvent: 'flee',
     openRegion: 'region', regionExplore: 'region', regionHunt: 'sword', regionVein: 'vein', secretRealm: 'region', openRegionMap: 'region', gotoRegion: 'region', openExpedition: 'sword', expeditionAction: 'sword', expeditionReset: 'fate', expeditionBuy: 'treasury', startDelve: 'region', delveStep: 'sword', delveExtract: 'flee',
     openSectHall: 'sect', sectRecruit: 'sect', joinSect: 'sect', upgradePlayerSect: 'vein', collectTribute: 'treasury',
     openSectMissions: 'mission', runSectMission: 'mission', sectTask: 'mission',

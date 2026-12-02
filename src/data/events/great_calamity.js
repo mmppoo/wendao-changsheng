@@ -31,6 +31,38 @@ const withOdds = (base, choiceIndex) => (s, game) => {
 
 export const GREAT_CALAMITY_EVENTS = [
   {
+    id: 'gc_prep_scout',
+    title: '截杀血修探子',
+    pool: 'story',
+    tier: 4,
+    weight: 0,
+    minRealm: 2,
+    text: '这些日子洞府附近总有人转悠。你顺着他们留下的血腥气找过去，在三十里外的破庙里摸到了两个赤霞遗脉的探子，正对着一张草图低声说话，图上画的是你的洞府。\n\n斩了他们，那边就少了眼睛；可要是失手，你就是替人家送上门的消息。',
+    choices: [
+      {
+        label: '动手，一个都不放走',
+        hint: '斗法 · 耗两年 · 赢了算一项大劫准备',
+        months: 24,
+        combat: {
+          enemy: 'blood_elder',
+          matchRealm: 'player',
+          scaleMultByRealm: scaled(BLOOD, 0.62),
+          displayName: '赤霞血修探子',
+          desc: '赤霞遗脉放出来踩点的探子，身上带着血遁符。',
+          win: {
+            text: '两个探子都没能跑掉。你把那张画着洞府的草图烧了，顺手搜出半袋灵石。\n\n赤霞那边少了眼睛，真打上门来时，他们会摸不清你的底细。',
+            effects: { flag: { gcprep_scout: true }, stones: 1200, reputation: 40 },
+          },
+        },
+      },
+      {
+        label: '先不打草惊蛇',
+        hint: '回洞府',
+        outcome: { text: '你悄悄退了回去，记下了他们落脚的地方。' },
+      },
+    ],
+  },
+  {
     id: 'gc_blood_raid',
     title: '大劫 · 血修夺基',
     pool: 'story',
