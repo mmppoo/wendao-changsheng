@@ -3,6 +3,7 @@
  * 负责战区状态管理、三战术出征（稳扎稳打推进 / 锋矢突袭斗法 / 战地巡查奇遇）、
  * 战区克复封王、重燃烽烟轮战与军功军需阁兑换。
  */
+import { eventExpMult } from './tides.js';
 import { REALMS, LAWS, realmLabel } from '../data/realms.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import {
@@ -325,7 +326,7 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
     const ev = rng.pick(freshPool.length ? freshPool : EXPEDITION_PATROL_EVENTS);
     const evKey = ev.id || ev.title;
     ex.recentPatrols = [evKey, ...recent.filter((k) => k !== evKey)].slice(0, Math.min(5, Math.max(1, EXPEDITION_PATROL_EVENTS.length - 1)));
-    const expGain = gainExp(s, cultivationExp(s, months, zone.expMonthMult * (ev.expMult || 1)));
+    const expGain = gainExp(s, cultivationExp(s, months, zone.expMonthMult * (ev.expMult || 1) * eventExpMult(s)));
     const meritGain = Math.round(zone.baseMerit * (ev.meritMult || 0.7) * mMult);
     ex.merit += meritGain;
     const stonesGain = Math.round(zone.baseStones * (ev.stonesMult || 0.5));
@@ -445,7 +446,7 @@ export function executeExpeditionAction(game, { zoneId, mode = 'advance' } = {})
   ex.totalCampaigns++;
   s.counters.expedition_runs = (s.counters.expedition_runs || 0) + 1;
   const stName = zone.stageNames[stageIndexOf(zs.progress || 0)];
-  const expGain = gainExp(s, cultivationExp(s, months, zone.expMonthMult));
+  const expGain = gainExp(s, cultivationExp(s, months, zone.expMonthMult * eventExpMult(s)));
   const meritGain = Math.round(zone.baseMerit * mMult);
   ex.merit += meritGain;
   const stonesGain = zone.baseStones;

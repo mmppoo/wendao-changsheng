@@ -1,4 +1,4 @@
-import { stonesGainMult } from './tides.js';
+import { stonesGainMult, eventExpMult } from './tides.js';
 import {
   addItem, removeItem, gainExp, needExp, recomputeDerived, advanceMonths, gainLawExp, lateExpDamp, takeExternalExp, isLegacyPaceRun,
   maxTechSlots, titleBonuses, currentWorldEra, isGoldenFingerActive, isGoldenFingerAscended,
@@ -54,6 +54,7 @@ export function applyEffects(state, effects = {}, ctx = {}) {
         if (lose > 0) { c.exp -= lose; out.push(`修为 -${lose}`); }
       }
     }
+    if (wantExp > 0 && !effects._fromPill && !effects._fromItem && eventExpMult(state) !== 1) wantExp = Math.round(wantExp * eventExpMult(state)); // 千年之势·对外开拓
     let pillCapped = false;
     const capRatio = isGoldenFingerActive(state, 'gf_bottle') ? 0.60 : 0.45;
     if (effects._fromPill && c.realm < REALMS.length - 1) {

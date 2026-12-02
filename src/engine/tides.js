@@ -34,13 +34,13 @@ export const TIDE_FX = {
     trial: '这一千年里斩敌八次以上',
   },
   对外开拓: {
-    gain: '灵脉剩一成五也能采',
+    gain: '奇遇、出征所得修为 ×1.5，灵脉剩一成五也能采',
     cost: '每在四成以下采一次，下一次大劫劫威 +6%（最多 +18%）',
     trial: '这一千年里采过灵脉，或在各地探索五次以上',
   },
   封闭自守: {
-    gain: '法则感悟 ×1.6，大劫劫威 -20%',
-    cost: '不能游历、探索、出征；可以破关出世，但这一千年的试炼作废',
+    gain: '法则感悟 ×1.6，闭关吸灵脉减半，大劫劫威 -20%',
+    cost: '不能游历、探索、出征、采灵脉（可以搬洞府）；可以破关出世，但这一千年的试炼作废',
     trial: '这一千年里法则升过一级，且没有破关',
   },
 };
@@ -80,6 +80,15 @@ export function stonesGainMult(state) {
 
 export function combatLootMult(state) {
   return tideTag(state) === '分裂耗竭' ? { stones: 2, exp: 1.5 } : { stones: 1, exp: 1 };
+}
+
+export function eventExpMult(state) {
+  return tideTag(state) === '对外开拓' ? 1.5 : 1;
+}
+
+/** 闭关吸灵脉的倍率（封闭自守省着用，减半）。 */
+export function veinDrainTideMult(state) {
+  return tideTag(state) === '封闭自守' ? 0.5 : 1;
 }
 
 export function lawTideMult(state) {

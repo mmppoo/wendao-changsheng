@@ -853,7 +853,7 @@ test('v9.9 封闭自守：不能出门，破关出世则试炼作废；逆势道
   c.age = 192 + 2000 * 12;
   T.beginTide(s, '封闭自守', false);
   s.scene = { id: 'hub', result: null };
-  assert.ok(g.choices().find((x) => x.id === 'open_region').disabled, '五域行走灰掉');
+  assert.ok(!g.choices().find((x) => x.id === 'quick_explore'), '游历按钮换成了破关出世');
   assert.ok(g.choices().find((x) => x.id === 'break_tide'), '有破关出世');
   g.choose(g.choices().find((x) => x.id === 'break_tide').index);
   assert.equal(s.tide.broke, true);

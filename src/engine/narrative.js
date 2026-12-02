@@ -305,7 +305,7 @@ export function buildHub(game) {
       effect: 'quick',
     }] : []),
     travelBlocked(state)
-      ? { id: 'break_tide', label: '破关出世', hint: '结束「封闭自守」，出门走动 · 这一千年的试炼作废', action: 'breakTide' }
+      ? { id: 'break_tide', label: '破关出世', hint: '结束「封闭自守」，出去走动 · 这一千年的试炼作废', action: 'breakTide' }
       : {
         id: 'quick_explore',
         label: `游历${region.name}`,
@@ -339,10 +339,8 @@ export function buildHub(game) {
     {
       id: 'open_region',
       label: '五域行走',
-      hint: travelBlocked(state) ? '封闭自守中，不出门' : `秘境、远行 · 本地走过 ${progress}%`,
+      hint: travelBlocked(state) ? '封闭自守中：只能搬洞府，不游历探索' : `秘境、远行 · 本地走过 ${progress}%`,
       action: 'openRegion',
-      disabled: travelBlocked(state),
-      reason: '封闭自守中：要出门，先「破关出世」',
     },
   );
 

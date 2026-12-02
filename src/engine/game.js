@@ -1,5 +1,5 @@
 import { regionDescFor, sectDescFor, regionSpecialtyFor } from './worldText.js';
-import { TIDE_FX, TIDE_MIN_REALM, TRANSCEND_MARKS, tidesOn, activeTide, tideTag, beginTide, settleTide, tideDueSettle, seclusionTideMult, markExpMult, harvestMin, combatLootMult, travelBlocked, markCount, daoState } from './tides.js';
+import { TIDE_FX, TIDE_MIN_REALM, TRANSCEND_MARKS, tidesOn, activeTide, tideTag, beginTide, settleTide, tideDueSettle, seclusionTideMult, veinDrainTideMult, markExpMult, harvestMin, combatLootMult, travelBlocked, markCount, daoState } from './tides.js';
 import { RNG, clamp } from './rng.js';
 import {
   createRun, advanceMonths, recomputeDerived, needExp, canBreakthrough, isRealmMaxLayer, cultivationExp,
@@ -152,7 +152,7 @@ function alchemyLawNeed(rec) {
 const BREAK_PILL_REALM = { zhuji_dan: 1, jiejin_dan: 2, huaying_dan: 3, huashen_dan: 4 };
 
 // v9.8.1 炼器：法宝成色与各阶关键灵材
-const TRAVEL_ACTIONS = new Set(['regionExplore', 'explore', 'openRegion', 'openRegionMap', 'gotoRegion', 'travel', 'openExpedition', 'expeditionAction', 'npcCoopExplore', 'regionVein', 'revisitGate']);
+const TRAVEL_ACTIONS = new Set(['regionExplore', 'explore', 'openExpedition', 'expeditionAction', 'npcCoopExplore', 'regionVein', 'revisitGate']); // 封闭自守：可以搬洞府，不游历、探索、出征、采脉
 const TRANSCEND_BASE = 1.6; // 破界终战：守界者是你自身的 1.6 倍，再乘（0.6 + 0.4 × 劫威）；实测三印约四成胜、五印约八成
 const WORLDLY_ACTIONS = new Set(['npcGift', 'npcHelpBreak', 'npcCoopExplore', 'npcMourn', 'npcTeach']);
 
@@ -482,7 +482,8 @@ export class Game {
       if (ch.hideIf) {
         try { if (compileCondition(ch.hideIf)(ctx)) return; } catch { /* ignore */ }
       }
-      const avail = choiceAvailable(s, node, ch, this);
+      let avail = choiceAvailable(s, node, ch, this);
+      if (avail.ok && TRAVEL_ACTIONS.has(ch.action) && travelBlocked(s)) avail = { ok: false, reason: '封闭自守中：要游历探索，先在主界「破关出世」' };
       // 靠轮回手札才有的「先知」选项：没记过就不显示，免得没轮回过的玩家看到一条灰掉的「手札未载」
       if (!avail.ok && typeof ch.require === 'string' && ch.require.includes('known(')) return;
       out.push({
@@ -529,7 +530,7 @@ export class Game {
     if (ch.action && ch.action !== 'choose') {
       const handler = this[`act_${ch.action}`];
       if (!handler) return;
-      if (TRAVEL_ACTIONS.has(ch.action) && travelBlocked(s)) return { error: '封闭自守中，不出门。要出门，先在主界「破关出世」' };
+      if (TRAVEL_ACTIONS.has(ch.action) && travelBlocked(s)) return { error: '封闭自守中，不游历、探索、出征。要出去走动，先在主界「破关出世」' };
       const res = handler.call(this, ch, node);
       // v9.7：弹出广告确认（needAd）或前置报错时，不提前白加 turn / actions 亦不提前标掉 once
       if (res && (res.needAd || res.error)) return res;
@@ -1798,7 +1799,7 @@ export class Game {
         if (cal.type && c.age + m >= cal.at) { stopReason = `大劫「${GC_TYPES[cal.type].name}」到了`; advanceMonths(s, m, this.rng); totalMonths += m; if (veinOn) delete s._veinDraining; break; }
       }
       if (veinOn) {
-        setRegionVein(s, veinRid, regionVein(s, veinRid) - veinDrainPerYear(c) * (m / 12));
+        setRegionVein(s, veinRid, regionVein(s, veinRid) - veinDrainPerYear(c) * veinDrainTideMult(s) * (m / 12));
         if (veinPauseArmed && regionVein(s, veinRid) < VEIN_PAUSE_AT) {
           veinPauseArmed = false;
           s.counters.vein_pauses = (s.counters.vein_pauses || 0) + 1;
@@ -5096,7 +5097,7 @@ export class Game {
     const cVeinEff = (cVeinOn ? veinEff(regionVein(s, s.char.regionId)) : 1) * seclusionTideMult(s) * markExpMult(s);
     const gain = Math.round(monthlyExp(s) * months * deepMult * taiyinMult * cVeinEff);
     const got = gainExp(s, gain);
-    if (cVeinOn) setRegionVein(s, s.char.regionId, regionVein(s, s.char.regionId) - veinDrainPerYear(s.char) * (months / 12));
+    if (cVeinOn) setRegionVein(s, s.char.regionId, regionVein(s, s.char.regionId) - veinDrainPerYear(s.char) * veinDrainTideMult(s) * (months / 12));
     s.counters.night_cultivate = (s.counters.night_cultivate || 0) + Math.max(1, Math.round(months / 3));
     const bonusTag = `${isDeep ? '（闭关苦修 +15%' : ''}${taiyinMult > 1 ? `${isDeep ? '、' : '（'}太阴月华 +15%` : ''}${isDeep || taiyinMult > 1 ? '）' : ''}`;
     const lines = [`${isDeep ? '闭关苦修' : '修炼'}${months}个月${bonusTag}${got > 0 ? `，修为 +${got.toLocaleString()}` : '（已臻极境，吐纳静心）'}。`];
