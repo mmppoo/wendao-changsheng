@@ -304,15 +304,19 @@ export function formatSubRealm(realm, layer = 0, tierOverride = null) {
 /** v9.13 诸天第一尊的加成（其余按名次递减）。 */
 export const MV_BOOST = { hp: 1.15, atk: 1.06, def: 1.05 };
 
-/** v9.13 榜首与前列大幅加强：榜首 ×1.6、二三名 ×1.45、前十 ×1.3、前三十六 ×1.15。 */
-export function prodigyRankBoost(rank) {
+/** v9.13 榜首与前列加强：榜首 ×1.25、二三名 ×1.18、前十 ×1.12、前三十六 ×1.06（另有榜单整体 ×1.2 血）。 */
+// 各境界原表的底子不一样：结丹到化神榜首原本就硬，大乘、渡劫榜首原本偏软，按境界再校一道（实测标定）
+export const PRODIGY_REALM_FACTOR = [1, 1, 0.84, 0.84, 0.8, 1.08, 1.08, 1.4, 1.75, 1.4, 1.4, 1.4, 1.4];
+export function prodigyRankBoost(rank, realm = 2) {
   const rk = Math.max(1, rank | 0);
-  return rk === 1 ? 1.6 : rk <= 3 ? 1.45 : rk <= 10 ? 1.3 : rk <= 36 ? 1.15 : 1.05;
+  const base = rk === 1 ? 1.25 : rk <= 3 ? 1.18 : rk <= 10 ? 1.12 : rk <= 36 ? 1.06 : 1.02;
+  const rf = PRODIGY_REALM_FACTOR[Math.max(0, Math.min(PRODIGY_REALM_FACTOR.length - 1, realm | 0))];
+  return Math.max(1, +(base * rf).toFixed(3));
 }
 
 export function prodigySubRealmSpec(realm, rank) {
   const spec = prodigySubRealmSpecBase(realm, rank);
-  return { ...spec, scaleMult: +((spec.scaleMult || 1) * prodigyRankBoost(rank)).toFixed(3) };
+  return { ...spec, scaleMult: +((spec.scaleMult || 1) * prodigyRankBoost(rank, realm)).toFixed(3) };
 }
 
 function prodigySubRealmSpecBase(realm, rank) {

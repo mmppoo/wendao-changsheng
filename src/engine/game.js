@@ -281,17 +281,17 @@ function rebuildChanceText(gap) {
 /** v9.13 敌势：按敌人境界的加成（炼气不动，新手期不受影响）。 */
 export const ENEMY_BOOST_V913 = [
   { hp: 1, atk: 1, def: 1 },
-  { hp: 1.3, atk: 1.15, def: 1.1 },
-  { hp: 1.5, atk: 1.25, def: 1.15 },
-  { hp: 1.55, atk: 1.28, def: 1.15 },
-  { hp: 1.7, atk: 1.35, def: 1.2 },
-  { hp: 1.75, atk: 1.38, def: 1.2 },
-  { hp: 1.8, atk: 1.4, def: 1.22 },
-  { hp: 1.85, atk: 1.42, def: 1.22 },
-  { hp: 1.9, atk: 1.45, def: 1.25 },
+  { hp: 1.25, atk: 1.12, def: 1.08 },
+  { hp: 1.35, atk: 1.18, def: 1.1 },
+  { hp: 1.4, atk: 1.2, def: 1.12 },
+  { hp: 1.4, atk: 1.2, def: 1.12 },
+  { hp: 1.45, atk: 1.22, def: 1.12 },
+  { hp: 1.5, atk: 1.24, def: 1.14 },
+  { hp: 1.55, atk: 1.26, def: 1.14 },
+  { hp: 1.6, atk: 1.28, def: 1.16 },
 ];
 /** v9.13 榜单对手（天骄、骨龄、越阶、试剑、黑榜）在敌势之上再提一截。 */
-export const LADDER_BOOST_V913 = 1.25;
+export const LADDER_BOOST_V913 = 1.2;
 
 export class Game {
   constructor({ meta = {}, registry = null } = {}) {
@@ -8298,9 +8298,10 @@ export class Game {
     // 大劫对手另有标定曲线，不叠加；榜单对手再提一截
     if (!enemy.mortal && !(typeof spec === 'object' && (spec.scaleMultByRealm || spec.overrideStats))) {
       const er = enemy.realm || 0;
-      const boost = ENEMY_BOOST_V913[Math.max(0, Math.min(ENEMY_BOOST_V913.length - 1, er))];
-      const board = typeof spec === 'object' && spec.returnToOnFlee === 'tianji' ? LADDER_BOOST_V913 : 1;
-      enemy = { ...enemy, hp: Math.round(enemy.hp * boost.hp * board), atk: Math.round(enemy.atk * boost.atk * Math.sqrt(board)), def: Math.round(enemy.def * boost.def) };
+      // 榜单对手（擂台、悬赏）有自己的标定，只吃榜单加成，不叠普通敌人的敌势
+      const onBoard = typeof spec === 'object' && spec.returnToOnFlee === 'tianji';
+      const boost = onBoard ? { hp: LADDER_BOOST_V913, atk: Math.sqrt(LADDER_BOOST_V913), def: 1.05 } : ENEMY_BOOST_V913[Math.max(0, Math.min(ENEMY_BOOST_V913.length - 1, er))];
+      enemy = { ...enemy, hp: Math.round(enemy.hp * boost.hp), atk: Math.round(enemy.atk * boost.atk), def: Math.round(enemy.def * boost.def) };
     }
     // v9.5：诸天万界理论数值上限怪物支持直接锚定理论极限面板
     if (typeof spec === 'object' && spec.overrideStats) {

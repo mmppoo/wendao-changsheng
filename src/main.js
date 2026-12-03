@@ -836,7 +836,7 @@ function showDesignateList() {
     const t = rootTier(r.id);
     const cost = ROOT_DESIGNATE_COST[t];
     const off = Math.round(ROOT_DESIGNATE_PENALTY[t] * 100);
-    return `<button class="btn btn-ghost" data-act="designatePick" data-root="${r.id}" ${pts >= cost ? '' : 'disabled'}>${escapeHtml(r.name)}（耗 ${cost} 点 · 这一世结算 -${off}%）</button>`;
+    return `<button class="btn btn-ghost" data-act="designatePick" data-root="${r.id}" ${pts >= cost ? '' : 'disabled'}>${escapeHtml(r.name)} · ${cost} 点 · 结算 -${off}%</button>`;
   }).join('');
   $('roll-desc').innerHTML = `定根玉台：指定一种已铭道的灵根开局。轮回点现有 ${pts}。指定后不能再重测，这一世结算轮回点打折，也不算第一次铭道。`;
   $('roll-actions').innerHTML = `${btns || '<p class="daily-note">还没有能指定的灵根。</p>'}<button class="btn btn-ghost" data-act="designateBack">返回</button>`;
