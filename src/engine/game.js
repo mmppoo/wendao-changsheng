@@ -9496,7 +9496,9 @@ export class Game {
         disabled: !on && picked.length >= slots,
       };
     });
-    choices.push({ label: '回到第一年重来', hint: '带着轮回手札、轮回点与遗泽回到青石镇重新开始', action: 'reincarnate', effect: 'primary' });
+    choices.push(s.flags.dailyLife
+      ? { label: '走完今日一世', hint: '轮回点已入账；若之前收着一世，就接着玩那一世，否则回到青石镇重新开始', action: 'reincarnate', effect: 'primary' }
+      : { label: '回到第一年重来', hint: '带着轮回手札、轮回点与遗泽回到青石镇重新开始', action: 'reincarnate', effect: 'primary' });
     choices.push({ label: '回看此生', hint: '查看战力、法则与成就总览', action: 'fate' });
     return {
       id: 'ending',

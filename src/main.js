@@ -2308,6 +2308,8 @@ function renderDaily() {
   const adBtn = st.claimed && !st.adDone && isAdAvailable()
     ? `<button type="button" class="btn btn-primary-outline btn-sm" data-daily-ad="1">看视频 · 再领一份（+${st.reward}）</button>` : '';
   const spec = dailySpecToday();
+  const parked = store.parked();
+  const parkedLine = parked ? `<p>收着的一世：${escapeHtml(parked.state.char?.name || '无名')}（${escapeHtml(realmLabel(parked.state.char))}）<button type="button" class="btn btn-sm" data-daily-unpark="1">回到那一世</button></p>` : '';
   const best = dailyLifeBest(meta);
   const hist = (meta.dailyLife?.history || []).slice(-7).reverse().map((x) => `<li>${escapeHtml(x.date.slice(5))}：${x.best} 分</li>`).join('');
   const root = ROOT_BY_ID[spec.rootId]?.name || spec.rootId;
@@ -2325,12 +2327,13 @@ function renderDaily() {
     </div>
     <div class="daily-sec">
       <div class="lr-sub">今日一世</div>
-      <p>今天所有人都从同一个开局出发，比谁走得好：同样的灵根、出身、机缘，不带天赋、遗泽，也不开劫数（前世轮回手札里记下的见闻照样能用）。按一世评定计分，今天第一次走完，除了这一世本来的结算，另得签到第一天的 2～5 份（分数越高越多），之后再走只记最高分。</p>
+      <p>今天所有人都从同一个开局出发，比谁走得好：同样的灵根、出身、机缘，不带天赋、遗泽，也不开劫数（前世轮回手札里记下的见闻照样能用）。按一世评定计分，今天第一次走完，除了这一世本来的结算，另得 2～5 份奖励（一份就是签到第一天那么多，分数越高份数越多），之后再走只记最高分。</p>
       <p>今日开局：${escapeHtml(spec.name)}（${spec.gender}）· ${escapeHtml(root)} · ${escapeHtml(origin)} · ${escapeHtml(gf)}</p>
       <p>今日最佳：${best == null ? '还没走过' : `${best} 分`}</p>
       ${hist ? `<ul class="daily-hist">${hist}</ul>` : ''}
       <div class="roll-actions"><button type="button" class="btn btn-primary btn-sm" data-daily-life="1">开始今日一世</button></div>
-      <p class="daily-note">开始后会覆盖当前的自动存档（手动存的玉简不受影响）。没解锁的出身、机缘，今日一世里也能用。</p>
+      ${parkedLine}
+      <p class="daily-note">正在玩的那一世会先收好，今日一世走完自动接着玩。没解锁的出身、机缘，今日一世里也能用。</p>
     </div>`;
 }
 
@@ -2341,9 +2344,20 @@ function openDaily() {
 
 async function startDailyLife() {
   const auto = store.load(0);
+  const parked = store.parked();
   if (auto && !auto.state?.flags?.finished) {
-    const ok = await confirmInGame(`当前这一世（${auto.state.char?.name || '无名'}）还没走完，开始今日一世会覆盖自动存档。要继续吗？可以先到游戏里存一份手动玉简。`, '开始今日一世');
-    if (!ok) return;
+    const name = auto.state.char?.name || '无名';
+    if (auto.state.flags?.dailyLife) {
+      const ok = await confirmInGame(`今日一世（${name}）还没走完，重新开始会放弃这一局。要重来吗？`, '重新开始');
+      if (!ok) return;
+    } else if (!parked) {
+      const ok = await confirmInGame(`当前这一世（${name}）会先替你收好，今日一世走完就接着玩，什么都不会少。`, '开始今日一世');
+      if (!ok) return;
+      store.park();
+    } else {
+      const ok = await confirmInGame(`已经收着一世（${parked.state.char?.name || '无名'}），只能收一份。开始今日一世会覆盖当前这一世（${name}）。要继续吗？可以先到游戏里存一份手动玉简。`, '开始今日一世');
+      if (!ok) return;
+    }
   }
   const spec = dailySpecToday();
   $('daily-overlay').hidden = true;
@@ -2378,12 +2392,41 @@ function wireDaily() {
       return;
     }
     if (e.target.closest('button[data-daily-life]')) { startDailyLife(); }
+    if (e.target.closest('button[data-daily-unpark]')) { resumeParkedLife(); }
   });
+}
+
+/** 回到今日一世之前收起来的那一世（今日一世没走完就放弃这一局）。 */
+async function resumeParkedLife() {
+  const parked = store.parked();
+  if (!parked) { renderDaily(); return; }
+  const auto = store.load(0);
+  if (auto && !auto.state?.flags?.finished) {
+    const what = auto.state.flags?.dailyLife ? '今日一世这一局' : `当前这一世（${auto.state.char?.name || '无名'}）`;
+    const ok = await confirmInGame(`回到「${parked.state.char?.name || '无名'}」会放弃${what}。要回去吗？`, '回到那一世');
+    if (!ok) return;
+  }
+  if (!store.unpark()) { toast('收着的那一世读不出来'); renderDaily(); return; }
+  $('daily-overlay').hidden = true;
+  continueGame();
 }
 
 function startReincarnation(meta) {
   const merged = mergeMeta(meta, store.meta());
   store.saveMeta(merged);
+  // v9.13 今日一世走完：把收起来的那一世接回来，直接接着玩
+  const wasDaily = Boolean(store.load(0)?.state?.flags?.dailyLife);
+  if (wasDaily && store.parked()) {
+    store.remove(0);
+    if (store.unpark()) {
+      game.state = null;
+      game.meta = merged;
+      continueGame();
+      const back = store.load(0);
+      toast(`今日一世走完了，接着玩「${back?.state?.char?.name || '原来那一世'}」`, 'gold');
+      return;
+    }
+  }
   store.remove(0);
   store.clearCreateDraft();
   game.meta = merged;

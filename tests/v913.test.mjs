@@ -274,3 +274,29 @@ test('自动选功法：换哪部都会当场寿终时，按钮置灰并写明�
   assert.match(btn.hint, /当场寿终/);
   assert.deepEqual(c.equippedTechs, ['t_a', 't_b'], '只是试算，不动本体');
 });
+
+test('v9.13 今日一世收好正在玩的那一世：收起后自动存档空出来，接回时原样回来、不把这段时间算成离线', async () => {
+  const { SaveStore } = await import('../src/engine/save.js');
+  const mem = new Map();
+  const store = new SaveStore({ getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) });
+  const g = new Game();
+  g.newRun({ seed: 11, name: '原身', gender: '男', originId: 'farmer', rootId: 'shuangling' });
+  g.state.char.stones = 4321;
+  g.markSeen(1_800_000_000_000);
+  assert.ok(store.save(0, g));
+  assert.equal(store.park(), true);
+  assert.equal(store.load(0), null, '自动存档空出来给今日一世');
+  assert.equal(store.parked().state.char.name, '原身');
+  assert.ok(!store.list().some((x) => x.name === '原身'), '收着的那一世不占手动槽');
+  const d = new Game();
+  d.newRun({ ...dailyLifeSpec('2026-12-03', POOLS), dailyDate: '2026-12-03' });
+  store.save(0, d);
+  const now = 1_800_000_000_000 + 5 * 3600000;
+  assert.equal(store.unpark(now), true);
+  assert.equal(store.parked(), null);
+  const back = store.load(0).state;
+  assert.equal(back.char.name, '原身');
+  assert.equal(back.char.stones, 4321);
+  const g2 = new Game(); g2.setState(back);
+  assert.equal(g2.accrueOffline(now + 60000), 0, '玩今日一世的时间不算离线');
+});

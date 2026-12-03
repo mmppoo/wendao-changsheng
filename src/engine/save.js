@@ -337,6 +337,33 @@ export class SaveStore {
     }
   }
 
+  /** v9.13 今日一世：把自动存档里没走完的那一世先收起来（只收一份），走完今日一世再接回。 */
+  park() {
+    if (!this.storage) return false;
+    try {
+      const raw = this.storage.getItem(this.key(0));
+      if (!raw) return false;
+      this.storage.setItem(this.key('park'), raw);
+      this.storage.removeItem(this.key(0));
+      return true;
+    } catch { return false; }
+  }
+
+  parked() { return this.load('park'); }
+
+  /** 把收起来的那一世放回自动存档（覆盖自动存档），并把「最后在线」记到现在，免得把玩今日一世的时间算成离线。 */
+  unpark(now = Date.now()) {
+    if (!this.storage) return false;
+    try {
+      const data = this.load('park');
+      if (!data) { this.storage.removeItem(this.key('park')); return false; }
+      if (data.state) data.state.lastSeenAt = now;
+      this.storage.setItem(this.key(0), JSON.stringify(data));
+      this.storage.removeItem(this.key('park'));
+      return true;
+    } catch { return false; }
+  }
+
   remove(slot) {
     if (!this.storage) return;
     try { this.storage.removeItem(this.key(slot)); } catch { /* ignore */ }
