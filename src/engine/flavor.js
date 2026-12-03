@@ -214,6 +214,26 @@ export function goldenFingerVoice(state, trigger, rng, extra = {}) {
     return map[trigger] ? pick(map[trigger]) : null;
   }
 
+  if (gfId === 'gf_qingshi') {
+    const map = {
+      cultivate: ['【青史孤笔】闭关间隙，你翻开手札，笔尖在某个年份上停了很久。'],
+      breakthrough: ['【青史孤笔】破境那一刻，笔杆微微发烫，像是史册上又多了一行你的名字。'],
+      combat_win: ['【青史孤笔】你记下了这个人的名字。若有来世，他的结局或许会不一样。'],
+      salvage: ['【青史孤笔】这件东西的来历，你在前世的手札里见过。'],
+    };
+    return map[trigger] ? pick(map[trigger]) : null;
+  }
+
+  if (gfId === 'gf_leiji') {
+    const map = {
+      cultivate: ['【劫雷敕箓】静坐时，箓纸上封着的雷印偶尔跳一下，像心跳。'],
+      breakthrough: ['【劫雷敕箓】破境的灵压引得箓纸嗡嗡作响，它在等下一场劫。'],
+      combat_crit: ['【劫雷敕箓】你出手时袖底带出一线雷光，对方的护体灵光被燎开一道口子。'],
+      combat_win: ['【劫雷敕箓】雷气在经脉里转了一圈，慢慢收回箓中。'],
+    };
+    return map[trigger] ? pick(map[trigger]) : null;
+  }
+
   if (gfId === 'gf_stealth') {
     const map = {
       cultivate: [

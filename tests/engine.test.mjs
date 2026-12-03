@@ -1116,7 +1116,7 @@ test('v8.1 网文流派出身、气机姿态与万象因果打脸引擎（四档
     assert.ok(txt.length > 20);
     gfTexts.add(`gf:${gf.id}:${txt.slice(0, 30)}`);
   }
-  assert.equal(gfTexts.size, GOLDEN_FINGERS.length, '9 种金手指的打脸应对文案必须各不相同');
+  assert.equal(gfTexts.size, GOLDEN_FINGERS.length, '每种金手指的打脸应对文案必须各不相同');
 
   // 6. 二段护短升级（打了小的来老的）：高阶主角连靠山长老一起威压跪服
   const gElder = fresh();
@@ -3610,9 +3610,9 @@ test('v9.5 扩展回归（一）：九大金手指品阶/法则共鸣、金仙�
   const { goldenFingerVoice } = await import('../src/engine/flavor.js');
   const { LAWS, LAW_STAGES } = await import('../src/data/realms.js');
 
-  assert.equal(GOLDEN_FINGERS.length, 9);
-  assert.equal(GF_FATE_EVENTS.length, 9);
-  assert.equal(GF_FATE_TRIGGERS.length, 9);
+  assert.equal(GOLDEN_FINGERS.length, 11); // v9.13 新增青史孤笔、劫雷敕箓
+  assert.equal(GF_FATE_EVENTS.length, 11);
+  assert.equal(GF_FATE_TRIGGERS.length, 11);
 
   // 1. 9 大金手指均有明确品阶与金仙宿命触发器，且 realm < 10 不触发、realm >= 10 精准触发对应宿命事件，hint 未被 cleanHint 抹除
   for (const gf of GOLDEN_FINGERS) {

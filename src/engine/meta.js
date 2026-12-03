@@ -376,6 +376,19 @@ export const ORIGIN_UNLOCKS = {
  * B 级御兽、A 级三宝与 S 级掌天小绿瓶/修仙面板均支持「轮回点买断」「里程碑免费解锁」或「建角看视频本世免费试用」）。
  */
 export const GF_UNLOCKS = {
+  // v9.13 长线机缘：里程碑达成后仍需花轮回点（不会白送）
+  gf_qingshi: {
+    cost: 280,
+    paidOnly: true,
+    test: (m) => handbookRewriteCount(m) >= 5 && (m.jieshuCleared ?? -1) >= 2,
+    hint: '历世改写过 5 桩不同的大历史，且过了二重劫',
+  },
+  gf_leiji: {
+    cost: 340,
+    paidOnly: true,
+    test: (m) => (Number(m.hardTribWins) || 0) >= 4 && (m.jieshuCleared ?? -1) >= 4,
+    hint: '在成算不到六成五时渡劫成功 4 次，且过了四重劫',
+  },
   gf_beast: {
     cost: 8,
     test: (m) => (m.maxRegions || 0) >= 3,
@@ -424,10 +437,17 @@ export function originUnlocked(meta, id) {
 
 export function goldenFingerUnlocked(meta, id) {
   const rule = GF_UNLOCKS[id];
+  // v9.13 长线机缘只能买（老玩家的「全开放」也不含它们）
+  if (rule?.paidOnly) return (meta?.purchasedGF || []).includes(id);
   if (!rule || legacyOpen(meta)) return true;
   return (meta?.unlockedGF || []).includes(id)
     || (meta?.purchasedGF || []).includes(id)
     || rule.test(meta || {});
+}
+
+/** 手札里历世改写过的大历史桩数。 */
+export function handbookRewriteCount(meta) {
+  return Object.values(meta?.handbook || {}).filter((e) => (Number(e?.rewrites) || 0) > 0).length;
 }
 
 export function availableOrigins(meta) { return ORIGINS.filter((o) => originUnlocked(meta, o.id)); }
@@ -454,6 +474,7 @@ export function buyGFUnlock(meta, id) {
   const rule = GF_UNLOCKS[id];
   if (!g) return { ok: false, reason: '无机缘记录' };
   if (!rule || goldenFingerUnlocked(meta, id)) return { ok: false, reason: '该机缘已解锁' };
+  if (rule.paidOnly && !rule.test(meta || {})) return { ok: false, reason: `需先达成：${rule.hint}` };
   const cost = rule.cost;
   if ((meta.karmaPoints || 0) < cost) return { ok: false, reason: `需 ${cost} 轮回点` };
   ensureKarmaEarned(meta);
@@ -475,7 +496,7 @@ export function refreshUnlocks(meta) {
   }
   for (const g of GOLDEN_FINGERS) {
     const rule = GF_UNLOCKS[g.id];
-    if (!rule || meta.unlockedGF.includes(g.id) || (meta.purchasedGF || []).includes(g.id)) continue;
+    if (!rule || rule.paidOnly || meta.unlockedGF.includes(g.id) || (meta.purchasedGF || []).includes(g.id)) continue;
     if (rule.test(meta)) { meta.unlockedGF.push(g.id); fresh.push(`机缘「${g.name}」`); }
   }
   return fresh;

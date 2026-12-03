@@ -542,7 +542,7 @@ function showLockedGFDetail(gf, meta) {
   const rule = GF_UNLOCKS[gf.id];
   const pts = meta.karmaPoints || 0;
   const cost = rule?.cost || 0;
-  const canBuy = cost > 0 && pts >= cost;
+  const canBuy = cost > 0 && pts >= cost && (!rule?.paidOnly || rule.test(meta));
   const trialBtn = isAdAvailable()
     ? `<button type="button" class="btn btn-primary btn-sm" data-trial-gf="${gf.id}">看视频 · 本世免费试用</button>`
     : '';
@@ -561,7 +561,7 @@ function showLockedGFDetail(gf, meta) {
             ${canBuy ? `耗 ${cost} 点永久解锁` : `需 ${cost} 轮回点`}
           </button>
         </div>
-        <small>或达成：${escapeHtml(rule?.hint || '')}</small>
+        <small>${rule?.paidOnly ? '须先达成' : '或达成'}：${escapeHtml(rule?.hint || '')}</small>
       </div>
     </div>`;
 }
@@ -2944,12 +2944,13 @@ function renderShop() {
   if (ui.shopTab === 'unlocks') {
     const openO = availableOrigins(meta).length;
     const openG = availableGoldenFingers(meta).length;
-    sum.textContent = `出身已解锁 ${openO}/${ORIGINS.length} · 随身机缘已解锁 ${openG}/${GOLDEN_FINGERS.length}（可耗轮回点立即解锁，或达成里程碑免费解锁）`;
+    sum.textContent = `出身已解锁 ${openO}/${ORIGINS.length} · 随身机缘已解锁 ${openG}/${GOLDEN_FINGERS.length}（可耗轮回点立即解锁，或达成里程碑免费解锁；青史孤笔、劫雷敕箓要先达成条件再花点买）`;
     const gfCards = GOLDEN_FINGERS.map((g) => {
       const open = goldenFingerUnlocked(meta, g.id);
       const rule = GF_UNLOCKS[g.id];
       const cost = rule?.cost || 0;
-      const canBuy = !open && cost > 0 && pts >= cost;
+      const milestoneOk = !rule?.paidOnly || rule.test(meta);
+      const canBuy = !open && cost > 0 && pts >= cost && milestoneOk;
       return `<div class="shop-card ${open ? 'is-open' : 'is-locked'}">
         <div class="shop-card-top">
           <b>${escapeHtml(g.name)}</b>
@@ -2961,9 +2962,9 @@ function renderShop() {
         <div class="shop-foot">
           ${open
             ? `<span class="shop-done">${rule ? '已解锁' : '初始开放'}</span>`
-            : `<small class="shop-mile">里程碑：${escapeHtml(rule?.hint || '')}</small>
+            : `<small class="shop-mile">${rule?.paidOnly ? `须先达成（${milestoneOk ? '已达成' : '未达成'}）` : '里程碑'}：${escapeHtml(rule?.hint || '')}</small>
                <button type="button" class="btn btn-primary-outline btn-sm" data-shop-gf="${g.id}" ${canBuy ? '' : 'disabled'}>
-                 ${canBuy ? `耗 ${cost} 点解锁` : `需 ${cost} 点`}
+                 ${!milestoneOk ? '未达成' : canBuy ? `耗 ${cost} 点解锁` : `需 ${cost} 点`}
                </button>`}
         </div>
       </div>`;

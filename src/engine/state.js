@@ -584,6 +584,8 @@ export function gfLawGainMult(state, lawId) {
     if (asc && lawId === 'pill') return 1.3;
   }
   if (gfId === 'gf_panel' && act) return asc ? 1.3 : 1.2;
+  if (gfId === 'gf_qingshi' && act) return (lawId === 'karma' ? 1.2 : 1) * (1 + 0.1 * Math.min(4, Number(state.counters?.history_rewrites) || 0));
+  if (gfId === 'gf_leiji' && act && lawId === 'thunder') return 1.25;
   if (gfId === 'gf_signin' && act && lawId === 'space') return asc ? 1.4 : 1.3;
   if (gfId === 'gf_karma_mirror' && lawId === 'karma' && (act || state.flags?.['金手指_因果融魂'])) return 1.35;
   if (gfId === 'gf_devour' && act && lawId === 'blood') return asc ? 1.45 : 1.35;

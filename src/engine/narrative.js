@@ -119,8 +119,9 @@ function scaleRequireHint(hint, src, scaled) {
   return String(hint).replace(/\d+/g, (d) => (map.has(Number(d)) ? String(map.get(Number(d))) : d));
 }
 
-export function choiceAvailable(state, node, choice, game) {
+export function choiceAvailable(state, node, choice, game, { assumeKnown = false } = {}) {
   const ctx = contextOf(state, game);
+  if (assumeKnown) ctx.assumeKnown = true;
   if (choice.once) {
     const key = `${SEEN_CHOICE_PREFIX}${node.id}:${choice.id ?? choice.label}`;
     if (state.counters[key]) return { ok: false, reason: '已选过' };

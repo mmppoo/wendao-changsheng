@@ -18,6 +18,7 @@ const FUNCS = {
   year: (ctx) => Math.max(1, Math.floor(((ctx.state.char.age || 192) - 192) / 12) + 1),
   // 轮回手札有记：必须是前几世记下的（本世刚亲历、刚写进手札的不算先知）
   known: (ctx, key) => {
+    if (ctx.assumeKnown) return true; // v9.13 青史孤笔「朱批」：没记过也当记过
     const e = ctx.state.meta?.handbook?.[key];
     const cur = ctx.state.meta?.cycle || 1;
     return Boolean(e && (e.lives || []).some((l) => l < cur));

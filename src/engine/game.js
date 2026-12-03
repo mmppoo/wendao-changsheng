@@ -55,7 +55,7 @@ import { ENDINGS, ENDING_BY_ID, pickEnding } from '../data/endings.js';
 import { ENEMIES, ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
 import { toStandard, enemyGrowth, realmSuppression, standardOf, BUILD_WEIGHT } from '../data/powerCurve.js';
 import { computeTheoreticalCeiling } from '../data/multiverse_board.js';
-import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './history.js';
+import { tickHistory, beginHistoryEvent, worldYear, localHistory, DOMAIN_NAMES } from './history.js';
 import { recordDailyLife, OFFLINE_MIN_HOURS, OFFLINE_MAX_HOURS } from './daily.js';
 import { inviteState, pickInvite, inviteRegion, inviteSender, inviteWhere, inviteStillOpen, inviteReward, hongchenLevel, HONGCHEN_TIERS, INVITE_GAP } from './invites.js';
 import { GC_TYPES, calamityOn, scheduleCalamity, foreshadow, noteDeed, prepStatus, calamityThreat, fortifyCost, threatWord, yearsUntil } from './calamity.js';
@@ -514,12 +514,17 @@ export class Game {
       let avail = choiceAvailable(s, node, ch, this);
       if (avail.ok && TRAVEL_ACTIONS.has(ch.action) && travelBlocked(s)) avail = { ok: false, reason: '封闭自守中：要游历探索，先在主界「破关出世」' };
       // 靠轮回手札才有的「先知」选项：没记过就不显示，免得没轮回过的玩家看到一条灰掉的「手札未载」
+      // v9.13 青史孤笔：还有朱批次数时，没记过的先知选项也能拼着折寿选
+      const zhupi = !avail.ok && this.zhupiUsable(node, ch);
+      if (zhupi) avail = { ok: true };
       if (!avail.ok && typeof ch.require === 'string' && ch.require.includes('known(')) return;
+      const baseLabel = typeof ch.label === 'function' ? ch.label(s) : ch.label;
+      const baseHint = typeof ch.hint === 'function' ? (() => { try { return ch.hint(s, this) || ''; } catch { return ''; } })() : (ch.hint || '');
       out.push({
         index: i,
         id: ch.id || null,
-        label: typeof ch.label === 'function' ? ch.label(s) : ch.label,
-        hint: typeof ch.hint === 'function' ? (() => { try { return ch.hint(s, this) || ''; } catch { return ''; } })() : (ch.hint || ''),
+        label: zhupi ? (String(baseLabel).includes('【先知】') ? String(baseLabel).replace('【先知】', '【朱批】') : `【朱批】${baseLabel}`) : baseLabel,
+        hint: zhupi ? `${baseHint}（青史孤笔朱批 · 本世还能批 ${this.zhupiLeft()} 次 · 折寿一成、心魔 +12）` : baseHint,
         disabled: !avail.ok,
         reason: avail.reason || '',
         action: ch.action || 'choose',
@@ -532,6 +537,55 @@ export class Game {
       out.push({ index: -1, id: 'leave_event', label: '作罢，离开', hint: '', disabled: false, reason: '', action: 'leaveEvent', effect: '', urgent: false });
     }
     return out;
+  }
+
+  /* ---------------- v9.13 青史孤笔 ---------------- */
+  zhupiLeft() {
+    const s = this.state;
+    if (!isGoldenFingerActive(s, 'gf_qingshi')) return 0;
+    return Math.max(0, 2 - (Number(s.flags.zhupiUsed) || 0));
+  }
+
+  /** 这个选项是不是只差「手札有记」：差的话，青史孤笔还有次数就能朱批。 */
+  zhupiUsable(node, ch) {
+    if (!ch || typeof ch.require !== 'string' || !ch.require.includes('known(')) return false;
+    if (this.zhupiLeft() <= 0) return false;
+    return choiceAvailable(this.state, node, ch, this, { assumeKnown: true }).ok;
+  }
+
+  /** 用掉一次朱批：永久折寿一成、心魔 +12。返回要写进结果的文字。 */
+  spendZhupi() {
+    const s = this.state;
+    const c = s.char;
+    s.flags.zhupiUsed = (Number(s.flags.zhupiUsed) || 0) + 1;
+    const lost = Math.max(12, Math.round((c.lifespan || 0) * 0.1));
+    c.bonusLifespan = (c.bonusLifespan || 0) - lost;
+    c.demon = clamp((c.demon || 0) + 12, 0, 100);
+    recomputeDerived(c);
+    return [`【青史孤笔·朱批】你以寿元为墨，强行在青史上落了一笔（折寿约 ${Math.round(lost / 12)} 年，心魔 +12，本世还能批 ${this.zhupiLeft()} 次）。`];
+  }
+
+  /** 手札里前世记过、还没发生的大事，提前二十年朱批预警（每件一次）。 */
+  qingshiForesight() {
+    const s = this.state;
+    if (!isGoldenFingerActive(s, 'gf_qingshi')) return;
+    const year = worldYear(s);
+    if (s.flags.qingshiYear === year) return;
+    s.flags.qingshiYear = year;
+    const warned = s.flags.qingshiWarned || (s.flags.qingshiWarned = {});
+    const cur = s.meta?.cycle || 1;
+    let n = 0;
+    for (const e of Object.values(s.meta?.handbook || {})) {
+      if (n >= 2) break;
+      if (!e?.key || warned[e.key] || s.history?.[e.key]) continue;
+      if (!(e.lives || []).some((l) => l < cur)) continue;
+      const start = Number(e.window?.[0]) || 0;
+      if (start - year < 1 || start - year > 20) continue;
+      warned[e.key] = 1;
+      n += 1;
+      const where = e.domain ? DOMAIN_NAMES[e.domain] : '天下';
+      this.pushRumor(`【青史孤笔·朱批】约 ${start - year} 年后（第 ${start} 年），${where}：${e.title}。${e.baseline ? `上一轮是这样：${e.baseline}` : ''}`);
+    }
   }
 
   isStuckEvent(out) {
@@ -553,7 +607,12 @@ export class Game {
     }
     const ch = (node.choices || [])[index];
     if (!ch) return;
-    const avail = choiceAvailable(s, node, ch, this);
+    let avail = choiceAvailable(s, node, ch, this);
+    let zhupiLines = null;
+    if (!avail.ok && this.zhupiUsable(node, ch)) {
+      avail = { ok: true };
+      zhupiLines = this.spendZhupi();
+    }
     if (!avail.ok) return { error: avail.reason };
 
     if (ch.action && ch.action !== 'choose') {
@@ -575,6 +634,7 @@ export class Game {
     markChoiceTaken(s, node, ch);
 
     const lines = [];
+    if (zhupiLines) lines.push(...zhupiLines);
     const cost = ch.cost || {};
     if (cost.stones) {
       s.char.stones -= cost.stones;
@@ -7629,6 +7689,11 @@ export class Game {
       { label: '用本命法宝挡', hint: `耗二成半灵力 · 稳住心神的把握 ${Math.round(Math.min(0.95, p + 0.06) * 100)}% · ${est('artifact')}`, action: 'tribulationStage', params: { p: Math.min(0.95, p + 0.06), mode: 'artifact' }, require: 'char.mp >= char.maxMp * 0.25', requireHint: '灵力不足二成半，难以御使法宝' },
       { label: '服天劫丹', hint: `消耗天劫丹 · 稳住心神的把握 ${Math.round(Math.min(0.98, p + 0.3) * 100)}% · ${est('pill')}`, action: 'tribulationStage', params: { p: Math.min(0.98, p + 0.3), mode: 'pill' }, require: 'has("tianjie_dan")', requireHint: '没有天劫丹' },
     ];
+    // v9.13 劫雷敕箓：舍身纳雷，扛过得一枚雷印
+    if (isGoldenFingerActive(s, 'gf_leiji') && (Number(s.flags.leiYin) || 0) < 6) {
+      const pa = Math.max(0.12, p - 0.1);
+      choices.push({ label: `纳雷入箓（雷印 ${Number(s.flags.leiYin) || 0}/6）`, hint: `本段雷劫重三成 · 稳住心神的把握 ${Math.round(pa * 100)}% · 扛过得一枚雷印 · ${est('absorb')}`, action: 'tribulationStage', params: { p: pa, mode: 'absorb' } });
+    }
     if ((s.buffs?.shield || 0) > 0) {
       const hasHighShield = r < 3 || (s.buffs?.immortalShield || 0) > 0;
       const sBoost = hasHighShield ? 0.14 : 0.05;
@@ -7701,7 +7766,7 @@ export class Game {
         ? 0.5
         : mode === 'shield'
           ? (highShield ? 0.65 : 0.88)
-          : 1;
+          : mode === 'absorb' ? 1.3 : 1;
     const defPerBolt = this.playerDef() * 0.6 * (3 / Math.max(3, total));
     const afterDef = Math.max(thunder * 0.58, thunder - defPerBolt);
     return Math.max(1, Math.round(afterDef * rootMult * (1 - lawResist) * modeMult));
@@ -7735,6 +7800,13 @@ export class Game {
     }
     if (t.shieldNextStage) t.shieldNextStage = false;
     s.char.hp = Math.max(0, s.char.hp - dmg);
+    t.pSum = (t.pSum || 0) + (Number(ch.params.p) || 0);
+    t.pN = (t.pN || 0) + 1;
+    if (mode === 'absorb' && s.char.hp > 0 && isGoldenFingerActive(s, 'gf_leiji')) {
+      s.flags.leiYin = Math.min(6, (Number(s.flags.leiYin) || 0) + 1);
+      t.absorbed = true;
+      t.logs.push(`【纳雷入箓】你张开秘箓，把这一重劫雷的余威封了进去（雷印 ${s.flags.leiYin}/6）。`);
+    }
     const failLifeMonths = s.char.realm >= 11 ? 600 : s.char.realm === 10 ? 360 : 120;
     if (!ok) {
       t.failedCount = (t.failedCount || 0) + 1;
@@ -7784,6 +7856,12 @@ export class Game {
   finishTribulation(t) {
     const s = this.state;
     const failedCount = t.failedCount || 0;
+    // v9.13 劫雷敕箓：纳过雷又渡成，雷淬道体；成算不到六成五还渡成，记一次「险渡」（解锁劫雷敕箓用）
+    if (t.absorbed && s.char.goldenFingerId === 'gf_leiji') {
+      s.counters.leiCui = Math.min(10, (Number(s.counters.leiCui) || 0) + 1);
+      (t.logs || []).push(`【雷淬道体】劫雷入骨，攻防再涨一分（${s.counters.leiCui}/10）。`);
+    }
+    if (t.pN && t.pSum / t.pN < 0.65 && s.meta) s.meta.hardTribWins = (Number(s.meta.hardTribWins) || 0) + 1;
     const lostYears = Math.round((t.lifespanLostMonths || failedCount * 120) / 12);
     s.tribulation = null;
     s.stats.tribulations = (s.stats.tribulations || 0) + 1;
@@ -8404,6 +8482,21 @@ export class Game {
         reason: '本场斗法符箓已达 3 张上限',
       });
     }
+    // v9.13 劫雷敕箓：消耗雷印看敌势敕雷
+    const leiYin = Number(s.flags.leiYin) || 0;
+    if (isGoldenFingerActive(s, 'gf_leiji') && leiYin > 0) {
+      const it = cb.intent || {};
+      const resist = (cb.thunderResist || 0) > 0;
+      choices.push({
+        label: `敕雷（雷印 ${leiYin}/6）`,
+        hint: it.hidden ? '慎用：敌势虚实难辨，敕雷落空会被雷气反噬（自损一成半气血）'
+          : it.kind === 'heavy' ? (resist ? '对方刚被雷劈过，有了防备：只伤不断' : '断其重击：打断蓄力并重创（约一点六倍）')
+            : it.kind === 'parry' ? '破其守势：无视以静制动，重创并破开空门'
+              : '寻常敕雷：一点一倍伤害，不如留到对方蓄力或以静制动时用',
+        action: 'combatThunder',
+        effect: !it.hidden && (it.kind === 'heavy' || it.kind === 'parry') && !resist ? 'primary' : '',
+      });
+    }
     if (canDomain) {
       choices.push({
         label: `展开${mainLaw?.name || '大道'}领域`,
@@ -8457,6 +8550,9 @@ export class Game {
     const c = s.char;
     // v9.13 道果：劫中每显化一级，攻、防、术 +2%
     let mult = 1 + 0.02 * (Number(c.daoGuoEff) || 0);
+    // v9.13 青史孤笔「史册垂青」：本世每改写一桩大历史 +3%（至多四层）；劫雷敕箓「雷淬道体」：每次 +2%（至多十次）
+    if (isGoldenFingerActive(s, 'gf_qingshi')) mult *= 1 + 0.03 * Math.min(4, Number(s.counters?.history_rewrites) || 0);
+    if (c.goldenFingerId === 'gf_leiji') mult *= 1 + 0.02 * Math.min(10, Number(s.counters?.leiCui) || 0);
     if (isGoldenFingerAscended(s, 'gf_bottle')) mult *= 1.20;
     else if (isGoldenFingerAscended(s, 'gf_panel')) mult *= 1.18;
     else if (isGoldenFingerAscended(s, 'gf_signin')) mult *= 1.16;
@@ -8545,6 +8641,10 @@ export class Game {
   act_combatGuardBreak() { return this.combatRound('guard_break'); }
   act_combatSpell() { return this.combatRound('spell'); }
   act_combatArt() { return this.combatRound('art'); }
+  act_combatThunder() {
+    if (!isGoldenFingerActive(this.state, 'gf_leiji') || (Number(this.state.flags.leiYin) || 0) <= 0) return { error: '没有雷印可用' };
+    return this.combatRound('thunder');
+  }
   act_combatGuard() {
     if ((this.state.combat?.guardSealed || 0) > 0) return { error: '护体罡气刚被震散，本合无法结印守御' };
     return this.combatRound('guard');
@@ -8640,6 +8740,7 @@ export class Game {
     if ((cb.parryCd || 0) > 0) cb.parryCd = Math.max(0, cb.parryCd - 1);
     if ((cb.eHeavyCd || 0) > 0) cb.eHeavyCd = Math.max(0, cb.eHeavyCd - 1);
     if ((cb.eGuardBreakCd || 0) > 0) cb.eGuardBreakCd = Math.max(0, cb.eGuardBreakCd - 1);
+    if ((cb.thunderResist || 0) > 0) cb.thunderResist = Math.max(0, cb.thunderResist - 1);
 
     if (mode === 'flee') {
       const hasTalisman = (s.buffs.escape || 0) > 0 || hasItem(s, 'shenxing_fu');
@@ -8741,6 +8842,31 @@ export class Game {
           const gfCrit = goldenFingerVoice(s, 'combat_crit', this.rng);
           if (gfCrit) log.push(gfCrit);
         }
+      }
+    } else if (mode === 'thunder') {
+      s.flags.leiYin = Math.max(0, (Number(s.flags.leiYin) || 0) - 1);
+      const resist = (cb.thunderResist || 0) > 0;
+      const thunderHit = (m) => Math.max(1, Math.round(Math.max(1, Math.round(Math.max(this.playerAtk(), this.playerSpellAtk()) * m * sunMult - e.def * 0.1 * armorMult)) * sup.dealt));
+      if (intent.hidden) {
+        const back = Math.max(1, Math.round(c.maxHp * 0.15));
+        c.hp = Math.max(1, c.hp - back);
+        log.push(`【敕雷落空】敌势虚实难辨，你一道雷劈进空处，雷气倒灌经脉，气血 -${back.toLocaleString()}！`);
+      } else if (intent.kind === 'heavy' && !resist) {
+        const dmg = thunderHit(1.6);
+        cb.hp -= dmg; dealt = dmg; interrupted = true;
+        cb.thunderResist = 3;
+        s.scene.fx = 'combat_slash';
+        log.push(`【敕雷断势】${e.name}灵压正聚，一道紫雷当头劈落，蓄力当场溃散，受创 ${dmg.toLocaleString()}！`);
+      } else if (intent.kind === 'parry') {
+        const dmg = thunderHit(1.3);
+        cb.hp -= dmg; dealt = dmg;
+        s.scene.fx = 'combat_slash';
+        log.push(`【敕雷破妄】雷光不走招式，直贯${e.name}的守势，受创 ${dmg.toLocaleString()}！`);
+      } else {
+        const dmg = thunderHit(resist ? 1.0 : 1.1);
+        cb.hp -= dmg; dealt = dmg;
+        s.scene.fx = 'combat_slash';
+        log.push(`【敕雷】一道雷光劈中${e.name}，受创 ${dmg.toLocaleString()}。`);
       }
     } else if (mode === 'heavy') {
       const mpCost = Math.round(c.maxMp * 0.07);
@@ -8884,7 +9010,7 @@ export class Game {
           dealt -= back;
           log.push(`【以静制动】${e.name}早有防备，卸去你一半力道（只伤到 ${dealt.toLocaleString()}），顺势反震回来！`);
         }
-      } else if (['spell', 'guard_break', 'talisman', 'domain'].includes(mode)) {
+      } else if (['spell', 'guard_break', 'talisman', 'domain', 'thunder'].includes(mode)) {
         interrupted = true;
         if (dealt > 0) {
           const more = Math.round(dealt * 0.25);
@@ -9964,6 +10090,7 @@ export class Game {
     }
     // 审计修复（P0-10 & P1）：每步推进先清理过期恩怨、演算骨龄榜与活人道友，再统一检测成就（确保道友来信等收益即时触发成就）
     expireGrudges(s);
+    this.qingshiForesight(); // v9.13 青史孤笔：提前二十年朱批预警
     // v8.8：同代骨龄天骄随岁月动态成长、超龄换代与抢位施压
     tickYouthBoard(this);
     // v9.2：活人道友与榜单好友同步长岁、修炼、破境（严守灵气铁律）、暮年提醒与飞剑传书

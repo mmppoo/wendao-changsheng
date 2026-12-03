@@ -394,3 +394,84 @@ test('v9.13 洗髓灵台：五灵根结丹后可蜕变为五行归藏灵根；�
   assert.equal(meta.lowRootSurvived, true, '伪灵根开局活过六十岁就解锁洗髓灵台');
   assert.equal(M.buyMetaUpgrade({ karmaPoints: 500 }, 'u_xisui').ok, false, '没达成条件买不了');
 });
+
+test('v9.13 青史孤笔：没记过的【先知】选项可以朱批（每世两次，折寿一成、心魔 +12）；没这个机缘看不到；手札记过的大事提前二十年预警', () => {
+  const pickSeer = (g) => g.choices().find((x) => /【(先知|朱批)】/.test(x.label));
+  const plain = new Game(); plain.newRun({ seed: 41, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling' });
+  plain.state.scene = { id: 'ep_01_dongling_vein', result: null };
+  assert.equal(pickSeer(plain), undefined, '没有青史孤笔、手札也没记，先知选项不显示');
+  const g = new Game(); g.newRun({ seed: 41, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', goldenFingerId: 'gf_qingshi' });
+  const c = g.state.char;
+  c.lifespan = Math.max(c.lifespan, 200 * 12); c.demon = 0;
+  g.state.scene = { id: 'ep_01_dongling_vein', result: null };
+  const zp = pickSeer(g);
+  assert.ok(zp && zp.label.startsWith('【朱批】') && !zp.disabled, '有青史孤笔就能朱批');
+  assert.match(zp.hint, /还能批 2 次/);
+  const life0 = c.lifespan;
+  g.choose(zp.index);
+  assert.equal(g.state.flags.zhupiUsed, 1);
+  assert.ok(c.lifespan < life0, '折寿');
+  assert.equal(c.demon >= 12, true, '心魔 +12');
+  assert.ok((g.state.scene.result?.lines || []).some((l) => /青史孤笔·朱批/.test(l)));
+  g.state.flags.zhupiUsed = 2;
+  g.state.scene = { id: 'ep_03_ning_fall', result: null };
+  assert.equal(pickSeer(g), undefined, '两次用完就没了');
+  // 预警
+  const w = new Game(); w.newRun({ seed: 42, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', goldenFingerId: 'gf_qingshi', meta: { cycle: 3, handbook: { 'EP01.dongling_vein': { key: 'EP01.dongling_vein', title: '东岭灵脉', domain: 'dongling', window: [12, 20], lives: [1, 2], baseline: '灵脉崩了' } } } });
+  w.state.rumors = [];
+  w.afterAction();
+  assert.ok(w.state.rumors.some((r) => /青史孤笔·朱批/.test(r) && /东岭灵脉/.test(r)), '二十年内要发生的事会预警');
+  const n = w.state.rumors.length; w.afterAction();
+  assert.equal(w.state.rumors.length, n, '同一件事只预警一次');
+});
+
+test('v9.13 劫雷敕箓：渡劫可纳雷得雷印；斗法敕雷断重击、看错虚实反噬；纳雷后渡成攻防 +2%', () => {
+  const g = new Game(); g.newRun({ seed: 51, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', goldenFingerId: 'gf_leiji' });
+  const s = g.state; const c = s.char;
+  c.realm = 2; recomputeDerived(c); c.hp = c.maxHp * 50; c.maxHp = c.hp;
+  g.startTribulation('', {});
+  const absorb = g.choices().find((x) => /纳雷入箓/.test(x.label));
+  assert.ok(absorb, '渡劫有纳雷入箓');
+  g.rng.chance = () => true;
+  for (let i = 0; i < 12 && s.tribulation; i++) g.choose(g.choices().find((x) => /纳雷入箓/.test(x.label))?.index ?? 0);
+  assert.ok((s.flags.leiYin || 0) >= 1, '扛过得雷印');
+  assert.ok((s.counters.leiCui || 0) >= 1, '纳过雷又渡成，雷淬道体');
+  s.flags.leiYin = 3;
+  s.scene = { id: 'hub', result: null };
+  g.startCombat({ enemy: 'bandit', matchRealm: 2 });
+  const cb = s.combat;
+  cb.intent = { kind: 'heavy', label: '蓄力重击', mult: 1.75 };
+  const hp0 = cb.hp; const myHp0 = c.hp;
+  const t = g.choices().find((x) => /^敕雷/.test(x.label));
+  assert.ok(t && t.effect === 'primary', '对方蓄力时敕雷是推荐');
+  g.act_combatThunder();
+  if (s.combat) {
+    assert.ok(s.combat.hp < hp0, '敕雷伤到对方');
+    assert.ok(s.combat.log.some((l) => /敕雷断势/.test(l)), '断了重击（被打断的敌人只剩七成力道）');
+    s.combat.intent = { kind: 'heavy', label: '虚实难辨', mult: 1.75, hidden: true };
+    const before = c.hp;
+    g.act_combatThunder();
+    assert.ok(c.hp < before, '看错虚实被反噬');
+  }
+  assert.equal(s.flags.leiYin <= 1, true);
+  const plain = new Game(); plain.newRun({ seed: 51, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling' });
+  plain.state.char.realm = 2; plain.startTribulation('', {});
+  assert.ok(!plain.choices().some((x) => /纳雷入箓/.test(x.label)), '没这个机缘没有纳雷');
+});
+
+test('v9.13 长线机缘只能买：老玩家的全开放不含它们，里程碑没达成买不了，达成了也不会白送', async () => {
+  const M = await import('../src/engine/meta.js');
+  const old = M.migrateMeta({ runs: 30, metaVersion: 8, unlockedEndings: ['e1'], karmaPoints: 1000 });
+  assert.equal(M.goldenFingerUnlocked(old, 'gf_qingshi'), false);
+  assert.equal(M.goldenFingerUnlocked(old, 'gf_bottle'), true, '老玩家原有的照旧全开');
+  assert.equal(M.buyGFUnlock(old, 'gf_qingshi').ok, false, '没改写过 5 桩大历史');
+  const hb = {}; for (let i = 0; i < 5; i++) hb[`k${i}`] = { key: `k${i}`, rewrites: 1 };
+  const m = M.migrateMeta({ karmaPoints: 1000, handbook: hb, jieshuCleared: 2 });
+  M.refreshUnlocks(m);
+  assert.equal(M.goldenFingerUnlocked(m, 'gf_qingshi'), false, '达成了也不白送');
+  const r = M.buyGFUnlock(m, 'gf_qingshi');
+  assert.equal(r.ok, true); assert.equal(m.karmaPoints, 720);
+  assert.equal(M.goldenFingerUnlocked(m, 'gf_qingshi'), true);
+  const m2 = M.migrateMeta({ karmaPoints: 1000, hardTribWins: 4, jieshuCleared: 4 });
+  assert.equal(M.buyGFUnlock(m2, 'gf_leiji').ok, true);
+});

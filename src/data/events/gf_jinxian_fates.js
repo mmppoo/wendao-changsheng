@@ -257,6 +257,68 @@ export const GF_FATE_EVENTS = [
     ],
   },
 
+  /* ===================== v9.13 青史孤笔（A · 因果法则 · 笔钝落幕） ===================== */
+  {
+    id: 'gf_fate_qingshi',
+    title: '笔钝青史',
+    pool: 'story',
+    once: true,
+    tier: 5,
+    weight: 0,
+    minRealm: 10,
+    text: '证得金仙那一夜，你取出那支朱砂笔，想再批一笔。笔尖落在纸上，却怎么也写不出字来。\n\n你这才明白：青史是凡人的青史，记的是凡人的年月。金仙的岁月太长，长到史册装不下了。笔杆上的朱砂一点点褪成了灰白。',
+    choices: [
+      {
+        label: '把笔折了，埋在你改过的第一桩旧事那里',
+        hint: '宿命落幕 · 旧笔化入因果大道，此后不再朱批，但改过的史都还在',
+        outcome: {
+          text: '你回到很多年前那处渡口，把断笔埋在河岸边的老柳下。风吹过来，柳条拂过你的肩，像是有人在跟你道别。这些年你改过的事，都还在那里。',
+          effects: {
+            lawId: 'karma',
+            lawExp: 300,
+            lifespan: 1800,
+            demon: -30,
+            attrs: { 悟性: 10, 神识: 8, 气运: 4 },
+            title: '执笔人',
+            flag: { 金手指宿命已定: true, 金手指_已落幕: true },
+          },
+          log: '青史孤笔于金仙期笔钝落幕，化入因果大道',
+        },
+      },
+    ],
+  },
+
+  /* ===================== v9.13 劫雷敕箓（A · 雷霆法则 · 箓纸化灰） ===================== */
+  {
+    id: 'gf_fate_leiji',
+    title: '箓尽雷存',
+    pool: 'story',
+    once: true,
+    tier: 5,
+    weight: 0,
+    minRealm: 10,
+    text: '金仙劫散去的时候，那道陪了你半生的秘箓自己燃了起来。火是紫的，没有烟，烧得很慢。\n\n你没有去扑。箓纸上封过的每一道劫雷，早就一缕一缕渗进了你的骨头里。',
+    choices: [
+      {
+        label: '看着它烧完',
+        hint: '宿命落幕 · 箓纸化灰，雷印不再生，劫雷入骨的道体永远留着',
+        outcome: {
+          text: '最后一点纸灰落地时，你抬手，掌心自己亮起一线雷光。原来从很早以前起，你就已经不需要那道箓了。',
+          effects: {
+            lawId: 'thunder',
+            lawExp: 300,
+            lifespan: 1800,
+            demon: -30,
+            attrs: { 根骨: 10, 道心: 8, 神识: 4 },
+            title: '劫雷入骨',
+            flag: { 金手指宿命已定: true, 金手指_已落幕: true },
+          },
+          log: '劫雷敕箓于金仙期箓尽落幕，雷霆入骨',
+        },
+      },
+    ],
+  },
+
   /* ===================== 8. 御兽灵契（B · 星辰生灵 · 化形解契） ===================== */
   {
     id: 'gf_fate_beast',
@@ -327,5 +389,7 @@ export const GF_FATE_TRIGGERS = [
   { id: 'gf_fate_sword_elder', when: 'realm >= 10 && flag("金手指_剑老") && !flag("金手指宿命已定") && !flag("story:gf_fate_sword_elder")' },
   { id: 'gf_fate_stealth', when: 'realm >= 10 && flag("金手指_苟道") && !flag("金手指宿命已定") && !flag("story:gf_fate_stealth")' },
   { id: 'gf_fate_beast', when: 'realm >= 10 && flag("金手指_御兽") && !flag("金手指宿命已定") && !flag("story:gf_fate_beast")' },
+  { id: 'gf_fate_qingshi', when: 'realm >= 10 && flag("金手指_青史孤笔") && !flag("金手指宿命已定") && !flag("story:gf_fate_qingshi")' },
+  { id: 'gf_fate_leiji', when: 'realm >= 10 && flag("金手指_劫雷敕箓") && !flag("金手指宿命已定") && !flag("story:gf_fate_leiji")' },
   { id: 'gf_fate_none', when: 'realm >= 10 && flag("金手指_无外物") && !flag("金手指宿命已定") && !flag("story:gf_fate_none")' },
 ];
