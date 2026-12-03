@@ -1,7 +1,7 @@
 /**
  * v9.13 留存三件（不联网，全在本机）：
- * 1. 每日机缘签到：每天领一次轮回点，七天一轮越领越多（2/2/3/3/4/4/8），断签从第一天重来；看视频可再领一份。
- * 2. 洞府积蓄（离线收益）：离开游戏半小时以上，回来可领一份不耗寿元的修为与灵石，最多攒 12 小时。
+ * 1. 每日机缘签到：每天领一次轮回点，七天一轮越领越多（1/1/2/2/2/3/4），断签从第一天重来；看视频可再领一份。
+ * 2. 洞府积蓄（离线收益）：离开游戏半小时以上，回来可领一份不耗寿元的修为、法则感悟与灵石，最多攒 12 小时。
  * 3. 今日一世：每天一局，所有人同一个开局（同一颗种子、同样的灵根、出身、机缘），按一世评定计分；
  *    当天第一次走完给轮回点，记下当天最高分和最近十四天的成绩。
  * 日期都用本机日期（todayKey）；手机日期往回拨时按「已领」算，防止来回切日期重复领。
@@ -9,7 +9,7 @@
 import { todayKey } from './ads.js';
 import { spentTotalKarma } from './meta.js';
 
-export const CHECKIN_REWARDS = [2, 2, 3, 3, 4, 4, 8];
+export const CHECKIN_REWARDS = [1, 1, 2, 2, 2, 3, 4];
 export const OFFLINE_MIN_HOURS = 0.5;
 export const OFFLINE_MAX_HOURS = 12;
 
@@ -90,7 +90,7 @@ export function dailyLifeSpec(date, { roots, origins, goldenFingers }) {
 }
 
 export function dailyLifeReward(score) {
-  return Math.max(3, Math.min(12, Math.round((Number(score) || 0) / 8)));
+  return Math.max(2, Math.min(5, Math.round((Number(score) || 0) / 20)));
 }
 
 /** 记下一局今日一世的成绩；当天第一次走完给轮回点。返回 { best, first, reward, history }。 */

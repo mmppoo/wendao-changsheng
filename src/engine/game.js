@@ -9223,16 +9223,17 @@ export class Game {
     if (this.state && !this.state.flags.finished) this.state.lastSeenAt = now;
   }
 
-  /** 眼下能领的洞府积蓄（没有就 null）：每小时折两个月的修炼，灵石按加固禁制价钱的一小份。 */
+  /** 眼下能领的洞府积蓄（没有就 null）：每小时折一个月的修炼，另有法则感悟（境界越高越多）和一小份灵石。 */
   offlineReward() {
     const s = this.state;
     const h = Number(s?.offline?.hours) || 0;
     if (!s || s.flags.finished || h < OFFLINE_MIN_HOURS) return null;
-    const months = Math.max(1, Math.round(h * 2));
+    const months = Math.max(1, Math.round(h));
     const exp = Math.max(1, Math.round(monthlyExp(s) * months));
     const stones = Math.max(10, Math.round(fortifyCost(s.char) * 0.02 * h));
+    const lawExp = Math.max(1, Math.round(h * 2 * Math.max(1, (s.char.realm || 0) - 3)));
     const hoursText = h >= 1 ? `${Math.floor(h)} 小时` : `${Math.round(h * 60)} 分钟`;
-    return { hours: h, months, exp, stones, hoursText };
+    return { hours: h, months, exp, stones, lawExp, hoursText };
   }
 
   act_claimOffline(ch = {}) {
@@ -9244,10 +9245,11 @@ export class Game {
     s.offline = null;
     const got = gainExp(s, r.exp * mult);
     s.char.stones += r.stones * mult;
+    const lawLines = gainLawExp(s, r.lawExp * mult);
     s.stats.offlineClaims = (s.stats.offlineClaims || 0) + 1;
     s.scene = { id: 'hub', result: {
       text: `你不在的这 ${r.hoursText}，洞府的聚灵阵一直开着，灵气一点点渗进经脉。${mult > 1 ? '这回看了视频，多领了一份。' : ''}`,
-      lines: [`修为 +${got.toLocaleString()}`, `灵石 +${(r.stones * mult).toLocaleString()}`, '没有耗费寿元。'],
+      lines: [`修为 +${got.toLocaleString()}`, ...lawLines, `灵石 +${(r.stones * mult).toLocaleString()}`, '没有耗费寿元。'],
       returnTo: null,
     } };
     this.emit();

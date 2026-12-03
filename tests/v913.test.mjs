@@ -8,12 +8,12 @@ import { GOLDEN_FINGERS } from '../src/data/golden_fingers.js';
 
 const POOLS = { roots: ROOTS, origins: ORIGINS, goldenFingers: GOLDEN_FINGERS };
 
-test('v9.13 签到：七天一轮 2/2/3/3/4/4/8，同一天只领一次，断签重来，日期回拨不能重领，看视频每天加领一次', () => {
+test('v9.13 签到：七天一轮 1/1/2/2/2/3/4，同一天只领一次，断签重来，日期回拨不能重领，看视频每天加领一次', () => {
   const meta = { karmaPoints: 0 };
   const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'];
   const got = days.map((d) => claimCheckin(meta, d).amount);
-  assert.deepEqual(got, [2, 2, 3, 3, 4, 4, 8, 2]);
-  assert.equal(meta.karmaPoints, 28);
+  assert.deepEqual(got, [1, 1, 2, 2, 2, 3, 4, 1]);
+  assert.equal(meta.karmaPoints, 16);
   assert.equal(claimCheckin(meta, '2026-12-08').ok, false, '同一天不能再领');
   assert.equal(checkinStatus(meta, '2026-12-05').claimed, true, '日期回拨算已领');
   assert.equal(claimCheckin(meta, '2026-12-05').ok, false);
@@ -34,7 +34,7 @@ test('v9.13 今日一世：同一天开局人人相同、换一天会变；成�
   const meta = { karmaPoints: 0 };
   const r1 = recordDailyLife(meta, '2026-12-03', 64);
   assert.equal(r1.first, true);
-  assert.equal(r1.reward, 8);
+  assert.equal(r1.reward, 3);
   const r2 = recordDailyLife(meta, '2026-12-03', 80);
   assert.equal(r2.reward, 0);
   assert.equal(dailyLifeBest(meta, '2026-12-03'), 80);
@@ -42,7 +42,7 @@ test('v9.13 今日一世：同一天开局人人相同、换一天会变；成�
   assert.equal(dailyLifeBest(meta, '2026-12-03'), 80, '低分不覆盖');
   for (let i = 1; i <= 20; i++) recordDailyLife(meta, `2026-11-${String(i).padStart(2, '0')}`, i);
   assert.equal(meta.dailyLife.history.length, 14);
-  assert.equal(meta.karmaPoints, 8 + 20 * 3);
+  assert.equal(meta.karmaPoints, 3 + 20 * 2);
 });
 
 test('v9.13 今日一世走到结局：记成绩、结局页写明', () => {
@@ -71,7 +71,7 @@ test('v9.13 洞府积蓄：离开半小时以上才记，最多十二小时；�
   assert.ok(Math.abs(g.accrueOffline(t0 + 2 * 3600000) - 2) < 1e-9);
   assert.ok(g.choices().some((x) => /洞府积蓄 · 领取/.test(x.label)));
   const r = g.offlineReward();
-  assert.equal(r.months, 4);
+  assert.equal(r.months, 2);
   const age0 = s.char.age, stones0 = s.char.stones, exp0 = s.char.exp;
   assert.deepEqual(g.act_claimOffline({ params: { ad: true } }), { needAd: 'offline_double' });
   g.choose(g.choices().find((x) => /洞府积蓄 · 领取/.test(x.label)).index);

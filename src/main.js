@@ -2308,7 +2308,7 @@ function renderDaily() {
     </div>
     <div class="daily-sec">
       <div class="lr-sub">今日一世</div>
-      <p>今天所有人都从同一个开局出发，比谁走得好。按一世评定计分，今天第一次走完得轮回点 3～12（分数越高越多），之后再走只记最高分。</p>
+      <p>今天所有人都从同一个开局出发，比谁走得好。按一世评定计分，今天第一次走完得轮回点 2～5（分数越高越多），之后再走只记最高分。</p>
       <p>今日开局：${escapeHtml(spec.name)}（${spec.gender}）· ${escapeHtml(root)} · ${escapeHtml(origin)} · ${escapeHtml(gf)}</p>
       <p>今日最佳：${best == null ? '还没走过' : `${best} 分`}</p>
       ${hist ? `<ul class="daily-hist">${hist}</ul>` : ''}
