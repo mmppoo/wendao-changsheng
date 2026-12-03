@@ -1647,8 +1647,12 @@ export function techProficiencyOf(char, techId) {
 
 /** v9.11：本门功法在本门修行时的加成倍率（随职阶升高）。 */
 export function sectTechMult(char) {
-  const rank = Math.max(0, Math.min(5, Number(char?.sectRank) || 0));
-  return +(1.2 + 0.06 * rank).toFixed(2);
+  // 自创宗门按门户等级算（一阶门户 20%，每扩建一阶多 6%）；散修自己琢磨，最多 30%
+  const rank = char?.sectId === 'player_sect'
+    ? Math.max(0, Math.min(5, (Number(char?.playerSectLevel) || 1) - 1))
+    : Math.max(0, Math.min(5, Number(char?.sectRank) || 0));
+  const m = 1.2 + 0.06 * rank;
+  return +(char?.sectId === 'sanxiu' ? Math.min(1.3, m) : m).toFixed(2);
 }
 
 export function techStatMult(char, techId) {

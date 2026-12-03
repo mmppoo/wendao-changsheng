@@ -76,26 +76,34 @@ test('v9.11 本门功法加成随职阶：外门 +20%，每阶 +6%，太上长�
   }
   c.sectId = 'qingyun';
   assert.equal(techStatMult(c, 'tx_lib_1'), 1, '离了本门不加');
+  c.sectId = 'player_sect'; c.sectRank = 5; c.playerSectLevel = 1;
+  assert.equal(sectTechMult(c), 1.2, '自创宗门按门户等级');
+  c.playerSectLevel = 7;
+  assert.equal(sectTechMult(c), 1.5);
+  c.sectId = 'sanxiu'; c.sectRank = 5;
+  assert.equal(sectTechMult(c), 1.3, '散修最多 30%');
 });
 
-test('v9.11 书肆：天品、仙品每地每三十年只进天三仙二，读档不变；换地、换年份段会变；没进货的买不到', () => {
+test('v9.11 书肆：天品、仙品每三十年五域同一批货，天三仙二，只挑没学过的；买走不补货；下个三十年换货；没进货的买不到', () => {
   const g = lateGame({ year: 3000, realm: 9 });
   const s = g.state;
   const a = g.techShopHighStock();
   assert.equal(a.size, 5);
   assert.equal([...a].filter((id) => WORLD_TECH_BY_ID[id].grade === '天').length, 3);
-  assert.deepEqual([...g.techShopHighStock()], [...a], '同一时段同一地不变');
   g.act_openTechShop({ params: { tier: 'high' } });
   const listed = g.currentNode().choices.filter((x) => x.action === 'buyWorldTech').map((x) => x.params.techId);
   assert.ok(listed.length <= 5 && listed.every((id) => a.has(id)), listed.join(','));
-  const sets = new Set();
-  for (const rid of ['qingniu', 'luoxia', 'yaosen', 'zhongzhou']) { s.char.regionId = rid; sets.add([...g.techShopHighStock()].sort().join()); }
-  assert.ok(sets.size >= 2, '各地进货应有不同');
-  s.char.regionId = 'qingniu';
-  const before = [...g.techShopHighStock()].sort().join();
+  for (const rid of ['qingniu', 'luoxia', 'yaosen', 'zhongzhou']) { s.char.regionId = rid; assert.deepEqual([...g.techShopHighStock()].sort(), [...a].sort(), '各地同一批货'); }
+  const first = [...a][0];
+  const r0 = g.act_buyWorldTech({ params: { techId: first, price: 1 } });
+  assert.ok(!r0?.error, r0?.error);
+  assert.deepEqual([...g.techShopHighStock()].sort(), [...a].sort(), '买走不补货');
+  const before = [...a].sort().join();
   s.char.age += 12 * 30;
-  assert.notEqual([...g.techShopHighStock()].sort().join(), before, '下一个三十年换货');
-  const out = Object.values(WORLD_TECH_BY_ID).find((t) => (t.grade === '仙') && !g.techShopHighStock().has(t.id) && !NPCS.some((n) => n.teachTechId === t.id));
+  const b = g.techShopHighStock();
+  assert.notEqual([...b].sort().join(), before, '下一个三十年换货');
+  assert.ok(!b.has(first), '学过的不再进货');
+  const out = Object.values(WORLD_TECH_BY_ID).find((t) => (t.grade === '仙') && !b.has(t.id) && !NPCS.some((n) => n.teachTechId === t.id) && !s.char.techniques.some((x) => x.id === t.id));
   const r = g.act_buyWorldTech({ params: { techId: out.id, price: 1 } });
   assert.ok(r?.error, '没进货的不能买');
 });
@@ -195,4 +203,40 @@ test('v9.11 存读档：停在来信画面，读回来还能赴约', async () =>
   pick(g2, /^赴约/);
   assert.equal(g2.state.history[key].source, '亲历');
   assert.equal(g2.state.e1inv.count, 1);
+});
+
+test('v9.12 赴约门槛：余寿不够、大劫等不到、封闭自守都不能去，并写明原因', () => {
+  const g = lateGame();
+  const s = g.state;
+  hubTick(g);
+  assert.equal(s.scene.id, 'histInvite');
+  const go = () => g.currentNode().choices.find((x) => x.id === 'inv_go');
+  assert.ok(!go().disabled);
+  const life0 = s.char.lifespan;
+  s.char.lifespan = s.char.age + 12 * 3;
+  assert.ok(go().disabled && /余寿/.test(go().reason), go().reason);
+  s.char.lifespan = life0;
+  s.calamity = { at: s.char.age + 1, lead: 120, type: null, done: {} };
+  assert.ok(go().disabled && /大劫/.test(go().reason), go().reason);
+  assert.ok(g.act_histInvite({ params: { go: 'yes' } })?.error);
+  s.calamity = { at: s.char.age + 12 * 5000, lead: 120, type: null, done: {} };
+  assert.ok(!go().disabled);
+});
+
+test('v9.12 斗法：以静制动只有防守才对峙，服丹照样挨打；敌人出招冷却不占你的重击按钮', () => {
+  const g = lateGame({ year: 300, realm: 3 });
+  const s = g.state;
+  g.startCombat({ enemy: 'cultivator', matchRealm: 'player', nonLethal: true, win: { text: 'w', effects: {} }, lose: { text: 'l', effects: {} } });
+  const cb = s.combat;
+  cb.intent = { kind: 'parry', label: 'x', mult: 1.2 };
+  const hp0 = s.char.hp;
+  g.choose(g.choices().find((x) => /防守/.test(x.label)).index);
+  assert.equal(s.char.hp, hp0, '防守对峙不掉血');
+  if (s.combat) {
+    s.combat.intent = { kind: 'heavy', label: 'y', mult: 1.75, hidden: true };
+    s.combat.eHeavyCd = 3;
+    s.combat.heavyCd = 0;
+    const heavy = g.currentNode().choices.find((x) => x.action === 'combatHeavy');
+    assert.ok(!/调息/.test(heavy.label), '敌人的冷却不该让你的重击显示调息');
+  }
 });

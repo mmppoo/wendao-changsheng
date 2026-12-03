@@ -93,6 +93,10 @@ const NON_ROMANCE_NPCS = new Set(['npc_xuesha', 'npc_yao', 'npc_siming']); // v9
 /** v9.8.1：故人传功按功法品阶设门槛（品阶越高，交情与境界要求越高），不再炼气期 35 好感就能拿天品、仙品绝学。 */
 // v9.11：境界门槛和宗门藏经阁、书肆对齐（玄筑基、地结丹、天元婴、仙炼虚），故人只比书肆早一境，不再炼气就拿玄品
 const NPC_TEACH_REQ = { 凡: { rel: 35, realm: 0 }, 黄: { rel: 35, realm: 0 }, 玄: { rel: 40, realm: 1 }, 地: { rel: 55, realm: 2 }, 天: { rel: 70, realm: 3 }, 仙: { rel: 85, realm: 5 } };
+/** 渡某一境要过的天劫叫什么。 */
+function tribulationNameFor(r) {
+  return r >= 12 ? '大罗无量劫' : r === 11 ? '天人五衰劫' : r === 10 ? '不朽金仙劫' : `${REALMS[r]?.name || ''}之劫`;
+}
 function npcTeachRequirement(tech) {
   return NPC_TEACH_REQ[tech?.grade] || { rel: 55, realm: 1 };
 }
@@ -3290,28 +3294,10 @@ export class Game {
     c.stayRegionMonths = 0; // 换州重置同地驻留计数
     c.regionProgress = c.regionProgress || {};
     if (c.regionProgress[region.id] == null) c.regionProgress[region.id] = 0;
-    c.visitedLocations = c.visitedLocations || ['青石镇'];
-    const isFirst = !c.visitedLocations.includes(region.name);
-    if (isFirst) {
-      c.visitedLocations.push(region.name);
-      const NON_GIFT_PINNACLE = new Set(['tiandao_lotus', 'dujie_shengdan', 'dao_fruit']);
-      const giftPool = (region.exploreRewards || ['lingcao']).filter((id) => !NON_GIFT_PINNACLE.has(id));
-      const firstGift = giftPool[0] || 'faze_canpian';
-      addItem(s, firstGift, 1);
-      c.attrs.悟性 += 1;
-      c.reputation += 10 + region.danger * 6;
-      recomputeDerived(c);
-      lines.push(`【初到${region.name}】眼界大开。悟性 +1，声望 +${10 + region.danger * 6}，获特产「${ITEM_BY_ID[firstGift]?.name || firstGift}」×1。`);
-    }
+    const firstLines = this.firstArrivalGifts(region);
+    lines.push(...firstLines.filter((l) => l.startsWith('【初到')));
     lines.push(`跋涉${months}月，抵达「${region.name}」。`);
-    if (isFirst && isGoldenFingerActive(s, 'gf_signin')) {
-      const signScale = Math.pow(REALMS[c.realm]?.powerMult || 1, 0.45);
-      const bonusStones = Math.round((240 + region.danger * 220) * signScale);
-      c.stones += bonusStones;
-      const sName = isGoldenFingerAscended(s, 'gf_signin') ? '星海行道碑' : (GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘');
-      lines.push(`【${sName}】初到此地：灵石 +${bonusStones.toLocaleString()}。`);
-      this.pushRumor(`【五域风闻】「${c.name}」初入${region.name}，当地人多了一桩谈资。`);
-    }
+    lines.push(...firstLines.filter((l) => !l.startsWith('【初到')));
     const ev = pickEvent(s, this.rng, this, 'world', region.id);
     if (ev && this.rng.chance(0.55)) {
       this.openEvent(ev);
@@ -3322,6 +3308,33 @@ export class Game {
     s.scene.result = { text: regionDescFor(s, region), lines, returnTo: 'regionHub' };
     this.afterAction();
     this.emit();
+  }
+
+  /** 第一次到某地的见面礼（远行、赴约共用）。返回要显示的几行；不是第一次就返回空。 */
+  firstArrivalGifts(region) {
+    const s = this.state;
+    const c = s.char;
+    const lines = [];
+    c.visitedLocations = c.visitedLocations || ['青石镇'];
+    if (c.visitedLocations.includes(region.name)) return lines;
+    c.visitedLocations.push(region.name);
+    const NON_GIFT_PINNACLE = new Set(['tiandao_lotus', 'dujie_shengdan', 'dao_fruit']);
+    const giftPool = (region.exploreRewards || ['lingcao']).filter((id) => !NON_GIFT_PINNACLE.has(id));
+    const firstGift = giftPool[0] || 'faze_canpian';
+    addItem(s, firstGift, 1);
+    c.attrs.悟性 += 1;
+    c.reputation += 10 + region.danger * 6;
+    recomputeDerived(c);
+    lines.push(`【初到${region.name}】眼界大开。悟性 +1，声望 +${10 + region.danger * 6}，获特产「${ITEM_BY_ID[firstGift]?.name || firstGift}」×1。`);
+    if (isGoldenFingerActive(s, 'gf_signin')) {
+      const signScale = Math.pow(REALMS[c.realm]?.powerMult || 1, 0.45);
+      const bonusStones = Math.round((240 + region.danger * 220) * signScale);
+      c.stones += bonusStones;
+      const sName = isGoldenFingerAscended(s, 'gf_signin') ? '星海行道碑' : (GOLDEN_FINGER_BY_ID.gf_signin?.name || '机缘');
+      lines.push(`【${sName}】初到此地：灵石 +${bonusStones.toLocaleString()}。`);
+      this.pushRumor(`【五域风闻】「${c.name}」初入${region.name}，当地人多了一桩谈资。`);
+    }
+    return lines;
   }
 
   /* ---------------- 支柱三：仙门大殿（境界礼聘 / 两年刷新限量任务板 / 真开宗立派 / 叛门黑名单） ---------------- */
@@ -3650,7 +3663,7 @@ export class Game {
     return {
       id: 'sectLibrary',
       title: `${this.currentSectName()} · 藏经阁`,
-      text: `楼阁六重，玉简流光。学会后到洞府「功法」里选用（最多同时用 ${maxTechSlots(c.realm)} 部）。\n\n${c.sectId === 'sanxiu' ? `自己收着的这些功法，琢磨熟了，修炼、攻、防都按 ${Math.round((sectTechMult(c) - 1) * 100)}% 加成计。` : `只要还在${this.currentSectName()}，本门功法修炼、攻、防都按 ${Math.round((sectTechMult(c) - 1) * 100)}% 加成计（${sectRankName(c.sectId, 0, c.gender)} 20%，每升一阶多 6%，${sectRankName(c.sectId, 5, c.gender)} 50%）。`}\n\n当前职阶：${sectRankName(c.sectId, c.sectRank || 0, c.gender)}${isPlayerSect ? `（门户 ${pLvl} 阶）` : ''}　·　可用${isPlayerSect ? '积蓄' : '贡献'}：${c.contribution.toLocaleString()}`,
+      text: `楼阁六重，玉简流光。学会后到洞府「功法」里选用（最多同时用 ${maxTechSlots(c.realm)} 部）。\n\n${c.sectId === 'sanxiu' ? `自己收着的这些功法，琢磨熟了，修炼、攻、防都按 ${Math.round((sectTechMult(c) - 1) * 100)}% 加成计。` : (isPlayerSect ? `本门功法修炼、攻、防都按 ${Math.round((sectTechMult(c) - 1) * 100)}% 加成计（一阶门户 20%，每扩建一阶多 6%，六阶以上 50%）。` : `只要还在${this.currentSectName()}，本门功法修炼、攻、防都按 ${Math.round((sectTechMult(c) - 1) * 100)}% 加成计（${sectRankName(c.sectId, 0, c.gender)} 20%，每升一阶多 6%，${sectRankName(c.sectId, 5, c.gender)} 50%）。`)}\n\n当前职阶：${sectRankName(c.sectId, c.sectRank || 0, c.gender)}${isPlayerSect ? `（门户 ${pLvl} 阶）` : ''}　·　可用${isPlayerSect ? '积蓄' : '贡献'}：${c.contribution.toLocaleString()}`,
       choices,
       subhub: true,
     };
@@ -4169,22 +4182,28 @@ export class Game {
     return {
       id: 'techShop',
       title: `书肆（${tierNames[tier]} · 第${page + 1}/${totalPages}页）`,
-      text: `店里收着各地散落的功法残卷。故人的独门功法不卖，只能由本人传授。${c.realm < 6 ? `\n\n掌柜说：高品阶的残卷不给修为浅的人看。${c.realm < 4 ? '天品要化神才肯拿出来，' : ''}仙品要合体。` : ''}${c.realm >= 4 ? `\n\n天品、仙品的残卷少，三十年才进一回货，每回天品三部、仙品两部，各地书肆进的也不一样。下一回进货在 ${(Math.floor(worldYear(s) / 30) + 1) * 30 - worldYear(s)} 年后。` : ''}\n\n可买：${available.length} 部　·　已学：${c.techniques.length} 部　·　身上灵石：${c.stones.toLocaleString()}`,
+      text: `店里收着各地散落的功法残卷。故人的独门功法不卖，只能由本人传授。${c.realm < 6 ? `\n\n掌柜说：高品阶的残卷不给修为浅的人看。${c.realm < 4 ? '天品要化神才肯拿出来，' : ''}仙品要合体。` : ''}${c.realm >= 4 ? `\n\n天品、仙品的残卷少，三十年才进一回货，五域书肆同一批，每回天品三部、仙品两部，买走就没了。${c.realm >= 4 && ![...highStock].some((id) => !c.techniques.some((x) => x.id === id) && (WORLD_TECH_BY_ID[id]?.grade !== '仙' || c.realm >= 6)) ? '这一回进的你都已收下了。' : ''}下一回进货在 ${(Math.floor(worldYear(s) / 30) + 1) * 30 - worldYear(s)} 年后。` : ''}\n\n可买：${available.length} 部　·　已学：${c.techniques.length} 部　·　身上灵石：${c.stones.toLocaleString()}`,
       choices,
     };
   }
 
-  /** v9.11：这一地书肆这三十年里进的天品、仙品残卷（天品三部、仙品两部；按存档种子、地方、年份段定，读档不变）。 */
+  /**
+   * v9.11/v9.12：这三十年里五域书肆进的天品、仙品残卷（同一批货，天品三部、仙品两部）。
+   * 只从你还没学过的里挑；进货那一刻定下来存进存档，买走一部不补货，读档、换地方都不变。
+   */
   techShopHighStock() {
     const s = this.state;
     const period = Math.floor(worldYear(s) / 30);
-    const key = `${s.seed}|${s.char.regionId || 'qingniu'}|${period}`;
-    const out = new Set();
-    for (const [grade, n] of [['天', 3], ['仙', 2]]) {
-      const pool = WORLD_TECHNIQUES.filter((t) => !NPC_EXCLUSIVE_TECH_IDS.has(t.id) && t.grade === grade);
-      pool.map((t) => [eraHash(`${key}|${t.id}`), t.id]).sort((a, b) => a[0] - b[0]).slice(0, n).forEach((x) => out.add(x[1]));
+    if (!s.techStock || s.techStock.period !== period || !Array.isArray(s.techStock.ids)) {
+      const learned = new Set((s.char.techniques || []).map((t) => t.id));
+      const ids = [];
+      for (const [grade, n] of [['天', 3], ['仙', 2]]) {
+        const pool = WORLD_TECHNIQUES.filter((t) => !NPC_EXCLUSIVE_TECH_IDS.has(t.id) && t.grade === grade && !learned.has(t.id));
+        pool.map((t) => [eraHash(`${s.seed}|${period}|${t.id}`), t.id]).sort((a, b) => a[0] - b[0]).slice(0, n).forEach((x) => ids.push(x[1]));
+      }
+      s.techStock = { period, ids };
     }
-    return out;
+    return new Set(s.techStock.ids);
   }
 
   act_buyWorldTech(ch) {
@@ -5957,6 +5976,28 @@ export class Game {
     return null;
   }
 
+  /** 赴约要花多少个月、去不去得成（不能去时给原因，能去但有风险时给提醒）。 */
+  histInvitePlan(ev) {
+    const s = this.state;
+    const c = s.char;
+    const h = ev.history;
+    const y = worldYear(s);
+    const rid = inviteRegion(ev);
+    const region = REGION_BY_ID[rid];
+    const here = c.regionId === rid;
+    const travel = here ? 0 : (region ? this.travelMonthsTo(region) : 0);
+    const months = Math.min(Math.max(travel, (h.window[0] - y) * 12), Math.max(0, (h.window[1] - y) * 12));
+    const remain = (c.lifespan || 0) - (c.age || 0);
+    let block = '';
+    if (!region) block = '去不了那里';
+    else if ((c.realm || 0) < (region.minRealm || 0)) block = `需达${REALMS[region.minRealm]?.name}境方可前往`;
+    else if (!here && travelBlocked(s)) block = '封闭自守期间不能远行';
+    else if (months + 60 > remain) block = `余寿只剩约 ${Math.max(0, Math.floor(remain / 12))} 年，等不到那一天`;
+    else if (calamityOn(s) && s.calamity?.at && s.calamity.at < (c.age || 0) + months) block = `大劫约 ${Math.max(0, Math.ceil((s.calamity.at - c.age) / 12))} 年后就到，赶过去等不到就要在路上迎劫`;
+    const warn = (c.demon || 0) >= 90 ? '心魔已近失控，路上几十年没人照应，去之前最好先压一压。' : '';
+    return { region, rid, here, months, block, warn, remainYears: Math.max(0, Math.floor(remain / 12)) };
+  }
+
   buildHistInviteNode() {
     const s = this.state;
     const c = s.char;
@@ -5965,11 +6006,9 @@ export class Game {
     if (!ev || !inviteStillOpen(s, ev)) return { id: 'histInvite', title: '飞剑传书', text: '信上说的那件事已经过去了。', choices: [back] };
     const h = ev.history;
     const y = worldYear(s);
-    const rid = inviteRegion(ev);
-    const region = REGION_BY_ID[rid];
-    const here = c.regionId === rid;
-    const travel = here ? 0 : this.travelMonthsTo(region);
-    const waitMonths = Math.max(travel, (h.window[0] - y) * 12);
+    const plan = this.histInvitePlan(ev);
+    const { region, here } = plan;
+    const waitMonths = plan.months;
     const span = waitMonths >= 12 ? `约 ${Math.round(waitMonths / 12)} 年` : waitMonths > 0 ? `${waitMonths} 个月` : '眼下就去';
     const lawShown = Math.round(inviteReward(s).lawExp * lawTideMult(s));
     const r = inviteReward(s);
@@ -5980,7 +6019,8 @@ export class Game {
       `${inviteSender(ev)}飞剑传书，请你去一趟${inviteWhere(ev)}。`,
       h.window[0] > y ? `${h.window[0] - y} 年后，那里要出一件事：「${ev.title}」。` : `那里眼下正出一件事：「${ev.title}」。`,
       h.baseline ? `信里说，照眼下的势头，多半会是这样：${h.baseline}` : '',
-      `${here ? (waitMonths > 0 ? `人就在当地，等${span}就能亲历其事。` : '人就在当地，眼下就赶得上。') : `连赶路带等候，约需${span.replace(/^约 /, '')}，到场就能亲历其事。`}你这样的人肯来，当地人记得住；你自己在人间走一趟，对法则也有所得。`,
+      `${here ? (waitMonths > 0 ? `人就在当地，等${span}就能亲历其事。` : '人就在当地，眼下就赶得上。') : `连赶路带等候，约需${span.replace(/^约 /, '')}，到场就能亲历其事。`}路上和等候的这些年修为不长。你这样的人肯来，当地人记得住；你自己在人间走一趟，对法则也有所得。`,
+      `眼下余寿约 ${plan.remainYears.toLocaleString()} 年。${plan.warn}`,
       n > 0
         ? `已赴约 ${n} 回${lvl ? `，红尘历练 ${lvl} 层（法则感悟 +${lvl * 10}%）` : ''}${nextTier ? `；满 ${nextTier} 回${lvl ? '再进一层' : '炼成红尘历练一层'}` : ''}。`
         : `还没赴过约；赴约满 ${HONGCHEN_TIERS[0]} 回可炼成红尘历练一层（法则感悟 +10%）。`,
@@ -5990,7 +6030,7 @@ export class Game {
       title: `飞剑传书 · ${ev.title}`,
       text: lines.join('\n\n'),
       choices: [
-        { id: 'inv_go', label: `赴约 · ${region?.name || '当地'}`, hint: `${span} · 到场即得法则感悟约 +${lawShown}、声望 +${r.reputation}，心魔 -3`, action: 'histInvite', params: { go: 'yes' }, effect: 'primary' },
+        { id: 'inv_go', label: `赴约 · ${region?.name || '当地'}`, hint: `${span} · 到场即得法则感悟约 +${lawShown}、声望 +${r.reputation}，心魔 -3`, action: 'histInvite', params: { go: 'yes' }, effect: plan.block ? '' : 'primary', disabled: Boolean(plan.block), reason: plan.block },
         { id: 'inv_no', label: '回信婉拒', hint: '不去，这件事照常发生，以后也不再为它来信', action: 'histInvite', params: { go: 'no' } },
         { id: 'inv_mute', label: '这一百年不必再来信', hint: `这封也不去，一百年内不再收这类来信（平时每 ${INVITE_GAP} 年左右一封）`, action: 'histInvite', params: { go: 'mute' } },
       ],
@@ -6013,14 +6053,9 @@ export class Game {
       return;
     }
     const h = ev.history;
-    const rid = inviteRegion(ev);
-    const region = REGION_BY_ID[rid];
-    if (!region) return { error: '去不了那里' };
-    const y = worldYear(s);
-    const travel = c.regionId === rid ? 0 : this.travelMonthsTo(region);
-    let months = Math.max(travel, (h.window[0] - y) * 12);
-    // 到场不能晚过这件事收场
-    months = Math.min(months, Math.max(0, (h.window[1] - y) * 12));
+    const plan = this.histInvitePlan(ev);
+    if (plan.block) return { error: plan.block };
+    const { region, months } = plan;
     const lines = months > 0 ? [...advanceMonths(s, months, this.rng)] : [];
     if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
     c.regionId = region.id;
@@ -6028,21 +6063,20 @@ export class Game {
     c.stayRegionMonths = 0;
     c.regionProgress = c.regionProgress || {};
     if (c.regionProgress[region.id] == null) c.regionProgress[region.id] = 0;
-    c.visitedLocations = c.visitedLocations || ['青石镇'];
-    if (!c.visitedLocations.includes(region.name)) c.visitedLocations.push(region.name);
-    const before = hongchenLevel(s);
-    inv.count = (inv.count || 0) + 1;
-    lines.push(...applyEffects(s, inviteReward(s), this.effectCtx()));
-    const after = hongchenLevel(s);
-    if (after > before) lines.push(`【红尘历练】赴约满 ${inv.count} 回，红尘历练进到第 ${after} 层：法则感悟 +${after * 10}%。`);
-    this.pushLog(`${formatWorldYear(worldYear(s), true)}，应${inviteSender(ev)}之邀赴${region.name}，亲历「${ev.title}」。`);
-    // 传书时没赶上（读档、寿尽等）就不开场
+    lines.push(...this.firstArrivalGifts(region));
+    // 传书时没赶上（读档等）就不开场，也不发到场的回报
     if (s.history?.[h.key] || worldYear(s) > h.window[1]) {
       s.scene = { id: 'hub', result: { text: `你赶到${region.name}时，「${ev.title}」已经收场了。`, lines, returnTo: null } };
       this.afterAction();
       this.emit();
       return;
     }
+    const before = hongchenLevel(s);
+    inv.count = (inv.count || 0) + 1;
+    lines.push(...applyEffects(s, inviteReward(s), this.effectCtx()));
+    const after = hongchenLevel(s);
+    if (after > before) lines.push(`【红尘历练】赴约满 ${inv.count} 回，红尘历练进到第 ${after} 层：法则感悟 +${after * 10}%。`);
+    this.pushLog(`${formatWorldYear(worldYear(s), true)}，应${inviteSender(ev)}之邀赴${region.name}，亲历「${ev.title}」。`);
     const preface = beginHistoryEvent(s, ev);
     this.openScene(ev.id);
     const head = `你应${inviteSender(ev)}之邀，${months >= 12 ? `赶路、等候了约 ${Math.round(months / 12)} 年，` : ''}来到${region.name}。\n${lines.join('\n')}`;
@@ -7452,7 +7486,7 @@ export class Game {
     const shieldBoost = t.shieldNextStage ? 0.25 : 0;
     const p = clamp(0.68 - r * 0.028 + Math.min(s.char.attrs.道心, 240) * 0.0012 + lawResist * 0.7 - s.char.demon * 0.0038 - jPen + shieldBoost, 0.18, 0.94);
     const est = (mode) => `稳住约掉气血 ${this.tribulationHit(t.stage, t.total, mode).toLocaleString()}，没稳住约掉 ${this.tribulationHit(t.stage, t.total, mode, true).toLocaleString()}`;
-    const tribName = r >= 12 ? '大罗无量劫' : r === 11 ? '天人五衰劫' : r === 10 ? '不朽金仙劫' : `${realm.name}之劫`;
+    const tribName = tribulationNameFor(r);
     const cnNum = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'][t.total] || t.total;
     const choices = [
       { label: '用肉身硬扛', hint: `稳住心神的把握 ${Math.round(p * 100)}% · ${est('body')}`, action: 'tribulationStage', params: { p, mode: 'body' } },
@@ -7773,8 +7807,9 @@ export class Game {
     const ACTIVE_TRAITS = new Set(['猛扑', '快刀', '快剑', '剑意', '天威', '水煞', '毒煞', '噬灵', '血煞', '血海', '心魔']);
     const canGuardBreak = !enemy.mortal && (!enemy.isDemon || (enemy.realm || 0) >= 3 || Boolean(enemy.bossOnly));
     const gStreak = cb?.guardStreak || 0;
-    const gbCd = cb?.guardBreakCd || 0;
-    const hCd = cb?.heavyCd || 0;
+    // v9.12：敌人出招的冷却单独记，不再和你的重击、破罡按钮共用（否则「调息」两个字会泄露虚实）
+    const gbCd = cb?.eGuardBreakCd || 0;
+    const hCd = cb?.eHeavyCd || 0;
     const aStreak = cb?.attackStreak || 0;
     const pCd = cb?.parryCd || 0;
     // v9.12 虚实：结丹以上的对手，蓄力重击和破罡变招有三成看不出是哪一种，得自己猜（刚守过一合，多半是破罡）
@@ -7790,7 +7825,7 @@ export class Game {
     if (canGuardBreak && turn >= 2 && gbCd <= 0) {
       const gbChance = Math.min(0.78, gStreak > 0 ? 0.24 + gStreak * 0.28 : 0.14);
       if (this.rng.chance(gbChance)) {
-        if (cb) cb.guardBreakCd = 3;
+        if (cb) cb.eGuardBreakCd = 3;
         return feint({
           kind: 'guard_break',
           label: enemy.isDemon
@@ -7801,7 +7836,7 @@ export class Game {
       }
     }
     if (turn >= 2 && hCd <= 0 && this.rng.chance(turn === 2 ? 0.44 : 0.36)) {
-      if (cb) cb.heavyCd = 3;
+      if (cb) cb.eHeavyCd = 3;
       return feint({ kind: 'heavy', label: '周身灵压骤聚·蓄力重击（防守可卸力并蓄下合反击！）', mult: 1.75 });
     }
     if (hpRatio < 0.5 && turn > 1 && this.rng.chance(0.28)) {
@@ -7898,18 +7933,23 @@ export class Game {
    * v9.12 渡劫推演：冲关前按游戏自己的规则把「冲关成功 → 渡天劫」私下推演十二遍（不动真实存档和随机数），
    * 渡劫按寻常打法：有天劫丹服丹，灵力够用法宝挡，有护体符用符，否则硬扛。返回 { rate, ran } 或 null。
    */
-  tribulationOdds() {
+  tribulationOdds({ spendPill = null } = {}) {
     if (this.__oddsSim) return null;
     const s = this.state;
     const c = s?.char;
     if (!c || s.scene?.id !== 'breakthrough' || s.scene.result) return null;
     if (!isRealmMaxLayer(c) || !REALMS[c.realm + 1]?.tribulation) return null;
-    const key = ['trib', s.turn, c.age, c.hp, c.maxHp, c.mp, c.realm, c.layer, c.artifactLevel, c.demon, c.attrs?.道心, itemCount(s, 'tianjie_dan'), s.buffs?.shield || 0, s.buffs?.adBreakBless ? 1 : 0].join('|');
-    if (this.__tribOddsCache?.key === key) return this.__tribOddsCache.value;
+    const snap = JSON.stringify(s);
+    // 局面里任何一项变了（敛息、护道人、仇家、护符……）都重算
+    const key = `trib|${spendPill || ''}|${snap.length}|${eraHash(snap)}`;
+    this.__tribOddsCache = this.__tribOddsCache || {};
+    if (key in this.__tribOddsCache) return this.__tribOddsCache[key];
     let value = null;
+    // 必须服特定丹叩关的，推演时先把那颗丹扣掉（比如大乘冲渡劫要吃掉天劫丹）
+    const bnNow = bottleneckStatus(s);
+    const mustPill = spendPill || (bnNow.bottleneck?.requireNeedItem ? bnNow.bottleneck.needItem : null);
     try {
-      const snap = JSON.stringify(s);
-      const N = 12;
+      const N = 36;
       let dead = 0;
       let ran = 0;
       for (let i = 0; i < N; i++) {
@@ -7918,6 +7958,7 @@ export class Game {
         g.adAvailable = false;
         g.setState(JSON.parse(snap));
         g.rng = new RNG(((Number(s.seed) || 1) * 37 + i * 6007 + (s.turn || 0)) >>> 0);
+        if (mustPill && hasItem(g.state, mustPill)) removeItem(g.state, mustPill, 1);
         g.resolveBreakthrough(0.99, '', 0);
         for (let n = 0; n < 40 && g.state.scene.id !== 'tribulation' && g.state.scene.result; n++) {
           const ch = g.choices().filter((x) => !x.disabled);
@@ -7937,7 +7978,7 @@ export class Game {
       }
       if (ran > 0) value = { rate: dead / ran, ran, dead };
     } catch { value = null; }
-    this.__tribOddsCache = { key, value };
+    this.__tribOddsCache = { ...(Object.keys(this.__tribOddsCache).length > 6 ? {} : this.__tribOddsCache), [key]: value };
     return value;
   }
 
@@ -7955,7 +7996,15 @@ export class Game {
     if ((c.demon || 0) >= 20) tips.push('压一压心魔（心魔越重越难稳住心神）');
     if (!hasItem(s, 'tianjie_dan') && (c.realm || 0) >= 6) tips.push('备一颗天劫丹');
     const tipText = o.rate > 0.09 && tips.length ? `\n能降风险的准备：${tips.slice(0, 3).join('；')}。` : '';
-    return `【渡劫推演】按你眼下的气血和准备，若冲关成功、接着渡${REALMS[c.realm + 1]?.name}天劫，推演 ${o.ran} 次，有 ${o.dead} 次死在雷下：${word}。${tipText}`;
+    // 冲关丹就是天劫丹、身上只有一颗时：服丹冲关就没丹渡劫了，另推一遍
+    let pillNote = '';
+    const bn = bottleneckStatus(s);
+    if (bn.bottleneck?.needItem === 'tianjie_dan' && !bn.bottleneck.requireNeedItem && itemCount(s, 'tianjie_dan') === 1) {
+      const o2 = this.tribulationOdds({ spendPill: 'tianjie_dan' });
+      if (o2) pillNote = `\n要是服天劫丹冲关，渡劫时就没丹可服了：推演 ${o2.ran} 次，有 ${o2.dead} 次死在雷下。`;
+    }
+    const tn = tribulationNameFor(c.realm + 1);
+    return `【渡劫推演】按你眼下的气血和准备，若直接冲关成功、接着过${tn.endsWith('之劫') && tn.startsWith('渡劫') ? '渡劫境的天劫' : tn}，推演 ${o.ran} 次，有 ${o.dead} 次死在雷下：${word}。${tipText}${pillNote}`;
   }
 
   /** 眼下渡劫有没有人护道（和 startTribulation 的判定一致，只看不改）。 */
@@ -8444,6 +8493,8 @@ export class Game {
     cb.guardStreak = mode === 'guard' ? (cb.guardStreak || 0) + 1 : 0;
     cb.attackStreak = ['attack', 'heavy', 'art'].includes(mode) ? (cb.attackStreak || 0) + 1 : 0;
     if ((cb.parryCd || 0) > 0) cb.parryCd = Math.max(0, cb.parryCd - 1);
+    if ((cb.eHeavyCd || 0) > 0) cb.eHeavyCd = Math.max(0, cb.eHeavyCd - 1);
+    if ((cb.eGuardBreakCd || 0) > 0) cb.eGuardBreakCd = Math.max(0, cb.eGuardBreakCd - 1);
 
     if (mode === 'flee') {
       const hasTalisman = (s.buffs.escape || 0) > 0 || hasItem(s, 'shenxing_fu');
@@ -8681,11 +8732,13 @@ export class Game {
     // v9.12 以静制动：硬攻打进守势，一半力道被卸掉；法术、破罡、符箓破开守势，多伤两成半
     let parryHold = false;
     if (intent.kind === 'parry') {
-      if (['attack', 'heavy', 'art'].includes(mode) && dealt > 0) {
-        const back = Math.round(dealt * 0.5);
-        cb.hp += back;
-        dealt -= back;
-        log.push(`【以静制动】${e.name}早有防备，卸去你一半力道（只伤到 ${dealt.toLocaleString()}），顺势反震回来！`);
+      if (['attack', 'heavy', 'art'].includes(mode)) {
+        if (dealt > 0) {
+          const back = Math.round(dealt * 0.5);
+          cb.hp += back;
+          dealt -= back;
+          log.push(`【以静制动】${e.name}早有防备，卸去你一半力道（只伤到 ${dealt.toLocaleString()}），顺势反震回来！`);
+        }
       } else if (['spell', 'guard_break', 'talisman', 'domain'].includes(mode)) {
         interrupted = true;
         if (dealt > 0) {
@@ -8694,7 +8747,7 @@ export class Game {
           dealt += more;
         }
         log.push(`【破其守势】${e.name}收势待攻，被你一招破开，空门大露！`);
-      } else {
+      } else if (mode === 'guard') {
         parryHold = true;
       }
     }
@@ -8847,7 +8900,7 @@ export class Game {
       traitAtkMult *= 1.15;
     }
 
-    if (!interrupted) {
+    if (!interrupted && !parryHold) {
       if (e.trait === '猛扑' && this.rng.chance(0.26)) { traitAtkMult *= 1.25; traitNote += '【猛扑】'; }
       else if (e.trait === '快刀' && this.rng.chance(0.28)) { traitAtkMult *= 1.22; traitNote += '【快刀连斩】'; }
       else if (e.trait === '快剑' && this.rng.chance(0.28)) { traitAtkMult *= 1.24; defIgnore = Math.min(defIgnore, 0.78); traitNote += '【快剑掠影】'; }
@@ -8861,18 +8914,18 @@ export class Game {
     const rawEnemyHit = e.atk * traitAtkMult;
     const afterArmorHit = Math.max(rawEnemyHit * 0.25, rawEnemyHit - effectiveDef * 0.55);
     let edmg = parryHold ? 0 : Math.max(1, Math.round(afterArmorHit * guardCoeff * defMult * sup.taken));
-    if (e.trait === '毒煞' && (mode !== 'guard' || guardBroken) && !interrupted) {
+    if (e.trait === '毒煞' && (mode !== 'guard' || guardBroken) && !interrupted && !parryHold) {
       const poison = Math.max(1, Math.round(e.atk * 0.3 * sup.taken));
       edmg += poison;
       traitNote += '【毒煞蚀体】';
     }
     c.hp -= edmg;
-    if (e.trait === '噬灵' && !interrupted) {
+    if (e.trait === '噬灵' && !interrupted && !parryHold) {
       const drain = Math.round(c.maxMp * 0.08);
       c.mp = Math.max(0, c.mp - drain);
       traitNote += '【噬灵】';
     }
-    if ((e.trait === '血煞' || e.trait === '血海') && !interrupted) {
+    if ((e.trait === '血煞' || e.trait === '血海') && !interrupted && !parryHold) {
       const eHeal = Math.max(1, Math.round(edmg * 0.25));
       cb.hp = Math.min(cb.maxHp, cb.hp + eHeal);
       traitNote += `【血海回气 +${eHeal.toLocaleString()}】`;
@@ -9811,7 +9864,7 @@ export class Game {
     const pending = this.pendingStory();
     if (pending) { this.openScene(pending); return; }
     // v9.11 第一纪元后期：化神以后，五域某地要起大事时有人传书相邀（每五十年左右一封，只往后看；排在其他剧情之后）
-    if (!currentEraRec(s) && tidesOn(s) && worldYear(s) < 10000 && !s.flags.e1d_end) {
+    if (!currentEraRec(s) && tidesOn(s) && worldYear(s) < 10000 && !s.flags.e1d_end && !travelBlocked(s)) {
       const iv = pickInvite(s, this.registry);
       if (iv) {
         inviteState(s).last = worldYear(s);
