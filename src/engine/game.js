@@ -7497,9 +7497,9 @@ export class Game {
     // v9.12：气血低于本境标准的人（多是没有轮回加成的新手），雷威改按自身气血算、比标准气血的人略重一点，
     // 不再出现「三重全稳住也必死」；准备和运气决定生死。气血高于标准的照旧按自身气血的比例算。
     const hpRef = c.maxHp || 1;
-    const baseAnchor = c.realm >= 4 ? Math.max(Math.min(std, hpRef * 0.92), hpRef * 0.74)
-      : c.realm === 3 ? Math.max(Math.min(std, hpRef * 0.88), hpRef * 0.68)
-        : Math.min(std, hpRef * 1.0);
+    const baseAnchor = c.realm >= 4 ? Math.max(Math.min(std, hpRef * 0.98), hpRef * 0.74)
+      : c.realm === 3 ? Math.max(Math.min(std, hpRef * 0.96), hpRef * 0.68)
+        : Math.min(std, hpRef * 1.1);
     const baseScale = c.realm >= 4 ? 1.15 : c.realm === 3 ? 1.08 : 0.86;
     const weights = Array.from({ length: total }, (_, i) => 1 + 0.25 * i);
     const sum = weights.reduce((x, y) => x + y, 0);
