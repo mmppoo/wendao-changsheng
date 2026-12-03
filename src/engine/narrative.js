@@ -333,8 +333,8 @@ export function buildHub(game) {
   if (off) {
     choices.push({
       id: 'claim_offline',
-      label: `洞府积蓄 · 领取（离开 ${off.hoursText}，抵闭关约 ${off.monthsText}）`,
-      hint: `聚灵阵照常运转，抵得上闭关约 ${off.monthsText}，不耗寿元：${off.expFull ? '修为已满（不再涨）' : `修为 +${off.exp.toLocaleString()}`}、法则感悟 +${off.lawExp} 起、灵石 +${off.stones.toLocaleString()}`,
+      label: `洞府积蓄 · 领取（抵闭关 ${off.monthsText}）`,
+      hint: `离开 ${off.hoursText}，聚灵阵照常运转，不耗寿元：${off.expFull ? '修为已满（不再涨）' : `修为 +${off.exp.toLocaleString()}`}、法则感悟 +${off.lawExp} 起、灵石 +${off.stones.toLocaleString()}`,
       action: 'claimOffline',
       effect: 'primary',
     });
