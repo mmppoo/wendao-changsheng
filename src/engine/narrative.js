@@ -333,13 +333,13 @@ export function buildHub(game) {
   if (off) {
     choices.push({
       id: 'claim_offline',
-      label: `洞府积蓄 · 领取（离开约 ${off.hoursText}）`,
-      hint: `你不在的时候，聚灵阵照常运转：${off.expFull ? '修为已满（不再涨）' : `修为 +${off.exp.toLocaleString()}`}、法则感悟 +${off.lawExp}、灵石 +${off.stones.toLocaleString()}，不耗寿元`,
+      label: `洞府积蓄 · 领取（离开 ${off.hoursText}，抵闭关约 ${off.monthsText}）`,
+      hint: `聚灵阵照常运转，抵得上闭关约 ${off.monthsText}，不耗寿元：${off.expFull ? '修为已满（不再涨）' : `修为 +${off.exp.toLocaleString()}`}、法则感悟 +${off.lawExp} 起、灵石 +${off.stones.toLocaleString()}`,
       action: 'claimOffline',
       effect: 'primary',
     });
     if (game.isAdReady?.()) {
-      choices.push({ id: 'claim_offline_ad', label: '洞府积蓄 · 看视频领双份', hint: `${off.expFull ? '修为已满（不再涨）' : `修为 +${off.expAd.toLocaleString()}`}、法则感悟 +${off.lawExp * 2}、灵石 +${(off.stones * 2).toLocaleString()}`, action: 'claimOffline', params: { ad: true } });
+      choices.push({ id: 'claim_offline_ad', label: '洞府积蓄 · 看视频领双份', hint: `${off.expFull ? '修为已满（不再涨）' : `修为 +${off.expAd.toLocaleString()}`}、法则感悟 +${off.lawExp * 2} 起、灵石 +${(off.stones * 2).toLocaleString()}`, action: 'claimOffline', params: { ad: true } });
     }
   }
   choices.push(

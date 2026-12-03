@@ -2484,6 +2484,12 @@ button { cursor: pointer; }
   padding-top: calc(1rem + var(--tap-safe-top, 0px) + 38px);
   padding-bottom: calc(1rem + var(--safe-bottom));
 }
+/* v9.13：TapTap 里弹窗顶上多留了胶囊的位置，大弹窗高度要把这段扣掉，底部按钮才不会伸出屏幕 */
+:root[data-taptap-h5="1"] .modal-wide {
+  height: calc(100vh - 2rem - var(--tap-safe-top, 0px) - 38px - var(--safe-bottom, 0px));
+  height: calc(100dvh - 2rem - var(--tap-safe-top, 0px) - 38px - var(--safe-bottom, 0px));
+  max-height: calc(100dvh - 2rem - var(--tap-safe-top, 0px) - 38px - var(--safe-bottom, 0px));
+}
 @media (max-width: 1099px) {
   :root[data-taptap-h5="1"] .topbar {
     padding-top: calc(0.36rem + var(--tap-safe-top, 0px));

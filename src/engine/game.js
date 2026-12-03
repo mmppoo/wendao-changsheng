@@ -376,7 +376,7 @@ export class Game {
     if (!state.world) state.world = freshCentury1World();
     if (!state.history) state.history = {};
     if (!state.buffs || typeof state.buffs !== 'object') state.buffs = {};
-    if ((state.meta?.talents || []).includes('t_niming') && !state.buffs.permBreakBonus) {
+    if (!state.flags?.dailyLife && (state.meta?.talents || []).includes('t_niming') && !state.buffs.permBreakBonus) {
       state.buffs.permBreakBonus = 6 * talentScale(talentLevel(state.meta, 't_niming') || 1);
     }
     this.rng = new RNG(state.seed);
@@ -1997,7 +1997,6 @@ export class Game {
   autoEquipBlocked() {
     const c = this.state?.char;
     if (!c || !techAlignmentConflict(c).conflict) return false;
-    if ((c.lifespan || 0) - (c.age || 0) >= 12 * 30) return false;
     try { return !Game.autoEquipPlan(structuredClone(c)).safe; } catch { return false; }
   }
 
@@ -9257,17 +9256,19 @@ export class Game {
     const s = this.state;
     const h = Number(s?.offline?.hours) || 0;
     if (!s || s.flags.finished || h < OFFLINE_MIN_HOURS) return null;
-    const months = h;
-    // 修为按实际小时数算（每小时折一个月）；修为已满时照实显示为 0
+    // 每小时折寿元的千分之二点五那么久的修炼（炼气约三四个月，元婴以后几年），12 小时最多约折寿元的 3%；修为按实际小时数算，已满时照实显示为 0
+    const perHour = Math.max(1, (Number(s.char.lifespan) || 0) * 0.0025);
+    const months = h * perHour;
     const need = needExp(s.char);
     const room = s.char.realm >= REALMS.length - 1 ? 0 : (Number.isFinite(need) ? Math.max(0, need - (s.char.exp || 0)) : Infinity);
-    const rawExp = Math.max(1, Math.round(monthlyExp(s) * h));
+    const rawExp = Math.max(1, Math.round(monthlyExp(s) * months));
     const exp = Math.min(rawExp, room);
     const stones = Math.max(10, Math.round(fortifyCost(s.char) * 0.02 * h));
     const lawExp = Math.max(1, Math.round(h * 2 * Math.max(1, (s.char.realm || 0) - 3)));
     const hoursText = h >= 1 ? `${Math.floor(h)} 小时` : `${Math.round(h * 60)} 分钟`;
     const expAd = Math.min(rawExp * 2, room);
-    return { hours: h, months, exp, expAd, expFull: room <= 0, stones, lawExp, hoursText };
+    const monthsText = months < 12 ? `${Math.max(1, Math.round(months))} 个月` : `${Math.round(months / 12 * 10) / 10} 年`;
+    return { hours: h, months, monthsText, exp, expAd, expFull: room <= 0, stones, lawExp, hoursText };
   }
 
   act_claimOffline(ch = {}) {
@@ -9282,8 +9283,8 @@ export class Game {
     const lawLines = gainLawExp(s, r.lawExp * mult);
     s.stats.offlineClaims = (s.stats.offlineClaims || 0) + 1;
     s.scene = { id: 'hub', result: {
-      text: `你不在的这 ${r.hoursText}，洞府的聚灵阵一直开着，灵气一点点渗进经脉。${mult > 1 ? '这回看了视频，多领了一份。' : ''}`,
-      lines: [got > 0 ? `修为 +${got.toLocaleString()}` : '修为已满，这回没再涨（先去突破）', ...lawLines, `灵石 +${(r.stones * mult).toLocaleString()}`, '没有耗费寿元。'],
+      text: `你不在的这 ${r.hoursText}，洞府的聚灵阵一直开着，灵气一点点渗进经脉，抵得上闭关${mult > 1 ? '两倍的' : ''}约 ${r.monthsText}。${mult > 1 ? '这回看了视频，多领了一份。' : ''}`,
+      lines: [got > 0 ? `修为 +${got.toLocaleString()}` : (s.char.realm >= REALMS.length - 1 ? '已是极境，修为不再涨' : '修为已满，这回没再涨（先去突破）'), ...lawLines, `灵石 +${(r.stones * mult).toLocaleString()}`, '没有耗费寿元。'],
       returnTo: null,
     } };
     this.emit();
@@ -9419,6 +9420,8 @@ export class Game {
       marks: markCount(s),
       transcend: ending.id === 'e_transcend',
     });
+    // v9.13 每日机缘按「一世最多拿到的轮回点」折算（不含首见结局的一次性奖励），只升不降
+    s.meta.bestLifeKarma = Math.max(Number(s.meta.bestLifeKarma) || 0, Math.max(0, (karma.total || 0) - (karma.first || 0)));
     if (s.meta.karmaEarned == null) s.meta.karmaEarned = (s.meta.karmaPoints || 0) + spentTotalKarma(s.meta);
     if (karma.total > 0) {
       s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karma.total;

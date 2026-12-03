@@ -20,9 +20,21 @@ export function prevDayKey(date) {
   return todayKey(t);
 }
 
-/** 过的劫数越高，每日的轮回点越多（每过一重多两成半，最多 ×4），后期签到也有分量。 */
-export function dailyKarmaScale(meta) {
-  return 1 + 0.25 * Math.min(12, Math.max(0, Number(meta?.jieshuCleared ?? 0) || 0));
+/**
+ * 每日机缘的「一份」有多大：按这个号一世最多拿到过的轮回点折算（3.5%），修得越好每天领得越多，
+ * 新号也至少 1 点。这个数只升不降（合并存档取大），没法靠故意早死压低或刷高。
+ * 老存档还没记过时，用「累计获得 ÷ 世数」先估一个。
+ */
+export const DAILY_UNIT_RATE = 0.035;
+export const DAILY_UNIT_MAX = 30;
+export function dailyUnit(meta) {
+  let best = Number(meta?.bestLifeKarma) || 0;
+  if (!best) {
+    const runs = Number(meta?.runs) || 0;
+    const earned = Number(meta?.karmaEarned) || 0;
+    if (runs > 0 && earned > 0) best = earned / runs;
+  }
+  return Math.max(1, Math.min(DAILY_UNIT_MAX, Math.round(best * DAILY_UNIT_RATE)));
 }
 
 function addKarma(meta, n) {
@@ -42,7 +54,7 @@ export function checkinStatus(meta, date = todayKey()) {
     claimed,
     streak,
     day: idx + 1,
-    reward: Math.round(CHECKIN_REWARDS[idx] * dailyKarmaScale(meta)),
+    reward: CHECKIN_REWARDS[idx] * dailyUnit(meta),
     total: c.total || 0,
     adDone: c.adDate === date || rolledBack,
   };
@@ -111,7 +123,7 @@ export function recordDailyLife(meta, date, score, today = date) {
   const first = !cur;
   const inWindow = date === today || date === prevDayKey(today);
   const fresh = !(typeof meta.dailyLifeLast === 'string' && meta.dailyLifeLast >= date);
-  const reward = first && inWindow && fresh ? Math.round(dailyLifeReward(score) * dailyKarmaScale(meta)) : 0;
+  const reward = first && inWindow && fresh ? dailyLifeReward(score) * dailyUnit(meta) : 0;
   if (cur) cur.best = Math.max(cur.best || 0, score);
   else hist.push({ date, best: score });
   hist.sort((a, b) => (a.date < b.date ? -1 : 1));

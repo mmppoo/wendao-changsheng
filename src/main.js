@@ -41,7 +41,7 @@ import {
   AD_REROLL_MAX_PER_CREATE, AD_DAILY_KARMA_LIMIT, AD_DAILY_KARMA_AMOUNT,
   dailyAdBonusRemaining, claimDailyAdKarma, todayKey,
 } from './engine/ads.js';
-import { checkinStatus, claimCheckin, claimCheckinAdBonus, CHECKIN_REWARDS, dailyLifeSpec, dailyLifeBest, dailyKarmaScale } from './engine/daily.js';
+import { checkinStatus, claimCheckin, claimCheckinAdBonus, CHECKIN_REWARDS, dailyLifeSpec, dailyLifeBest, dailyUnit } from './engine/daily.js';
 
 function trimNumZero(str) {
   return str.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
@@ -202,20 +202,25 @@ function boot() {
       if (game.state) { game.markSeen(Date.now()); store.save(0, game); }
     } else {
       sfx.resume('bg');
+      if (!$('title-screen').hidden) seedTitleMeta(); // 跨天回来，首页的每日机缘按钮跟着刷新
       // v9.13 洞府积蓄：从后台回来，按离开的时间记账，回主界领
       if (game.state && !$('game-screen').hidden && !ui.adBusy) {
         const h = game.accrueOffline(Date.now());
         if (h) {
           store.save(0, game);
-          if (game.state.scene?.id === 'hub' && !game.state.scene.result) renderAll();
-          toast('洞府积蓄攒下了，回主界就能领', 'gold');
+          const atHub = game.state.scene?.id === 'hub' && !game.state.scene.result;
+          if (atHub) renderAll();
+          toast(atHub ? '洞府积蓄攒下了，主界第一个按钮就能领' : '洞府积蓄攒下了，回主界就能领', 'gold');
         }
       }
     }
   });
   // 在玩的时候每分钟记一次「最后在线」，被系统直接杀掉也不会多算离线时间
+  let titleDay = todayKey();
   setInterval(() => {
     if (game.state && !document.hidden && !$('game-screen').hidden && !ui.adBusy) { game.markSeen(Date.now()); store.save(0, game); }
+    // 停在首页跨过零点：每日机缘按钮改成「可领」
+    if (todayKey() !== titleDay) { titleDay = todayKey(); if (!$('title-screen').hidden) seedTitleMeta(); }
   }, 60000);
   window.addEventListener('pagehide', () => {
     sfx.suspend('bg');
@@ -2298,7 +2303,7 @@ function renderDaily() {
     const d = i + 1;
     const done = st.claimed ? d <= st.day : d < st.day;
     const today = d === st.day;
-    return `<div class="daily-cell${done ? ' is-done' : ''}${today ? ' is-today' : ''}"><span>第${d}天</span><b>+${Math.round(n * dailyKarmaScale(meta))}</b></div>`;
+    return `<div class="daily-cell${done ? ' is-done' : ''}${today ? ' is-today' : ''}"><span>第${d}天</span><b>+${n * dailyUnit(meta)}</b></div>`;
   }).join('');
   const adBtn = st.claimed && !st.adDone && isAdAvailable()
     ? `<button type="button" class="btn btn-primary-outline btn-sm" data-daily-ad="1">看视频 · 再领一份（+${st.reward}）</button>` : '';
@@ -2311,7 +2316,7 @@ function renderDaily() {
   box.innerHTML = `
     <div class="daily-sec">
       <div class="lr-sub">签到</div>
-      <p>每天来领一次轮回点，七天一轮，越往后越多；断一天就从第一天重来。过的劫数越高，每天领得越多（每过一重多两成半，最多四倍）。${st.claimed ? `今天已领，连签 ${st.streak} 天。` : `今天是连签第 ${st.streak} 天。`}</p>
+      <p>每天来领一次轮回点，七天一轮，越往后越多；断一天就从第一天重来。领多少按你一世最多拿到过的轮回点折算，修得越好，每天领得越多。${st.claimed ? `今天已领，连签 ${st.streak} 天。` : `今天是连签第 ${st.streak} 天。`}</p>
       <div class="daily-cells">${cells}</div>
       <div class="roll-actions">
         <button type="button" class="btn btn-primary btn-sm" data-daily-claim="1" ${st.claimed ? 'disabled' : ''}>${st.claimed ? '今天已领' : `领取 +${st.reward} 轮回点`}</button>
@@ -2320,7 +2325,7 @@ function renderDaily() {
     </div>
     <div class="daily-sec">
       <div class="lr-sub">今日一世</div>
-      <p>今天所有人都从同一个开局出发，比谁走得好：同样的灵根、出身、机缘，不带天赋、遗泽，也不开劫数。按一世评定计分，今天第一次走完得轮回点 2～5（分数越高越多，过的劫数越高越多），之后再走只记最高分。</p>
+      <p>今天所有人都从同一个开局出发，比谁走得好：同样的灵根、出身、机缘，不带天赋、遗泽，也不开劫数（前世轮回手札里记下的见闻照样能用）。按一世评定计分，今天第一次走完，除了这一世本来的结算，另得签到第一天的 2～5 份（分数越高越多），之后再走只记最高分。</p>
       <p>今日开局：${escapeHtml(spec.name)}（${spec.gender}）· ${escapeHtml(root)} · ${escapeHtml(origin)} · ${escapeHtml(gf)}</p>
       <p>今日最佳：${best == null ? '还没走过' : `${best} 分`}</p>
       ${hist ? `<ul class="daily-hist">${hist}</ul>` : ''}
@@ -2935,7 +2940,7 @@ function renderShop() {
       return `<div class="shop-sec-title">道果（${lv}/${DAOGUO_MAX} 级）</div>
       <div class="shop-card ${lv > 0 ? 'is-open' : ''}">
         <div class="shop-card-top"><b>道果</b><span class="shop-tag">劫中显化 · ${lv}/${DAOGUO_MAX}</span></div>
-        <p>宝阁买完以后，轮回点都可以种进道果。每级让攻、防、气血 +2%，但只在劫中显化：每重劫最多显化 5 级，十二重劫才能把六十级全用上；常世不加。越往后越贵。</p>
+        <p>多出来的轮回点可以种进道果（宝阁买完以后尤其有用）。每级让攻、防、气血 +2%，但只在劫中显化：每重劫最多显化 5 级，十二重劫才能把六十级全用上；常世不加。越往后越贵。</p>
         <div class="shop-perk">一重劫显化 ${daoGuoEffective(lv, 1)} 级 · 六重劫 ${daoGuoEffective(lv, 6)} 级 · 十二重劫 ${daoGuoEffective(lv, 12)} 级</div>
         <div class="shop-foot">${maxed ? '<span class="shop-done">已满六十级</span>' : `<span class="shop-mile">第 ${lv + 1} 级</span>
           <button type="button" class="btn btn-primary-outline btn-sm" data-shop-daoguo="1" ${canBuy ? '' : 'disabled'}>${canBuy ? `耗 ${cost} 点种下` : `需 ${cost} 点`}</button>`}</div>

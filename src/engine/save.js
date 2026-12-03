@@ -128,6 +128,7 @@ export function mergeMeta(primary = {}, secondary = {}) {
     ...a,
     ...(checkin ? { checkin } : {}),
     ...(dailyLife ? { dailyLife } : {}),
+    ...((a.bestLifeKarma || b.bestLifeKarma) ? { bestLifeKarma: Math.max(Number(a.bestLifeKarma) || 0, Number(b.bestLifeKarma) || 0) } : {}),
     ...((a.dailyLifeLast || b.dailyLifeLast) ? { dailyLifeLast: (a.dailyLifeLast || '') > (b.dailyLifeLast || '') ? a.dailyLifeLast : b.dailyLifeLast } : {}),
     metaVersion: Math.max(a.metaVersion || 0, b.metaVersion || 0),
     talentLevels,

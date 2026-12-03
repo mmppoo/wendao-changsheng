@@ -1555,7 +1555,7 @@ export function breakthroughChance(state) {
   const alignInfo = techAlignmentConflict(char);
   const era = currentWorldEra(state);
   const permBreak = (state.buffs?.permBreakBonus || 0)
-    || (talentLevel(state.meta, 't_niming') ? 6 * talentScale(talentLevel(state.meta, 't_niming')) : 0);
+    || (!state.flags?.dailyLife && talentLevel(state.meta, 't_niming') ? 6 * talentScale(talentLevel(state.meta, 't_niming')) : 0);
   // v9.3 整体提升突破难度：基础成算收紧，大境硬冲、心魔与伤势惩罚更重，更依赖专丹、道心与根基打磨
   const base = 0.84 - char.realm * 0.062;
   let p = base

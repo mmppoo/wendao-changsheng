@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/engine/game.js';
-import { checkinStatus, claimCheckin, claimCheckinAdBonus, dailyLifeSpec, recordDailyLife, dailyLifeBest, prevDayKey, dailyKarmaScale } from '../src/engine/daily.js';
+import { checkinStatus, claimCheckin, claimCheckinAdBonus, dailyLifeSpec, recordDailyLife, dailyLifeBest, prevDayKey, dailyUnit } from '../src/engine/daily.js';
 import { todayKey } from '../src/engine/ads.js';
 import { needExp, recomputeDerived } from '../src/engine/state.js';
 import { ROOTS } from '../src/data/roots.js';
@@ -74,7 +74,7 @@ test('v9.13 洞府积蓄：离开半小时以上才记，最多十二小时；�
   assert.ok(Math.abs(g.accrueOffline(t0 + 20 * 60000 + 2 * 3600000) - 2) < 1e-9);
   assert.ok(g.choices().some((x) => /洞府积蓄 · 领取/.test(x.label)));
   const r = g.offlineReward();
-  assert.equal(r.months, 2);
+  assert.ok(Math.abs(r.months - 2 * Math.max(1, s.char.lifespan * 0.0025)) < 1e-9, '每小时折寿元的千分之二点五');
   const age0 = s.char.age, stones0 = s.char.stones, exp0 = s.char.exp;
   assert.deepEqual(g.act_claimOffline({ params: { ad: true } }), { needAd: 'offline_double' });
   g.choose(g.choices().find((x) => /洞府积蓄 · 领取/.test(x.label)).index);
@@ -142,13 +142,21 @@ test('v9.13 劫数过关要修到对应境界，第一次过关给轮回点；�
   assert.equal(g3.state.meta.jieshuCleared, 9, '老玩家已过的不收回');
 });
 
-test('v9.13 每日轮回点按已过劫数放大（每重多两成半，最多四倍）', () => {
-  const m = { karmaPoints: 0, jieshuCleared: 4 };
-  assert.equal(claimCheckin(m, '2026-12-01').amount, 2);
-  assert.equal(recordDailyLife(m, '2026-12-01', 100).reward, 10);
-  assert.equal(dailyKarmaScale({ jieshuCleared: 12 }), 4);
-  assert.equal(dailyKarmaScale({ jieshuCleared: 99 }), 4);
-  assert.equal(dailyKarmaScale({}), 1);
+test('v9.13 每日一份按一世最多拿到的轮回点折算（3.5%，至少 1，最多 30），只升不降', async () => {
+  const { mergeMeta } = await import('../src/engine/save.js');
+  assert.equal(dailyUnit({}), 1);
+  assert.equal(dailyUnit({ bestLifeKarma: 40 }), 1);
+  assert.equal(dailyUnit({ bestLifeKarma: 600 }), 21);
+  assert.equal(dailyUnit({ bestLifeKarma: 99999 }), 30);
+  assert.equal(dailyUnit({ runs: 10, karmaEarned: 3000 }), 11, '老存档没记过时按平均估');
+  const m = { karmaPoints: 0, bestLifeKarma: 600 };
+  assert.equal(claimCheckin(m, '2026-12-01').amount, 21);
+  assert.equal(recordDailyLife(m, '2026-12-01', 100, '2026-12-01').reward, 105);
+  assert.equal(mergeMeta({ bestLifeKarma: 100 }, { bestLifeKarma: 600 }).bestLifeKarma, 600);
+  const g = new Game(); g.newRun({ seed: 9, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', meta: { bestLifeKarma: 5000 } });
+  g.state.char.age = g.state.char.lifespan + 1;
+  g.finishEnding('e_old_age', { kind: 'old_age' });
+  assert.equal(g.state.meta.bestLifeKarma, 5000, '这一世拿得少也不往下压');
 });
 
 test('v9.13 洞府积蓄防刷：时间往回拨不改写记账起点，拨快再拨回刷不到第二份', () => {
