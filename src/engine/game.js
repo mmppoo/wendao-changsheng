@@ -13,7 +13,7 @@ import {
   isGoldenFingerActive, isGoldenFingerAscended, gfStatusText,
   fromStandard, maxPetLevel, equippedGearBonuses, effectiveAttr, panelMasteryCap,
   techProficiencyOf, techStatMult, gainTechProficiency,
-  rootPillEfficiency, hasWulingResonance,
+  rootPillEfficiency, hasWulingResonance, sectTechMult,
 } from './state.js';
 import {
   liveNpcSnapshot, ensureNpcState, getAllFriendDefs, getFriendDef, tickFriends,
@@ -56,10 +56,11 @@ import { ENEMIES, ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
 import { toStandard, enemyGrowth, realmSuppression, standardOf, BUILD_WEIGHT } from '../data/powerCurve.js';
 import { computeTheoreticalCeiling } from '../data/multiverse_board.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './history.js';
+import { inviteState, pickInvite, inviteRegion, inviteSender, inviteWhere, inviteStillOpen, inviteReward, hongchenLevel, HONGCHEN_TIERS, INVITE_GAP } from './invites.js';
 import { GC_TYPES, calamityOn, scheduleCalamity, foreshadow, noteDeed, prepStatus, calamityThreat, fortifyCost, threatWord, yearsUntil } from './calamity.js';
 import { VEIN_ITEM, VEIN_HARVEST_MIN, VEIN_HARVEST_COST, VEIN_CRYSTAL_GAIN, VEIN_STONE_GAIN, VEIN_PAUSE_ARM, VEIN_PAUSE_AT, veinsOn, regionVein, setRegionVein, veinEff, veinWord, veinDrainPerYear, veinStoneCost, veinLine } from './veins.js';
 import { ERA1_FINALE } from '../data/history/era1_b076_b100.js';
-import { MOTIF_BY_ID, ERA_LEN, ERA_TIDES, ERA_TAGS, eraName, eraYearOf, formatWorldYear, phaseFor, rollEra, eraList, currentEraRec, currentEraNo, syncEraTimeline, eraEndingFor, tideDue, skipMissedTides, eraRule, eraHappening, happeningDueIdx, fillEraText, pickHappenings } from './eras.js';
+import { MOTIF_BY_ID, ERA_LEN, ERA_TIDES, ERA_TAGS, eraName, eraYearOf, formatWorldYear, phaseFor, rollEra, eraList, currentEraRec, currentEraNo, syncEraTimeline, eraEndingFor, tideDue, skipMissedTides, eraRule, eraHappening, happeningDueIdx, fillEraText, pickHappenings, hash as eraHash } from './eras.js';
 import { trackLife, buildLifeReview } from './lifeReview.js';
 import { NEMESIS_ARCHETYPES } from '../data/events/nemesis.js';
 import { freshCentury1World } from '../data/history/index.js';
@@ -90,7 +91,8 @@ const REFINE_MATS_BY_PRICE = ['chiyang_shi', 'xuantie', 'leimu', 'xingchen_sha',
 const NPC_EXCLUSIVE_TECH_IDS = new Set(NPCS.map((n) => n.teachTechId).filter(Boolean));
 const NON_ROMANCE_NPCS = new Set(['npc_xuesha', 'npc_yao', 'npc_siming']); // v9.8：宿敌韩彪、长辈徐娘、道长清虚不结道侣
 /** v9.8.1：故人传功按功法品阶设门槛（品阶越高，交情与境界要求越高），不再炼气期 35 好感就能拿天品、仙品绝学。 */
-const NPC_TEACH_REQ = { 凡: { rel: 35, realm: 0 }, 黄: { rel: 35, realm: 0 }, 玄: { rel: 40, realm: 0 }, 地: { rel: 55, realm: 1 }, 天: { rel: 70, realm: 2 }, 仙: { rel: 85, realm: 3 } };
+// v9.11：境界门槛和宗门藏经阁、书肆对齐（玄筑基、地结丹、天元婴、仙炼虚），故人只比书肆早一境，不再炼气就拿玄品
+const NPC_TEACH_REQ = { 凡: { rel: 35, realm: 0 }, 黄: { rel: 35, realm: 0 }, 玄: { rel: 40, realm: 1 }, 地: { rel: 55, realm: 2 }, 天: { rel: 70, realm: 3 }, 仙: { rel: 85, realm: 5 } };
 function npcTeachRequirement(tech) {
   return NPC_TEACH_REQ[tech?.grade] || { rel: 55, realm: 1 };
 }
@@ -410,6 +412,7 @@ export class Game {
       case 'eraIntro': return this.buildEraIntroNode();
       case 'eraTide': return this.buildEraTideNode();
       case 'eraHap': return this.buildEraHapNode();
+      case 'histInvite': return this.buildHistInviteNode();
       case 'eraEnd': return this.buildEraEndNode();
       case 'regionHub': return this.buildRegionNode();
       case 'regionMap': return this.buildRegionMapNode();
@@ -3647,7 +3650,7 @@ export class Game {
     return {
       id: 'sectLibrary',
       title: `${this.currentSectName()} · 藏经阁`,
-      text: `楼阁六重，玉简流光。学会后到洞府「功法」里选用（最多同时用 ${maxTechSlots(c.realm)} 部）。\n\n当前职阶：${sectRankName(c.sectId, c.sectRank || 0, c.gender)}${isPlayerSect ? `（门户 ${pLvl} 阶）` : ''}　·　可用${isPlayerSect ? '积蓄' : '贡献'}：${c.contribution.toLocaleString()}`,
+      text: `楼阁六重，玉简流光。学会后到洞府「功法」里选用（最多同时用 ${maxTechSlots(c.realm)} 部）。\n\n留在本门修行时，本门功法有长辈点拨，修炼、攻、防都按 ${Math.round((sectTechMult(c) - 1) * 100)}% 加成计（外门 20%，每升一阶多 6%，太上长老 50%）。\n\n当前职阶：${sectRankName(c.sectId, c.sectRank || 0, c.gender)}${isPlayerSect ? `（门户 ${pLvl} 阶）` : ''}　·　可用${isPlayerSect ? '积蓄' : '贡献'}：${c.contribution.toLocaleString()}`,
       choices,
       subhub: true,
     };
@@ -4119,6 +4122,7 @@ export class Game {
     const tierNames = { all: '全部', low: '凡·黄', mid: '玄·地', high: '天·仙' };
     const nextTier = { all: 'low', low: 'mid', mid: 'high', high: 'all' }[tier] || 'all';
 
+    const highStock = this.techShopHighStock();
     // 严格排除 12 位道友的唯一传艺功法，按品阶由高到低排列，支持分页与品阶筛选
     const available = WORLD_TECHNIQUES.filter((t) => {
       if (NPC_EXCLUSIVE_TECH_IDS.has(t.id)) return false;
@@ -4126,6 +4130,8 @@ export class Game {
       if ((gradeOrder[t.grade] ?? 0) > c.realm + 1) return false;
       if (t.grade === '天' && c.realm < 4) return false;
       if (t.grade === '仙' && c.realm < 6) return false;
+      // v9.11：天品、仙品残卷每三十年进一回货，每地天品三部、仙品两部，各地不同（后期不再一次买齐）
+      if ((t.grade === '天' || t.grade === '仙') && !highStock.has(t.id)) return false;
       if (c.techniques.some((x) => x.id === t.id)) return false;
       if (tierSets[tier] && !tierSets[tier].has(t.grade)) return false;
       return true;
@@ -4163,9 +4169,22 @@ export class Game {
     return {
       id: 'techShop',
       title: `书肆（${tierNames[tier]} · 第${page + 1}/${totalPages}页）`,
-      text: `店里收着各地散落的功法残卷。故人的独门功法不卖，只能由本人传授。${c.realm < 6 ? `\n\n掌柜说：高品阶的残卷不给修为浅的人看。${c.realm < 4 ? '天品要化神才肯拿出来，' : ''}仙品要合体。` : ''}\n\n可买：${available.length} 部　·　已学：${c.techniques.length} 部　·　身上灵石：${c.stones.toLocaleString()}`,
+      text: `店里收着各地散落的功法残卷。故人的独门功法不卖，只能由本人传授。${c.realm < 6 ? `\n\n掌柜说：高品阶的残卷不给修为浅的人看。${c.realm < 4 ? '天品要化神才肯拿出来，' : ''}仙品要合体。` : ''}${c.realm >= 4 ? `\n\n天品、仙品的残卷少，三十年才进一回货，每回只到几部，各地书肆进的也不一样。下一回进货在 ${(Math.floor(worldYear(s) / 30) + 1) * 30 - worldYear(s)} 年后。` : ''}\n\n可买：${available.length} 部　·　已学：${c.techniques.length} 部　·　身上灵石：${c.stones.toLocaleString()}`,
       choices,
     };
+  }
+
+  /** v9.11：这一地书肆这三十年里进的天品、仙品残卷（天品三部、仙品两部；按存档种子、地方、年份段定，读档不变）。 */
+  techShopHighStock() {
+    const s = this.state;
+    const period = Math.floor(worldYear(s) / 30);
+    const key = `${s.seed}|${s.char.regionId || 'qingniu'}|${period}`;
+    const out = new Set();
+    for (const [grade, n] of [['天', 3], ['仙', 2]]) {
+      const pool = WORLD_TECHNIQUES.filter((t) => !NPC_EXCLUSIVE_TECH_IDS.has(t.id) && t.grade === grade);
+      pool.map((t) => [eraHash(`${key}|${t.id}`), t.id]).sort((a, b) => a[0] - b[0]).slice(0, n).forEach((x) => out.add(x[1]));
+    }
+    return out;
   }
 
   act_buyWorldTech(ch) {
@@ -4175,6 +4194,7 @@ export class Game {
     const t = WORLD_TECH_BY_ID[techId];
     if (!t || NPC_EXCLUSIVE_TECH_IDS.has(t.id)) return { error: '此绝学非卖品' };
     if (c.techniques.some((x) => x.id === t.id)) return { error: '已参悟此典' };
+    if ((t.grade === '天' || t.grade === '仙') && !this.techShopHighStock().has(t.id)) return { error: '这部残卷这回没有进货' };
     if (c.stones < price) return { error: `灵石不足（需 ${price.toLocaleString()}）` };
     c.stones -= price;
     s.stats.goldSpent = (s.stats.goldSpent || 0) + price;
@@ -5925,6 +5945,105 @@ export class Game {
       text = `为了「${wayLabel}」，你在外域走了十年。回来的时候，行囊里多了两枚在外域地脉里采到的灵晶。`;
     }
     s.scene = { id: 'hub', result: { text: `【${title}】${text}`, lines, returnTo: null } };
+    this.afterAction();
+    this.emit();
+  }
+
+  /** v9.11：传书相邀的那件大事（按场景里记的 key 找）。 */
+  histInviteEvent() {
+    const key = this.state.scene?.key;
+    if (!key) return null;
+    for (const ev of this.registry.values()) if (ev.history?.key === key) return ev;
+    return null;
+  }
+
+  buildHistInviteNode() {
+    const s = this.state;
+    const c = s.char;
+    const ev = this.histInviteEvent();
+    const back = { id: 'inv_back', label: '回主界', hint: '', action: 'histInvite', params: { go: 'no' } };
+    if (!ev || !inviteStillOpen(s, ev)) return { id: 'histInvite', title: '飞剑传书', text: '信上说的那件事已经过去了。', choices: [back] };
+    const h = ev.history;
+    const y = worldYear(s);
+    const rid = inviteRegion(ev);
+    const region = REGION_BY_ID[rid];
+    const here = c.regionId === rid;
+    const travel = here ? 0 : this.travelMonthsTo(region);
+    const waitMonths = Math.max(travel, (h.window[0] - y) * 12);
+    const span = waitMonths >= 12 ? `约 ${Math.round(waitMonths / 12)} 年` : waitMonths > 0 ? `${waitMonths} 个月` : '眼下就去';
+    const r = inviteReward(s);
+    const lvl = hongchenLevel(s);
+    const n = inviteState(s).count || 0;
+    const nextTier = HONGCHEN_TIERS.find((t) => n < t);
+    const lines = [
+      `${inviteSender(ev)}飞剑传书，请你去一趟${inviteWhere(ev)}。`,
+      h.window[0] > y ? `${h.window[0] - y} 年后，那里要出一件事：「${ev.title}」。` : `那里眼下正出一件事：「${ev.title}」。`,
+      h.baseline ? `信里担心的是：要是没人管，${h.baseline}` : '',
+      `去了，路上和等候${here ? '' : '连赶路'}${span}，到场就能亲历其事。你这样的人肯来，当地人记得住；你自己在人间走一趟，对法则也有所得。`,
+      `已赴约 ${n} 回${lvl ? `，红尘历练 ${lvl} 层（法则感悟 +${lvl * 10}%）` : ''}${nextTier ? `；满 ${nextTier} 回${lvl ? '再进一层' : '炼成红尘历练一层'}` : ''}。`,
+    ].filter(Boolean);
+    return {
+      id: 'histInvite',
+      title: `飞剑传书 · ${ev.title}`,
+      text: lines.join('\n\n'),
+      choices: [
+        { id: 'inv_go', label: `赴约 · ${region?.name || '当地'}`, hint: `${span} · 到场即得法则感悟 +${r.lawExp}、声望 +${r.reputation}，心魔 -3`, action: 'histInvite', params: { go: 'yes' }, effect: 'primary' },
+        { id: 'inv_no', label: '回信婉拒', hint: '不去，这件事照常发生，以后也不再为它来信', action: 'histInvite', params: { go: 'no' } },
+        { id: 'inv_mute', label: '这一百年不必再来信', hint: `一百年内不再收这类来信（平时每 ${INVITE_GAP} 年左右一封）`, action: 'histInvite', params: { go: 'mute' } },
+      ],
+    };
+  }
+
+  act_histInvite(ch = {}) {
+    const s = this.state;
+    const c = s.char;
+    if (s.scene.id !== 'histInvite') return { error: '眼下没有来信' };
+    const ev = this.histInviteEvent();
+    const inv = inviteState(s);
+    const go = ch.params?.go || 'no';
+    if (!ev || !inviteStillOpen(s, ev) || go !== 'yes') {
+      if (ev?.history?.key && !inv.declined.includes(ev.history.key)) inv.declined = [...inv.declined, ev.history.key].slice(-200);
+      if (go === 'mute') inv.muteUntil = worldYear(s) + 100;
+      s.scene = { id: 'hub', result: null };
+      this.afterAction();
+      this.emit();
+      return;
+    }
+    const h = ev.history;
+    const rid = inviteRegion(ev);
+    const region = REGION_BY_ID[rid];
+    if (!region) return { error: '去不了那里' };
+    const y = worldYear(s);
+    const travel = c.regionId === rid ? 0 : this.travelMonthsTo(region);
+    let months = Math.max(travel, (h.window[0] - y) * 12);
+    // 到场不能晚过这件事收场
+    months = Math.min(months, Math.max(0, (h.window[1] - y) * 12));
+    const lines = months > 0 ? [...advanceMonths(s, months, this.rng)] : [];
+    if (isDead(s) || (c.demon || 0) >= 100) { this.afterAction(); this.emit(); return; }
+    c.regionId = region.id;
+    c.location = region.name;
+    c.stayRegionMonths = 0;
+    c.regionProgress = c.regionProgress || {};
+    if (c.regionProgress[region.id] == null) c.regionProgress[region.id] = 0;
+    c.visitedLocations = c.visitedLocations || ['青石镇'];
+    if (!c.visitedLocations.includes(region.name)) c.visitedLocations.push(region.name);
+    const before = hongchenLevel(s);
+    inv.count = (inv.count || 0) + 1;
+    lines.push(...applyEffects(s, inviteReward(s), this.effectCtx()));
+    const after = hongchenLevel(s);
+    if (after > before) lines.push(`【红尘历练】赴约满 ${inv.count} 回，红尘历练进到第 ${after} 层：法则感悟 +${after * 10}%。`);
+    this.pushLog(`${formatWorldYear(worldYear(s), true)}，应${inviteSender(ev)}之邀赴${region.name}，亲历「${ev.title}」。`);
+    // 传书时没赶上（读档、寿尽等）就不开场
+    if (s.history?.[h.key] || worldYear(s) > h.window[1]) {
+      s.scene = { id: 'hub', result: { text: `你赶到${region.name}时，「${ev.title}」已经收场了。`, lines, returnTo: null } };
+      this.afterAction();
+      this.emit();
+      return;
+    }
+    const preface = beginHistoryEvent(s, ev);
+    this.openScene(ev.id);
+    const head = `你应${inviteSender(ev)}之邀，${months >= 12 ? `赶路、等候了约 ${Math.round(months / 12)} 年，` : ''}来到${region.name}。\n${lines.join('\n')}`;
+    s.scene.preface = preface ? `${head}\n\n${preface}` : head;
     this.afterAction();
     this.emit();
   }
@@ -9546,7 +9665,15 @@ export class Game {
     }
     if (s.scene.id !== 'hub' || !calm) return;
     const pending = this.pendingStory();
-    if (pending) this.openScene(pending);
+    if (pending) { this.openScene(pending); return; }
+    // v9.11 第一纪元后期：化神以后，五域某地要起大事时有人传书相邀（每五十年左右一封，只往后看；排在其他剧情之后）
+    if (!currentEraRec(s) && tidesOn(s) && worldYear(s) < 10000 && !s.flags.e1d_end) {
+      const iv = pickInvite(s, this.registry);
+      if (iv) {
+        inviteState(s).last = worldYear(s);
+        s.scene = { id: 'histInvite', key: iv.history.key, result: null };
+      }
+    }
   }
 
   /** 开局：本地第一件大事直接开场（没有就停在主界）。 */

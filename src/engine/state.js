@@ -1645,6 +1645,12 @@ export function techProficiencyOf(char, techId) {
   return clamp(Number(char?.techProficiency?.[techId]) || 0, 0, 100);
 }
 
+/** v9.11：本门功法在本门修行时的加成倍率（随职阶升高）。 */
+export function sectTechMult(char) {
+  const rank = Math.max(0, Math.min(5, Number(char?.sectRank) || 0));
+  return +(1.2 + 0.06 * rank).toFixed(2);
+}
+
 export function techStatMult(char, techId) {
   if (!char) return 1;
   let mult = 1;
@@ -1655,10 +1661,11 @@ export function techStatMult(char, techId) {
   if (char.rootId === 'wuling' && WUXING_CHAOS_TECH_IDS.includes(techId)) {
     mult *= 1.45;
   }
-  // v9.8.1：本门功法在本门修行时有长辈指点、同门印证，威力与吐纳 +25%（宗门路线不再被故人功法、书肆完全取代）
+  // v9.8.1：本门功法在本门修行时有长辈指点、同门印证（宗门路线不再被故人功法、书肆完全取代）
+  // v9.11：职阶越高，长辈越肯点拨：外门 +20%，每升一阶再 +6%，太上长老 +50%
   if (char.sectId) {
     const tObj = char.techniques?.find((t) => t.id === techId);
-    if (tObj?.sectId && tObj.sectId === char.sectId) mult *= 1.25;
+    if (tObj?.sectId && tObj.sectId === char.sectId) mult *= sectTechMult(char);
   }
   if (char.rootId === 'wulinggen') {
     const tObj = char.techniques?.find((t) => t.id === techId) || ALL_TECH_BY_ID[techId];

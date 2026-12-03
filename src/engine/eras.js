@@ -45,7 +45,7 @@ export function formatWorldYear(y, compact = false) {
   return `${eraName(n)}${compact ? '' : ' · '}第${sp}${num(eraYearOf(y))}${sp}年`;
 }
 
-function hash(str) {
+export function hash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
   return h >>> 0;

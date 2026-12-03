@@ -97,7 +97,10 @@ export function veinDrainTideMult(state) {
 }
 
 export function lawTideMult(state) {
-  return (tideTag(state) === '封闭自守' ? 1.6 : 1) * eraFx(state, 'law');
+  // v9.11：红尘历练（赴约传书满 10 / 25 / 50 回）每层法则感悟 +10%
+  const n = Number(state?.e1inv?.count) || 0;
+  const hong = 1 + 0.1 * [10, 25, 50].filter((t) => n >= t).length;
+  return (tideTag(state) === '封闭自守' ? 1.6 : 1) * eraFx(state, 'law') * hong;
 }
 
 export function calamityGapMult(state) {
@@ -229,6 +232,11 @@ export function tideStatusLine(state) {
   const rule = eraRule(state);
   if (rule) parts.push(`纪元天时「${rule.name}」：${rule.gain}；代价：${rule.cost}`);
   if (t) parts.push(`千年之势「${t.tag}」${t.contra ? '（逆势）' : ''}还有 ${Math.max(0, t.until - worldYear(state))} 年 · 试炼：${TIDE_FX[t.tag].trial}`);
+  const hongN = Number(state?.e1inv?.count) || 0;
+  if (hongN > 0) {
+    const lvl = [10, 25, 50].filter((x) => hongN >= x).length;
+    parts.push(`人间赴约 ${hongN} 回${lvl ? ` · 红尘历练 ${lvl} 层（法则感悟 +${lvl * 10}%）` : ''}`);
+  }
   const marks = dao?.marks || [];
   const traces = Object.entries(dao?.traces || {}).filter(([k, v]) => v > 0 && !marks.includes(k));
   if (marks.length || traces.length) {
