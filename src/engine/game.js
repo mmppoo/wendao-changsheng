@@ -71,7 +71,7 @@ import {
   jieshuFirstClearKarma, JIESHU_CLEAR_REALM, JIESHU_MAX,
 } from './meta.js';
 import {
-  AD_LIFESPAN_MAX_PER_RUN, AD_BREAK_BLESS_MAX_PER_RUN, AD_TRIB_SHIELD_MAX_PER_RUN,
+  AD_LIFESPAN_MAX_PER_RUN, AD_BREAK_BLESS_MAX_PER_RUN, AD_TRIB_SHIELD_MAX_PER_RUN, todayKey,
 } from './ads.js';
 import { GOLDEN_FINGER_BY_ID, PET_BY_ID } from '../data/golden_fingers.js';
 import { REGIONS, REGION_BY_ID } from '../data/regions.js';
@@ -301,7 +301,7 @@ export class Game {
   newRun({ seed, name, gender, originId, rootId, goldenFingerId, meta, jieshu = 0, allocAttrs = null, dailyDate = null } = {}) {
     const s = createRun({
       seed: seed ?? (Date.now() >>> 0), name, gender, originId, rootId, goldenFingerId,
-      meta: meta || this.meta, jieshu, allocAttrs,
+      meta: meta || this.meta, jieshu: dailyDate ? 0 : jieshu, allocAttrs: dailyDate ? null : allocAttrs, pure: !!dailyDate,
     });
     this.rng = new RNG(s.seed);
     this.state = s;
@@ -1981,12 +1981,31 @@ export class Game {
     this.emit();
   }
 
+  /** 自动选功法的结果（不改动角色）；寿元靠延寿功法撑着时先留住它们。返回 { ids, safe }。 */
+  static autoEquipPlan(c) {
+    const before = [...(c.equippedTechs || [])];
+    let ids = autoEquipBestTechniques(c);
+    recomputeDerived(c);
+    if ((c.lifespan || 0) - (c.age || 0) < 12) {
+      const keep = before.filter((id) => (c.techniques.find((t) => t.id === id)?.lifespan || 0) > 0);
+      if (keep.length) { ids = autoEquipBestTechniques(c, { keep }); recomputeDerived(c); }
+    }
+    return { ids, safe: (c.lifespan || 0) - (c.age || 0) >= 12 };
+  }
+
+  /** 自动选功法会不会因为寿元保护而换不了（只在正邪相冲时才算，用副本试，不动本体）。 */
+  autoEquipBlocked() {
+    const c = this.state?.char;
+    if (!c || !techAlignmentConflict(c).conflict) return false;
+    if ((c.lifespan || 0) - (c.age || 0) >= 12 * 30) return false;
+    try { return !Game.autoEquipPlan(structuredClone(c)).safe; } catch { return false; }
+  }
+
   act_autoEquipTech() {
     const s = this.state;
     const c = s.char;
     const beforeEquipped = [...(c.equippedTechs || [])];
-    const picked = autoEquipBestTechniques(c);
-    recomputeDerived(c);
+    const picked = Game.autoEquipPlan(c).ids;
     const guard = this.lifespanGuardAfterTechChange(beforeEquipped);
     if (guard) return guard;
     s.scene.result = {
@@ -2026,6 +2045,11 @@ export class Game {
         hint: '按品阶挑选，不会正邪相冲',
         action: 'autoEquipTech',
         effect: conflict.conflict ? 'primary' : '',
+        ...(this.autoEquipBlocked() ? {
+          disabled: true,
+          hint: '眼下寿元靠这几部功法撑着，换掉相冲的那部会当场寿终；先延寿或突破，再来调整',
+          effect: '',
+        } : {}),
       });
     }
     for (const t of slice) {
@@ -9213,8 +9237,10 @@ export class Game {
     const s = this.state;
     if (!s || s.flags.finished || !s.char) return 0;
     const last = Number(s.lastSeenAt) || 0;
+    // 记账起点只往后走：手机时间往回拨时不改写，防止来回拨时间反复刷
+    if (last && now <= last) return 0;
     s.lastSeenAt = now;
-    if (!last || now <= last) return 0;
+    if (!last) return 0;
     const hours = (now - last) / 3600000;
     if (hours < OFFLINE_MIN_HOURS) return 0;
     s.offline = { hours: Math.min(OFFLINE_MAX_HOURS, (Number(s.offline?.hours) || 0) + hours) };
@@ -9222,7 +9248,8 @@ export class Game {
   }
 
   markSeen(now = Date.now()) {
-    if (this.state && !this.state.flags.finished) this.state.lastSeenAt = now;
+    const s = this.state;
+    if (s && !s.flags.finished) s.lastSeenAt = Math.max(Number(s.lastSeenAt) || 0, now);
   }
 
   /** 眼下能领的洞府积蓄（没有就 null）：每小时折一个月的修炼，另有法则感悟（境界越高越多）和一小份灵石。 */
@@ -9230,12 +9257,17 @@ export class Game {
     const s = this.state;
     const h = Number(s?.offline?.hours) || 0;
     if (!s || s.flags.finished || h < OFFLINE_MIN_HOURS) return null;
-    const months = Math.max(1, Math.round(h));
-    const exp = Math.max(1, Math.round(monthlyExp(s) * months));
+    const months = h;
+    // 修为按实际小时数算（每小时折一个月）；修为已满时照实显示为 0
+    const need = needExp(s.char);
+    const room = s.char.realm >= REALMS.length - 1 ? 0 : (Number.isFinite(need) ? Math.max(0, need - (s.char.exp || 0)) : Infinity);
+    const rawExp = Math.max(1, Math.round(monthlyExp(s) * h));
+    const exp = Math.min(rawExp, room);
     const stones = Math.max(10, Math.round(fortifyCost(s.char) * 0.02 * h));
     const lawExp = Math.max(1, Math.round(h * 2 * Math.max(1, (s.char.realm || 0) - 3)));
     const hoursText = h >= 1 ? `${Math.floor(h)} 小时` : `${Math.round(h * 60)} 分钟`;
-    return { hours: h, months, exp, stones, lawExp, hoursText };
+    const expAd = Math.min(rawExp * 2, room);
+    return { hours: h, months, exp, expAd, expFull: room <= 0, stones, lawExp, hoursText };
   }
 
   act_claimOffline(ch = {}) {
@@ -9245,13 +9277,13 @@ export class Game {
     if (ch?.params?.ad === true && ch?.params?.rewarded !== true) return { needAd: 'offline_double' };
     const mult = ch?.params?.rewarded === true ? 2 : 1;
     s.offline = null;
-    const got = gainExp(s, r.exp * mult);
+    const got = gainExp(s, mult > 1 ? r.expAd : r.exp);
     s.char.stones += r.stones * mult;
     const lawLines = gainLawExp(s, r.lawExp * mult);
     s.stats.offlineClaims = (s.stats.offlineClaims || 0) + 1;
     s.scene = { id: 'hub', result: {
       text: `你不在的这 ${r.hoursText}，洞府的聚灵阵一直开着，灵气一点点渗进经脉。${mult > 1 ? '这回看了视频，多领了一份。' : ''}`,
-      lines: [`修为 +${got.toLocaleString()}`, ...lawLines, `灵石 +${(r.stones * mult).toLocaleString()}`, '没有耗费寿元。'],
+      lines: [got > 0 ? `修为 +${got.toLocaleString()}` : '修为已满，这回没再涨（先去突破）', ...lawLines, `灵石 +${(r.stones * mult).toLocaleString()}`, '没有耗费寿元。'],
       returnTo: null,
     } };
     this.emit();
@@ -9420,7 +9452,7 @@ export class Game {
     const unlocks = refreshUnlocks(s.meta);
     s.endingReport = { firstTime, karma, unlocks, review, jieshuBonus };
     // v9.13 今日一世：记成绩，当天第一次走完给轮回点
-    if (s.flags.dailyLife) s.endingReport.daily = recordDailyLife(s.meta, s.flags.dailyLife, review.total);
+    if (s.flags.dailyLife) s.endingReport.daily = recordDailyLife(s.meta, s.flags.dailyLife, review.total, todayKey());
     // 历世最高分（只作展示）
     const prevBest = s.meta.bestLifeScore || null;
     review.prevBest = prevBest;
@@ -9437,7 +9469,7 @@ export class Game {
     const rep = s.endingReport || {};
     const slots = totalLegacySlots(s.meta, s.char.jieshu || 0);
     const picked = s.legacyPicks || [];
-    const opts = legacyOptions(s);
+    const opts = s.flags.dailyLife ? [] : legacyOptions(s);
     const lines = [
       formatText(ending.text, s),
       '',
@@ -9446,7 +9478,8 @@ export class Game {
       rep.unlocks?.length ? `里程碑免费解锁：${rep.unlocks.join('、')}` : '',
       rep.jieshuBonus ? `【劫数】第一次过了第 ${rep.jieshuBonus.level} 重劫，轮回点 +${rep.jieshuBonus.karma}${rep.jieshuBonus.level < JIESHU_MAX ? `，可以试第 ${rep.jieshuBonus.level + 1} 重了（要修到${REALMS[JIESHU_CLEAR_REALM[rep.jieshuBonus.level + 1]]?.name}才算过）` : ''}` : '',
       !rep.jieshuBonus && (s.char.jieshu || 0) > 0 && (s.meta.jieshuCleared ?? -1) < (s.char.jieshu || 0) ? `【劫数】这一世是第 ${s.char.jieshu} 重劫，要修到${REALMS[JIESHU_CLEAR_REALM[s.char.jieshu]]?.name}才算过关。` : '',
-      rep.daily ? `【今日一世 · ${s.flags.dailyLife}】这一局评分 ${rep.review?.total ?? 0}，今日最佳 ${rep.daily.best}${rep.daily.reward ? `，今日首次走完，轮回点 +${rep.daily.reward}` : '（今日奖励已领过）'}` : '',
+      rep.daily ? `【今日一世 · ${s.flags.dailyLife}】这一局评分 ${rep.review?.total ?? 0}，今日最佳 ${rep.daily.best}${rep.daily.reward ? `，今日首次走完，轮回点 +${rep.daily.reward}` : rep.daily.late ? '（这一局开得太早，已过了领奖的日子，只记成绩）' : '（今日奖励已领过）'}` : '',
+      s.flags.dailyLife ? '今日一世不留遗泽；上一世留下的遗泽还在，下一个正常的一世照样带上。' : '',
       `轮回手札已记 ${Object.keys(s.meta.handbook || {}).length} 件大事 · 结局 ${s.meta.unlockedEndings.length}/${ENDINGS.length}`,
       opts.length ? `\n【轮回遗泽】可带入来世 ${slots} 样（已择 ${picked.length}）：` : '',
     ].filter((x) => x !== '');
@@ -9481,6 +9514,7 @@ export class Game {
 
   act_pickLegacy(ch) {
     const s = this.state;
+    if (s.flags.dailyLife) return { error: '今日一世不留遗泽' };
     const { kind, id } = ch.params || {};
     const picked = s.legacyPicks || [];
     const idx = picked.findIndex((p) => p.kind === kind && p.id === id);

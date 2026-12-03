@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/engine/game.js';
-import { checkinStatus, claimCheckin, claimCheckinAdBonus, dailyLifeSpec, recordDailyLife, dailyLifeBest, prevDayKey } from '../src/engine/daily.js';
+import { checkinStatus, claimCheckin, claimCheckinAdBonus, dailyLifeSpec, recordDailyLife, dailyLifeBest, prevDayKey, dailyKarmaScale } from '../src/engine/daily.js';
+import { todayKey } from '../src/engine/ads.js';
+import { needExp, recomputeDerived } from '../src/engine/state.js';
 import { ROOTS } from '../src/data/roots.js';
 import { ORIGINS } from '../src/data/origins.js';
 import { GOLDEN_FINGERS } from '../src/data/golden_fingers.js';
@@ -42,20 +44,22 @@ test('v9.13 今日一世：同一天开局人人相同、换一天会变；成�
   assert.equal(dailyLifeBest(meta, '2026-12-03'), 80, '低分不覆盖');
   for (let i = 1; i <= 20; i++) recordDailyLife(meta, `2026-11-${String(i).padStart(2, '0')}`, i);
   assert.equal(meta.dailyLife.history.length, 14);
-  assert.equal(meta.karmaPoints, 3 + 20 * 2);
+  assert.equal(meta.karmaPoints, 3, '比已发过奖的日子更早的局，只记成绩不发奖');
 });
 
 test('v9.13 今日一世走到结局：记成绩、结局页写明', () => {
   const g = new Game();
-  const spec = dailyLifeSpec('2026-12-03', POOLS);
-  g.newRun({ ...spec, dailyDate: '2026-12-03' });
-  assert.equal(g.state.flags.dailyLife, '2026-12-03');
+  const today = todayKey();
+  const spec = dailyLifeSpec(today, POOLS);
+  g.newRun({ ...spec, dailyDate: today });
+  assert.equal(g.state.flags.dailyLife, today);
   g.state.char.age = g.state.char.lifespan + 1;
   g.finishEnding('e_old_age', { kind: 'old_age' });
   const rep = g.state.endingReport;
   assert.ok(rep.daily && rep.daily.first);
+  assert.ok(rep.daily.reward >= 2, '今天开的局当天走完给奖');
   assert.ok(g.currentText().includes('今日一世'));
-  assert.ok(dailyLifeBest(g.state.meta, '2026-12-03') != null);
+  assert.ok(dailyLifeBest(g.state.meta, today) != null);
 });
 
 test('v9.13 洞府积蓄：离开半小时以上才记，最多十二小时；领了涨修为灵石、不耗寿元；时间回拨不算；看视频走广告', () => {
@@ -67,8 +71,7 @@ test('v9.13 洞府积蓄：离开半小时以上才记，最多十二小时；�
   assert.equal(g.accrueOffline(t0), 0, '第一次只记时间');
   assert.equal(g.accrueOffline(t0 + 20 * 60000), 0, '不到半小时不算');
   assert.equal(g.accrueOffline(t0 - 3600000), 0, '时间往回拨不算');
-  g.markSeen(t0);
-  assert.ok(Math.abs(g.accrueOffline(t0 + 2 * 3600000) - 2) < 1e-9);
+  assert.ok(Math.abs(g.accrueOffline(t0 + 20 * 60000 + 2 * 3600000) - 2) < 1e-9);
   assert.ok(g.choices().some((x) => /洞府积蓄 · 领取/.test(x.label)));
   const r = g.offlineReward();
   assert.equal(r.months, 2);
@@ -139,8 +142,127 @@ test('v9.13 劫数过关要修到对应境界，第一次过关给轮回点；�
   assert.equal(g3.state.meta.jieshuCleared, 9, '老玩家已过的不收回');
 });
 
-test('v9.13 每日轮回点按已过劫数放大（每重多五成）', () => {
+test('v9.13 每日轮回点按已过劫数放大（每重多两成半，最多四倍）', () => {
   const m = { karmaPoints: 0, jieshuCleared: 4 };
-  assert.equal(claimCheckin(m, '2026-12-01').amount, 3);
-  assert.equal(recordDailyLife(m, '2026-12-01', 100).reward, 15);
+  assert.equal(claimCheckin(m, '2026-12-01').amount, 2);
+  assert.equal(recordDailyLife(m, '2026-12-01', 100).reward, 10);
+  assert.equal(dailyKarmaScale({ jieshuCleared: 12 }), 4);
+  assert.equal(dailyKarmaScale({ jieshuCleared: 99 }), 4);
+  assert.equal(dailyKarmaScale({}), 1);
+});
+
+test('v9.13 洞府积蓄防刷：时间往回拨不改写记账起点，拨快再拨回刷不到第二份', () => {
+  const g = new Game();
+  g.newRun({ seed: 5, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling' });
+  const s = g.state; s.scene = { id: 'hub', result: null };
+  const t0 = 1_800_000_000_000, H = 3600000;
+  g.markSeen(t0);
+  g.accrueOffline(t0 + 12 * H); // 把手机拨快 12 小时
+  g.act_claimOffline();
+  g.accrueOffline(t0 + 0.1 * H); // 拨回真实时间
+  g.markSeen(t0 + 0.1 * H);
+  assert.equal(s.lastSeenAt, t0 + 12 * H, '记账起点不往回退');
+  assert.equal(g.accrueOffline(t0 + 6 * H), 0, '真实过了 6 小时也不算（还没到拨快那一刻）');
+  assert.equal(g.offlineReward(), null);
+  assert.ok(Math.abs(g.accrueOffline(t0 + 14 * H) - 2) < 1e-9, '过了拨快那一刻以后照常累计');
+});
+
+test('v9.13 洞府积蓄：修为按实际小时算（半小时就是半个月）；修为满了照实显示', () => {
+  const g = new Game();
+  g.newRun({ seed: 6, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling' });
+  const s = g.state; s.scene = { id: 'hub', result: null };
+  const t0 = 1_800_000_000_000, H = 3600000;
+  g.markSeen(t0); g.accrueOffline(t0 + 0.5 * H);
+  const half = g.offlineReward();
+  g.act_claimOffline();
+  g.markSeen(t0 + 0.5 * H); g.accrueOffline(t0 + 1.5 * H);
+  const one = g.offlineReward();
+  assert.ok(Math.abs(one.exp - 2 * half.exp) <= 1, `一小时是半小时的两倍：${one.exp} / ${half.exp}`);
+  s.offline = null;
+  s.char.exp = needExp(s.char);
+  g.markSeen(t0 + 2 * H); g.accrueOffline(t0 + 4 * H);
+  const full = g.offlineReward();
+  assert.equal(full.expFull, true);
+  assert.equal(full.exp, 0);
+  s.scene = { id: 'hub', result: null };
+  assert.ok(g.choices().some((x) => /修为已满/.test(x.hint || '')));
+  g.act_claimOffline();
+  assert.ok((s.scene.result.lines || []).some((l) => /修为已满/.test(l)));
+});
+
+test('v9.13 今日一世防重复领：只给今天或昨天开的局发奖，已发过的日子之前的局不发，合并存档取较晚的发奖日', async () => {
+  const { mergeMeta } = await import('../src/engine/save.js');
+  const m = { karmaPoints: 0 };
+  assert.equal(recordDailyLife(m, '2026-11-20', 80, '2026-12-03').reward, 0, '很久以前开的局不发');
+  assert.equal(recordDailyLife(m, '2026-11-20', 80, '2026-12-03').late, false, '同一天第二次就是已领过');
+  const y = recordDailyLife(m, '2026-12-02', 80, '2026-12-03');
+  assert.equal(y.reward, 4, '昨天开、今天走完的照样发');
+  assert.equal(m.dailyLifeLast, '2026-12-02');
+  m.dailyLife.history = m.dailyLife.history.filter((x) => x.date !== '2026-12-02'); // 模拟读老档、历史被挤掉
+  assert.equal(recordDailyLife(m, '2026-12-02', 90, '2026-12-03').reward, 0, '已发过的日子不再发');
+  assert.equal(recordDailyLife(m, '2026-12-03', 40, '2026-12-03').reward, 2);
+  const merged = mergeMeta({ dailyLifeLast: '2026-12-01' }, { dailyLifeLast: '2026-12-03' });
+  assert.equal(merged.dailyLifeLast, '2026-12-03');
+});
+
+test('v9.13 今日一世人人同一个开局：不带天赋、遗泽、劫数、道果；遗泽原样留给下一世，结局不能选遗泽', () => {
+  const legacy = [{ kind: 'stones', payload: { stones: 5000 } }];
+  const meta = { talents: ['t_suhui'], talentLevels: { t_suhui: 5 }, pendingLegacy: legacy, daoGuo: 30, jieshuCleared: 8 };
+  const spec = dailyLifeSpec('2026-12-03', POOLS);
+  const plain = new Game(); plain.newRun({ ...spec });
+  const vet = new Game(); vet.newRun({ ...spec, meta: JSON.parse(JSON.stringify(meta)), jieshu: 6, dailyDate: '2026-12-03' });
+  const a = plain.state.char, b = vet.state.char;
+  assert.deepEqual(b.attrs, a.attrs, '属性和新号一样');
+  assert.equal(b.stones, a.stones, '没带遗泽的灵石');
+  assert.equal(b.jieshu, 0);
+  assert.equal(b.daoGuoEff, 0);
+  assert.equal(b.maxHp, a.maxHp);
+  assert.deepEqual(vet.state.meta.pendingLegacy, legacy, '遗泽原样留着');
+  assert.deepEqual(vet.state.meta.talents, ['t_suhui'], '天赋本身不丢');
+  b.age = b.lifespan + 1;
+  vet.finishEnding('e_old_age', { kind: 'old_age' });
+  assert.ok(vet.act_pickLegacy({ params: { kind: 'stones', id: 'stones' } })?.error);
+  assert.deepEqual(vet.state.meta.pendingLegacy, legacy);
+  assert.ok(vet.currentText().includes('今日一世不留遗泽'));
+});
+
+test('自动选功法：寿元靠延寿功法撑着时，留住它、换掉相冲的那部', () => {
+  const g = new Game();
+  g.newRun({ seed: 7, name: '测', gender: '女', originId: 'farmer', rootId: 'shuangling' });
+  const c = g.state.char;
+  c.techniques = [
+    { id: 't_long', name: '长春诀', align: '正', grade: '黄', lifespan: 120 },
+    { id: 't_evil', name: '血河经', align: '邪', grade: '玄', atk: 20 },
+    { id: 't_mid', name: '云手', align: '中', grade: '黄', atk: 3 },
+  ];
+  c.equippedTechs = ['t_long', 't_evil'];
+  recomputeDerived(c);
+  for (let i = 0; i < 4; i++) { c.age = c.lifespan - 72; recomputeDerived(c); } // 寿元随年龄略有变化，迭代到稳定
+  c.age = c.lifespan - 72;
+  g.state.scene = { id: 'techEquip', page: 0, result: null };
+  const r = g.act_autoEquipTech();
+  assert.ok(!r?.error, r?.error);
+  assert.ok(c.equippedTechs.includes('t_long'));
+  assert.ok(!c.equippedTechs.includes('t_evil'));
+  assert.ok(c.lifespan - c.age >= 12);
+});
+
+test('自动选功法：换哪部都会当场寿终时，按钮置灰并写明原因', () => {
+  const g = new Game();
+  g.newRun({ seed: 8, name: '测', gender: '女', originId: 'farmer', rootId: 'wuling' });
+  const c = g.state.char;
+  c.sectId = 'tianyin';
+  c.techniques = [
+    { id: 't_a', name: '守祠咒', align: '正', grade: '黄', lifespan: 10 },
+    { id: 't_b', name: '铁牛劲', align: '邪', grade: '凡', lifespan: 6 },
+  ];
+  c.equippedTechs = ['t_a', 't_b'];
+  recomputeDerived(c);
+  for (let i = 0; i < 4; i++) { c.age = c.lifespan - 60; recomputeDerived(c); }
+  c.age = c.lifespan - 60;
+  g.state.scene = { id: 'techEquip', page: 0, result: null };
+  const btn = g.choices().find((x) => x.label === '自动选择最合适的功法');
+  assert.equal(btn.disabled, true);
+  assert.match(btn.hint, /当场寿终/);
+  assert.deepEqual(c.equippedTechs, ['t_a', 't_b'], '只是试算，不动本体');
 });

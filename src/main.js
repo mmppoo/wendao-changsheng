@@ -493,7 +493,7 @@ function renderCreateChoices() {
     const m = jieshuMods(j);
     $('jieshu-label').textContent = j === 0 ? '常世' : `${j} 重劫 · 轮回点多得 ${Math.round((m.karmaMult - 1) * 100)}%`;
     const dg = daoGuoEffective(daoGuoLevel(meta), j);
-    $('jieshu-desc').textContent = `${JIESHU_DESC[j] || ''}${j > 0 ? ` 修到${REALMS[JIESHU_CLEAR_REALM[j]]?.name}才算过关，第一次过关轮回点 +${15 * j}。${dg ? `道果显化 ${dg} 级，攻防气血 +${dg * 2}%。` : ''}` : ''}`;
+    $('jieshu-desc').textContent = `${JIESHU_DESC[j] || ''}${j > 0 ? ` 修到${REALMS[JIESHU_CLEAR_REALM[j]]?.name}才算过关${j > (Number(meta.jieshuCleared) || 0) ? `，第一次过关轮回点 +${15 * j}` : '（这一重已经过了）'}。${dg ? `道果显化 ${dg} 级，攻防气血 +${dg * 2}%。` : ''}` : ''}`;
   };
   range.oninput = showJ;
   showJ();
@@ -1139,9 +1139,9 @@ function startRun(opts) {
   ui.lastStoryKey = '';
   game.newRun({ ...opts, seed, meta: readCurrentMeta(), jieshu: opts.dailyDate ? 0 : (ui.jieshu || 0), allocAttrs: opts.allocAttrs || null, dailyDate: opts.dailyDate || null });
   game.markSeen(Date.now());
-  // 轮回遗泽已带入，清掉存档里的待领记录（置为空数组确保 mergeMeta 明确清零）
+  // 轮回遗泽已带入，清掉存档里的待领记录（置为空数组确保 mergeMeta 明确清零）；今日一世不带遗泽，也不清
   const m = store.meta();
-  if (m?.pendingLegacy?.length) { m.pendingLegacy = []; store.saveMeta(m); }
+  if (!opts.dailyDate && m?.pendingLegacy?.length) { m.pendingLegacy = []; store.saveMeta(m); }
   for (const n of game.state.legacyNotes || []) game.pushRumor(`【轮回遗泽】${n}`);
   ui.lastSnapshot = snapshotChar();
   ui.seenAchIds = new Set(Object.keys(game.state.meta.achievements || {}));
@@ -2311,7 +2311,7 @@ function renderDaily() {
   box.innerHTML = `
     <div class="daily-sec">
       <div class="lr-sub">签到</div>
-      <p>每天来领一次轮回点，七天一轮，越往后越多；断一天就从第一天重来。过的劫数越高，每天领得越多（每过一重多五成）。${st.claimed ? `今天已领，连签 ${st.streak} 天。` : `今天是连签第 ${st.streak} 天。`}</p>
+      <p>每天来领一次轮回点，七天一轮，越往后越多；断一天就从第一天重来。过的劫数越高，每天领得越多（每过一重多两成半，最多四倍）。${st.claimed ? `今天已领，连签 ${st.streak} 天。` : `今天是连签第 ${st.streak} 天。`}</p>
       <div class="daily-cells">${cells}</div>
       <div class="roll-actions">
         <button type="button" class="btn btn-primary btn-sm" data-daily-claim="1" ${st.claimed ? 'disabled' : ''}>${st.claimed ? '今天已领' : `领取 +${st.reward} 轮回点`}</button>
@@ -2320,7 +2320,7 @@ function renderDaily() {
     </div>
     <div class="daily-sec">
       <div class="lr-sub">今日一世</div>
-      <p>今天所有人都从同一个开局出发，比谁走得好。按一世评定计分，今天第一次走完得轮回点 2～5（分数越高越多，过的劫数越高越多），之后再走只记最高分。</p>
+      <p>今天所有人都从同一个开局出发，比谁走得好：同样的灵根、出身、机缘，不带天赋、遗泽，也不开劫数。按一世评定计分，今天第一次走完得轮回点 2～5（分数越高越多，过的劫数越高越多），之后再走只记最高分。</p>
       <p>今日开局：${escapeHtml(spec.name)}（${spec.gender}）· ${escapeHtml(root)} · ${escapeHtml(origin)} · ${escapeHtml(gf)}</p>
       <p>今日最佳：${best == null ? '还没走过' : `${best} 分`}</p>
       ${hist ? `<ul class="daily-hist">${hist}</ul>` : ''}

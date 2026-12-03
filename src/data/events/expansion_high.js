@@ -501,7 +501,7 @@ export const HIGH_EXPANSION = [
   },
   {
     id: 'ev_h_sect_war_ash', title: '宗门大战余波', pool: 'world', tier: 4, weight: 6, minRealm: 3,
-    text: '两个宗门在野地里打了七天，第八天都撤了。地上剩下的东西比活人多：断旗、炉鼎、没炸完的符。\n\n一个穿内门服色的少年坐在尸堆里，还在给自己的剑上油。他抬头看你，问：你是哪一边的？',
+    text: '两个宗门在野地里打了七天，第八天都撤了。地上剩下的东西比活人多：断旗、丹炉、没炸完的符。\n\n一个穿内门服色的少年坐在尸堆里，还在给自己的剑上油。他抬头看你，问：你是哪一边的？',
     choices: [
       {
         label: '说：我路过的',
@@ -516,10 +516,10 @@ export const HIGH_EXPANSION = [
         outcome: { text: '你们埋了两百多人，他认得每一个的名字，念得很慢。埋完他说：我不打了。然后他把剑插进土里，走了。', effects: { karma: 25, attrs: { 道心: 5 }, reputation: 15, flag: { 收尸: true }, exp: 260 } },
       },
       {
-        label: '搜刮炉鼎和符',
+        label: '搜刮丹炉和符',
         hint: '一月 · 业力',
         cost: { month: 1 },
-        outcome: { text: '炉鼎是三阶的，符还剩半叠。你把东西捆好，少年看着你，没有拦。走出很远你才想起他手里的剑一直没有抬起来。', effects: { stones: 350, items: ['pozhang_dan'], karma: -15, demon: 5 } },
+        outcome: { text: '丹炉是三阶的，符还剩半叠。你把东西捆好，少年看着你，没有拦。走出很远你才想起他手里的剑一直没有抬起来。', effects: { stones: 350, items: ['pozhang_dan'], karma: -15, demon: 5 } },
       },
     ],
   },

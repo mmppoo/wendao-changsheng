@@ -433,14 +433,16 @@ export function techAlignmentConflict(char) {
 
 const TECH_GRADE_RANK = { 凡: 0, 黄: 1, 玄: 2, 地: 3, 天: 4, 仙: 5 };
 
-export function autoEquipBestTechniques(char) {
+export function autoEquipBestTechniques(char, { keep = [] } = {}) {
   if (!char || !Array.isArray(char.techniques)) return [];
   const cap = maxTechSlots(char.realm);
   const sect = char.sectId ? SECT_BY_ID[char.sectId] : null;
   const preferEvil = isEvilSect(char.sectId) || char.rootId === 'xue' || char.rootId === 'an';
   const forbidEvil = sect?.align === '正';
   const score = (t) => (TECH_GRADE_RANK[t.grade] ?? 1) * 0.45 + (t.atk || 0) * 1.4 + (t.speed || 0) * 1.3 + (t.def || 0) * 0.9 + (t.lifespan || 0) * 0.002;
-  const sorted = [...char.techniques].sort((a, b) => score(b) - score(a));
+  // keep：必须留下的功法（如寿元靠它撑着的延寿功法）排在最前面，其余按分数挑、避开正邪相冲
+  const keepSet = new Set(keep);
+  const sorted = [...char.techniques].sort((a, b) => (keepSet.has(b.id) - keepSet.has(a.id)) || (score(b) - score(a)));
   const picked = [];
   let hasRight = false;
   let hasEvil = false;
@@ -690,7 +692,7 @@ export function lifespanAlert(char) {
   return { level: 'ok', remainYears, remainMonths, text: '' };
 }
 
-export function createRun({ seed, name, gender, originId, rootId, goldenFingerId = null, meta = {}, jieshu = 0, allocAttrs = null }) {
+export function createRun({ seed, name, gender, originId, rootId, goldenFingerId = null, meta = {}, jieshu = 0, allocAttrs = null, pure = false }) {
   const rng = new RNG(seed);
   const origin = ORIGIN_BY_ID[originId] || ORIGIN_BY_ID.farmer;
   const root = ROOT_BY_ID[rootId] || ROOT_BY_ID.wuling;
@@ -790,7 +792,8 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
 
   migrateMeta(meta);
   char.talentAttrBonus = {};
-  for (const tid of meta.talents || []) {
+  // v9.13 今日一世（pure）：人人同一个开局，不带天赋、遗泽
+  for (const tid of (pure ? [] : meta.talents || [])) {
     const t = TALENT_BY_ID[tid];
     if (!t?.apply) continue;
     const ap = t.apply;
@@ -832,7 +835,7 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
 
   // v8：轮回遗泽（剥离 sectId 防叛宗误删前世传承功法）
   const legacyNotes = [];
-  for (const lg of meta.pendingLegacy || []) {
+  for (const lg of (pure ? [] : meta.pendingLegacy || [])) {
     if (lg.kind === 'tech' && lg.payload) {
       const { sectId: _dropSect, ...cleanTech } = lg.payload;
       addStartingTech(cleanTech);
@@ -903,7 +906,8 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     meta: {
       ...meta,
       metaVersion: meta.metaVersion || ((meta.runs || 0) > 0 ? 0 : META_VERSION),
-      pendingLegacy: [],
+      // 今日一世不带也不动遗泽：原样留着给下一个正常的一世
+      pendingLegacy: pure ? (Array.isArray(meta.pendingLegacy) ? meta.pendingLegacy : []) : [],
       cycle: meta.cycle || 1,
       karmaPoints: meta.karmaPoints || 0,
       talents: meta.talents || [],

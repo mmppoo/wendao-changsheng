@@ -2,7 +2,7 @@
  * v9.13 留存三件（不联网，全在本机）：
  * 1. 每日机缘签到：每天领一次轮回点，七天一轮越领越多（1/1/2/2/2/3/4），断签从第一天重来；看视频可再领一份。
  * 2. 洞府积蓄（离线收益）：离开游戏半小时以上，回来可领一份不耗寿元的修为、法则感悟与灵石，最多攒 12 小时。
- * 3. 今日一世：每天一局，所有人同一个开局（同一颗种子、同样的灵根、出身、机缘），按一世评定计分；
+ * 3. 今日一世：每天一局，所有人同一个开局（同一颗种子、同样的灵根、出身、机缘，不带天赋、遗泽、劫数），按一世评定计分；
  *    当天第一次走完给轮回点，记下当天最高分和最近十四天的成绩。
  * 日期都用本机日期（todayKey）；手机日期往回拨时按「已领」算，防止来回切日期重复领。
  */
@@ -20,9 +20,9 @@ export function prevDayKey(date) {
   return todayKey(t);
 }
 
-/** 过的劫数越高，每日的轮回点越多（每过一重多五成），后期签到也有分量。 */
+/** 过的劫数越高，每日的轮回点越多（每过一重多两成半，最多 ×4），后期签到也有分量。 */
 export function dailyKarmaScale(meta) {
-  return 1 + 0.5 * Math.max(0, Number(meta?.jieshuCleared ?? 0) || 0);
+  return 1 + 0.25 * Math.min(12, Math.max(0, Number(meta?.jieshuCleared ?? 0) || 0));
 }
 
 function addKarma(meta, n) {
@@ -98,20 +98,26 @@ export function dailyLifeReward(score) {
   return Math.max(2, Math.min(5, Math.round((Number(score) || 0) / 20)));
 }
 
-/** 记下一局今日一世的成绩；当天第一次走完给轮回点。返回 { best, first, reward, history }。 */
-export function recordDailyLife(meta, date, score) {
+/**
+ * 记下一局今日一世的成绩；当天第一次走完给轮回点。返回 { best, first, reward, late, history }。
+ * 只给「今天或昨天开的那一局」发奖（跨零点玩完也算），并且记下已发到哪一天（dailyLifeLast），
+ * 改日期、读老存档、玩很久以前开的局都不会重复发。
+ */
+export function recordDailyLife(meta, date, score, today = date) {
   if (!meta || !date) return null;
   const d = meta.dailyLife && typeof meta.dailyLife === 'object' ? meta.dailyLife : { history: [] };
   const hist = Array.isArray(d.history) ? d.history.filter((x) => x && x.date) : [];
   const cur = hist.find((x) => x.date === date);
   const first = !cur;
-  const reward = first ? Math.round(dailyLifeReward(score) * dailyKarmaScale(meta)) : 0;
+  const inWindow = date === today || date === prevDayKey(today);
+  const fresh = !(typeof meta.dailyLifeLast === 'string' && meta.dailyLifeLast >= date);
+  const reward = first && inWindow && fresh ? Math.round(dailyLifeReward(score) * dailyKarmaScale(meta)) : 0;
   if (cur) cur.best = Math.max(cur.best || 0, score);
   else hist.push({ date, best: score });
   hist.sort((a, b) => (a.date < b.date ? -1 : 1));
   meta.dailyLife = { history: hist.slice(-14) };
-  if (reward) addKarma(meta, reward);
-  return { best: (cur?.best ?? score), first, reward, history: meta.dailyLife.history };
+  if (reward) { addKarma(meta, reward); meta.dailyLifeLast = date; }
+  return { best: (cur?.best ?? score), first, reward, late: first && !reward, history: meta.dailyLife.history };
 }
 
 export function dailyLifeBest(meta, date = todayKey()) {
