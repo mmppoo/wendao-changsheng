@@ -59,7 +59,7 @@ import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './histo
 import { GC_TYPES, calamityOn, scheduleCalamity, foreshadow, noteDeed, prepStatus, calamityThreat, fortifyCost, threatWord, yearsUntil } from './calamity.js';
 import { VEIN_ITEM, VEIN_HARVEST_MIN, VEIN_HARVEST_COST, VEIN_CRYSTAL_GAIN, VEIN_STONE_GAIN, VEIN_PAUSE_ARM, VEIN_PAUSE_AT, veinsOn, regionVein, setRegionVein, veinEff, veinWord, veinDrainPerYear, veinStoneCost, veinLine } from './veins.js';
 import { ERA1_FINALE } from '../data/history/era1_b076_b100.js';
-import { MOTIF_BY_ID, ERA_LEN, ERA_TIDES, ERA_TAGS, eraName, eraYearOf, formatWorldYear, phaseFor, rollEra, eraList, currentEraRec, currentEraNo, syncEraTimeline, eraEndingFor, tideDue, skipMissedTides } from './eras.js';
+import { MOTIF_BY_ID, ERA_LEN, ERA_TIDES, ERA_TAGS, eraName, eraYearOf, formatWorldYear, phaseFor, rollEra, eraList, currentEraRec, currentEraNo, syncEraTimeline, eraEndingFor, tideDue, skipMissedTides, eraRule, eraHappening, happeningDueIdx, fillEraText, pickHappenings } from './eras.js';
 import { trackLife, buildLifeReview } from './lifeReview.js';
 import { NEMESIS_ARCHETYPES } from '../data/events/nemesis.js';
 import { freshCentury1World } from '../data/history/index.js';
@@ -409,6 +409,7 @@ export class Game {
       case 'calamityPrep': return this.buildCalamityPrepNode();
       case 'eraIntro': return this.buildEraIntroNode();
       case 'eraTide': return this.buildEraTideNode();
+      case 'eraHap': return this.buildEraHapNode();
       case 'eraEnd': return this.buildEraEndNode();
       case 'regionHub': return this.buildRegionNode();
       case 'regionMap': return this.buildRegionMapNode();
@@ -5629,7 +5630,7 @@ export class Game {
     return {
       id: 'eraIntro',
       title: `${eraName(rec.no)} · ${m.name}`,
-      text: `${rec.introText}\n\n——这一纪元的大势：${m.conflict}。每过一千年，天下会到一个要站队的关口；你站到哪一边，这一纪元就更可能往哪种结局走。`,
+      text: `${rec.introText}\n\n——这一纪元的大势：${m.conflict}。每过一千年，天下会到一个要站队的关口；你站到哪一边，这一纪元就更可能往哪种结局走。${this.eraRuleIntro(rec)}`,
       choices: [{ id: 'era_enter', label: `入${eraName(rec.no)}`, hint: `灵气${rec.L1 > rec.L0 ? '会慢慢回涨' : rec.L1 < rec.L0 ? '会慢慢退去' : '大体持平'}`, action: 'eraIntroDone' }],
     };
   }
@@ -5797,6 +5798,137 @@ export class Game {
     this.emit();
   }
 
+  /** 纪元导语末尾的天时说明。 */
+  eraRuleIntro(rec) {
+    const r = rec?.rulesV >= 1 ? eraRule(this.state) : null;
+    if (!r) return '';
+    return `\n\n这一纪元的天时是「${r.name}」：${r.gain}；代价是${r.cost}。整整一万年都算数。另有三件纪元大事，会在第 2000、5000、8000 年前后找上门。`;
+  }
+
+  /** 纪元大事里四种做法的花费、回报。 */
+  eraHapTerms() {
+    const s = this.state;
+    const c = s.char;
+    const scale = Math.max(1, (c.realm || 0) - 5);
+    const fort = fortifyCost(c, s);
+    return {
+      scale,
+      weight: (c.realm || 0) >= 9 ? 2 : 1,
+      payCost: Math.round(fort * 0.6),
+      gainStones: Math.round(fort * 1.5),
+    };
+  }
+
+  buildEraHapNode() {
+    const s = this.state;
+    const c = s.char;
+    const rec = currentEraRec(s);
+    const h = rec ? eraHappening(rec, rec.haps || 0) : null;
+    if (!h) return { id: 'eraHap', title: '纪元大事', text: '眼下天下无事。', choices: [{ id: 'hap_back', label: '回主界', hint: '', action: 'eraHap', params: { way: null } }] };
+    const m = MOTIF_BY_ID[rec.motif];
+    const t = this.eraHapTerms();
+    const order = ['协作稳态', '垄断繁盛', '分裂耗竭', '对外开拓'];
+    const choices = [];
+    for (const tag of order) {
+      const w = h.ways[tag];
+      if (!w) continue;
+      const end = m.endings.find((e) => e.tag === tag);
+      const push = end ? ` · 大势偏向「${end.name}」+${t.weight}` : '';
+      const ch = { id: `hap_${tag}`, label: fillEraText(rec, w.label), hint: `${fillEraText(rec, w.hint)}${push}`, action: 'eraHap', params: { way: tag } };
+      if (tag === '协作稳态') {
+        ch.hint = `${fillEraText(rec, w.hint)}：${t.payCost.toLocaleString()} 灵石；得声望、法则感悟，心魔 -5${push}`;
+        if ((c.stones || 0) < t.payCost) { ch.disabled = true; ch.reason = `需 ${t.payCost.toLocaleString()} 灵石`; }
+      } else if (tag === '垄断繁盛') {
+        ch.hint = `${fillEraText(rec, w.hint)}（约 ${t.gainStones.toLocaleString()} 灵石）${push}`;
+      } else if (tag === '对外开拓' && travelBlocked(s)) {
+        ch.disabled = true;
+        ch.reason = '封闭自守期间不能远行';
+      }
+      choices.push(ch);
+    }
+    choices.push({ id: 'hap_none', label: '置身事外', hint: '不插手，回主界', action: 'eraHap', params: { way: null } });
+    const lines = [
+      fillEraText(rec, h.text),
+      `这件事怎么了结，会把${eraName(rec.no)}往某种结局推一把。${c.realm >= 9 ? '仙人出手，分量加倍。' : ''}`,
+    ];
+    return { id: 'eraHap', title: `${eraName(rec.no)}第 ${h.year} 年前后 · ${fillEraText(rec, h.title)}`, text: lines.join('\n\n'), choices };
+  }
+
+  act_eraHap(ch = {}) {
+    const s = this.state;
+    const c = s.char;
+    if (s.scene.id !== 'eraHap') return { error: '眼下没有纪元大事' };
+    const rec = currentEraRec(s);
+    const idx = rec ? (rec.haps || 0) : 0;
+    const h = rec ? eraHappening(rec, idx) : null;
+    const tag = ch.params?.way || null;
+    if (rec) rec.haps = idx + 1;
+    if (!h || !tag || !h.ways[tag]) {
+      s.scene = { id: 'hub', result: tag === null && h ? { text: `你没有插手${fillEraText(rec, h.title)}的事。天下照样往下走，只是这一回，没有你的分量。`, lines: [], returnTo: null } : null };
+      this.afterAction();
+      this.emit();
+      return;
+    }
+    const t = this.eraHapTerms();
+    if (tag === '协作稳态' && (c.stones || 0) < t.payCost) { rec.haps = idx; return { error: `需 ${t.payCost.toLocaleString()} 灵石` }; }
+    if (tag === '对外开拓' && travelBlocked(s)) { rec.haps = idx; return { error: '封闭自守期间不能远行' }; }
+    rec.counts = rec.counts || {};
+    rec.counts[tag] = (rec.counts[tag] || 0) + t.weight;
+    s.counters.era_haps = (s.counters.era_haps || 0) + 1;
+    noteDeed(s, 'worldly');
+    const m = MOTIF_BY_ID[rec.motif];
+    const end = m.endings.find((e) => e.tag === tag);
+    const pushLine = end ? `【大势】${eraName(rec.no)}往「${end.name}」偏了${t.weight > 1 ? '两' : '一'}分` : '';
+    const title = fillEraText(rec, h.title);
+    this.pushLog(`${formatWorldYear(worldYear(s), true)}，${title}：${fillEraText(rec, h.ways[tag].label)}。`);
+    if (tag === '分裂耗竭') {
+      const foeName = fillEraText(rec, h.foe?.name || '拦路的人');
+      const k = 0.9;
+      return this.startCombat({
+        enemy: 'cultivator',
+        matchRealm: 'player',
+        overrideStats: { hp: c.maxHp * k, atk: this.playerAtk() * 0.85, def: this.playerDef() * 0.85, exp: 0, stones: 0 },
+        displayName: foeName,
+        desc: fillEraText(rec, h.foe?.desc || ''),
+        nonLethal: true,
+        win: {
+          text: `${foeName}倒下了。${title}这件事，从此按你的意思往下走。`,
+          effects: { expPct: 0.25, lawExp: 80 * t.scale, reputation: 100 * t.scale },
+        },
+        lose: {
+          text: `你没能拿下${foeName}，带着伤退了回来。这件事还是闹大了，只是收场的不是你。`,
+          effects: { demon: 5 },
+        },
+        draw: {
+          text: `你和${foeName}斗到两败俱伤，各自退走。事情算是压住了，谁也没占到便宜。`,
+          effects: { lawExp: 40 * t.scale },
+        },
+      }, { lines: [pushLine].filter(Boolean) });
+    }
+    const lines = [pushLine].filter(Boolean);
+    const wayLabel = fillEraText(rec, h.ways[tag].label);
+    let text = '';
+    if (tag === '协作稳态') {
+      c.stones -= t.payCost;
+      s.stats.goldSpent = (s.stats.goldSpent || 0) + t.payCost;
+      lines.push(`灵石 -${t.payCost.toLocaleString()}`);
+      lines.push(...advanceMonths(s, 6, this.rng));
+      lines.push(...applyEffects(s, { reputation: 120 * t.scale, lawExp: 60 * t.scale, demon: -5 }, this.effectCtx()));
+      text = `你拿出 ${t.payCost.toLocaleString()} 灵石，去「${wayLabel}」。前前后后忙了半年，事情总算平了下来。没有人专门谢你，可这件事没有闹大。`;
+    } else if (tag === '垄断繁盛') {
+      lines.push(...advanceMonths(s, 6, this.rng));
+      lines.push(...applyEffects(s, { stones: t.gainStones, demon: 6, reputation: 40 * t.scale }, this.effectCtx()));
+      text = `你选了「${wayLabel}」。事情办得很快，酬劳也给得爽快。只是吃了亏的那些人，从此记住了你的名字。`;
+    } else if (tag === '对外开拓') {
+      lines.push(...advanceMonths(s, 120, this.rng));
+      lines.push(...applyEffects(s, { items: [{ id: 'dimai_lingjing', qty: 2 }], expPct: 0.3, lifespan: 30 }, this.effectCtx()));
+      text = `为了「${wayLabel}」，你在外域走了十年。回来的时候，行囊里多了两枚在外域地脉里采到的灵晶。`;
+    }
+    s.scene = { id: 'hub', result: { text: `【${title}】${text}`, lines, returnTo: null } };
+    this.afterAction();
+    this.emit();
+  }
+
   buildEraEndNode() {
     const s = this.state;
     const c = s.char;
@@ -5841,6 +5973,12 @@ export class Game {
     }
     const L0 = lingqiAt((no - 1) * ERA_LEN);
     const rec = rollEra({ seed: s.seed, no, prev: prevRec, tag, recent: list.map((e) => e.motif), L0, prevSummary: this.eraPrevSummary(no) });
+    // v9.10：这次更新以后才进入的纪元，才有纪元天时和纪元大事（已经在纪元中途的一世不变）
+    if (tidesOn(s)) {
+      rec.rulesV = 1;
+      rec.haps = 0;
+      rec.hapIds = pickHappenings(s.seed, rec, list.flatMap((e) => e.hapIds || []));
+    }
     list.push(rec);
     syncEraTimeline(s);
     s.meta.maxEra = Math.max(s.meta.maxEra || 1, no);
@@ -9324,6 +9462,8 @@ export class Game {
       if (!eraRec.intro) { s.scene = { id: 'eraIntro', result: null }; return; }
       if (worldYear(s) >= eraRec.no * ERA_LEN) { s.scene = { id: 'eraEnd', result: null }; return; }
       if (tideDue(s, eraRec)) { skipMissedTides(s, eraRec); s.scene = { id: 'eraTide', result: null }; return; }
+      const hapIdx = happeningDueIdx(s, eraRec);
+      if (hapIdx >= 0) { eraRec.haps = hapIdx; s.scene = { id: 'eraHap', result: null }; return; }
     }
     if (worldYear(s) >= 10000 && !s.flags.e1d_end && calm && onSafeHub && s.scene.id !== 'e1d_b100_finale') {
       const finNode = this.registry.get('e1d_b100_finale');

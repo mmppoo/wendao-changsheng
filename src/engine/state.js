@@ -1000,7 +1000,8 @@ export function topQualityChance(state, targetRealm, extraBonus = 0) {
   const pill = extraBonus >= 16;
   const inner = Boolean(state.buffs?.majorEpiphany) || maxLawLevel(c) >= lawNeed;
   const top = targetRealm === 1 ? '天道筑基' : '九纹天道结丹';
-  const need = `${top}须服冲关丹叩关，且身怀重大顿悟或某道法则达「${LAW_STAGES[lawNeed]}」`;
+  const pillName = targetRealm === 1 ? '筑基丹（临河城、青崖谷集市有卖）' : '凝丹散（青崖谷、玄衡群峰集市有卖）';
+  const need = `${top}须服${pillName}叩关，且身怀重大顿悟或某道法则达「${LAW_STAGES[lawNeed]}」`;
   return { ok: pill && inner, need };
 }
 

@@ -13,6 +13,7 @@ import {
   ERA_MOTIFS, ERA_POWERS, ERA_SECTS, ERA_CITIES, ERA_RUINS, ERA_DOMAINS,
   PHASE_LINES, DOMAIN_LINES, ROUTE_LINES,
 } from '../data/history/era_motifs.js';
+import { ERA_RULES, ERA_HAPPENINGS, HAPPENING_YEARS, HAPPENING_FOES, HAPPENING_BY_ID, happeningCat } from '../data/history/era_happenings.js';
 
 export const ERA_LEN = 10000;
 export const ERA_TIDES = 9;
@@ -268,4 +269,87 @@ export function skipMissedTides(state, rec) {
   const ey = eraYearOf(worldYearLocal(state));
   const shouldHave = Math.min(ERA_TIDES, Math.floor((ey - 600) / 1000) + 1);
   if (shouldHave - 1 > rec.tides) rec.tides = shouldHave - 1;
+}
+
+/* ---------------- v9.10 纪元天时与纪元大事（rulesV >= 1 的纪元才有） ---------------- */
+
+/** 眼下这一纪元的天时（没有就是 null）。 */
+export function eraRule(state) {
+  const rec = currentEraRec(state);
+  if (!rec || !(rec.rulesV >= 1)) return null;
+  return ERA_RULES[rec.motif] || null;
+}
+
+/** 天时里某一项倍率（threat、harvest 是加减或门槛，缺省 0）。 */
+export function eraFx(state, key) {
+  const fx = eraRule(state)?.fx;
+  const dflt = key === 'threat' || key === 'harvest' ? 0 : 1;
+  if (!fx || fx[key] == null) return dflt;
+  return Number(fx[key]) || dflt;
+}
+
+/** 把纪元记录里的名字填进纪元大事的文字。 */
+export function fillEraText(rec, text) {
+  const n = rec?.names || {};
+  const m = MOTIF_BY_ID[rec?.motif];
+  const map = { power: n.power, domain: n.domain, sect: n.sect, city: n.city, ruin: n.ruin, disaster: n.disaster, conflict: m?.conflict };
+  return String(text || '').replace(/\{(power|domain|sect|city|ruin|disaster|conflict)\}/g, (_, k) => map[k] || '');
+}
+
+/**
+ * 进纪元时挑好这一纪元的三件大事：两件出自主母题的类别，一件出自副母题的类别（没有副母题就按种子挑别的一类）；
+ * 同一世前几个纪元出现过的先不选，实在不够才重复。
+ */
+export function pickHappenings(seed, rec, usedIds = []) {
+  const used = new Set(usedIds);
+  const taken = new Set();
+  const draw = (cat, key) => {
+    const list = ERA_HAPPENINGS[cat] || [];
+    const order = [...list].sort((a, b) => hash(`${seed}:era:${rec.no}:hap:${key}:${a.id}`) - hash(`${seed}:era:${rec.no}:hap:${key}:${b.id}`));
+    const h = order.find((x) => !used.has(x.id) && !taken.has(x.id)) || order.find((x) => !taken.has(x.id));
+    if (h) taken.add(h.id);
+    return h?.id || null;
+  };
+  const mainCat = happeningCat(rec.motif);
+  // 没有副母题（或副母题同类）时，中间那件从别的类别里按种子挑一类，免得一类的事几个纪元就用完
+  const others = Object.keys(ERA_HAPPENINGS).filter((k) => k !== mainCat);
+  let minorCat = rec.minor ? happeningCat(rec.minor) : mainCat;
+  if (minorCat === mainCat && others.length) minorCat = others[hash(`${seed}:era:${rec.no}:hapcat`) % others.length];
+  const ids = [draw(mainCat, 'a'), draw(minorCat, 'b'), draw(mainCat, 'c')].filter(Boolean);
+  return ids;
+}
+
+/** 这一纪元第 idx 件大事（0～2）。 */
+export function eraHappening(rec, idx) {
+  if (!rec) return null;
+  let h = Array.isArray(rec.hapIds) && rec.hapIds[idx] ? HAPPENING_BY_ID[rec.hapIds[idx]] : null;
+  if (!h) {
+    const cat = happeningCat(rec.motif);
+    const one = (ERA_HAPPENINGS[cat] || [])[idx];
+    h = one ? { ...one, cat } : null;
+  }
+  if (!h) return null;
+  const foe = h.foe || HAPPENING_FOES[h.cat];
+  return { ...h, idx, year: HAPPENING_YEARS[idx], foe };
+}
+
+/** 到了该来一件纪元大事的时候没有；闭关越过的不会丢，回主界时按先后一件件来。返回要来的那一件的序号，没有返回 -1。 */
+export function happeningDueIdx(state, rec) {
+  if (!rec || !(rec.rulesV >= 1)) return -1;
+  const y = worldYearLocal(state);
+  if (y <= (rec.no - 1) * ERA_LEN || y > rec.no * ERA_LEN) return -1;
+  const done = rec.haps || 0;
+  if (done >= HAPPENING_YEARS.length) return -1;
+  return eraYearOf(y) >= HAPPENING_YEARS[done] ? done : -1;
+}
+
+/** 下一件纪元大事：{ idx, years }，没有就是 null。 */
+export function nextHappening(state, rec) {
+  if (!rec || !(rec.rulesV >= 1)) return null;
+  const done = rec.haps || 0;
+  if (done >= HAPPENING_YEARS.length) return null;
+  const y = worldYearLocal(state);
+  if (y > rec.no * ERA_LEN) return null;
+  const ey = eraYearOf(Math.max(y, (rec.no - 1) * ERA_LEN + 1));
+  return { idx: done, years: Math.max(0, HAPPENING_YEARS[done] - ey) };
 }

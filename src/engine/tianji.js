@@ -6,7 +6,7 @@ import { tidesOn, TIDE_MIN_REALM } from './tides.js';
 import { REGION_BY_ID } from '../data/regions.js';
 import { DOMAIN_NAMES, historyIndex, worldYear } from './history.js';
 import { GC_TYPES, prepStatus } from './calamity.js';
-import { currentEraRec, eraYearOf, ERA_TIDES, ERA_LEN, eraName } from './eras.js';
+import { currentEraRec, eraYearOf, ERA_TIDES, ERA_LEN, eraName, nextHappening, eraHappening, fillEraText } from './eras.js';
 import { regionVein } from './veins.js';
 
 const LOOKAHEAD = 80;
@@ -32,6 +32,11 @@ export function tianjiEntries(state, registry, limit = 3) {
     const nextEy = 600 + rec.tides * 1000;
     const ey = eraYearOf(year);
     if (nextEy >= ey) out.push({ kind: '大势', years: nextEy - ey, title: `${eraName(rec.no)}第 ${rec.tides + 1} 个千年关口`, where: '天下', note: '站队' });
+  }
+  const nh = nextHappening(state, rec);
+  if (nh) {
+    const h = eraHappening(rec, nh.idx);
+    if (h) out.push({ kind: '纪元', years: nh.years, title: fillEraText(rec, h.title), where: '天下', note: '纪元大事，回主界时找上门' });
   }
   if (!rec && tidesOn(state) && year < 10000 && (state.char.realm || 0) >= TIDE_MIN_REALM && !state.flags?.e1d_end) {
     const k = Math.max(state.counters?.e1_tides || 0, 0);

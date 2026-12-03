@@ -69,10 +69,11 @@ export function scheduleCalamity(state, rng) {
 function pickType(state, rng, localVein) {
   const c = state.char;
   const w = { blood: 35, vein: 35, heart: 30 };
-  if ((c.caveLevel || 1) >= 4 || (c.artifactGrade ?? 1) >= 2 || (c.stones || 0) > 2_000_000) w.blood += 30;
+  // 后期人人洞府高、法宝好，这一条几乎总成立；加得太多就一辈子都是血修
+  if ((c.caveLevel || 1) >= 4 || (c.artifactGrade ?? 1) >= 2 || (c.stones || 0) > 2_000_000) w.blood += 15;
   if (localVein < 40) w.vein += 45;
   if ((c.danDu || 0) >= 40 || (c.demon || 0) >= 40) w.heart += 40;
-  if (state.calamityLast && w[state.calamityLast]) w[state.calamityLast] *= 0.3;
+  if (state.calamityLast && w[state.calamityLast]) w[state.calamityLast] *= 0.25;
   const total = w.blood + w.vein + w.heart;
   let r = rng.next() * total;
   for (const k of ['blood', 'vein', 'heart']) { if ((r -= w[k]) < 0) return k; }

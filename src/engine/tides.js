@@ -14,6 +14,7 @@ import { maxLawLevel, fullLawCount } from './state.js';
 import { LAWS } from '../data/realms.js';
 import { regionVein } from './veins.js';
 import { fortifyCost } from './calamity.js';
+import { eraFx, eraRule } from './eras.js';
 
 export const TIDE_LEN = 1000;
 export const MARK_NEED = 2;
@@ -66,27 +67,28 @@ export function tideTag(state) {
 
 export function veinRecoverMult(state) {
   const tag = tideTag(state);
-  return tag === '协作稳态' ? 1.5 : tag === '垄断繁盛' ? 0.5 : 1;
+  return (tag === '协作稳态' ? 1.5 : tag === '垄断繁盛' ? 0.5 : 1) * eraFx(state, 'veinRec');
 }
 
 export function prepCostMult(state) {
-  return tideTag(state) === '协作稳态' ? 0.6 : 1;
+  return (tideTag(state) === '协作稳态' ? 0.6 : 1) * eraFx(state, 'prep');
 }
 
 export function seclusionTideMult(state) {
-  return tideTag(state) === '协作稳态' ? 0.9 : 1;
+  return (tideTag(state) === '协作稳态' ? 0.9 : 1) * eraFx(state, 'secl');
 }
 
 export function stonesGainMult(state) {
-  return tideTag(state) === '垄断繁盛' ? 2 : 1;
+  return (tideTag(state) === '垄断繁盛' ? 2 : 1) * eraFx(state, 'stones');
 }
 
 export function combatLootMult(state) {
-  return tideTag(state) === '分裂耗竭' ? { stones: 2, exp: 1.5 } : { stones: 1, exp: 1 };
+  const t = tideTag(state) === '分裂耗竭' ? { stones: 2, exp: 1.5 } : { stones: 1, exp: 1 };
+  return { stones: t.stones * eraFx(state, 'fightStones'), exp: t.exp * eraFx(state, 'fightExp') };
 }
 
 export function eventExpMult(state) {
-  return tideTag(state) === '对外开拓' ? 1.5 : 1;
+  return (tideTag(state) === '对外开拓' ? 1.5 : 1) * eraFx(state, 'eventExp');
 }
 
 /** 闭关吸灵脉的倍率（封闭自守省着用，减半）。 */
@@ -95,15 +97,17 @@ export function veinDrainTideMult(state) {
 }
 
 export function lawTideMult(state) {
-  return tideTag(state) === '封闭自守' ? 1.6 : 1;
+  return (tideTag(state) === '封闭自守' ? 1.6 : 1) * eraFx(state, 'law');
 }
 
 export function calamityGapMult(state) {
-  return tideTag(state) === '分裂耗竭' ? 0.75 : 1;
+  return (tideTag(state) === '分裂耗竭' ? 0.75 : 1) * eraFx(state, 'calGap');
 }
 
 export function harvestMin(state, base = 40) {
-  return tideTag(state) === '对外开拓' ? 15 : base;
+  if (tideTag(state) === '对外开拓') return 15;
+  const era = eraFx(state, 'harvest');
+  return era > 0 ? Math.min(base, era) : base;
 }
 
 export function travelBlocked(state) {
@@ -113,7 +117,7 @@ export function travelBlocked(state) {
 /** 势对劫威的加减（加在三项准备算完之后）。 */
 export function tideThreatAdj(state) {
   const t = activeTide(state);
-  let adj = Number(state?.calamity?.overdraw) || 0;
+  let adj = (Number(state?.calamity?.overdraw) || 0) + eraFx(state, 'threat');
   if (t) {
     if (t.tag === '分裂耗竭') adj += 0.15;
     if (t.tag === '封闭自守') adj -= 0.2;
@@ -222,6 +226,8 @@ export function tideStatusLine(state) {
   const t = activeTide(state);
   const dao = state.dao;
   const parts = [];
+  const rule = eraRule(state);
+  if (rule) parts.push(`纪元天时「${rule.name}」：${rule.gain}；代价：${rule.cost}`);
   if (t) parts.push(`千年之势「${t.tag}」${t.contra ? '（逆势）' : ''}还有 ${Math.max(0, t.until - worldYear(state))} 年 · 试炼：${TIDE_FX[t.tag].trial}`);
   const marks = dao?.marks || [];
   const traces = Object.entries(dao?.traces || {}).filter(([k, v]) => v > 0 && !marks.includes(k));
