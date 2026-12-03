@@ -20,6 +20,11 @@ export function prevDayKey(date) {
   return todayKey(t);
 }
 
+/** 过的劫数越高，每日的轮回点越多（每过一重多五成），后期签到也有分量。 */
+export function dailyKarmaScale(meta) {
+  return 1 + 0.5 * Math.max(0, Number(meta?.jieshuCleared ?? 0) || 0);
+}
+
 function addKarma(meta, n) {
   if (meta.karmaEarned == null) meta.karmaEarned = (meta.karmaPoints || 0) + spentTotalKarma(meta);
   meta.karmaPoints = (meta.karmaPoints || 0) + n;
@@ -37,7 +42,7 @@ export function checkinStatus(meta, date = todayKey()) {
     claimed,
     streak,
     day: idx + 1,
-    reward: CHECKIN_REWARDS[idx],
+    reward: Math.round(CHECKIN_REWARDS[idx] * dailyKarmaScale(meta)),
     total: c.total || 0,
     adDone: c.adDate === date || rolledBack,
   };
@@ -100,7 +105,7 @@ export function recordDailyLife(meta, date, score) {
   const hist = Array.isArray(d.history) ? d.history.filter((x) => x && x.date) : [];
   const cur = hist.find((x) => x.date === date);
   const first = !cur;
-  const reward = first ? dailyLifeReward(score) : 0;
+  const reward = first ? Math.round(dailyLifeReward(score) * dailyKarmaScale(meta)) : 0;
   if (cur) cur.best = Math.max(cur.best || 0, score);
   else hist.push({ date, best: score });
   hist.sort((a, b) => (a.date < b.date ? -1 : 1));

@@ -25,6 +25,7 @@ import { ITEM_BY_ID, itemEffectText } from './data/items.js';
 import { TALENTS } from './data/talents.js';
 import {
   migrateMeta, originUnlocked, goldenFingerUnlocked, ORIGIN_UNLOCKS, GF_UNLOCKS, maxSelectableJieshu, jieshuMods, JIESHU_DESC,
+  buyDaoGuo, daoGuoLevel, daoGuoCost, daoGuoEffective, DAOGUO_MAX, JIESHU_CLEAR_REALM,
   talentLevel, talentCost, talentScale, talentTotalCost, buyTalentLevel, TALENT_MAX_LEVEL,
   META_UPGRADES, META_UPGRADE_BY_ID, metaUpgradeLevel, metaUpgradeCost, buyMetaUpgrade,
   buyOriginUnlock, buyGFUnlock, freeAttrPointsOf, FREE_ATTR_SINGLE_CAP,
@@ -40,7 +41,7 @@ import {
   AD_REROLL_MAX_PER_CREATE, AD_DAILY_KARMA_LIMIT, AD_DAILY_KARMA_AMOUNT,
   dailyAdBonusRemaining, claimDailyAdKarma, todayKey,
 } from './engine/ads.js';
-import { checkinStatus, claimCheckin, claimCheckinAdBonus, CHECKIN_REWARDS, dailyLifeSpec, dailyLifeBest } from './engine/daily.js';
+import { checkinStatus, claimCheckin, claimCheckinAdBonus, CHECKIN_REWARDS, dailyLifeSpec, dailyLifeBest, dailyKarmaScale } from './engine/daily.js';
 
 function trimNumZero(str) {
   return str.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
@@ -491,7 +492,8 @@ function renderCreateChoices() {
     ui.jieshu = j;
     const m = jieshuMods(j);
     $('jieshu-label').textContent = j === 0 ? '常世' : `${j} 重劫 · 轮回点多得 ${Math.round((m.karmaMult - 1) * 100)}%`;
-    $('jieshu-desc').textContent = JIESHU_DESC[j] || '';
+    const dg = daoGuoEffective(daoGuoLevel(meta), j);
+    $('jieshu-desc').textContent = `${JIESHU_DESC[j] || ''}${j > 0 ? ` 修到${REALMS[JIESHU_CLEAR_REALM[j]]?.name}才算过关，第一次过关轮回点 +${15 * j}。${dg ? `道果显化 ${dg} 级，攻防气血 +${dg * 2}%。` : ''}` : ''}`;
   };
   range.oninput = showJ;
   showJ();
@@ -835,6 +837,16 @@ function unlockGFByKarma(id, autoSelect = false) {
   commitMeta(meta);
   sfx.play('chime');
   toast(`已解锁随身机缘「${r.name}」（消耗 ${r.cost} 轮回点）`, 'gold');
+}
+
+function buyDaoGuoByKarma() {
+  if (ui.adBusy) return;
+  const meta = readCurrentMeta();
+  const r = buyDaoGuo(meta);
+  if (!r.ok) { toast(r.reason); return; }
+  commitMeta(meta);
+  sfx.play('chime');
+  toast(`道果升至第 ${r.level} 级（消耗 ${r.cost} 点）`, 'gold');
 }
 
 function buyUpgradeByKarma(id) {
@@ -2286,7 +2298,7 @@ function renderDaily() {
     const d = i + 1;
     const done = st.claimed ? d <= st.day : d < st.day;
     const today = d === st.day;
-    return `<div class="daily-cell${done ? ' is-done' : ''}${today ? ' is-today' : ''}"><span>第${d}天</span><b>+${n}</b></div>`;
+    return `<div class="daily-cell${done ? ' is-done' : ''}${today ? ' is-today' : ''}"><span>第${d}天</span><b>+${Math.round(n * dailyKarmaScale(meta))}</b></div>`;
   }).join('');
   const adBtn = st.claimed && !st.adDone && isAdAvailable()
     ? `<button type="button" class="btn btn-primary-outline btn-sm" data-daily-ad="1">看视频 · 再领一份（+${st.reward}）</button>` : '';
@@ -2299,7 +2311,7 @@ function renderDaily() {
   box.innerHTML = `
     <div class="daily-sec">
       <div class="lr-sub">签到</div>
-      <p>每天来领一次轮回点，七天一轮，越往后越多；断一天就从第一天重来。${st.claimed ? `今天已领，连签 ${st.streak} 天。` : `今天是连签第 ${st.streak} 天。`}</p>
+      <p>每天来领一次轮回点，七天一轮，越往后越多；断一天就从第一天重来。过的劫数越高，每天领得越多（每过一重多五成）。${st.claimed ? `今天已领，连签 ${st.streak} 天。` : `今天是连签第 ${st.streak} 天。`}</p>
       <div class="daily-cells">${cells}</div>
       <div class="roll-actions">
         <button type="button" class="btn btn-primary btn-sm" data-daily-claim="1" ${st.claimed ? 'disabled' : ''}>${st.claimed ? '今天已领' : `领取 +${st.reward} 轮回点`}</button>
@@ -2308,7 +2320,7 @@ function renderDaily() {
     </div>
     <div class="daily-sec">
       <div class="lr-sub">今日一世</div>
-      <p>今天所有人都从同一个开局出发，比谁走得好。按一世评定计分，今天第一次走完得轮回点 2～5（分数越高越多），之后再走只记最高分。</p>
+      <p>今天所有人都从同一个开局出发，比谁走得好。按一世评定计分，今天第一次走完得轮回点 2～5（分数越高越多，过的劫数越高越多），之后再走只记最高分。</p>
       <p>今日开局：${escapeHtml(spec.name)}（${spec.gender}）· ${escapeHtml(root)} · ${escapeHtml(origin)} · ${escapeHtml(gf)}</p>
       <p>今日最佳：${best == null ? '还没走过' : `${best} 分`}</p>
       ${hist ? `<ul class="daily-hist">${hist}</ul>` : ''}
@@ -2680,6 +2692,7 @@ function wireOverlays() {
     if (oBtn) { unlockOriginByKarma(oBtn.dataset.shopOrigin, false); return; }
     const gBtn = e.target.closest('button[data-shop-gf]');
     if (gBtn) { unlockGFByKarma(gBtn.dataset.shopGf, false); return; }
+    if (e.target.closest('button[data-shop-daoguo]')) { buyDaoGuoByKarma(); return; }
     const uBtn = e.target.closest('button[data-shop-upgrade]');
     if (uBtn) { buyUpgradeByKarma(uBtn.dataset.shopUpgrade); return; }
     const tBtn = e.target.closest('button[data-shop-talent]');
@@ -2914,7 +2927,20 @@ function renderShop() {
                </button>`}
         </div>
       </div>`;
-    }).join('')}</div>`;
+    }).join('')}</div>${(() => {
+      const lv = daoGuoLevel(meta);
+      const maxed = lv >= DAOGUO_MAX;
+      const cost = daoGuoCost(lv + 1);
+      const canBuy = !maxed && pts >= cost;
+      return `<div class="shop-sec-title">道果（${lv}/${DAOGUO_MAX} 级）</div>
+      <div class="shop-card ${lv > 0 ? 'is-open' : ''}">
+        <div class="shop-card-top"><b>道果</b><span class="shop-tag">劫中显化 · ${lv}/${DAOGUO_MAX}</span></div>
+        <p>宝阁买完以后，轮回点都可以种进道果。每级让攻、防、气血 +2%，但只在劫中显化：每重劫最多显化 5 级，十二重劫才能把六十级全用上；常世不加。越往后越贵。</p>
+        <div class="shop-perk">一重劫显化 ${daoGuoEffective(lv, 1)} 级 · 六重劫 ${daoGuoEffective(lv, 6)} 级 · 十二重劫 ${daoGuoEffective(lv, 12)} 级</div>
+        <div class="shop-foot">${maxed ? '<span class="shop-done">已满六十级</span>' : `<span class="shop-mile">第 ${lv + 1} 级</span>
+          <button type="button" class="btn btn-primary-outline btn-sm" data-shop-daoguo="1" ${canBuy ? '' : 'disabled'}>${canBuy ? `耗 ${cost} 点种下` : `需 ${cost} 点`}</button>`}</div>
+      </div>`;
+    })()}`;
   } else {
     const spent = TALENTS.reduce((a, t) => {
       let x = 0;

@@ -57,7 +57,8 @@ export function mergeMeta(primary = {}, secondary = {}) {
   const earnedA = Math.max(a.karmaEarned || 0, (a.karmaPoints || 0) + spentTotalKarma(a));
   const earnedB = Math.max(b.karmaEarned || 0, (b.karmaPoints || 0) + spentTotalKarma(b));
   const karmaEarned = Math.max(earnedA, earnedB);
-  const mergedSpent = spentTotalKarma({ talentLevels, talents, purchasedOrigins, purchasedGF, metaUpgrades });
+  const daoGuoMerged = Math.max(Number(a.daoGuo) || 0, Number(b.daoGuo) || 0);
+  const mergedSpent = spentTotalKarma({ talentLevels, talents, purchasedOrigins, purchasedGF, metaUpgrades, daoGuo: daoGuoMerged });
   const karmaPoints = Math.max(0, karmaEarned - mergedSpent);
   // 深度合并轮回手札（保留亲历、已改写、最高改写次数与历世并集，绝不被旧档覆盖退回风闻）
   const handbook = {};
@@ -144,6 +145,7 @@ export function mergeMeta(primary = {}, secondary = {}) {
     unlockedGF: Array.from(new Set([...(b.unlockedGF || []), ...(a.unlockedGF || []), ...purchasedGF])),
     era1Endings: Array.from(new Set([...(b.era1Endings || []), ...(a.era1Endings || [])])),
     maxEra: Math.max(Number(a.maxEra) || 1, Number(b.maxEra) || 1),
+    daoGuo: daoGuoMerged,
     maxRealm: Math.max(a.maxRealm || 0, b.maxRealm || 0),
     maxAge: Math.max(a.maxAge || 0, b.maxAge || 0),
     maxYear: Math.max(a.maxYear || 0, b.maxYear || 0),

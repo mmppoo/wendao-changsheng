@@ -96,3 +96,51 @@ test('v9.13 合并存档：签到取较新的那份，今日一世按日期取�
   assert.equal(claimCheckin(m, '2026-12-03').ok, false, '旧档不能让今天再领一次');
   assert.deepEqual(m.dailyLife.history.map((x) => [x.date, x.best]), [['2026-12-02', 40], ['2026-12-03', 70]]);
 });
+
+test('v9.13 道果：算进花费、合并取大、只在劫中显化（每重劫 5 级）、常世不加', async () => {
+  const M = await import('../src/engine/meta.js');
+  const { mergeMeta } = await import('../src/engine/save.js');
+  const meta = { karmaPoints: 1000 };
+  for (let i = 0; i < 5; i++) assert.ok(M.buyDaoGuo(meta).ok);
+  assert.equal(meta.daoGuo, 5);
+  assert.equal(M.spentTotalKarma(meta), 30 + 40 + 50 + 60 + 70);
+  assert.equal(meta.karmaPoints, 1000 - 250);
+  const merged = mergeMeta({ ...meta }, { karmaPoints: 1000, karmaEarned: 1000 });
+  assert.equal(merged.daoGuo, 5);
+  assert.equal(merged.karmaPoints, 750, '合并不退还道果花的点');
+  assert.equal(M.daoGuoEffective(60, 0), 0);
+  assert.equal(M.daoGuoEffective(60, 3), 15);
+  assert.equal(M.daoGuoEffective(8, 12), 8);
+  assert.equal(M.daoGuoTotalCost(60), 30 * 60 + 5 * 60 * 59);
+  const g0 = new Game(); g0.newRun({ seed: 3, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', meta: { daoGuo: 20 }, jieshu: 0 });
+  const g2 = new Game(); g2.newRun({ seed: 3, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', meta: { daoGuo: 20 }, jieshu: 2 });
+  assert.equal(g0.state.char.daoGuoEff, 0);
+  assert.equal(g2.state.char.daoGuoEff, 10);
+  assert.ok(g2.state.char.maxHp > g0.state.char.maxHp);
+});
+
+test('v9.13 劫数过关要修到对应境界，第一次过关给轮回点；以前过的不收回', async () => {
+  const M = await import('../src/engine/meta.js');
+  const g = new Game(); g.newRun({ seed: 4, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', meta: { jieshuCleared: 2 }, jieshu: 3 });
+  const s = g.state;
+  s.char.age = 192 + 300 * 12; s.char.realm = 3;
+  M.recordLifeStats(s.meta, s);
+  assert.equal(s.meta.jieshuCleared, 2, '三重劫要修到炼虚，活过两百年、元婴都不算');
+  const g2 = new Game(); g2.newRun({ seed: 4, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', meta: { jieshuCleared: 2, karmaPoints: 0 }, jieshu: 3 });
+  g2.state.char.realm = 5; g2.state.char.age = g2.state.char.lifespan + 1;
+  const k0 = g2.state.meta.karmaPoints || 0;
+  g2.finishEnding('e_old_age', { kind: 'old_age' });
+  assert.equal(g2.state.meta.jieshuCleared, 3);
+  assert.equal(g2.state.endingReport.jieshuBonus.karma, 45);
+  assert.ok(g2.currentText().includes('第一次过了第 3 重劫'));
+  assert.ok((g2.state.meta.karmaPoints || 0) >= k0 + 45);
+  const keep = { jieshuCleared: 9 }; const g3 = new Game(); g3.newRun({ seed: 5, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', meta: keep, jieshu: 0 });
+  M.recordLifeStats(g3.state.meta, g3.state);
+  assert.equal(g3.state.meta.jieshuCleared, 9, '老玩家已过的不收回');
+});
+
+test('v9.13 每日轮回点按已过劫数放大（每重多五成）', () => {
+  const m = { karmaPoints: 0, jieshuCleared: 4 };
+  assert.equal(claimCheckin(m, '2026-12-01').amount, 3);
+  assert.equal(recordDailyLife(m, '2026-12-01', 100).reward, 15);
+});

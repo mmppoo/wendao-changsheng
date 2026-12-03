@@ -398,7 +398,47 @@ export function spentTotalKarma(meta = {}) {
     if (!def || !n) continue;
     for (let i = 0; i < n; i++) spent += def.costs[i] || 0;
   }
+  // 5. v9.13 道果
+  spent += daoGuoTotalCost(daoGuoLevel(meta));
   return spent;
+}
+
+/* ------------------------------ v9.13 道果：轮回点的长线去处 ------------------------------ */
+/**
+ * 宝阁买完以后轮回点还有地方用：道果一级一级往上种，最高六十级，越往后越贵（30、40、50……点）。
+ * 每级让攻、防、气血 +2%，但只在劫中显化：一重劫最多显化 5 级，十二重劫才能把六十级全用上。
+ * 常世（零重劫）不加——道果是用来往高劫数走的，不会让本来就不难的常世更容易。
+ */
+export const DAOGUO_MAX = 60;
+export function daoGuoLevel(meta) {
+  return Math.max(0, Math.min(DAOGUO_MAX, Number(meta?.daoGuo) || 0));
+}
+export function daoGuoCost(nextLevel) {
+  return 30 + 10 * (Math.max(1, nextLevel) - 1);
+}
+export function daoGuoTotalCost(level) {
+  const n = Math.max(0, Math.min(DAOGUO_MAX, level | 0));
+  return 30 * n + 5 * n * (n - 1);
+}
+export function daoGuoEffective(level, jieshu) {
+  return Math.max(0, Math.min(level | 0, 5 * Math.max(0, jieshu | 0)));
+}
+export function buyDaoGuo(meta) {
+  const cur = daoGuoLevel(meta);
+  if (cur >= DAOGUO_MAX) return { ok: false, reason: '道果已满六十级' };
+  const cost = daoGuoCost(cur + 1);
+  if ((meta.karmaPoints || 0) < cost) return { ok: false, reason: `需 ${cost} 轮回点` };
+  ensureKarmaEarned(meta);
+  meta.karmaPoints -= cost;
+  meta.daoGuo = cur + 1;
+  return { ok: true, level: cur + 1, cost };
+}
+
+/** v9.13 劫数过关：修到这一境才算过了这一重劫（零重劫另可活过第 200 年）。已经过的不收回。 */
+export const JIESHU_CLEAR_REALM = [3, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10];
+/** 第一次过某一重劫给的轮回点。 */
+export function jieshuFirstClearKarma(j) {
+  return j >= 1 ? 15 * j : 0;
 }
 
 /* ------------------------------ 结局收录与轮回积分结算 ------------------------------ */
@@ -516,14 +556,16 @@ export function recordLifeStats(meta, state) {
   const year = Math.max(1, Math.floor(((c.age || 192) - 192) / 12) + 1);
   meta.maxYear = Math.max(meta.maxYear || 0, year);
   const j = c.jieshu || 0;
-  if (year >= 200 || attainedRealm >= 3) meta.jieshuCleared = Math.max(meta.jieshuCleared ?? -1, j);
+  // v9.13：过关要修到这一重劫要求的境界（零重劫活过第 200 年也算）；越高的劫要修得越深
+  const needRealm = JIESHU_CLEAR_REALM[Math.min(JIESHU_MAX, j)] ?? 9;
+  if ((j === 0 && year >= 200) || attainedRealm >= needRealm) meta.jieshuCleared = Math.max(meta.jieshuCleared ?? -1, j);
   if (meta.metaVersion === 9) {
     meta.unlockedGF = Array.from(new Set([...(meta.unlockedGF || []), 'gf_bottle', 'gf_sword_elder', 'gf_none']));
   }
   meta.metaVersion = META_VERSION;
 }
 
-/** 当前可选的最高劫数：修至结丹期或活过第 200 年即开启一重劫；此后在当前劫数活过第 200 年或达元婴期即可开启更高一重。 */
+/** 当前可选的最高劫数：过了第 j 重劫（v9.13 起要修到 JIESHU_CLEAR_REALM[j] 那一境）即可开第 j+1 重。 */
 export function maxSelectableJieshu(meta) {
   const unlocked = (meta?.maxRealm || 0) >= 2
     || (meta?.maxYear || 0) >= 200

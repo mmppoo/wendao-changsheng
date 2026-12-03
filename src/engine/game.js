@@ -68,6 +68,7 @@ import { freshCentury1World } from '../data/history/index.js';
 import {
   jieshuMods, chooseEnding, endingKarma, adKarmaBonus, recordLifeStats, refreshUnlocks,
   legacyOptions, setLegacy, talentLevel, talentScale, totalLegacySlots, spentTotalKarma,
+  jieshuFirstClearKarma, JIESHU_CLEAR_REALM, JIESHU_MAX,
 } from './meta.js';
 import {
   AD_LIFESPAN_MAX_PER_RUN, AD_BREAK_BLESS_MAX_PER_RUN, AD_TRIB_SHIELD_MAX_PER_RUN,
@@ -8313,7 +8314,8 @@ export class Game {
   gfCombatMult() {
     const s = this.state;
     const c = s.char;
-    let mult = 1;
+    // v9.13 道果：劫中每显化一级，攻、防、术 +2%
+    let mult = 1 + 0.02 * (Number(c.daoGuoEff) || 0);
     if (isGoldenFingerAscended(s, 'gf_bottle')) mult *= 1.20;
     else if (isGoldenFingerAscended(s, 'gf_panel')) mult *= 1.18;
     else if (isGoldenFingerAscended(s, 'gf_signin')) mult *= 1.16;
@@ -9400,9 +9402,23 @@ export class Game {
         for (const k of keys.slice(0, keys.length - 512)) delete s.meta.settledRunKarma[k];
       }
     }
+    const prevJc = s.meta.jieshuCleared ?? -1;
     recordLifeStats(s.meta, s);
+    // v9.13 劫数：第一次过某一重劫，另给轮回点
+    let jieshuBonus = null;
+    const newJc = s.meta.jieshuCleared ?? -1;
+    if (newJc > prevJc && newJc >= 1) {
+      let add = 0;
+      for (let j = Math.max(1, prevJc + 1); j <= newJc; j++) add += jieshuFirstClearKarma(j);
+      if (add > 0) {
+        if (s.meta.karmaEarned == null) s.meta.karmaEarned = (s.meta.karmaPoints || 0) + spentTotalKarma(s.meta);
+        s.meta.karmaPoints = (s.meta.karmaPoints || 0) + add;
+        s.meta.karmaEarned += add;
+        jieshuBonus = { level: newJc, karma: add };
+      }
+    }
     const unlocks = refreshUnlocks(s.meta);
-    s.endingReport = { firstTime, karma, unlocks, review };
+    s.endingReport = { firstTime, karma, unlocks, review, jieshuBonus };
     // v9.13 今日一世：记成绩，当天第一次走完给轮回点
     if (s.flags.dailyLife) s.endingReport.daily = recordDailyLife(s.meta, s.flags.dailyLife, review.total);
     // 历世最高分（只作展示）
@@ -9428,6 +9444,8 @@ export class Game {
       rep.firstTime ? '（新收录结局）' : '',
       rep.karma ? `此世轮回积分 +${rep.karma.total}${rep.karma.first ? `（含首见结局 +${rep.karma.first}）` : ''} · 现有可用 ${s.meta.karmaPoints || 0} 点` : '',
       rep.unlocks?.length ? `里程碑免费解锁：${rep.unlocks.join('、')}` : '',
+      rep.jieshuBonus ? `【劫数】第一次过了第 ${rep.jieshuBonus.level} 重劫，轮回点 +${rep.jieshuBonus.karma}${rep.jieshuBonus.level < JIESHU_MAX ? `，可以试第 ${rep.jieshuBonus.level + 1} 重了（要修到${REALMS[JIESHU_CLEAR_REALM[rep.jieshuBonus.level + 1]]?.name}才算过）` : ''}` : '',
+      !rep.jieshuBonus && (s.char.jieshu || 0) > 0 && (s.meta.jieshuCleared ?? -1) < (s.char.jieshu || 0) ? `【劫数】这一世是第 ${s.char.jieshu} 重劫，要修到${REALMS[JIESHU_CLEAR_REALM[s.char.jieshu]]?.name}才算过关。` : '',
       rep.daily ? `【今日一世 · ${s.flags.dailyLife}】这一局评分 ${rep.review?.total ?? 0}，今日最佳 ${rep.daily.best}${rep.daily.reward ? `，今日首次走完，轮回点 +${rep.daily.reward}` : '（今日奖励已领过）'}` : '',
       `轮回手札已记 ${Object.keys(s.meta.handbook || {}).length} 件大事 · 结局 ${s.meta.unlockedEndings.length}/${ENDINGS.length}`,
       opts.length ? `\n【轮回遗泽】可带入来世 ${slots} 样（已择 ${picked.length}）：` : '',

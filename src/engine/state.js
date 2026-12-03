@@ -11,7 +11,7 @@ import { ITEM_BY_ID } from '../data/items.js';
 import { SECT_BY_ID, SECT_RANKS, PLAYER_SECT_TEMPLATE, sectRank } from '../data/sects.js';
 import { TALENT_BY_ID } from '../data/talents.js';
 import {
-  META_VERSION, talentLevel, talentScale, jieshuMods, migrateMeta,
+  META_VERSION, talentLevel, talentScale, jieshuMods, migrateMeta, daoGuoLevel, daoGuoEffective,
   freeAttrPointsOf, FREE_ATTR_SINGLE_CAP,
 } from './meta.js';
 import { ERA1_CHAPTERS, chapterForYear } from '../data/history/chronicle.js';
@@ -843,6 +843,8 @@ export function createRun({ seed, name, gender, originId, rootId, goldenFingerId
     if (lg.kind === 'law' && lg.payload?.lawId) { char.laws = { ...(char.laws || {}), [lg.payload.lawId]: Math.max(1, char.laws?.[lg.payload.lawId] || 0) }; legacyNotes.push('上一轮道韵'); }
   }
   char.jieshu = Math.max(0, Math.min(12, jieshu | 0));
+  // v9.13 道果：只在劫中显化（每重劫最多 5 级），开局定下
+  char.daoGuoEff = daoGuoEffective(daoGuoLevel(meta), char.jieshu);
   char.initAttrCapBonus = {};
   for (const k of ATTR_KEYS) {
     const baseCap = 40 + (char.talentAttrBonus?.[k] || 0);
@@ -1405,7 +1407,8 @@ export function recomputeDerived(char) {
   const lawMpMult = 1 + lawBonusSum(char, 'mp');
 
   const baseMaxHp = toStandard((120 + effectiveAttr(char, '根骨') * 16) * pm * layerMult * qMult * lawHpMult, char.realm, char.layer, 'hp');
-  char.maxHp = char.rootId === 'wulinggen' ? Math.round(baseMaxHp * 1.35) : baseMaxHp;
+  const daoGuoHp = 1 + 0.02 * (Number(char.daoGuoEff) || 0);
+  char.maxHp = Math.round((char.rootId === 'wulinggen' ? baseMaxHp * 1.35 : baseMaxHp) * daoGuoHp);
   char.maxMp = Math.round((80 + effectiveAttr(char, '神识') * 14) * pm * layerMult * qMult * lawMpMult + equipMp * Math.sqrt(pm));
 
   const baseYears = (realm?.lifespan || 100)
