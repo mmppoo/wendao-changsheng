@@ -3,16 +3,16 @@ export const SECT_EVENTS = [
   {
     id: 'ev_sect_bully', title: '同门', pool: 'sect', tier: 1, weight: 10, minRealm: 0, maxRealm: 2,
     require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) === 0',
-    text: '你在演武场练剑，三个内门弟子围了过来。\n\n「新来的？」为首的那个用剑鞘敲了敲你的肩，「这地方，内门弟子先练。」',
+    text: '你在演武场练剑，三个资历比你深的同门围了过来。\n\n「新来的？」为首的那个用剑鞘敲了敲你的肩，「这地方，老人先练。」',
     choices: [
       {
         label: '让开', hint: '忍',
         outcome: { text: '你退到角落。他们练了一个时辰，走的时候故意撞了你一下。\n\n你扶着墙，把这一下记住了。', effects: { attrs: { 道心: 2 }, demon: 2 } },
       },
       {
-        label: '不让', hint: '比试 · 内门弟子',
+        label: '不让', hint: '比试 · 资深同门',
         combat: {
-          enemy: 'cultivator', matchRealm: 'player', isDemon: false, nonLethal: true, displayName: '内门弟子',
+          enemy: 'cultivator', matchRealm: 'player', isDemon: false, nonLethal: true, displayName: '资深同门',
           win: { text: '你把他打趴下了。围观的人很多，没有人说话。\n\n从那天起，演武场没人再赶你。', effects: { exp: 150, reputation: 30, contribution: 60, attrs: { 根骨: 2 } } },
           lose: { text: '你被打断了三根肋骨，在床上躺了半个月。', effects: { hp: -50, injury: 2, reputation: -10 } },
         },
@@ -30,7 +30,7 @@ export const SECT_EVENTS = [
   {
     id: 'ev_sect_mission', title: '除妖', pool: 'sect', tier: 2, weight: 9, minRealm: 0, maxRealm: 2,
     require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && sect() != "youming" && (char.sectRank || 0) <= 2',
-    text: '任务堂的牌子上新挂了一条：\n\n「西山黑风寨，妖修三人，劫掠商道。取首级者，贡献三百。」\n\n下面已经围了七八个人，没人揭。',
+    text: '任务堂的牌子上新挂了一条：\n\n「西山有妖修三人，劫掠商道。取首级者，贡献三百。」\n\n下面已经围了七八个人，没人揭。',
     choices: [
       {
         label: '揭榜', hint: '战斗 · 邪修',
@@ -48,20 +48,20 @@ export const SECT_EVENTS = [
         require: 'flag("周野")', requireHint: '没有信得过的同门',
         outcome: { text: '周野二话不说就跟你走了。你们两个人打三个，赢得不算漂亮，但都活着回来了。\n\n贡献对半分，他请你喝了一顿酒。', effects: { contribution: 180, stones: 120, exp: 120, relation: { 周野: 20 }, attrs: { 道心: 2 } } },
       },
-      { label: '不接', hint: '', outcome: { text: '你转身走了。榜在那儿挂了七天，最后被一个外门弟子揭了。\n\n他没能回来。', effects: { demon: 2 } } },
+      { label: '不接', hint: '', outcome: { text: '你转身走了。榜在那儿挂了七天，最后被一个刚入门的同门揭了。\n\n他没能回来。', effects: { demon: 2 } } },
     ],
   },
   {
     id: 'ev_sect_library', title: '藏经阁', pool: 'sect', tier: 2, weight: 8, minRealm: 0, maxRealm: 2,
     require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) === 0',
-    text: '藏经阁三层以上要真传令牌。你只有外门令牌。\n\n守阁的老头在打瞌睡，钥匙就挂在他腰上。',
+    text: '藏经阁三层以上，要职位够高的人才能上去。你腰上只挂着一块「{rank}」的牌子。\n\n守阁的老头在打瞌睡，钥匙就挂在他腰上。',
     choices: [
       {
         label: '偷钥匙', hint: '风险',
         roll: {
           p: 0.4, attrs: { 气运: 0.01, 根骨: 0.005 },
           success: {
-            text: '你摸上三楼，在最里层的架子上找到一卷没有名字的功法。\n\n翻开第一页，只有一行字：此法不传外门，因为外门弟子看不懂。\n\n你看懂了。',
+            text: '你摸上三楼，在最里层的架子上找到一卷没有名字的功法。\n\n翻开第一页，只有一行字：此法不传新人，因为新人看不懂。\n\n你看懂了。',
             effects: { items: ['jiuzhuan_gong'], expPct: 0.2, flag: { 读遍藏经阁: true }, achievements: ['a_library'] },
           },
           fail: { text: '老头的手抓住了你的手腕。他没睁眼，只说了一句：「明天开始，扫三个月的阁。」', effects: { contribution: -50, attrs: { 道心: 2 } } },
@@ -77,7 +77,7 @@ export const SECT_EVENTS = [
       },
       {
         label: '老实做任务换令牌', hint: '贡献 +200',
-        outcome: { text: '你在任务堂泡了两个月，攒够了贡献。\n\n拿到真传令牌那天，你忽然觉得三楼的楼梯也没那么高。', effects: { contribution: 200, attrs: { 道心: 2 } } },
+        outcome: { text: '你在任务堂泡了两个月，攒够了贡献。\n\n拿到上楼令牌那天，你忽然觉得三楼的楼梯也没那么高。', effects: { contribution: 200, attrs: { 道心: 2 } } },
       },
     ],
   },
@@ -147,10 +147,10 @@ export const SECT_EVENTS = [
     ],
   },
   {
-    id: 'ev_sect_arena', title: '内门大比', pool: 'sect', tier: 3, weight: 7, minRealm: 1, maxRealm: 2,
+    id: 'ev_sect_arena', title: '门中大比', pool: 'sect', tier: 3, weight: 7, minRealm: 1, maxRealm: 2,
     require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) >= 1 && (char.sectRank || 0) <= 2',
     once: false,
-    text: '十年一度的内门大比。擂台下站满了人。\n\n签筒传到你面前，你抽到的对手是——上一届的第三名。',
+    text: '十年一度的门中大比。擂台下站满了人。\n\n签筒传到你面前，你抽到的对手是——上一届的第三名。',
     choices: [
       {
         label: '上台', hint: '比试 · 上届大比第三名',
@@ -197,7 +197,7 @@ export const SECT_EVENTS = [
     id: 'ev_sect_war', title: '宗门之战', pool: 'sect', tier: 4, weight: 5, minRealm: 2, maxRealm: 5,
     require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && sect() != "xuemo" && (char.sectRank || 0) >= 2 && (char.sectRank || 0) <= 4',
     once: true,
-    text: '赤霞遗脉大举来犯，山门外的护山大阵已经裂了三道口子。\n\n主事长老站在阵眼上，回头看了你们一眼：\n\n「真传以上，随我出阵。」',
+    text: '赤霞遗脉大举来犯，山门外的护山大阵已经裂了三道口子。\n\n主事长老站在阵眼上，回头看了你们一眼：\n\n「修为够的，随我出阵。」',
     choices: [
       {
         label: '出阵', hint: '战斗 · 赤霞遗脉悍修',
@@ -216,7 +216,7 @@ export const SECT_EVENTS = [
       },
       {
         label: '带人撤走', hint: '保命 · 声望受损',
-        outcome: { text: '你带着三十几个外门弟子从后山撤了。\n\n宗门守住了。回来以后，没有人再叫你师兄。', effects: { reputation: -100, karma: -20, demon: 8, flag: { 临阵脱逃: true } } },
+        outcome: { text: '你带着三十几个新入门的弟子从后山撤了。\n\n宗门守住了。回来以后，同门看你的眼神都变了。', effects: { reputation: -100, karma: -20, demon: 8, flag: { 临阵脱逃: true } } },
       },
     ],
   },

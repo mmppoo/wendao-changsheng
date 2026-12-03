@@ -1888,7 +1888,7 @@ export const WORLD_REGIONS_HIGH = [
         label: '去文坛论道，争取免战晋级',
         hint: '悟性 ≥ 34 · 文斗惊四座',
         require: 'char.attrs.悟性 >= 34',
-        requireHint: '悟性不足三十四，难压宁京客卿堂众儒',
+        requireHint: '悟性不足三十四，难压满堂客卿',
         cost: { month: 1 },
         roll: {
           p: 0.62,
@@ -1899,7 +1899,7 @@ export const WORLD_REGIONS_HIGH = [
             goto: 'wrh_zz_tourney_2',
           },
           fail: {
-            text: '书院大儒引经据典步步紧逼，你险些词穷，只得以旁听客身份退居观礼席。',
+            text: '客卿堂的老客卿引经据典步步紧逼，你险些词穷，只得以旁听客身份退居观礼席。',
             effects: { attrs: { 悟性: 2 }, expPct: 0.14 },
           },
         },
@@ -2374,23 +2374,23 @@ export const WORLD_REGIONS_HIGH = [
   },
   {
     id: 'wrh_zz_02',
-    title: '中州 · 宁京客卿堂辩长生',
+    title: '中州 · 客卿堂辩长生',
     region: 'zhongzhou',
     pool: 'world',
     tier: 5,
     weight: 4,
     minRealm: 4,
     maxRealm: 7,
-    text: '宁京客卿堂百年一度的「杏坛讲道」于翠微峰举行，三百名化神、炼虚修士围坐古柏之下。大儒抛出命题：「天道无情而人有情，求长生者究竟当斩情合道，抑或携情渡劫？」',
+    text: '宁京客卿堂百年一度的论道会在堂前古柏下举行，三百名化神、炼虚修士围坐。首席客卿抛出命题：「天道无情而人有情，求长生者究竟当斩情合道，抑或携情渡劫？」',
     choices: [
       {
         label: '主张「有情才能修长生」',
-        hint: '道心与魅力检定 · 涤荡心魔，得大儒嘉许',
+        hint: '道心与魅力检定 · 涤荡心魔，得首席客卿嘉许',
         roll: {
           p: 0.64,
           attrs: { 道心: 0.012, 魅力: 0.01 },
           success: {
-            text: '你娓娓道来红尘百态与仙途初心，满座动容。院长赠你一枚养神玉清丹与十载讲道灵茶。',
+            text: '你娓娓道来红尘百态与仙途初心，满座动容。客卿堂主事赠你一枚养神玉清丹与十载讲道灵茶。',
             effects: { items: ['yangshen_dan'], attrs: { 道心: 6, 魅力: 3 }, demon: -30, reputation: 100 },
           },
           fail: {
@@ -2410,7 +2410,7 @@ export const WORLD_REGIONS_HIGH = [
             effects: { items: ['faze_canpian'], attrs: { 悟性: 6, 神识: 4 }, expPct: 0.22 },
           },
           fail: {
-            text: '你的论断虽锐利却略显偏颇，书院大儒轻叹点拨两句，令你若有所思。',
+            text: '你的论断虽锐利却略显偏颇，首席客卿轻叹点拨两句，令你若有所思。',
             effects: { attrs: { 悟性: 3 }, expPct: 0.16 },
           },
         },
@@ -3117,7 +3117,7 @@ export const WORLD_REGIONS_HIGH = [
   },
   {
     id: 'wrh_zz_21',
-    title: '中州 · 宁京古钟自鸣',
+    title: '中州 · 古都钟鸣',
     region: 'zhongzhou',
     pool: 'world',
     tier: 5,
@@ -3181,7 +3181,7 @@ export const WORLD_REGIONS_HIGH = [
         },
       },
       {
-        label: '拓下船上的纹路，再通知书院',
+        label: '拓下船上的纹路，再报给客卿堂',
         hint: '稳健结缘 · 得悟性、灵石与声望',
         outcome: {
           text: '宁京客卿堂大喜过望，不仅赠你四千灵石与法则研读手札，更对你无私之举大加赞誉。',

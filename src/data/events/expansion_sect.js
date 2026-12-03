@@ -85,7 +85,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_qingyun_rule_two', title: '第二条', pool: 'sect', tier: 1, weight: 8, minRealm: 0,
     require: 'flag("入宗:qingyun") && char.sectId === "qingyun"',
-    text: '观星台门规三百条，刻在通天峰石壁上。新入门的差事是抄规，抄错一字，重来。\n\n抄到第二条时你停了：不可负友。石壁上这一条被人摸得发亮，字口比别处深，像被指甲抠过。',
+    text: '观星台门规三百条，刻在观星台主台下的石壁上。新进监生的差事是抄规，抄错一字，重来。\n\n抄到第二条时你停了：不可负友。石壁上这一条被人摸得发亮，字口比别处深，像被指甲抠过。',
     choices: [
       {
         label: '接着抄，抄完',
@@ -96,19 +96,19 @@ export const SECT_EXPANSION = [
         roll: {
           p: 0.5, attrs: { 道心: 0.008, 悟性: 0.008 },
           success: { text: '你写了「若友先负我呢」。三个月后，石壁上多了一行批注：「那就当他死了。」笔迹很老。', effects: { attrs: { 悟性: 3, 道心: 1 }, exp: 60, flag: { 石壁问答: true }, demon: 2 } },
-          fail: { text: '墨被雨冲开，糊了一片。执事说你污了石壁，罚扫峰道半年。扫的时候你天天看见那一片污。', effects: { contribution: -80, attrs: { 道心: 2 } } },
+          fail: { text: '墨被雨冲开，糊了一片。执事说你污了石壁，罚扫台阶半年。扫的时候你天天看见那一片污。', effects: { contribution: -80, attrs: { 道心: 2 } } },
         },
       },
       {
         label: '问执事：这一条有人犯过吗',
-        outcome: { text: '他的手停了停。「上一个犯的，现在在后山挑水。挑了一百年。」他顿了顿，「你见着他，别叫师兄。」', effects: { attrs: { 道心: 3 }, flag: { 后山挑水人: true } } },
+        outcome: { text: '他的手停了停。「上一个犯的，现在在后院挑水。挑了一百年。」他顿了顿，「你见着他，别叫师兄。」', effects: { attrs: { 道心: 3 }, flag: { 后山挑水人: true } } },
       },
     ],
   },
   {
     id: 'ev_s_qingyun_cloud_sea', title: '观星台上的云', pool: 'sect', tier: 2, weight: 6, minRealm: 1,
     require: 'flag("入宗:qingyun") && char.sectId === "qingyun" && char.sectRank >= 1',
-    text: '观星台建在峰顶，终年压在云里。今日云开了一线，能看见山下三百里。\n\n同门都在看，有人指着一处说那是他家。你顺着看过去，只看见一片灰。值守的钟快响了。',
+    text: '观星台筑在宁京城北的高台上，台顶终年压着云。今日云开了一线，能看见城外三百里。\n\n同门都在看，有人指着一处说那是他家。你顺着看过去，只看见一片灰。值守的钟快响了。',
     choices: [
       {
         label: '多站一会儿，把那片灰看完',
@@ -122,27 +122,27 @@ export const SECT_EXPANSION = [
         label: '问同门：那真是你家', hint: '魅力',
         roll: {
           p: 0.55, attrs: { 魅力: 0.01 },
-          success: { text: '他沉默一下：「不是。我只是想有个地方能指。」那天你们在云边一直站到日落。', effects: { relation: { 守峰同门: 25 }, attrs: { 道心: 3 }, demon: -4 } },
+          success: { text: '他沉默一下：「不是。我只是想有个地方能指。」那天你们在云边一直站到日落。', effects: { relation: { 值夜同门: 25 }, attrs: { 道心: 3 }, demon: -4 } },
           fail: { text: '「关你什么事。」他走了。云合上，风把你的袖子吹得鼓起来。', effects: { attrs: { 道心: 1 } } },
         },
       },
     ],
   },
   {
-    id: 'ev_s_qingyun_two_peaks', title: '两峰之争', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
+    id: 'ev_s_qingyun_two_peaks', title: '两处争脉', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
     require: 'flag("入宗:qingyun") && char.sectId === "qingyun" && char.sectRank >= 2',
-    text: '朝阳峰与栖云峰为一条灵脉吵了三年。今日在议事堂，两边都带了剑。\n\n你是真传，被推出来说话。堂上坐着三位长老，都不开口，只看你。案上摆着一盏冷茶，没人碰。',
+    text: '临河与雁门两处观测点为一条灵脉该记在谁的册上吵了三年。今日在议事堂，两边都带了剑。\n\n你是灵台郎，被推出来说话。堂上坐着三位少监，都不开口，只看你。案上摆着一盏冷茶，没人碰。',
     choices: [
       {
-        label: '判给朝阳峰，他们人多',
-        outcome: { text: '栖云峰的师兄当场摔了剑。三年后他成了别宗的长老，路过观星峰时没停。', effects: { contribution: 200, reputation: 15, relation: { 栖云峰: -40 }, karma: -10 } },
+        label: '判给临河，他们人多',
+        outcome: { text: '雁门观测点的同僚当场摔了剑。三年后他去别家做了长老，路过观星台时没停。', effects: { contribution: 200, reputation: 15, relation: { 雁门观测点: -40 }, karma: -10 } },
       },
       {
-        label: '提第三条：灵脉归公，两峰轮值', hint: '悟性检定',
+        label: '提第三条：灵脉归台里，两处轮值', hint: '悟性检定',
         roll: {
           p: 0.5, attrs: { 悟性: 0.012, 道心: 0.006 },
-          success: { text: '长老们互相看了一眼。最老的那个说：「这法子我们想过，没人敢提。」灵脉归公。两峰都恨你，也都不动你。', effects: { contribution: 400, attrs: { 悟性: 4 }, reputation: 20, relation: { 两峰: -15 } } },
-          fail: { text: '两边同时冷笑。长老说：「再议。」再议就是三年，灵脉照旧吵。', effects: { reputation: -20, attrs: { 道心: 2 } } },
+          success: { text: '少监们互相看了一眼。最老的那个说：「这法子我们想过，没人敢提。」灵脉归公。两处都恨你，也都不动你。', effects: { contribution: 400, attrs: { 悟性: 4 }, reputation: 20, relation: { 两处观测点: -15 } } },
+          fail: { text: '两边同时冷笑。少监说：「再议。」再议就是三年，灵脉照旧吵。', effects: { reputation: -20, attrs: { 道心: 2 } } },
         },
       },
       {
@@ -227,7 +227,7 @@ export const SECT_EXPANSION = [
 
   /* ───────────── 天音寺 ───────────── */
   {
-    id: 'ev_s_tianyin_bell', title: '梵钟崖', pool: 'sect', tier: 2, weight: 8, minRealm: 0,
+    id: 'ev_s_tianyin_bell', title: '钟崖', pool: 'sect', tier: 2, weight: 8, minRealm: 0,
     require: 'flag("入宗:tianyin") && char.sectId === "tianyin"',
     text: '青石祠庙不供佛，只供一口钟。钟在崖上，风大时自己会响，十里内的妖魔都会头痛。\n\n你的差事是每日撞钟三下。今日第一下撞下去，钟声没有散——它在你耳朵里停住了。',
     choices: [
@@ -241,11 +241,11 @@ export const SECT_EXPANSION = [
       },
       {
         label: '捂住耳朵，撞完剩下两下',
-        outcome: { text: '剩下两下撞得很干。钟声散得很快。老僧在廊下看了你一眼，什么也没说，转身去添灯油。', effects: { contribution: 70, attrs: { 道心: 2 } } },
+        outcome: { text: '剩下两下撞得很干。钟声散得很快。老庙祝在廊下看了你一眼，什么也没说，转身去添灯油。', effects: { contribution: 70, attrs: { 道心: 2 } } },
       },
       {
-        label: '问老僧：钟里是不是有人',
-        outcome: { text: '「有。」老僧说，「三百年前全寺的人都在里面。撞钟就是叫他们别睡。」他顿了顿，「你刚才听见了？」', effects: { attrs: { 悟性: 3 }, flag: { 钟里有人: true }, demon: 3 } },
+        label: '问老庙祝：钟里是不是有人',
+        outcome: { text: '「有。」老庙祝说，「三百年前全祠的人都在里面。撞钟就是叫他们别睡。」他顿了顿，「你刚才听见了？」', effects: { attrs: { 悟性: 3 }, flag: { 钟里有人: true }, demon: 3 } },
       },
     ],
   },
@@ -267,7 +267,7 @@ export const SECT_EXPANSION = [
         },
       },
       {
-        label: '换用墨，不取血', hint: '违背寺规',
+        label: '换用墨，不取血', hint: '违背祠规',
         outcome: { text: '墨字清楚，也凉。守祠的老人看了你的纸，说：「省了血，也省了心。」三页都退了回来。', effects: { contribution: -60, attrs: { 道心: -1 }, hp: 10 } },
       },
     ],
@@ -293,18 +293,18 @@ export const SECT_EXPANSION = [
       },
       {
         label: '把纸揉了，说：天太冷',
-        outcome: { text: '老客卿笑了一下。「冷是借口。」他把自己的砚台推过来，「用我的。下次别说冷。」', effects: { relation: { 书院先生: 20 }, attrs: { 悟性: 2 } } },
+        outcome: { text: '老客卿笑了一下。「冷是借口。」他把自己的砚台推过来，「用我的。下次别说冷。」', effects: { relation: { 堂中老客卿: 20 }, attrs: { 悟性: 2 } } },
       },
     ],
   },
   {
-    id: 'ev_s_wanxiang_star', title: '观星台', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
+    id: 'ev_s_wanxiang_star', title: '星图异动', pool: 'sect', tier: 3, weight: 6, minRealm: 1,
     require: 'flag("入宗:wanxiang") && char.sectId === "wanxiang" && char.sectRank >= 1',
-    text: '观星台的差事是推演天象，把每晚的星位移抄在三丈长的绢上。\n\n今夜你发现一颗星在动，动的方向不对。它不是在走，是被什么拉着走。绢上已经画了三十年的星图，没有这一条。',
+    text: '客卿堂替户部勘验地脉，要拿星位去对地气。观星台每晚把当夜的星位送过来，你的差事是把它抄进三丈长的绢册，再和地脉图对一遍。\n\n今夜你发现一颗星在动，动的方向不对。它不是在走，是被什么拉着走。绢册上已经抄了三十年的星图，没有这一条。',
     choices: [
       {
         label: '如实记下',
-        outcome: { text: '你把那条线画上去。第二天三位先生一起来看，站着看到天黑。最老的那个说：「这条线，三百年前有过一次。」', effects: { contribution: 300, attrs: { 神识: 4, 悟性: 2 }, flag: { 星坠: true } } },
+        outcome: { text: '你把那条线画上去。第二天三位老客卿一起来看，站着看到天黑。最老的那个说：「这条线，三百年前有过一次。」', effects: { contribution: 300, attrs: { 神识: 4, 悟性: 2 }, flag: { 星坠: true } } },
       },
       {
         label: '不记，抹掉',
@@ -315,7 +315,7 @@ export const SECT_EXPANSION = [
         roll: {
           p: 0.45, attrs: { 悟性: 0.012, 神识: 0.01 },
           success: { text: '推到最后，你算出一个日子和一个地方：三年后的秋天，北境。你把绢卷起来塞进袖子。', effects: { attrs: { 神识: 5, 悟性: 3 }, lifespan: -5, flag: { 北境之约: true }, expPct: 0.2 } },
-          fail: { text: '你在台上晕了三天。醒来时嘴里有铁味，绢上是一堆自己也看不懂的线。', effects: { hp: -50, mp: -40, demon: 6 } },
+          fail: { text: '你在案前晕了三天。醒来时嘴里有铁味，绢上是一堆自己也看不懂的线。', effects: { hp: -50, mp: -40, demon: 6 } },
         },
       },
     ],
@@ -323,9 +323,9 @@ export const SECT_EXPANSION = [
 
   /* ───────────── 寒山道观 ───────────── */
   {
-    id: 'ev_s_hanshan_dark_hall', title: '无灯观', pool: 'sect', tier: 1, weight: 8, minRealm: 0,
+    id: 'ev_s_hanshan_dark_hall', title: '无灯关城', pool: 'sect', tier: 1, weight: 8, minRealm: 0,
     require: 'flag("入宗:hanshan") && char.sectId === "hanshan"',
-    text: '雁门关祠不点灯。夜里上香要摸着墙走，墙上有前人磨出的指痕，一行一行，像路。\n\n今夜你摸到第八十七块砖时，砖是热的。观里没有火。',
+    text: '雁门关城入夜不点灯。夜里去关楼值守要摸着墙走，墙上有前人磨出的指痕，一行一行，像路。\n\n今夜你摸到第八十七块砖时，砖是热的。楼里没有火。',
     choices: [
       {
         label: '把手按在砖上，等', hint: '道心检定',
@@ -340,8 +340,8 @@ export const SECT_EXPANSION = [
         outcome: { text: '第二天你再来，整面墙都是凉的。你按遍八十七块，没有一块是热的。', effects: { attrs: { 悟性: 2 }, demon: 2 } },
       },
       {
-        label: '叫醒守夜的老道',
-        outcome: { text: '老道摸着那块砖，笑了。「它挑人。」他往砖上吐了口唾沫，「下次它再热，你就尿上去。」', effects: { relation: { 守夜老道: 20 }, attrs: { 道心: 2 } } },
+        label: '叫醒守夜的老兵',
+        outcome: { text: '老兵摸着那块砖，笑了。「它挑人。」他往砖上吐了口唾沫，「下次它再热，你就尿上去。」', effects: { relation: { 守夜老兵: 20 }, attrs: { 道心: 2 } } },
       },
     ],
   },
@@ -400,7 +400,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_wanbao_debt', title: '讨债', pool: 'sect', tier: 2, weight: 7, minRealm: 1,
     require: 'flag("入宗:wanbao") && char.sectId === "wanbao"',
-    text: '账房给你一张欠条：观星台外门弟子，欠灵石一千二，逾期两年。\n\n「要得回来，抽三成。」账房说，「要不回来，从你月例里扣路费。」',
+    text: '账房给你一张欠条：观星台的一名监生，欠灵石一千二，逾期两年。\n\n「要得回来，抽三成。」账房说，「要不回来，从你月例里扣路费。」',
     choices: [
       {
         label: '上门硬要', hint: '战斗 · 筑基修士',
@@ -487,7 +487,7 @@ export const SECT_EXPANSION = [
         label: '停住，把重心挪回脚跟', hint: '悟性检定',
         roll: {
           p: 0.5, attrs: { 悟性: 0.012, 根骨: 0.008 },
-          success: { text: '砖自己弹了回去。那一瞬你听见城在呼吸——很慢，一炷香一次。', effects: { contribution: 200, attrs: { 悟性: 4 }, exp: 120, flag: { 听见城: true } } },
+          success: { text: '砖自己弹了回去。那一瞬你听见整座机楼在呼吸——很慢，一炷香一次。', effects: { contribution: 200, attrs: { 悟性: 4 }, exp: 120, flag: { 听见城: true } } },
           fail: { text: '砖沉到底，整层齿轮一起转。你被夹在两道墙之间，断了两根肋骨。', effects: { hp: -55, injury: 2, contribution: -50 } },
         },
       },
@@ -495,8 +495,8 @@ export const SECT_EXPANSION = [
         label: '跳过去', hint: '赌',
         roll: {
           p: 0.35, attrs: { 气运: 0.014, 根骨: 0.006 },
-          success: { text: '你落地时压着三块砖的缝，城没响。楼上有人笑了一声，很短。', effects: { attrs: { 根骨: 3, 气运: 1 }, contribution: 150 } },
-          fail: { text: '落地声很响。守城的傀儡从墙里出来，把你拎回第九层，从头再来。', effects: { hp: -30, contribution: -40, attrs: { 悟性: 1 } } },
+          success: { text: '你落地时压着三块砖的缝，楼没响。楼上有人笑了一声，很短。', effects: { attrs: { 根骨: 3, 气运: 1 }, contribution: 150 } },
+          fail: { text: '落地声很响。守楼的傀儡从墙里出来，把你拎回第九层，从头再来。', effects: { hp: -30, contribution: -40, attrs: { 悟性: 1 } } },
         },
       },
       {
@@ -832,7 +832,7 @@ export const SECT_EXPANSION = [
     choices: [
       {
         label: '不问，行礼退出',
-        outcome: { text: '你退到门口，他在背后补了一句：「下个月初七，别出门。」初七那天宗门死了四个人，都是真传。', effects: { attrs: { 道心: 4 }, flag: { 长老示警: true }, contribution: 100 } },
+        outcome: { text: '你退到门口，他在背后补了一句：「下个月初七，别出门。」到了初七，门中死了四个人，都是骨干。', effects: { attrs: { 道心: 4 }, flag: { 长老示警: true }, contribution: 100 } },
       },
       {
         label: '问：长老要说什么', hint: '道心检定',
@@ -857,7 +857,7 @@ export const SECT_EXPANSION = [
         label: '如实说埋鹤', hint: '道心检定',
         roll: {
           p: 0.55, attrs: { 道心: 0.012 },
-          success: { text: '他们传了守山的老头，老头说「是，我看见他挖坑」。签收了。你出门时腿是软的。', effects: { attrs: { 道心: 3 }, contribution: 50 } },
+          success: { text: '他们传了守山的老头，老头说「是，我看见这弟子在那儿挖坑」。签收了。你出门时腿是软的。', effects: { attrs: { 道心: 3 }, contribution: 50 } },
           fail: { text: '「埋鹤要挖三尺？」竹签推过来，「签上无名，就当你没来过。下次别来。」三个月里没人和你说话。', effects: { reputation: -25, demon: 6, attrs: { 道心: 2 } } },
         },
       },
@@ -878,7 +878,7 @@ export const SECT_EXPANSION = [
   {
     id: 'ev_s_gate_cull', title: '末位', pool: 'sect', tier: 1, weight: 8, minRealm: 0, maxRealm: 2,
     require: 'sect() != "" && sect() != "sanxiu" && sect() != "player_sect" && (char.sectRank || 0) === 0',
-    text: '外门每年筛一次，末位二十人遣散下山。榜贴在伙房外，你的名字在第十九。\n\n第二十那个，是和你一起入门、一起扫了两年山道的人。他站在榜前，一句话没说。',
+    text: '门里每年给新人排一次名，末位二十人遣散回乡。榜贴在伙房外，你的名字在第十九。\n\n第二十那个，是和你一起入门、一起扫了两年山道的人。他站在榜前，一句话没说。',
     choices: [
       {
         label: '帮他补课，一起过关', hint: '耗时两月',
@@ -1187,8 +1187,8 @@ export const SECT_EXPANSION = [
         outcome: { text: '削了一个时辰，血把盆染红了。三个月后又长出来，多了一片。', effects: { attrs: { 根骨: 2 }, demon: 3 } },
       },
       {
-        label: '去查旧书', hint: '需内门以上',
-        require: 'char.sectRank >= 1', requireHint: '外门不许上三层',
+        label: '去查旧书', hint: '需在门中升过一级',
+        require: 'char.sectRank >= 1', requireHint: '刚入门的不许上三层',
         outcome: { text: '找到一行小字：「鳞生者，非人非妖，古称半蜕。」后面被撕掉了，撕口很新。', effects: { attrs: { 悟性: 4, 神识: 2 }, exp: 150, flag: { 半蜕: true } } },
       },
     ],
@@ -1275,7 +1275,7 @@ export const SECT_EXPANSION = [
         outcome: { text: '你把念头按进丹田下面。它在那儿了，很沉，压着你的呼吸。', effects: { demon: 8, attrs: { 道心: 2 } } },
       },
       {
-        label: '为他们念一段往生咒', hint: '需内门以上',
+        label: '为他们念一段往生咒', hint: '需在门中升过一级',
         require: 'char.sectRank >= 1',
         outcome: { text: '你不会念，只记住一句。念到天亮，嗓子哑了。有没有用，你不知道。', effects: { karma: 25, attrs: { 道心: 4 }, demon: -8 } },
       },
