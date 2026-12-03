@@ -300,3 +300,27 @@ test('v9.13 今日一世收好正在玩的那一世：收起后自动存档空�
   const g2 = new Game(); g2.setState(back);
   assert.equal(g2.accrueOffline(now + 60000), 0, '玩今日一世的时间不算离线');
 });
+
+test('v9.13 宝阁改价：老存档读进来剩余轮回点一点不少，已买的东西原样保留；合并存档也守恒；新号一重天赋价钱不变', async () => {
+  const M = await import('../src/engine/meta.js');
+  const { mergeMeta } = await import('../src/engine/save.js');
+  const old = { runs: 20, karmaPoints: 77, talents: ['t_suhui', 't_jianxin'], talentLevels: { t_suhui: 5, t_jianxin: 3 }, metaUpgrades: { u_karma_rate: 4, u_free_points: 2 } };
+  const oldSpent = 2 * 15 + 3 * 6 + (10 + 18 + 30 + 45) + (5 + 10);
+  const m = M.migrateMeta(JSON.parse(JSON.stringify(old)));
+  assert.equal(m.priceV, M.PRICE_VERSION);
+  assert.equal(m.karmaPoints, 77);
+  assert.equal(m.karmaEarned, 77 + M.spentTotalKarma(m));
+  assert.ok(M.spentTotalKarma(m) > oldSpent);
+  assert.deepEqual(m.talentLevels, old.talentLevels);
+  const again = M.migrateMeta(m);
+  assert.equal(again.karmaEarned, m.karmaEarned, '只换算一次');
+  const merged = mergeMeta(JSON.parse(JSON.stringify(old)), { ...JSON.parse(JSON.stringify(old)), karmaEarned: 77 + oldSpent });
+  assert.equal(merged.karmaPoints, 77, '老档和老档合并，点数不变');
+  const merged2 = mergeMeta(m, JSON.parse(JSON.stringify(old)));
+  assert.equal(merged2.karmaPoints, 77, '新档和老档合并，点数不变');
+  assert.equal(M.talentCost({ cost: 2 }, 1), 2, '一重价钱不变');
+  assert.equal(M.talentCost({ cost: 2 }, 5), 80);
+  const fresh = M.migrateMeta({});
+  assert.equal(fresh.priceV, M.PRICE_VERSION);
+  assert.equal(fresh.karmaPoints, 0);
+});

@@ -2302,18 +2302,18 @@ test('v9.0 商业化轮回积分结算、双路径解锁（出身/金手指）�
   assert.equal(karmaBonusMultOf(up), 1);
   assert.equal(extraLegacySlotsOf(up), 0);
   assert.equal(buyMetaUpgrade(up, 'u_free_points').ok, true); // 5 pts -> +3
-  assert.equal(buyMetaUpgrade(up, 'u_free_points').ok, true); // 10 pts -> +6
+  assert.equal(buyMetaUpgrade(up, 'u_free_points').ok, true); // 15 pts -> +6（v9.13 改价）
   assert.equal(buyMetaUpgrade(up, 'u_rerolls').ok, true);     // 6 pts -> 2 次
   assert.equal(buyMetaUpgrade(up, 'u_root_luck').ok, true);   // 8 pts -> 1.25×
   assert.equal(buyMetaUpgrade(up, 'u_karma_rate').ok, true);  // 10 pts -> 1.15×
-  assert.equal(buyMetaUpgrade(up, 'u_legacy_slot').ok, true); // 16 pts -> +1 槽
+  assert.equal(buyMetaUpgrade(up, 'u_legacy_slot').ok, true); // 30 pts -> +1 槽（v9.13 改价）
   assert.equal(freeAttrPointsOf(up), 6);
   assert.equal(rerollChargesOf(up), 2);
   assert.equal(rootLuckMultOf(up), 1.25);
   assert.equal(karmaBonusMultOf(up), 1.15);
   assert.equal(totalLegacySlots(up, 0), 2, '常世 1 槽 + 轮回渡囊 1 槽 = 2 槽');
   assert.equal(totalLegacySlots(up, 8), 4, '八重劫 3 槽 + 轮回渡囊 1 槽 = 4 槽');
-  assert.equal(up.karmaPoints, 100 - (5 + 10 + 6 + 8 + 10 + 16));
+  assert.equal(up.karmaPoints, 100 - (5 + 15 + 6 + 8 + 10 + 30));
 
   // 5. 开局先天自由加点校验（防超配、防单项越界、不被基础上限裁掉）
   const gBase = new Game({ meta: up });

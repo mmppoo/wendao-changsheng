@@ -150,7 +150,7 @@ test('v9.8.1 大劫新效果：灵石按比例损失、洞府降阶不低于一�
   assert.equal(c.exp, 300);
 });
 
-import { migrateMeta, adKarmaBonus, endingKarma, karmaBonusMultOf } from '../src/engine/meta.js';
+import { migrateMeta, adKarmaBonus, endingKarma, karmaBonusMultOf, priceUpliftV2 } from '../src/engine/meta.js';
 
 test('v9.8.1 轮回点收紧只影响之后的结算：老玩家已有的点数、特权、解锁、天赋原样保留', () => {
   const rich = {
@@ -162,7 +162,8 @@ test('v9.8.1 轮回点收紧只影响之后的结算：老玩家已有的点数�
   };
   const before = JSON.parse(JSON.stringify(rich));
   const m = migrateMeta(JSON.parse(JSON.stringify(rich)));
-  for (const k of ['karmaPoints', 'karmaEarned', 'runs', 'maxRealm', 'jieshuCleared']) assert.equal(m[k], before[k], k);
+  for (const k of ['karmaPoints', 'runs', 'maxRealm', 'jieshuCleared']) assert.equal(m[k], before[k], k);
+  assert.equal(m.karmaEarned, before.karmaEarned + priceUpliftV2(before), 'v9.13 改价：累计获得补上新旧价差，剩余点数不变');
   for (const k of ['unlockedOrigins', 'unlockedGF', 'unlockedEndings', 'doubledRuns', 'purchasedOrigins', 'purchasedGF', 'talents']) {
     for (const v of before[k]) assert.ok(m[k].includes(v), `${k} 丢了 ${v}`);
   }

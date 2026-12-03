@@ -27,7 +27,7 @@ export const META_UPGRADES = [
     name: '先天自由点',
     tag: '开局加点',
     maxLevel: 5,
-    costs: [5, 10, 16, 24, 34],
+    costs: [5, 15, 35, 70, 120],
     values: [0, 3, 6, 10, 15, 20],
     desc: '开局建角可自由分配至六维属性（悟性/根骨/神识/道心/气运/魅力），单项至多 +12。',
     effectText: (lv) => (lv <= 0 ? '未开启（0 点）' : `开局自由属性点 +${[0, 3, 6, 10, 15, 20][lv]} 点`),
@@ -37,7 +37,7 @@ export const META_UPGRADES = [
     name: '八卦重测',
     tag: '测灵特权',
     maxLevel: 3,
-    costs: [6, 13, 22],
+    costs: [6, 25, 60],
     values: [1, 2, 3, 4],
     desc: '提升测灵阵重测灵根的次数，便于挑选趁手灵根开局。',
     effectText: (lv) => `每世可重测 ${[1, 2, 3, 4][lv] || 1} 次`,
@@ -47,7 +47,7 @@ export const META_UPGRADES = [
     name: '灵脉祈福',
     tag: '测灵保底',
     maxLevel: 4,
-    costs: [8, 15, 25, 38],
+    costs: [8, 30, 70, 140],
     values: [1, 1.25, 1.55, 1.95, 2.4],
     desc: '测灵阵运转时，玄品、地品、天品与仙品灵根的出现权重显著提高。',
     effectText: (lv) => (lv <= 0 ? '常世概率' : `玄品及以上灵根权重 +${Math.round(([1, 1.25, 1.55, 1.95, 2.4][lv] - 1) * 100)}%`),
@@ -57,7 +57,7 @@ export const META_UPGRADES = [
     name: '轮回印记',
     tag: '积分增幅',
     maxLevel: 4,
-    costs: [10, 18, 30, 45],
+    costs: [10, 40, 100, 200],
     values: [1, 1.15, 1.3, 1.5, 1.75],
     desc: '每世终局结算获得的轮回积分按比例提高，加速后续解锁与天赋修行。',
     effectText: (lv) => (lv <= 0 ? '无加成' : `轮回积分结算 +${Math.round(([1, 1.15, 1.3, 1.5, 1.75][lv] - 1) * 100)}%`),
@@ -67,7 +67,7 @@ export const META_UPGRADES = [
     name: '轮回渡囊',
     tag: '遗泽扩槽',
     maxLevel: 2,
-    costs: [16, 32],
+    costs: [30, 120],
     values: [0, 1, 2],
     desc: '一世终了可额外多携一件功法、宝物、家财或道韵带入来世（与劫数名额叠加）。',
     effectText: (lv) => (lv <= 0 ? '无额外名额' : `轮回遗泽额外 +${lv} 槽位`),
@@ -127,8 +127,45 @@ export function talentLevel(meta, id) {
 }
 
 /** 点亮第 next 重所需轮回点：基础价 × 重数。 */
+/**
+ * v9.13 天赋每重的价钱倍数：一重不变，越往上越贵（旧版是 1/2/3/4/5 倍，宝阁一周左右就能买齐）。
+ * 十二天赋全满约 1600 点，加上特权，宝阁全齐要攒三千来点，大约一个月。
+ */
+export const TALENT_LEVEL_MULT = [1, 4, 10, 22, 40];
 export function talentCost(t, next) {
-  return t.cost * next;
+  return t.cost * (TALENT_LEVEL_MULT[next - 1] ?? Infinity);
+}
+function talentLevelsCost(t, n) {
+  let c = 0;
+  for (let i = 0; i < n; i++) c += t.cost * (TALENT_LEVEL_MULT[i] ?? 0);
+  return c;
+}
+
+/** 9.12 及以前的价钱（只用来给老存档换算，保证改价后剩余轮回点一点不少）。 */
+const OLD_UPGRADE_COSTS = {
+  u_free_points: [5, 10, 16, 24, 34], u_rerolls: [6, 13, 22], u_root_luck: [8, 15, 25, 38],
+  u_karma_rate: [10, 18, 30, 45], u_legacy_slot: [16, 32],
+};
+export const PRICE_VERSION = 2;
+/** 已买的天赋和特权，按新价比旧价多出来的部分。 */
+export function priceUpliftV2(meta = {}) {
+  let up = 0;
+  const map = { ...(meta.talentLevels || {}) };
+  for (const id of meta.talents || []) if (!map[id]) map[id] = 1;
+  for (const [id, lv] of Object.entries(map)) {
+    const t = TALENT_BY_ID[id];
+    const n = Math.max(0, Math.min(TALENT_LEVEL_MULT.length, Number(lv) || 0));
+    if (!t || !n) continue;
+    up += talentLevelsCost(t, n) - (t.cost * n * (n + 1)) / 2;
+  }
+  for (const [id, lv] of Object.entries(meta.metaUpgrades || {})) {
+    const def = META_UPGRADE_BY_ID[id];
+    const old = OLD_UPGRADE_COSTS[id];
+    const n = Math.max(0, Math.min(def?.maxLevel || 0, Number(lv) || 0));
+    if (!def || !old || !n) continue;
+    for (let i = 0; i < n; i++) up += (def.costs[i] || 0) - (old[i] || 0);
+  }
+  return up;
 }
 
 function ensureKarmaEarned(meta) {
@@ -381,7 +418,7 @@ export function spentTotalKarma(meta = {}) {
     const t = TALENT_BY_ID[id];
     const n = Math.max(0, Number(lv) || 0);
     if (!t || !n) continue;
-    spent += (t.cost * n * (n + 1)) / 2;
+    spent += talentLevelsCost(t, Math.min(TALENT_LEVEL_MULT.length, n));
   }
   // 2. 轮回点购买的出身解锁
   for (const id of new Set(meta.purchasedOrigins || [])) {
@@ -657,6 +694,16 @@ export function migrateMeta(meta) {
     for (const id of meta.talents) if (!meta.talentLevels[id]) meta.talentLevels[id] = 1;
   }
   meta.metaUpgrades = ensureObj(meta.metaUpgrades);
+  // v9.13 宝阁改价：老存档第一次读到时，把已买东西按新价多出来的部分补进「累计获得」，剩余轮回点保持不变
+  if ((Number(meta.priceV) || 1) < PRICE_VERSION) {
+    const up = priceUpliftV2(meta);
+    if (up > 0) {
+      const oldSpent = spentTotalKarma(meta) - up;
+      const earned = Math.max(Number(meta.karmaEarned) || 0, (Number(meta.karmaPoints) || 0) + oldSpent);
+      meta.karmaEarned = earned + up;
+    }
+    meta.priceV = PRICE_VERSION;
+  }
   if (!Number.isFinite(Number(meta.maxRealm))) {
     const tiers = meta.unlockedEndings.map((id) => ENDING_BY_ID[id]?.tier);
     meta.maxRealm = tiers.includes('仙') ? 9 : 0;
