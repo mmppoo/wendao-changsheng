@@ -89,7 +89,7 @@ export function applyEffects(state, effects = {}, ctx = {}) {
     }
   }
   if (effects.stones) {
-    if (effects.stones > 0 && stonesGainMult(state) > 1) effects = { ...effects, stones: Math.round(effects.stones * stonesGainMult(state)) }; // 千年之势·垄断繁盛
+    if (effects.stones > 0 && stonesGainMult(state) !== 1) effects = { ...effects, stones: Math.max(1, Math.round(effects.stones * stonesGainMult(state))) }; // 千年之势·垄断繁盛、纪元天时（可能小于 1）
     if (effects.stones < 0) {
       state.stats.goldSpent = (state.stats.goldSpent || 0) + Math.abs(effects.stones);
     }

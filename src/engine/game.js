@@ -1,5 +1,5 @@
 import { regionDescFor, sectDescFor, regionSpecialtyFor } from './worldText.js';
-import { TIDE_FX, TIDE_MIN_REALM, TRANSCEND_MARKS, tidesOn, activeTide, tideTag, beginTide, settleTide, tideDueSettle, seclusionTideMult, veinDrainTideMult, markExpMult, harvestMin, combatLootMult, travelBlocked, markCount, daoState } from './tides.js';
+import { TIDE_FX, TIDE_MIN_REALM, TRANSCEND_MARKS, tidesOn, activeTide, tideTag, beginTide, settleTide, tideDueSettle, seclusionTideMult, veinDrainTideMult, markExpMult, harvestMin, combatLootMult, travelBlocked, markCount, daoState, stonesGainMult } from './tides.js';
 import { RNG, clamp } from './rng.js';
 import {
   createRun, advanceMonths, recomputeDerived, needExp, canBreakthrough, isRealmMaxLayer, cultivationExp,
@@ -5839,7 +5839,7 @@ export class Game {
         ch.hint = `${fillEraText(rec, w.hint)}：${t.payCost.toLocaleString()} 灵石；得声望、法则感悟，心魔 -5${push}`;
         if ((c.stones || 0) < t.payCost) { ch.disabled = true; ch.reason = `需 ${t.payCost.toLocaleString()} 灵石`; }
       } else if (tag === '垄断繁盛') {
-        ch.hint = `${fillEraText(rec, w.hint)}（约 ${t.gainStones.toLocaleString()} 灵石）${push}`;
+        ch.hint = `${fillEraText(rec, w.hint)}（约 ${Math.round(t.gainStones * stonesGainMult(s)).toLocaleString()} 灵石）${push}`;
       } else if (tag === '对外开拓' && travelBlocked(s)) {
         ch.disabled = true;
         ch.reason = '封闭自守期间不能远行';

@@ -8,6 +8,9 @@
  *   名字从纪元记录里的势力、宗门、城池、遗迹、受灾地填进去。
  *   选项分四种做法：调停（协作稳态）、借势（垄断繁盛）、动手（分裂耗竭）、远行（对外开拓），外加置身事外。
  *
+ * 每件事可写 slots（只排在第几件：0 是第 2000 年、1 是 5000 年、2 是 8000 年）、avoid（不适合的主母题，比如灵气枯竭的纪元不出新灵穴）、
+ * mainOnly（要接着前面的灾情说，只在天灾是主母题的纪元出现）。
+ *
  * fx 字段（缺省为 1 或 0）：
  *   secl 闭关修为、law 法则感悟、veinRec 灵脉恢复、stones 所得灵石、fightStones / fightExp 斗法所得、
  *   eventExp 奇遇出征修为、prep 大劫准备花费、calGap 大劫间隔、threat 劫威加减、harvest 采灵脉门槛（百分比）
@@ -60,6 +63,8 @@ export const ERA_HAPPENINGS = {
   修仙: [
     {
       id: 'xx_vein',
+      slots: [0, 1],
+      avoid: ['M05', 'M06', 'M10'],
       title: '新灵穴',
       text: '{domain}深处的山腹裂开一道口子，灵气往外冒，十里外都看得见。{sect}的人和{power}的人前后脚赶到，都说是自家先发现的。两边的人越聚越多，谁也不肯先退。',
       ways: {
@@ -70,6 +75,7 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'xx_disciples',
+      avoid: ['M05', 'M06', 'M10'],
       title: '收徒之争',
       text: '{sect}要开山收徒，派人把{city}一带有灵根的孩子都记进了名册。{power}说这些孩子是官府的人丁，不许带走。孩子的爹娘夹在中间，谁也得罪不起。',
       ways: {
@@ -80,6 +86,7 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'xx_ruin',
+      slots: [1, 2],
       title: '{ruin}开启',
       foe: { name: '{ruin}守灵', desc: '上一纪元留下来看门的东西，认不得新主人，只认闯进来的人。' },
       text: '{ruin}的禁制到了松动的年头。里面压着上一纪元留下的东西，够一家吃上几千年。消息传出去不到一个月，{city}的客栈就住满了。',
@@ -91,6 +98,7 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'xx_pill',
+      avoid: ['M05', 'M06', 'M10'],
       title: '{city}丹会',
       text: '{city}开丹会，{sect}的一位长老当众炼出一炉九转丹，满城的人都看见了丹云。第二天，{power}就派人来，要把丹方收进府库，说这是天下的东西。',
       ways: {
@@ -125,6 +133,8 @@ export const ERA_HAPPENINGS = {
   机巧: [
     {
       id: 'jq_workshop',
+      slots: [0, 1],
+      avoid: ['M10'],
       title: '工坊夺匠',
       text: '{city}新起的工坊用机关顶了半城匠人的活计。{sect}的炼器坊接不到单子，弟子们堵在工坊门口，工坊那边请了{power}的兵来守门。',
       ways: {
@@ -135,6 +145,7 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'jq_mine',
+      slots: [0, 1],
       title: '开山取矿',
       text: '为了喂饱{city}的机关，{power}要开{domain}的山取矿。山底下正压着一条老灵脉，{sect}说挖穿了地气要翻身，{power}说那是修士吓唬人。',
       ways: {
@@ -145,6 +156,7 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'jq_runaway',
+      slots: [1, 2],
       title: '机关失控',
       text: '{city}最大的那座机关塔失了控，日夜不停地抽地火。{disaster}一带的地面已经烫得站不住人，造塔的工匠早就跑了，没人知道怎么让它停下来。',
       ways: {
@@ -155,6 +167,7 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'jq_skyboat',
+      avoid: ['M10'],
       title: '云舟开航',
       text: '{power}造了一艘能载千人的云舟，要开一条从{city}去外域的航线。航线正好穿过{sect}的护山大阵，{sect}说大阵一开，山里的灵气就散了。',
       ways: {
@@ -165,6 +178,7 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'jq_puppet',
+      avoid: ['M10'],
       title: '傀儡替兵',
       text: '{power}要用机关傀替下边军。被裁下来的军户没了饷银，拖家带口聚在{city}城外，傀儡营就扎在他们对面。',
       ways: {
@@ -199,6 +213,7 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'zj_coup',
+      slots: [1, 2],
       title: '新法与旧门',
       foe: { name: '门阀私兵统领', desc: '旧门阀养了几代的家将，修为不低，只认主家。' },
       text: '{power}要在{city}推行新法，把各家私占的田地、灵脉收回来重分。旧门阀不答应，纠集私兵准备逼宫，{sect}两边都不想得罪。',
@@ -233,6 +248,7 @@ export const ERA_HAPPENINGS = {
   天灾: [
     {
       id: 'tz_refugee',
+      slots: [0, 1],
       title: '{disaster}告急',
       text: '{disaster}遭了大灾，活下来的人拖家带口往{city}走。{city}的城门关了一半，城外的棚子一天比一天多，{power}和{sect}都还没拿出主意。',
       ways: {
@@ -243,6 +259,8 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'tz_source',
+      mainOnly: true,
+      slots: [1],
       title: '灾变之源',
       text: '这场灾不像是天意。有人在{ruin}底下看见一团东西，一呼一吸，地面就跟着起伏。{sect}派去的人一个也没回来。',
       ways: {
@@ -253,6 +271,7 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'tz_rebuild',
+      slots: [2],
       title: '重整山河',
       foe: { name: '圈地豪强', desc: '趁灾圈地的豪强，身边养着一群修过几年功夫的打手。' },
       text: '灾过去了，{disaster}剩下一片烂泥地。{power}和{sect}都想主持重建，也都想借这个机会多占几块好地。',
@@ -264,6 +283,7 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'tz_plague',
+      slots: [0, 1],
       title: '{city}疫起',
       text: '{city}起了怪病，人身上先起青斑，七天后就起不来床。城里的药铺被抢空了，{power}封了城门，{sect}的人说他们有药，只是不够。',
       ways: {
@@ -274,6 +294,8 @@ export const ERA_HAPPENINGS = {
     },
     {
       id: 'tz_beast',
+      mainOnly: true,
+      slots: [1, 2],
       title: '兽潮',
       text: '灾后{domain}的妖兽没了吃食，成群往人住的地方冲，领头的是一头活了几千年的兽王。{power}的兵挡了三回，三回都退了。',
       foe: { name: '{domain}兽王', desc: '一身铁色鬃毛，活了几千年，比大多数修士都懂得怎么杀人。' },

@@ -122,12 +122,14 @@ test('v9.10 旧档：9.9 时就进入的纪元、老规矩的一世，都没有�
   }
 });
 
-test('v9.10 同一世连着几个纪元，大事先不重样', () => {
-  const used = [];
-  for (const [no, m, mi] of [[2, 'M01', null], [3, 'M02', null], [4, 'M05', 'M23']]) {
-    const ids = pickHappenings(7, { no, motif: m, minor: mi }, used);
-    for (const id of ids) assert.ok(!used.includes(id), `第 ${no} 纪元重复了 ${id}`);
-    used.push(...ids);
+test('v9.10 同一世连着几个纪元，大事先不重样（同类还有没用过且合适的，就不重复）', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
+    const used = [];
+    for (const [no, m, mi] of [[2, 'M01', null], [3, 'M02', null], [4, 'M13', 'M23']]) {
+      const ids = pickHappenings(seed, { no, motif: m, minor: mi }, used);
+      for (const id of ids) assert.ok(!used.includes(id), `种子 ${seed} 第 ${no} 纪元重复了 ${id}`);
+      used.push(...ids);
+    }
   }
 });
 
@@ -137,4 +139,63 @@ test('v9.10 天道筑基的提示点名筑基丹和去哪买', () => {
   g.state.flags.__paceV981 = true;
   const ev = evaluateRealmQuality(g.state, 1, 0);
   assert.match(ev.topNeed, /筑基丹（临河城、青崖谷集市有卖）/);
+});
+
+test('v9.10 每个母题的结局都含四种做法对应的标签（否则选了不记分）', () => {
+  for (const m of ERA_MOTIFS) {
+    const tags = new Set(m.endings.map((e) => e.tag));
+    for (const t of ['协作稳态', '垄断繁盛', '分裂耗竭', '对外开拓']) assert.ok(tags.has(t), `${m.id} 缺 ${t}`);
+  }
+});
+
+test('v9.10 凝丹散、筑基丹确实在提示说的地方有卖', async () => {
+  const { REGIONS } = await import('../src/data/regions.js');
+  const by = Object.fromEntries(REGIONS.map((r) => [r.name, r]));
+  for (const n of ['临河城与芦洲', '青崖谷与铜谷']) assert.ok(by[n].marketItems.includes('zhuji_dan'), `${n} 没有筑基丹`);
+  for (const n of ['青崖谷与铜谷', '玄衡群峰']) assert.ok(by[n].marketItems.includes('jiejin_dan'), `${n} 没有凝丹散`);
+});
+
+test('v9.10 存读档：停在纪元大事、停在它引出的斗法里，读回来都能接着走，纪元大事记录不丢', async () => {
+  const { SaveStore } = await import('../src/engine/save.js');
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const store = new SaveStore(storage);
+  const g = eraEndGame();
+  const s = g.state;
+  pick(g, /活下去/);
+  const rec = currentEraRec(s);
+  rec.hapIds[0] = Object.values(HAPPENING_BY_ID).find((h) => h.ways['分裂耗竭'] && (!h.slots || h.slots.includes(0))).id;
+  pick(g, /入第/);
+  toEraYear(g, 2001);
+  assert.equal(s.scene.id, 'eraHap');
+  assert.ok(store.save(0, g));
+  const g2 = new Game();
+  g2.setState(store.load(0).state);
+  const rec2 = currentEraRec(g2.state);
+  assert.equal(rec2.rulesV, 1);
+  assert.deepEqual(rec2.hapIds, rec.hapIds);
+  assert.equal(g2.state.scene.id, 'eraHap');
+  g2.choose(g2.choices().find((x) => x.id === 'hap_分裂耗竭').index);
+  assert.equal(g2.state.scene.id, 'combat');
+  assert.ok(store.save(1, g2));
+  const g3 = new Game();
+  g3.setState(store.load(1).state);
+  assert.equal(g3.state.scene.id, 'combat');
+  for (let i = 0; i < 80 && g3.state.scene.id === 'combat'; i++) g3.choose(g3.choices().filter((x) => !x.disabled)[0].index);
+  assert.notEqual(g3.state.scene.id, 'combat');
+  assert.equal(currentEraRec(g3.state).haps, 1);
+});
+
+test('v9.10 纪元大事挑选：每个母题都能挑满三件，排第几件的限制和不适合的纪元都守住', () => {
+  for (const m of ERA_MOTIFS) for (const mi of [null, 'M20', 'M13', 'M07']) for (const seed of [1, 2, 3]) {
+    const rec = { no: 2, motif: m.id, minor: mi === m.id ? null : mi };
+    const ids = pickHappenings(seed, rec, []);
+    assert.equal(ids.length, 3, `${m.id}/${mi}`);
+    ids.forEach((id, slot) => {
+      const h = HAPPENING_BY_ID[id];
+      if (h.slots) assert.ok(h.slots.includes(slot), `${id} 不该排第 ${slot + 1} 件`);
+      assert.ok(!(h.avoid || []).includes(m.id), `${id} 不该出现在 ${m.id}`);
+      if (h.mainOnly) assert.equal(h.cat, HAPPENING_BY_ID[ids[0]].cat, `${id} 只该在天灾为主的纪元`);
+    });
+  }
 });

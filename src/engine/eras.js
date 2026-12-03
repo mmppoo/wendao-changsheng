@@ -297,26 +297,28 @@ export function fillEraText(rec, text) {
 }
 
 /**
- * 进纪元时挑好这一纪元的三件大事：两件出自主母题的类别，一件出自副母题的类别（没有副母题就按种子挑别的一类）；
- * 同一世前几个纪元出现过的先不选，实在不够才重复。
+ * 进纪元时挑好这一纪元的三件大事（按第 2000、5000、8000 年排）：
+ * 头尾两件出自主母题的类别；中间一件出自副母题的类别，没有副母题（或同类）时补朝局类（主母题就是朝局的补修仙类）。
+ * 每件事自己写了能排第几件（slots）、哪些纪元不适合（avoid）；同一世前几个纪元出现过的先不选，实在不够才重复。
  */
 export function pickHappenings(seed, rec, usedIds = []) {
   const used = new Set(usedIds);
   const taken = new Set();
-  const draw = (cat, key) => {
-    const list = ERA_HAPPENINGS[cat] || [];
-    const order = [...list].sort((a, b) => hash(`${seed}:era:${rec.no}:hap:${key}:${a.id}`) - hash(`${seed}:era:${rec.no}:hap:${key}:${b.id}`));
-    const h = order.find((x) => !used.has(x.id) && !taken.has(x.id)) || order.find((x) => !taken.has(x.id));
+  const mainCat = happeningCat(rec.motif);
+  const fits = (h, slot, cat) => (!h.slots || h.slots.includes(slot)) && !(h.avoid || []).includes(rec.motif) && !(h.mainOnly && cat !== mainCat);
+  const draw = (cat, slot) => {
+    const list = (ERA_HAPPENINGS[cat] || []).filter((h) => fits(h, slot, cat) && !taken.has(h.id));
+    const order = list.sort((a, b) => hash(`${seed}:era:${rec.no}:hap:${slot}:${a.id}`) - hash(`${seed}:era:${rec.no}:hap:${slot}:${b.id}`));
+    const h = order.find((x) => !used.has(x.id)) || order[0];
     if (h) taken.add(h.id);
     return h?.id || null;
   };
-  const mainCat = happeningCat(rec.motif);
-  // 没有副母题（或副母题同类）时，中间那件从别的类别里按种子挑一类，免得一类的事几个纪元就用完
-  const others = Object.keys(ERA_HAPPENINGS).filter((k) => k !== mainCat);
-  let minorCat = rec.minor ? happeningCat(rec.minor) : mainCat;
-  if (minorCat === mainCat && others.length) minorCat = others[hash(`${seed}:era:${rec.no}:hapcat`) % others.length];
-  const ids = [draw(mainCat, 'a'), draw(minorCat, 'b'), draw(mainCat, 'c')].filter(Boolean);
-  return ids;
+  let midCat = rec.minor ? happeningCat(rec.minor) : mainCat;
+  if (midCat === mainCat) midCat = mainCat === '朝局' ? '修仙' : '朝局';
+  const a = draw(mainCat, 0);
+  const b = draw(midCat, 1) || draw(mainCat, 1);
+  const c = draw(mainCat, 2);
+  return [a, b, c].filter(Boolean);
 }
 
 /** 这一纪元第 idx 件大事（0～2）。 */
