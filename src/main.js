@@ -841,6 +841,8 @@ function showDesignateList() {
   }).join('');
   $('roll-desc').innerHTML = `定根玉台 · 轮回点 ${pts}<br><span style="color:var(--paper-faint)">指定后不能再重测，这一世结算打折，也不算第一次铭道。</span>`;
   $('roll-actions').innerHTML = `${btns ? `<div class="designate-grid">${btns}</div>` : '<p class="daily-note">还没有能指定的灵根。</p>'}<button class="btn btn-ghost" data-act="designateBack">返回测灵结果</button>`;
+  const box = document.querySelector('#roll-overlay .roll-box');
+  if (box) box.scrollTop = 0;
 }
 
 function designateRoot(rootId) {

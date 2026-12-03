@@ -1477,6 +1477,21 @@ button { cursor: pointer; }
   text-align: center;
   padding: 1.8rem 1.4rem 1.6rem;
   animation: rise 0.28s steps(6) both;
+  /* v9.13：小屏上说明、指定灵根按钮和列表会超过一屏，框内自己滚动，按钮始终点得到 */
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+:root[data-taptap-h5="1"] .roll-box {
+  max-height: calc(100vh - 2rem - var(--tap-safe-top, 0px) - 38px - var(--safe-bottom, 0px));
+  max-height: calc(100dvh - 2rem - var(--tap-safe-top, 0px) - 38px - var(--safe-bottom, 0px));
+}
+@media (max-height: 760px) {
+  .roll-box { padding: 1.1rem 1rem 1.1rem; }
+  .roll-box .bagua-stage { width: 150px; height: 150px; margin-bottom: 0.6rem; }
+  .roll-box .roll-desc { min-height: 0; margin-bottom: 0.8rem; line-height: 1.7; }
 }
 .roll-kicker { margin: 0 0 0.72rem; font-size: 0.72rem; font-family: var(--font-mono); letter-spacing: 0.38em; color: var(--jade); }
 
