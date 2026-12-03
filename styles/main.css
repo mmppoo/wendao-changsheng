@@ -1793,7 +1793,8 @@ button { cursor: pointer; }
 .brand-text .chapter-line { color: var(--jade); font-family: var(--font-serif); letter-spacing: 0.04em; }
 @media (max-width: 560px) {
   #top-year { font-size: 0.95rem; }
-  .year-era { font-size: 0.62rem; }
+  .year-era { font-size: 0.62rem; letter-spacing: 0.04em; flex-shrink: 0; white-space: nowrap; }
+  #top-year { white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { #top-year.is-turning { animation: none; } }
 

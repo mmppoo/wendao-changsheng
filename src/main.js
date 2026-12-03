@@ -1966,7 +1966,9 @@ function renderLifeReview(node) {
         ${unlocks.length ? `<div class="lr-karma-unlocks">里程碑免费解锁：${escapeHtml(unlocks.join('、'))}</div>` : ''}
       </div>`;
   }
+  // v9.12：轮回点结算（含「看视频 · 再领一半」）放到最上面，小屏手机不用往下滑就能看到
   box.innerHTML = `
+    ${karmaHtml}
     <div class="lr-head">
       <div class="lr-seal" aria-hidden="true">${escapeHtml(rv.grade.mark)}</div>
       <div class="lr-head-main">
@@ -1976,7 +1978,6 @@ function renderLifeReview(node) {
       </div>
     </div>
     <p class="lr-cause"><b>${escapeHtml(rv.causeLabel)}</b> · 第 ${rv.year} 年 · 享年 ${rv.age} 岁 · ${escapeHtml(rv.realm)}${bestNote ? `<span class="lr-best">${escapeHtml(bestNote)}</span>` : ''}</p>
-    ${karmaHtml}
     <div class="lr-sub">总评</div>
     <p class="lr-summary">${escapeHtml(rv.summary)}</p>
     <div class="lr-sub">各项得分</div>

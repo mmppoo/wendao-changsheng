@@ -7080,6 +7080,8 @@ export class Game {
     const mustUseSpecPill = Boolean(major && bn.bottleneck?.requireNeedItem && needItemId);
     const lines = [
       `你盘坐蒲团，敛息凝神。${realmLabel(c)}的壁垒就在眼前。`,
+      // v9.12：渡劫推演放在前面，小屏不用往下翻很久
+      major && bn.ok ? this.tribulationOutlookText() : '',
       major && bn.bottleneck ? `【大境瓶颈】${bn.bottleneck.trialDesc}` : '此次仅需破开小境隔膜，顺势进阶。',
       qualityPreview,
       defyBanner,
@@ -7091,7 +7093,6 @@ export class Game {
           : `不服丹，成功率约 ${Math.round(rawP * 100)}%${rawPenalty > 0 && needItemName ? `（无「${needItemName}」护持，凶险倍增）` : ''}。`,
       s.buffs?.adBreakBless ? '【天机护道已启】本次大境叩关成算 +15%、品阶底蕴 +10 分、首两重天劫雷威 -15%。' : '',
       s.buffs?.postReviveBless ? '【劫后余生庇佑】紫气余韵未散，本次冲关成算 +15%、天劫全重雷威 -12%。' : '',
-      major && bn.ok ? this.tribulationOutlookText() : '',
     ].filter(Boolean);
 
     const choices = [];
@@ -7775,7 +7776,7 @@ export class Game {
     const pCd = cb?.parryCd || 0;
     // v9.12 虚实：结丹以上的对手，蓄力重击和破罡变招有三成看不出是哪一种，得自己猜（刚守过一合，多半是破罡）
     const feint = (it) => ((!enemy.mortal && (enemy.realm || 0) >= 2 && this.rng.chance(0.3))
-      ? { ...it, hidden: true, label: '气机晦暗·虚实难辨（不是蓄力重击，就是破罡变招）' }
+      ? { ...it, hidden: true, label: `气机晦暗·虚实难辨（不是蓄力重击，就是破罡变招${gStreak > 0 ? '；你刚守过一合，它多半要破你的守势' : ''}）` }
       : it);
 
     // v9.12 以静制动：你连着硬攻两合以上，对手可能收势等你，硬攻会被卸力反震，法术、破罡、符箓能破
