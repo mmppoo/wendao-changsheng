@@ -105,9 +105,28 @@ export function mergeMeta(primary = {}, secondary = {}) {
   } else {
     adDailyBonus = dbA?.date ? { date: dbA.date, count: Number(dbA.count) || 0 } : (dbB?.date ? { date: dbB.date, count: Number(dbB.count) || 0 } : null);
   }
+  // v9.13 签到：取最后签到日期更晚的那份（同一天取连签更长的），加领日期取更晚的，防读旧档重复领
+  const ckA = a.checkin || null;
+  const ckB = b.checkin || null;
+  let checkin = ckA || ckB || null;
+  if (ckA && ckB) {
+    const la = ckA.last || '';
+    const lb = ckB.last || '';
+    const base = la > lb ? ckA : lb > la ? ckB : ((ckA.streak || 0) >= (ckB.streak || 0) ? ckA : ckB);
+    checkin = { ...base, total: Math.max(ckA.total || 0, ckB.total || 0), adDate: (ckA.adDate || '') > (ckB.adDate || '') ? ckA.adDate : ckB.adDate };
+  }
+  // v9.13 今日一世：按日期合并，同一天取最高分，留最近十四天
+  const dlMap = new Map();
+  for (const x of [...(b.dailyLife?.history || []), ...(a.dailyLife?.history || [])]) {
+    if (!x?.date) continue;
+    dlMap.set(x.date, { date: x.date, best: Math.max(dlMap.get(x.date)?.best || 0, Number(x.best) || 0) });
+  }
+  const dailyLife = dlMap.size ? { history: [...dlMap.values()].sort((x, y) => (x.date < y.date ? -1 : 1)).slice(-14) } : (a.dailyLife || b.dailyLife || undefined);
   return {
     ...b,
     ...a,
+    ...(checkin ? { checkin } : {}),
+    ...(dailyLife ? { dailyLife } : {}),
     metaVersion: Math.max(a.metaVersion || 0, b.metaVersion || 0),
     talentLevels,
     metaUpgrades,

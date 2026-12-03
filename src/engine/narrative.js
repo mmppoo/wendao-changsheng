@@ -328,6 +328,20 @@ export function buildHub(game) {
   }
   // v9.9 天机简：闭关前能看到快要发生的事，可以只闭关到那之前（留两年赶路）
   const stopAt = first?.id === 'seclusion' && first.label === '闭关到修为满' && game?.registry ? seclusionStopTarget(state, game.registry) : null;
+  // v9.13 洞府积蓄：离开游戏半小时以上，回来先领一份（不耗寿元）
+  const off = typeof game?.offlineReward === 'function' ? game.offlineReward() : null;
+  if (off) {
+    choices.push({
+      id: 'claim_offline',
+      label: `洞府积蓄 · 领取（离开约 ${off.hoursText}）`,
+      hint: `你不在的时候，聚灵阵照常运转：修为 +${off.exp.toLocaleString()}、灵石 +${off.stones.toLocaleString()}，不耗寿元`,
+      action: 'claimOffline',
+      effect: 'primary',
+    });
+    if (game.isAdReady?.()) {
+      choices.push({ id: 'claim_offline_ad', label: '洞府积蓄 · 看视频领双份', hint: `修为 +${(off.exp * 2).toLocaleString()}、灵石 +${(off.stones * 2).toLocaleString()}`, action: 'claimOffline', params: { ad: true } });
+    }
+  }
   choices.push(
     first,
     ...(stopAt ? [{

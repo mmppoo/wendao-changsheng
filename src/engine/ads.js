@@ -62,6 +62,16 @@ export const AD_PLACEMENTS = {
     title: '天机护道 · 稳固叩关',
     rewardDesc: '本次大境冲关成算 +15%、品阶底蕴 +10 分、首两重天劫雷威 -15%（每世限 2 次，不绕过硬门槛）',
   },
+  offline_double: {
+    id: 'offline_double',
+    title: '洞府积蓄 · 双份',
+    rewardDesc: '这次的洞府积蓄（修为与灵石）领两份',
+  },
+  daily_checkin: {
+    id: 'daily_checkin',
+    title: '每日机缘 · 加领',
+    rewardDesc: '今天的签到轮回点再领一份（每天一次）',
+  },
   tribulation_shield: {
     id: 'tribulation_shield',
     title: '紫霄护道 · 临劫庇佑',

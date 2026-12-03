@@ -38,8 +38,9 @@ import { initTapTapHost } from './ui/taptapHost.js';
 import {
   isAdAvailable, watchRewardedAd, registerAdSimulator, preloadRewardedAd,
   AD_REROLL_MAX_PER_CREATE, AD_DAILY_KARMA_LIMIT, AD_DAILY_KARMA_AMOUNT,
-  dailyAdBonusRemaining, claimDailyAdKarma,
+  dailyAdBonusRemaining, claimDailyAdKarma, todayKey,
 } from './engine/ads.js';
+import { checkinStatus, claimCheckin, claimCheckinAdBonus, CHECKIN_REWARDS, dailyLifeSpec, dailyLifeBest } from './engine/daily.js';
 
 function trimNumZero(str) {
   return str.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
@@ -189,6 +190,7 @@ function boot() {
   wireMobileNav();
   wireOverlays();
   wireLadderBoard();
+  wireDaily();
   wireKeyboard();
   exposeDebug();
   syncPreferenceButtons();
@@ -196,14 +198,27 @@ function boot() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       sfx.suspend('bg');
-      if (game.state) store.save(0, game);
+      if (game.state) { game.markSeen(Date.now()); store.save(0, game); }
     } else {
       sfx.resume('bg');
+      // v9.13 洞府积蓄：从后台回来，按离开的时间记账，回主界领
+      if (game.state && !$('game-screen').hidden && !ui.adBusy) {
+        const h = game.accrueOffline(Date.now());
+        if (h) {
+          store.save(0, game);
+          if (game.state.scene?.id === 'hub' && !game.state.scene.result) renderAll();
+          toast('洞府积蓄攒下了，回主界就能领', 'gold');
+        }
+      }
     }
   });
+  // 在玩的时候每分钟记一次「最后在线」，被系统直接杀掉也不会多算离线时间
+  setInterval(() => {
+    if (game.state && !document.hidden && !$('game-screen').hidden && !ui.adBusy) { game.markSeen(Date.now()); store.save(0, game); }
+  }, 60000);
   window.addEventListener('pagehide', () => {
     sfx.suspend('bg');
-    if (game.state) store.save(0, game);
+    if (game.state) { game.markSeen(Date.now()); store.save(0, game); }
   });
   window.addEventListener('blur', () => {
     sfx.suspend('blur');
@@ -364,6 +379,13 @@ function seedTitleMeta() {
       $('btn-continue').textContent = `${auto.state.flags?.finished ? '继续终章' : '继续今生'} · ${auto.state.char.name}`;
     } else {
       $('btn-continue').hidden = true;
+    }
+    const dailyBtn = $('btn-daily');
+    if (dailyBtn) {
+      const st = checkinStatus(meta || {});
+      dailyBtn.textContent = st.claimed ? `每日机缘 · 连签 ${st.streak} 天` : '每日机缘 · 可领';
+      dailyBtn.classList.toggle('btn-primary-outline', !st.claimed);
+      dailyBtn.classList.toggle('btn-ghost', st.claimed);
     }
     const shopBtn = $('btn-shop');
     if (shopBtn) {
@@ -1094,7 +1116,7 @@ function acceptRoot() {
 
 function startRun(opts) {
   if (ui.adBusy) return;
-  const seed = (Math.random() * 0xffffffff) >>> 0;
+  const seed = Number.isFinite(opts.seed) ? (opts.seed >>> 0) : ((Math.random() * 0xffffffff) >>> 0);
   store.remove(0);
   store.clearCreateDraft();
   ui.rolledRoot = null;
@@ -1103,7 +1125,8 @@ function startRun(opts) {
   ui.trialOrigins.clear();
   ui.trialGF.clear();
   ui.lastStoryKey = '';
-  game.newRun({ ...opts, seed, meta: readCurrentMeta(), jieshu: ui.jieshu || 0, allocAttrs: opts.allocAttrs || null });
+  game.newRun({ ...opts, seed, meta: readCurrentMeta(), jieshu: opts.dailyDate ? 0 : (ui.jieshu || 0), allocAttrs: opts.allocAttrs || null, dailyDate: opts.dailyDate || null });
+  game.markSeen(Date.now());
   // 轮回遗泽已带入，清掉存档里的待领记录（置为空数组确保 mergeMeta 明确清零）
   const m = store.meta();
   if (m?.pendingLegacy?.length) { m.pendingLegacy = []; store.saveMeta(m); }
@@ -1129,6 +1152,8 @@ function continueGame() {
     }
     data.state.meta = mergeMeta(store.meta(), data.state.meta);
     game.setState(data.state);
+    game.accrueOffline(Date.now());
+    store.save(0, game);
     ui.lastSnapshot = snapshotChar();
     ui.lastStoryKey = '';
     ui.seenAchIds = new Set(Object.keys(game.state.meta.achievements || {}));
@@ -2003,7 +2028,7 @@ function choiceIconFor(ch) {
     befriendRival: 'npc', npcSwearFriend: 'npc', npcHelpBreak: 'breakthrough', npcCoopExplore: 'region', npcMourn: 'fate',
     fate: 'fate',
     adRevive: 'breakthrough', declineRevive: 'fate',
-    adLifespanExtend: 'breakthrough', adBreakBless: 'breakthrough', adTribShield: 'guard',
+    adLifespanExtend: 'breakthrough', adBreakBless: 'breakthrough', adTribShield: 'guard', claimOffline: 'treasury',
     combatAttack: 'sword', combatSpell: 'spell', combatArt: 'art', combatGuard: 'guard', combatTalisman: 'spell', combatDomain: 'breakthrough', combatPill: 'pill', combatFlee: 'flee',
   };
   const key = map[ch.action];
@@ -2111,6 +2136,7 @@ function handleResult(res, prev = null) {
   if (res?.needAd === 'lifespan_extend') { triggerAdLifespanExtend(prev); return; }
   if (res?.needAd === 'breakthrough_bless') { triggerAdBreakBless(); return; }
   if (res?.needAd === 'tribulation_shield') { triggerAdTribShield(); return; }
+  if (res?.needAd === 'offline_double') { triggerAdOfflineDouble(); return; }
 
   const curr = snapshotChar();
   const deltas = computeDeltas(prev || ui.lastSnapshot, curr);
@@ -2232,6 +2258,110 @@ function triggerAdTribShield() {
     renderAll();
     toast('紫霄护道已启：回血 45% + 回蓝 35%，本重雷威 -30%', 'gold');
   }, '视频未看完，未开启紫霄护道——可重试或继续渡劫', { expectRunId: snapRunId, expectSceneId: 'tribulation' });
+}
+
+function triggerAdOfflineDouble() {
+  const snapRunId = game.state?.runId;
+  runRewardedAd('offline_double', () => {
+    const r = game.act_claimOffline({ params: { rewarded: true } });
+    if (r?.error) { toast(r.error); return; }
+    sfx.play('chime');
+    store.save(0, game);
+    renderAll();
+    toast('洞府积蓄领了双份', 'gold');
+  }, '视频未看完，没有加领——可以重试，或点「领取」先领一份', { expectRunId: snapRunId, expectSceneId: 'hub' });
+}
+
+/* ---------------- v9.13 每日机缘：签到与今日一世 ---------------- */
+function dailySpecToday() {
+  return dailyLifeSpec(todayKey(), { roots: ROOTS, origins: ORIGINS, goldenFingers: GOLDEN_FINGERS });
+}
+
+function renderDaily() {
+  const box = $('daily-body');
+  if (!box) return;
+  const meta = readCurrentMeta();
+  const st = checkinStatus(meta);
+  const cells = CHECKIN_REWARDS.map((n, i) => {
+    const d = i + 1;
+    const done = st.claimed ? d <= st.day : d < st.day;
+    const today = d === st.day;
+    return `<div class="daily-cell${done ? ' is-done' : ''}${today ? ' is-today' : ''}"><span>第${d}天</span><b>+${n}</b></div>`;
+  }).join('');
+  const adBtn = st.claimed && !st.adDone && isAdAvailable()
+    ? `<button type="button" class="btn btn-primary-outline btn-sm" data-daily-ad="1">看视频 · 再领一份（+${st.reward}）</button>` : '';
+  const spec = dailySpecToday();
+  const best = dailyLifeBest(meta);
+  const hist = (meta.dailyLife?.history || []).slice(-7).reverse().map((x) => `<li>${escapeHtml(x.date.slice(5))}：${x.best} 分</li>`).join('');
+  const root = ROOT_BY_ID[spec.rootId]?.name || spec.rootId;
+  const origin = ORIGINS.find((o) => o.id === spec.originId)?.name || spec.originId;
+  const gf = GOLDEN_FINGER_BY_ID[spec.goldenFingerId]?.name || spec.goldenFingerId;
+  box.innerHTML = `
+    <div class="daily-sec">
+      <div class="lr-sub">签到</div>
+      <p>每天来领一次轮回点，七天一轮，越往后越多；断一天就从第一天重来。${st.claimed ? `今天已领，连签 ${st.streak} 天。` : `今天是连签第 ${st.streak} 天。`}</p>
+      <div class="daily-cells">${cells}</div>
+      <div class="roll-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-daily-claim="1" ${st.claimed ? 'disabled' : ''}>${st.claimed ? '今天已领' : `领取 +${st.reward} 轮回点`}</button>
+        ${adBtn}
+      </div>
+    </div>
+    <div class="daily-sec">
+      <div class="lr-sub">今日一世</div>
+      <p>今天所有人都从同一个开局出发，比谁走得好。按一世评定计分，今天第一次走完得轮回点 3～12（分数越高越多），之后再走只记最高分。</p>
+      <p>今日开局：${escapeHtml(spec.name)}（${spec.gender}）· ${escapeHtml(root)} · ${escapeHtml(origin)} · ${escapeHtml(gf)}</p>
+      <p>今日最佳：${best == null ? '还没走过' : `${best} 分`}</p>
+      ${hist ? `<ul class="daily-hist">${hist}</ul>` : ''}
+      <div class="roll-actions"><button type="button" class="btn btn-primary btn-sm" data-daily-life="1">开始今日一世</button></div>
+      <p class="daily-note">开始后会覆盖当前的自动存档（手动存的玉简不受影响）。没解锁的出身、机缘，今日一世里也能用。</p>
+    </div>`;
+}
+
+function openDaily() {
+  renderDaily();
+  $('daily-overlay').hidden = false;
+}
+
+async function startDailyLife() {
+  const auto = store.load(0);
+  if (auto && !auto.state?.flags?.finished) {
+    const ok = await confirmInGame(`当前这一世（${auto.state.char?.name || '无名'}）还没走完，开始今日一世会覆盖自动存档。要继续吗？可以先到游戏里存一份手动玉简。`, '开始今日一世');
+    if (!ok) return;
+  }
+  const spec = dailySpecToday();
+  $('daily-overlay').hidden = true;
+  startRun({ seed: spec.seed, name: spec.name, gender: spec.gender, originId: spec.originId, rootId: spec.rootId, goldenFingerId: spec.goldenFingerId, dailyDate: todayKey() });
+  toast(`今日一世：${spec.name}，人人同一个开局`, 'gold');
+}
+
+function wireDaily() {
+  $('btn-daily')?.addEventListener('click', () => { if (ui.adBusy) return; sfx.play('click'); openDaily(); });
+  $('daily-body')?.addEventListener('click', (e) => {
+    if (ui.adBusy) return;
+    if (e.target.closest('button[data-daily-claim]')) {
+      const m = readCurrentMeta();
+      const r = claimCheckin(m);
+      if (!r.ok) { toast(r.reason); return; }
+      commitMeta(m);
+      sfx.play('chime');
+      toast(`每日机缘：轮回点 +${r.amount}（连签 ${r.streak} 天）`, 'gold');
+      renderDaily();
+      return;
+    }
+    if (e.target.closest('button[data-daily-ad]')) {
+      runRewardedAd('daily_checkin', () => {
+        const m = readCurrentMeta();
+        const r = claimCheckinAdBonus(m);
+        if (!r.ok) { toast(r.reason); return; }
+        commitMeta(m);
+        sfx.play('chime');
+        toast(`每日机缘加领：轮回点 +${r.amount}`, 'gold');
+        renderDaily();
+      });
+      return;
+    }
+    if (e.target.closest('button[data-daily-life]')) { startDailyLife(); }
+  });
 }
 
 function startReincarnation(meta) {

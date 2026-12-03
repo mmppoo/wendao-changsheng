@@ -1,0 +1,114 @@
+/**
+ * v9.13 留存三件（不联网，全在本机）：
+ * 1. 每日机缘签到：每天领一次轮回点，七天一轮越领越多（2/2/3/3/4/4/8），断签从第一天重来；看视频可再领一份。
+ * 2. 洞府积蓄（离线收益）：离开游戏半小时以上，回来可领一份不耗寿元的修为与灵石，最多攒 12 小时。
+ * 3. 今日一世：每天一局，所有人同一个开局（同一颗种子、同样的灵根、出身、机缘），按一世评定计分；
+ *    当天第一次走完给轮回点，记下当天最高分和最近十四天的成绩。
+ * 日期都用本机日期（todayKey）；手机日期往回拨时按「已领」算，防止来回切日期重复领。
+ */
+import { todayKey } from './ads.js';
+import { spentTotalKarma } from './meta.js';
+
+export const CHECKIN_REWARDS = [2, 2, 3, 3, 4, 4, 8];
+export const OFFLINE_MIN_HOURS = 0.5;
+export const OFFLINE_MAX_HOURS = 12;
+
+export function prevDayKey(date) {
+  const [y, m, d] = String(date).split('-').map(Number);
+  const t = new Date(y, (m || 1) - 1, d || 1);
+  t.setDate(t.getDate() - 1);
+  return todayKey(t);
+}
+
+function addKarma(meta, n) {
+  if (meta.karmaEarned == null) meta.karmaEarned = (meta.karmaPoints || 0) + spentTotalKarma(meta);
+  meta.karmaPoints = (meta.karmaPoints || 0) + n;
+  meta.karmaEarned += n;
+}
+
+/** 签到状态：今天领没领、连签第几天、今天该给多少。 */
+export function checkinStatus(meta, date = todayKey()) {
+  const c = meta?.checkin || {};
+  const rolledBack = typeof c.last === 'string' && c.last > date;
+  const claimed = c.last === date || rolledBack;
+  const streak = claimed ? Math.max(1, c.streak || 1) : (c.last === prevDayKey(date) ? (c.streak || 0) + 1 : 1);
+  const idx = (streak - 1) % CHECKIN_REWARDS.length;
+  return {
+    claimed,
+    streak,
+    day: idx + 1,
+    reward: CHECKIN_REWARDS[idx],
+    total: c.total || 0,
+    adDone: c.adDate === date || rolledBack,
+  };
+}
+
+export function claimCheckin(meta, date = todayKey()) {
+  if (!meta) return { ok: false, reason: '存档未就绪' };
+  const st = checkinStatus(meta, date);
+  if (st.claimed) return { ok: false, reason: '今天的机缘已经领过了，明天再来' };
+  addKarma(meta, st.reward);
+  meta.checkin = { ...(meta.checkin || {}), last: date, streak: st.streak, total: (meta.checkin?.total || 0) + 1 };
+  return { ok: true, amount: st.reward, streak: st.streak, day: st.day };
+}
+
+/** 签到后看视频再领一份（每天一次）。 */
+export function claimCheckinAdBonus(meta, date = todayKey()) {
+  if (!meta) return { ok: false, reason: '存档未就绪' };
+  const st = checkinStatus(meta, date);
+  if (!st.claimed) return { ok: false, reason: '先领今天的机缘' };
+  if (st.adDone) return { ok: false, reason: '今天已经加领过了' };
+  addKarma(meta, st.reward);
+  meta.checkin = { ...(meta.checkin || {}), adDate: date };
+  return { ok: true, amount: st.reward };
+}
+
+function hash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+const DAILY_NAMES = ['沈青', '林晚', '陆衡', '苏砚', '顾舟', '许宁', '周澄', '姜禾', '韩霁', '温言', '裴照', '宋知'];
+
+/** 某一天的「今日一世」开局（人人相同）。roots 需带 weight。 */
+export function dailyLifeSpec(date, { roots, origins, goldenFingers }) {
+  const h = (k) => hash(`wendao-daily|${date}|${k}`);
+  const total = roots.reduce((a, r) => a + (r.weight || 0), 0);
+  let x = (h('root') % 100000) / 100000 * total;
+  let rootId = roots[0].id;
+  for (const r of roots) { x -= r.weight || 0; if (x < 0) { rootId = r.id; break; } }
+  const gender = h('gender') % 2 ? '女' : '男';
+  return {
+    seed: h('seed'),
+    rootId,
+    originId: origins[h('origin') % origins.length].id,
+    goldenFingerId: goldenFingers[h('gf') % goldenFingers.length].id,
+    gender,
+    name: DAILY_NAMES[h('name') % DAILY_NAMES.length],
+  };
+}
+
+export function dailyLifeReward(score) {
+  return Math.max(3, Math.min(12, Math.round((Number(score) || 0) / 8)));
+}
+
+/** 记下一局今日一世的成绩；当天第一次走完给轮回点。返回 { best, first, reward, history }。 */
+export function recordDailyLife(meta, date, score) {
+  if (!meta || !date) return null;
+  const d = meta.dailyLife && typeof meta.dailyLife === 'object' ? meta.dailyLife : { history: [] };
+  const hist = Array.isArray(d.history) ? d.history.filter((x) => x && x.date) : [];
+  const cur = hist.find((x) => x.date === date);
+  const first = !cur;
+  const reward = first ? dailyLifeReward(score) : 0;
+  if (cur) cur.best = Math.max(cur.best || 0, score);
+  else hist.push({ date, best: score });
+  hist.sort((a, b) => (a.date < b.date ? -1 : 1));
+  meta.dailyLife = { history: hist.slice(-14) };
+  if (reward) addKarma(meta, reward);
+  return { best: (cur?.best ?? score), first, reward, history: meta.dailyLife.history };
+}
+
+export function dailyLifeBest(meta, date = todayKey()) {
+  return (meta?.dailyLife?.history || []).find((x) => x.date === date)?.best ?? null;
+}

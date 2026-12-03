@@ -56,6 +56,7 @@ import { ENEMIES, ENEMY_BY_ID, scaleEnemy } from '../data/enemies.js';
 import { toStandard, enemyGrowth, realmSuppression, standardOf, BUILD_WEIGHT } from '../data/powerCurve.js';
 import { computeTheoreticalCeiling } from '../data/multiverse_board.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory } from './history.js';
+import { recordDailyLife, OFFLINE_MIN_HOURS, OFFLINE_MAX_HOURS } from './daily.js';
 import { inviteState, pickInvite, inviteRegion, inviteSender, inviteWhere, inviteStillOpen, inviteReward, hongchenLevel, HONGCHEN_TIERS, INVITE_GAP } from './invites.js';
 import { GC_TYPES, calamityOn, scheduleCalamity, foreshadow, noteDeed, prepStatus, calamityThreat, fortifyCost, threatWord, yearsUntil } from './calamity.js';
 import { VEIN_ITEM, VEIN_HARVEST_MIN, VEIN_HARVEST_COST, VEIN_CRYSTAL_GAIN, VEIN_STONE_GAIN, VEIN_PAUSE_ARM, VEIN_PAUSE_AT, veinsOn, regionVein, setRegionVein, veinEff, veinWord, veinDrainPerYear, veinStoneCost, veinLine } from './veins.js';
@@ -296,13 +297,14 @@ export class Game {
 
   /* ---------------- lifecycle ---------------- */
 
-  newRun({ seed, name, gender, originId, rootId, goldenFingerId, meta, jieshu = 0, allocAttrs = null } = {}) {
+  newRun({ seed, name, gender, originId, rootId, goldenFingerId, meta, jieshu = 0, allocAttrs = null, dailyDate = null } = {}) {
     const s = createRun({
       seed: seed ?? (Date.now() >>> 0), name, gender, originId, rootId, goldenFingerId,
       meta: meta || this.meta, jieshu, allocAttrs,
     });
     this.rng = new RNG(s.seed);
     this.state = s;
+    if (dailyDate) s.flags.dailyLife = dailyDate;
     syncEraTimeline(s);
     this.meta = s.meta;
     this.state.scene = { id: 'hub', result: null };
@@ -9201,6 +9203,56 @@ export class Game {
     return { ok: true, remaining: AD_BREAK_BLESS_MAX_PER_RUN - s.counters.ad_break_bless };
   }
 
+  /**
+   * v9.13 洞府积蓄：界面在玩家回到游戏时调用，按现实时间记下离开了多久（最多攒 12 小时）。
+   * 时间往回拨、离开不到半小时都不记。只记账，不发东西；回主界领取。
+   */
+  accrueOffline(now = Date.now()) {
+    const s = this.state;
+    if (!s || s.flags.finished || !s.char) return 0;
+    const last = Number(s.lastSeenAt) || 0;
+    s.lastSeenAt = now;
+    if (!last || now <= last) return 0;
+    const hours = (now - last) / 3600000;
+    if (hours < OFFLINE_MIN_HOURS) return 0;
+    s.offline = { hours: Math.min(OFFLINE_MAX_HOURS, (Number(s.offline?.hours) || 0) + hours) };
+    return s.offline.hours;
+  }
+
+  markSeen(now = Date.now()) {
+    if (this.state && !this.state.flags.finished) this.state.lastSeenAt = now;
+  }
+
+  /** 眼下能领的洞府积蓄（没有就 null）：每小时折两个月的修炼，灵石按加固禁制价钱的一小份。 */
+  offlineReward() {
+    const s = this.state;
+    const h = Number(s?.offline?.hours) || 0;
+    if (!s || s.flags.finished || h < OFFLINE_MIN_HOURS) return null;
+    const months = Math.max(1, Math.round(h * 2));
+    const exp = Math.max(1, Math.round(monthlyExp(s) * months));
+    const stones = Math.max(10, Math.round(fortifyCost(s.char) * 0.02 * h));
+    const hoursText = h >= 1 ? `${Math.floor(h)} 小时` : `${Math.round(h * 60)} 分钟`;
+    return { hours: h, months, exp, stones, hoursText };
+  }
+
+  act_claimOffline(ch = {}) {
+    const s = this.state;
+    const r = this.offlineReward();
+    if (!r) return { error: '眼下没有可领的洞府积蓄' };
+    if (ch?.params?.ad === true && ch?.params?.rewarded !== true) return { needAd: 'offline_double' };
+    const mult = ch?.params?.rewarded === true ? 2 : 1;
+    s.offline = null;
+    const got = gainExp(s, r.exp * mult);
+    s.char.stones += r.stones * mult;
+    s.stats.offlineClaims = (s.stats.offlineClaims || 0) + 1;
+    s.scene = { id: 'hub', result: {
+      text: `你不在的这 ${r.hoursText}，洞府的聚灵阵一直开着，灵气一点点渗进经脉。${mult > 1 ? '这回看了视频，多领了一份。' : ''}`,
+      lines: [`修为 +${got.toLocaleString()}`, `灵石 +${(r.stones * mult).toLocaleString()}`, '没有耗费寿元。'],
+      returnTo: null,
+    } };
+    this.emit();
+  }
+
   act_adTribShield(ch = {}) {
     if (ch?.params?.rewarded === true) return this.applyAdTribShield();
     return { needAd: 'tribulation_shield' };
@@ -9349,6 +9401,8 @@ export class Game {
     recordLifeStats(s.meta, s);
     const unlocks = refreshUnlocks(s.meta);
     s.endingReport = { firstTime, karma, unlocks, review };
+    // v9.13 今日一世：记成绩，当天第一次走完给轮回点
+    if (s.flags.dailyLife) s.endingReport.daily = recordDailyLife(s.meta, s.flags.dailyLife, review.total);
     // 历世最高分（只作展示）
     const prevBest = s.meta.bestLifeScore || null;
     review.prevBest = prevBest;
@@ -9372,6 +9426,7 @@ export class Game {
       rep.firstTime ? '（新收录结局）' : '',
       rep.karma ? `此世轮回积分 +${rep.karma.total}${rep.karma.first ? `（含首见结局 +${rep.karma.first}）` : ''} · 现有可用 ${s.meta.karmaPoints || 0} 点` : '',
       rep.unlocks?.length ? `里程碑免费解锁：${rep.unlocks.join('、')}` : '',
+      rep.daily ? `【今日一世 · ${s.flags.dailyLife}】这一局评分 ${rep.review?.total ?? 0}，今日最佳 ${rep.daily.best}${rep.daily.reward ? `，今日首次走完，轮回点 +${rep.daily.reward}` : '（今日奖励已领过）'}` : '',
       `轮回手札已记 ${Object.keys(s.meta.handbook || {}).length} 件大事 · 结局 ${s.meta.unlockedEndings.length}/${ENDINGS.length}`,
       opts.length ? `\n【轮回遗泽】可带入来世 ${slots} 样（已择 ${picked.length}）：` : '',
     ].filter((x) => x !== '');
