@@ -1368,7 +1368,7 @@ function renderSceneBanner() {
         <span>气血 ${formatNum(Math.max(0, cb.hp))} / ${formatNum(cb.maxHp)} · 第 ${cb.turn} 合</span>
       </div>
       <div class="bar hp"><i style="width:${pct}%"></i></div>
-      <div class="combat-intent ${intent.kind === 'heavy' ? 'is-heavy' : ''}">
+      <div class="combat-intent ${intent.kind === 'heavy' && !intent.hidden ? 'is-heavy' : ''}">
         <span>意图：${escapeHtml(intent.label)}</span>
         ${extraTag ? `<b>${escapeHtml(extraTag)}</b>` : ''}
       </div>

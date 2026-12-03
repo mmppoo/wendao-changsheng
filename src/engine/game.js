@@ -7091,6 +7091,7 @@ export class Game {
           : `不服丹，成功率约 ${Math.round(rawP * 100)}%${rawPenalty > 0 && needItemName ? `（无「${needItemName}」护持，凶险倍增）` : ''}。`,
       s.buffs?.adBreakBless ? '【天机护道已启】本次大境叩关成算 +15%、品阶底蕴 +10 分、首两重天劫雷威 -15%。' : '',
       s.buffs?.postReviveBless ? '【劫后余生庇佑】紫气余韵未散，本次冲关成算 +15%、天劫全重雷威 -12%。' : '',
+      major && bn.ok ? this.tribulationOutlookText() : '',
     ].filter(Boolean);
 
     const choices = [];
@@ -7493,7 +7494,12 @@ export class Game {
     const c = this.state.char;
     const t = this.state?.tribulation;
     const std = standardOf(c.realm).hp;
-    const baseAnchor = c.realm >= 4 ? Math.max(std, c.maxHp * 0.74) : c.realm === 3 ? Math.max(std, c.maxHp * 0.68) : std;
+    // v9.12：气血低于本境标准的人（多是没有轮回加成的新手），雷威改按自身气血算、比标准气血的人略重一点，
+    // 不再出现「三重全稳住也必死」；准备和运气决定生死。气血高于标准的照旧按自身气血的比例算。
+    const hpRef = c.maxHp || 1;
+    const baseAnchor = c.realm >= 4 ? Math.max(Math.min(std, hpRef * 0.92), hpRef * 0.74)
+      : c.realm === 3 ? Math.max(Math.min(std, hpRef * 0.88), hpRef * 0.68)
+        : Math.min(std, hpRef * 1.0);
     const baseScale = c.realm >= 4 ? 1.15 : c.realm === 3 ? 1.08 : 0.86;
     const weights = Array.from({ length: total }, (_, i) => 1 + 0.25 * i);
     const sum = weights.reduce((x, y) => x + y, 0);
@@ -7765,23 +7771,34 @@ export class Game {
     const gStreak = cb?.guardStreak || 0;
     const gbCd = cb?.guardBreakCd || 0;
     const hCd = cb?.heavyCd || 0;
+    const aStreak = cb?.attackStreak || 0;
+    const pCd = cb?.parryCd || 0;
+    // v9.12 虚实：结丹以上的对手，蓄力重击和破罡变招有三成看不出是哪一种，得自己猜（刚守过一合，多半是破罡）
+    const feint = (it) => ((!enemy.mortal && (enemy.realm || 0) >= 2 && this.rng.chance(0.3))
+      ? { ...it, hidden: true, label: '气机晦暗·虚实难辨（不是蓄力重击，就是破罡变招）' }
+      : it);
 
+    // v9.12 以静制动：你连着硬攻两合以上，对手可能收势等你，硬攻会被卸力反震，法术、破罡、符箓能破
+    if (!enemy.mortal && turn >= 3 && aStreak >= 2 && pCd <= 0 && this.rng.chance(Math.min(0.5, 0.24 + (aStreak - 2) * 0.1))) {
+      if (cb) cb.parryCd = 3;
+      return { kind: 'parry', label: '沉肩敛息·以静制动（硬攻会被卸力反震；法术、破罡、符箓可破，防守则两相对峙）', mult: 1.2 };
+    }
     if (canGuardBreak && turn >= 2 && gbCd <= 0) {
       const gbChance = Math.min(0.78, gStreak > 0 ? 0.24 + gStreak * 0.28 : 0.14);
       if (this.rng.chance(gbChance)) {
         if (cb) cb.guardBreakCd = 3;
-        return {
+        return feint({
           kind: 'guard_break',
           label: enemy.isDemon
             ? '凶煞锁拿·专碎护体（守御反遭穿甲重创，出手或绝招抢攻可破！）'
             : '破罡变招·专锁守势（守御将被震碎封禁，出手或绝招抢攻可破！）',
           mult: 1.32,
-        };
+        });
       }
     }
     if (turn >= 2 && hCd <= 0 && this.rng.chance(turn === 2 ? 0.44 : 0.36)) {
       if (cb) cb.heavyCd = 3;
-      return { kind: 'heavy', label: '周身灵压骤聚·蓄力重击（防守可卸力并蓄下合反击！）', mult: 1.75 };
+      return feint({ kind: 'heavy', label: '周身灵压骤聚·蓄力重击（防守可卸力并蓄下合反击！）', mult: 1.75 });
     }
     if (hpRatio < 0.5 && turn > 1 && this.rng.chance(0.28)) {
       return { kind: 'heal', label: '吐纳回气·聚气疗伤（绝招或符箓可打断）', mult: 0.72 };
@@ -7818,7 +7835,7 @@ export class Game {
 
   /**
    * v9.8.1 掂量对手：在当前局面下用本游戏自己的斗法规则把这一战私下推演十二遍（不动真实存档和随机数），
-   * 按身死的次数给一句大概的提示。推演时按寻常打法：血少服丹、灵力足放绝招、其余出手。
+   * 按身死的次数给一句大概的提示。推演时按寻常打法：血少服丹、对方蓄力就守、以静制动就用法术、灵力足放绝招、其余出手。
    * 结果按局面缓存，同一屏反复刷新不会重算。推演用的副本自己不再推演（防止套娃）。
    */
   combatOdds({ choiceIndex = 0 } = {}) {
@@ -7848,7 +7865,13 @@ export class Game {
         for (let n = 0; n < 80 && g.state.scene.id === 'combat' && g.state.combat; n++) {
           const ch = g.choices().filter((x) => !x.disabled);
           const by = (k) => ch.find((x) => String(x.label).includes(k));
-          const pick = (gc.hp < gc.maxHp * 0.35 && by('服丹')) || (gc.mp > gc.maxMp * 0.5 && by('绝招')) || by('出手') || ch[0];
+          // v9.12：会看招——对方以静制动就用法术破，蓄力重击就守，其余照常
+          const it = g.state.combat?.intent || {};
+          const k = it.hidden ? 'hidden' : it.kind;
+          const pick = (gc.hp < gc.maxHp * 0.35 && by('服丹')) || by('反击')
+            || (k === 'parry' && (by('施展法术') || by('破罡')))
+            || (k === 'heavy' && by('防守'))
+            || (gc.mp > gc.maxMp * 0.5 && by('绝招')) || by('出手') || by('抢攻') || ch[0];
           if (!pick) break;
           g.choose(pick.index);
         }
@@ -7865,6 +7888,84 @@ export class Game {
     } catch { value = null; }
     this.__oddsCache = { key, value };
     return value;
+  }
+
+  /**
+   * v9.12 渡劫推演：冲关前按游戏自己的规则把「冲关成功 → 渡天劫」私下推演十二遍（不动真实存档和随机数），
+   * 渡劫按寻常打法：有天劫丹服丹，灵力够用法宝挡，有护体符用符，否则硬扛。返回 { rate, ran } 或 null。
+   */
+  tribulationOdds() {
+    if (this.__oddsSim) return null;
+    const s = this.state;
+    const c = s?.char;
+    if (!c || s.scene?.id !== 'breakthrough' || s.scene.result) return null;
+    if (!isRealmMaxLayer(c) || !REALMS[c.realm + 1]?.tribulation) return null;
+    const key = ['trib', s.turn, c.age, c.hp, c.maxHp, c.mp, c.realm, c.layer, c.artifactLevel, c.demon, c.attrs?.道心, itemCount(s, 'tianjie_dan'), s.buffs?.shield || 0, s.buffs?.adBreakBless ? 1 : 0].join('|');
+    if (this.__tribOddsCache?.key === key) return this.__tribOddsCache.value;
+    let value = null;
+    try {
+      const snap = JSON.stringify(s);
+      const N = 12;
+      let dead = 0;
+      let ran = 0;
+      for (let i = 0; i < N; i++) {
+        const g = new Game({ meta: {}, registry: this.registry });
+        g.__oddsSim = true;
+        g.adAvailable = false;
+        g.setState(JSON.parse(snap));
+        g.rng = new RNG(((Number(s.seed) || 1) * 37 + i * 6007 + (s.turn || 0)) >>> 0);
+        g.resolveBreakthrough(0.99, '', 0);
+        for (let n = 0; n < 40 && g.state.scene.id !== 'tribulation' && g.state.scene.result; n++) {
+          const ch = g.choices().filter((x) => !x.disabled);
+          if (!ch.length) break;
+          g.choose(ch[0].index);
+        }
+        if (g.state.scene.id !== 'tribulation') continue;
+        ran += 1;
+        for (let n = 0; n < 20 && g.state.scene.id === 'tribulation' && g.state.tribulation; n++) {
+          const ch = g.choices().filter((x) => !x.disabled);
+          const by = (k) => ch.find((x) => String(x.label).includes(k));
+          const pick = by('服天劫丹') || by('用本命法宝挡') || by('抵劫') || by('用肉身硬扛') || ch[0];
+          if (!pick) break;
+          g.choose(pick.index);
+        }
+        if (g.state.flags.finished || g.state.pendingDeath || g.state.scene.id === 'reviveOffer' || g.state.scene.id === 'ending') dead += 1;
+      }
+      if (ran > 0) value = { rate: dead / ran, ran, dead };
+    } catch { value = null; }
+    this.__tribOddsCache = { key, value };
+    return value;
+  }
+
+  /** 渡劫推演的一段说明（冲关画面用）。 */
+  tribulationOutlookText() {
+    const o = this.tribulationOdds();
+    if (!o) return '';
+    const s = this.state;
+    const c = s.char;
+    const word = o.rate <= 0.09 ? '十有八九能渡过' : o.rate <= 0.34 ? '多半能渡过，但有风险' : o.rate <= 0.67 ? '生死各半' : '凶多吉少';
+    const tips = [];
+    if ((c.hp || 0) < (c.maxHp || 1) * 0.95) tips.push('先静养把气血养满');
+    if (!this.hasTribulationProtector()) tips.push('请道侣，或交情 45 以上、境界不比你低两境的挚友来护道（雷威减一成六到两成）');
+    if ((c.artifactLevel || 0) < Math.min(12, (c.realm || 0) + 2)) tips.push('把本命法宝多祭炼几阶（用法宝挡时减伤更多）');
+    if ((c.demon || 0) >= 20) tips.push('压一压心魔（心魔越重越难稳住心神）');
+    if (!hasItem(s, 'tianjie_dan') && (c.realm || 0) >= 6) tips.push('备一颗天劫丹');
+    const tipText = o.rate > 0.09 && tips.length ? `\n能降风险的准备：${tips.slice(0, 3).join('；')}。` : '';
+    return `【渡劫推演】照你眼下的气血和准备，冲关成了以后渡${REALMS[c.realm + 1]?.name}之劫，私下推演 ${o.ran} 遍，有 ${o.dead} 遍死在天劫下：${word}。${tipText}`;
+  }
+
+  /** 眼下渡劫有没有人护道（和 startTribulation 的判定一致，只看不改）。 */
+  hasTribulationProtector() {
+    const s = this.state;
+    const c = s.char;
+    const r = (c.realm || 0) + 1;
+    for (const def of getAllFriendDefs(s)) {
+      const snap = liveNpcSnapshot(s, def.id, { persist: false });
+      if (!snap || snap.deceased) continue;
+      if (snap.isSpouse && !s.flags?.['道侣已故'] && snap.realm >= Math.max(0, r - 3)) return true;
+      if (((snap.rel || 0) >= 45 || snap.isSworn) && snap.realm >= Math.max(0, r - 2)) return true;
+    }
+    return c.sectId === 'player_sect' && (c.playerSectLevel || 0) >= 2;
   }
 
   /** 按斗法配置算出敌手面板（不开战）。大劫选项的「对手强弱」提示也用它。 */
@@ -8024,7 +8125,9 @@ export class Game {
     const talismanDef = talismanId ? ITEM_BY_ID[talismanId] : null;
     const mainLaw = LAW_BY_ID[defaultLawFor(c)];
     const canDomain = maxLawLevel(c) >= 1 && !cb.domainUsed;
-    const isGuardBreak = cb.intent.kind === 'guard_break';
+    // v9.12：虚实难辨时按钮也不点破是哪一种
+    const shownKind = cb.intent.hidden ? 'hidden' : cb.intent.kind;
+    const isGuardBreak = shownKind === 'guard_break';
     const pillsLeft = Math.max(0, 3 - (cb.pillsUsed || 0));
     const bodyShockPreview = c.rootId === 'wulinggen' ? `，附带 ${Math.round(c.maxHp * 0.08).toLocaleString()} 气血真伤` : '';
 
@@ -8035,7 +8138,11 @@ export class Game {
           ? `反击，必中要害（攻 ${this.playerAtk().toLocaleString()}）`
           : isGuardBreak
             ? `看破变招空门抢攻，打断破罡并获暴击增伤（攻 ${this.playerAtk().toLocaleString()}）`
-            : `近身强攻（攻 ${this.playerAtk().toLocaleString()}）`,
+            : shownKind === 'parry'
+              ? '慎选：对方以静制动，硬攻会被卸掉一半力道，还要挨一记反震'
+              : shownKind === 'hidden'
+                ? `猜它是破罡变招就抢攻（可打断）；若是蓄力重击，这一下要硬吃（攻 ${this.playerAtk().toLocaleString()}）`
+                : `近身强攻（攻 ${this.playerAtk().toLocaleString()}）`,
         action: 'combatAttack',
         effect: (cb.counterReady || isGuardBreak) ? 'primary' : '',
       },
@@ -8050,17 +8157,19 @@ export class Game {
       },
       {
         label: (cb.guardBreakCd || 0) > 0 ? '破罡（调息）' : '破罡',
-        hint: `耗 8% 灵力，隔合可用 · 专破护甲蓄势与疗伤${c.gender === '男' ? '，阳刚+8%' : ''}${bodyShockPreview}`,
+        hint: `耗 8% 灵力，隔合可用 · 专破护甲蓄势与疗伤${shownKind === 'parry' ? '，能破开对方的守势' : ''}${c.gender === '男' ? '，阳刚+8%' : ''}${bodyShockPreview}`,
         action: 'combatGuardBreak',
         require: 'char.mp >= char.maxMp * 0.08',
         requireHint: '灵力不足以施展破罡',
         disabled: (cb.guardBreakCd || 0) > 0,
         reason: '破罡气机回转，需隔一合再用',
       },
-      { label: '施展法术', hint: `耗 12% 灵力，用术法打，对方的防御只挡得住四分之一（术 ${this.playerSpellAtk().toLocaleString()}）`, action: 'combatSpell', require: 'char.mp >= char.maxMp * 0.12', requireHint: '灵力不足以施展法术' },
+      { label: '施展法术', hint: `耗 12% 灵力，用术法打，对方的防御只挡得住四分之一${shownKind === 'parry' ? '，能破开对方的守势' : ''}（术 ${this.playerSpellAtk().toLocaleString()}）`, effect: shownKind === 'parry' ? 'primary' : '', action: 'combatSpell', require: 'char.mp >= char.maxMp * 0.12', requireHint: '灵力不足以施展法术' },
       {
         label: `绝招 · ${artName}`,
-        hint: cb.intent.kind === 'heal'
+        hint: shownKind === 'parry'
+          ? '耗 24% 灵力 · 慎选：对方以静制动，绝招也会被卸掉一半力道'
+          : cb.intent.kind === 'heal'
           ? '耗 24% 灵力 · 可打断对方疗伤'
           : isGuardBreak
             ? '耗 24% 灵力 · 抢攻打断破罡杀式并重创敌手'
@@ -8070,8 +8179,12 @@ export class Game {
         requireHint: '灵力不足以施展绝招',
       },
       {
-        label: cb.intent.kind === 'heavy' ? '防守，等着反击' : '防守',
-        hint: cb.intent.kind === 'heavy'
+        label: shownKind === 'heavy' ? '防守，等着反击' : '防守',
+        hint: shownKind === 'parry'
+          ? '对方收势等你出手：防守则两相对峙，不受伤，回一成灵力'
+          : shownKind === 'hidden'
+          ? '猜它是蓄力重击就守（可蓄反击）；若是破罡变招，守势会被震碎'
+          : shownKind === 'heavy'
           ? '挡下大半伤害，仅限下一合可反击，并回一成灵力'
           : isGuardBreak
             ? '慎选：敌手正酝酿破罡变招，强行守御将被震碎并封禁下合守御！'
@@ -8079,7 +8192,7 @@ export class Game {
         action: 'combatGuard',
         disabled: (cb.guardSealed || 0) > 0,
         reason: '护体罡气刚被震散，本合无法结印守御',
-        effect: cb.intent.kind === 'heavy' && !(cb.guardSealed > 0) ? 'primary' : '',
+        effect: shownKind === 'heavy' && !(cb.guardSealed > 0) ? 'primary' : '',
       },
     ];
     if (talismanDef) {
@@ -8325,6 +8438,8 @@ export class Game {
     if ((cb.heavyCd || 0) > 0) cb.heavyCd = Math.max(0, cb.heavyCd - 1);
     if ((cb.guardBreakCd || 0) > 0) cb.guardBreakCd = Math.max(0, cb.guardBreakCd - 1);
     cb.guardStreak = mode === 'guard' ? (cb.guardStreak || 0) + 1 : 0;
+    cb.attackStreak = ['attack', 'heavy', 'art'].includes(mode) ? (cb.attackStreak || 0) + 1 : 0;
+    if ((cb.parryCd || 0) > 0) cb.parryCd = Math.max(0, cb.parryCd - 1);
 
     if (mode === 'flee') {
       const hasTalisman = (s.buffs.escape || 0) > 0 || hasItem(s, 'shenxing_fu');
@@ -8559,6 +8674,27 @@ export class Game {
       s.scene.fx = 'heal';
     }
 
+    // v9.12 以静制动：硬攻打进守势，一半力道被卸掉；法术、破罡、符箓破开守势，多伤两成半
+    let parryHold = false;
+    if (intent.kind === 'parry') {
+      if (['attack', 'heavy', 'art'].includes(mode) && dealt > 0) {
+        const back = Math.round(dealt * 0.5);
+        cb.hp += back;
+        dealt -= back;
+        log.push(`【以静制动】${e.name}早有防备，卸去你一半力道（只伤到 ${dealt.toLocaleString()}），顺势反震回来！`);
+      } else if (['spell', 'guard_break', 'talisman', 'domain'].includes(mode)) {
+        interrupted = true;
+        if (dealt > 0) {
+          const more = Math.round(dealt * 0.25);
+          cb.hp -= more;
+          dealt += more;
+        }
+        log.push(`【破其守势】${e.name}收势待攻，被你一招破开，空门大露！`);
+      } else {
+        parryHold = true;
+      }
+    }
+
     if (dealt > 0 && lifesteal > 0) {
       const vamp = Math.max(1, Math.round(dealt * lifesteal));
       c.hp = Math.min(c.maxHp, c.hp + vamp);
@@ -8691,8 +8827,11 @@ export class Game {
       * (1 - Math.min(0.18, (petBonuses(c).def || 0) * 0.35));
     const guardCoeff = (mode === 'guard' && !guardBroken) ? (intent.kind === 'heavy' ? 0.42 : 0.55) : 1;
     let traitAtkMult = interrupted ? 0.68 : (intent.mult || 1);
+    if (intent.kind === 'parry' && !interrupted && !['attack', 'heavy', 'art'].includes(mode)) traitAtkMult = 1;
     let defIgnore = guardBroken ? 0.45 : 1;
-    let traitNote = intent.kind === 'heavy' && !interrupted
+    let traitNote = intent.kind === 'parry' && !interrupted && ['attack', 'heavy', 'art'].includes(mode)
+      ? '【卸力反震】'
+      : intent.kind === 'heavy' && !interrupted
       ? '【蓄力重击】'
       : guardBroken
         ? '【破罡重创】'
@@ -8717,7 +8856,7 @@ export class Game {
     const effectiveDef = this.playerDef() * defIgnore;
     const rawEnemyHit = e.atk * traitAtkMult;
     const afterArmorHit = Math.max(rawEnemyHit * 0.25, rawEnemyHit - effectiveDef * 0.55);
-    let edmg = Math.max(1, Math.round(afterArmorHit * guardCoeff * defMult * sup.taken));
+    let edmg = parryHold ? 0 : Math.max(1, Math.round(afterArmorHit * guardCoeff * defMult * sup.taken));
     if (e.trait === '毒煞' && (mode !== 'guard' || guardBroken) && !interrupted) {
       const poison = Math.max(1, Math.round(e.atk * 0.3 * sup.taken));
       edmg += poison;
@@ -8735,7 +8874,8 @@ export class Game {
       traitNote += `【血海回气 +${eHeal.toLocaleString()}】`;
     }
     const enemyVerb = (['attack', 'heavy', 'guard_break', 'art', 'spell', 'talisman'].includes(mode)) ? '反击' : '趁势猛攻';
-    log.push(`${e.name}${traitNote}${enemyVerb}，你受了 ${edmg.toLocaleString()} 点伤。`);
+    if (parryHold) log.push(`你和${e.name}都收着势，两相对峙，谁也没动手。`);
+    else log.push(`${e.name}${traitNote}${enemyVerb}，你受了 ${edmg.toLocaleString()} 点伤。`);
     cb.turn++;
     if (cb.domainTurns > 0) cb.domainTurns--;
     cb.intent = this.rollEnemyIntent(e, cb.turn, cb.hp / Math.max(1, cb.maxHp), cb);
