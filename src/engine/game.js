@@ -1,5 +1,5 @@
 import { regionDescFor, sectDescFor, regionSpecialtyFor } from './worldText.js';
-import { TIDE_FX, TIDE_MIN_REALM, TRANSCEND_MARKS, tidesOn, activeTide, tideTag, beginTide, settleTide, tideDueSettle, seclusionTideMult, veinDrainTideMult, markExpMult, harvestMin, combatLootMult, travelBlocked, markCount, daoState, stonesGainMult } from './tides.js';
+import { TIDE_FX, TIDE_MIN_REALM, TRANSCEND_MARKS, tidesOn, activeTide, tideTag, beginTide, settleTide, tideDueSettle, seclusionTideMult, veinDrainTideMult, markExpMult, harvestMin, combatLootMult, travelBlocked, markCount, daoState, stonesGainMult, lawTideMult } from './tides.js';
 import { RNG, clamp } from './rng.js';
 import {
   createRun, advanceMonths, recomputeDerived, needExp, canBreakthrough, isRealmMaxLayer, cultivationExp,
@@ -310,7 +310,7 @@ export class Game {
     const oid = s.char.originId;
     const archPool = NEMESIS_ARCHETYPES.filter((a) => {
       if (a.id === 'tuihun' && ['fallen_clan', 'orphan', 'demon_child', 'outsider', 'royal'].includes(oid)) return false;
-      if (a.id === 'xuechou' && ['orphan', 'demon_child', 'outsider'].includes(oid)) return false;
+      if (a.id === 'xuechou' && ['orphan', 'demon_child', 'outsider', 'royal', 'artifact_spirit'].includes(oid)) return false;
       return true;
     });
     const arch = archPool[mix % archPool.length];
@@ -3638,7 +3638,7 @@ export class Game {
       const stats = `${m.grade || '玄'}品·${m.align || '中'} · 修炼+${Math.round(m.speed * 100)}% 攻+${Math.round(m.atk * 100)}% · 「${m.artName}」`;
       return {
         id: `lib_${m.id}`,
-        label: `${m.name}${learned ? '（已学会）' : `（${m.cost} 贡献）`}`,
+        label: `${m.name}${learned ? '（已学会）' : `（${m.cost} ${isPlayerSect ? '积蓄' : '贡献'}）`}`,
         hint: learned ? stats : (!okLevel ? `需将门户扩建至 ${m.minLevel} 阶仙门 · ${stats}` : (!okRank ? `需${reqRank}方可借阅 · ${stats}` : stats)),
         action: 'buySectManual',
         params: { manualId: m.id },
@@ -3650,7 +3650,7 @@ export class Game {
     return {
       id: 'sectLibrary',
       title: `${this.currentSectName()} · 藏经阁`,
-      text: `楼阁六重，玉简流光。学会后到洞府「功法」里选用（最多同时用 ${maxTechSlots(c.realm)} 部）。\n\n留在本门修行时，本门功法有长辈点拨，修炼、攻、防都按 ${Math.round((sectTechMult(c) - 1) * 100)}% 加成计（外门 20%，每升一阶多 6%，太上长老 50%）。\n\n当前职阶：${sectRankName(c.sectId, c.sectRank || 0, c.gender)}${isPlayerSect ? `（门户 ${pLvl} 阶）` : ''}　·　可用${isPlayerSect ? '积蓄' : '贡献'}：${c.contribution.toLocaleString()}`,
+      text: `楼阁六重，玉简流光。学会后到洞府「功法」里选用（最多同时用 ${maxTechSlots(c.realm)} 部）。\n\n${c.sectId === 'sanxiu' ? `自己收着的这些功法，琢磨熟了，修炼、攻、防都按 ${Math.round((sectTechMult(c) - 1) * 100)}% 加成计。` : `只要还在${this.currentSectName()}，本门功法修炼、攻、防都按 ${Math.round((sectTechMult(c) - 1) * 100)}% 加成计（${sectRankName(c.sectId, 0, c.gender)} 20%，每升一阶多 6%，${sectRankName(c.sectId, 5, c.gender)} 50%）。`}\n\n当前职阶：${sectRankName(c.sectId, c.sectRank || 0, c.gender)}${isPlayerSect ? `（门户 ${pLvl} 阶）` : ''}　·　可用${isPlayerSect ? '积蓄' : '贡献'}：${c.contribution.toLocaleString()}`,
       choices,
       subhub: true,
     };
@@ -4169,7 +4169,7 @@ export class Game {
     return {
       id: 'techShop',
       title: `书肆（${tierNames[tier]} · 第${page + 1}/${totalPages}页）`,
-      text: `店里收着各地散落的功法残卷。故人的独门功法不卖，只能由本人传授。${c.realm < 6 ? `\n\n掌柜说：高品阶的残卷不给修为浅的人看。${c.realm < 4 ? '天品要化神才肯拿出来，' : ''}仙品要合体。` : ''}${c.realm >= 4 ? `\n\n天品、仙品的残卷少，三十年才进一回货，每回只到几部，各地书肆进的也不一样。下一回进货在 ${(Math.floor(worldYear(s) / 30) + 1) * 30 - worldYear(s)} 年后。` : ''}\n\n可买：${available.length} 部　·　已学：${c.techniques.length} 部　·　身上灵石：${c.stones.toLocaleString()}`,
+      text: `店里收着各地散落的功法残卷。故人的独门功法不卖，只能由本人传授。${c.realm < 6 ? `\n\n掌柜说：高品阶的残卷不给修为浅的人看。${c.realm < 4 ? '天品要化神才肯拿出来，' : ''}仙品要合体。` : ''}${c.realm >= 4 ? `\n\n天品、仙品的残卷少，三十年才进一回货，每回天品三部、仙品两部，各地书肆进的也不一样。下一回进货在 ${(Math.floor(worldYear(s) / 30) + 1) * 30 - worldYear(s)} 年后。` : ''}\n\n可买：${available.length} 部　·　已学：${c.techniques.length} 部　·　身上灵石：${c.stones.toLocaleString()}`,
       choices,
     };
   }
@@ -5971,6 +5971,7 @@ export class Game {
     const travel = here ? 0 : this.travelMonthsTo(region);
     const waitMonths = Math.max(travel, (h.window[0] - y) * 12);
     const span = waitMonths >= 12 ? `约 ${Math.round(waitMonths / 12)} 年` : waitMonths > 0 ? `${waitMonths} 个月` : '眼下就去';
+    const lawShown = Math.round(inviteReward(s).lawExp * lawTideMult(s));
     const r = inviteReward(s);
     const lvl = hongchenLevel(s);
     const n = inviteState(s).count || 0;
@@ -5978,18 +5979,20 @@ export class Game {
     const lines = [
       `${inviteSender(ev)}飞剑传书，请你去一趟${inviteWhere(ev)}。`,
       h.window[0] > y ? `${h.window[0] - y} 年后，那里要出一件事：「${ev.title}」。` : `那里眼下正出一件事：「${ev.title}」。`,
-      h.baseline ? `信里担心的是：要是没人管，${h.baseline}` : '',
-      `去了，路上和等候${here ? '' : '连赶路'}${span}，到场就能亲历其事。你这样的人肯来，当地人记得住；你自己在人间走一趟，对法则也有所得。`,
-      `已赴约 ${n} 回${lvl ? `，红尘历练 ${lvl} 层（法则感悟 +${lvl * 10}%）` : ''}${nextTier ? `；满 ${nextTier} 回${lvl ? '再进一层' : '炼成红尘历练一层'}` : ''}。`,
+      h.baseline ? `信里说，照眼下的势头，多半会是这样：${h.baseline}` : '',
+      `${here ? (waitMonths > 0 ? `人就在当地，等${span}就能亲历其事。` : '人就在当地，眼下就赶得上。') : `连赶路带等候，约需${span.replace(/^约 /, '')}，到场就能亲历其事。`}你这样的人肯来，当地人记得住；你自己在人间走一趟，对法则也有所得。`,
+      n > 0
+        ? `已赴约 ${n} 回${lvl ? `，红尘历练 ${lvl} 层（法则感悟 +${lvl * 10}%）` : ''}${nextTier ? `；满 ${nextTier} 回${lvl ? '再进一层' : '炼成红尘历练一层'}` : ''}。`
+        : `还没赴过约；赴约满 ${HONGCHEN_TIERS[0]} 回可炼成红尘历练一层（法则感悟 +10%）。`,
     ].filter(Boolean);
     return {
       id: 'histInvite',
       title: `飞剑传书 · ${ev.title}`,
       text: lines.join('\n\n'),
       choices: [
-        { id: 'inv_go', label: `赴约 · ${region?.name || '当地'}`, hint: `${span} · 到场即得法则感悟 +${r.lawExp}、声望 +${r.reputation}，心魔 -3`, action: 'histInvite', params: { go: 'yes' }, effect: 'primary' },
+        { id: 'inv_go', label: `赴约 · ${region?.name || '当地'}`, hint: `${span} · 到场即得法则感悟约 +${lawShown}、声望 +${r.reputation}，心魔 -3`, action: 'histInvite', params: { go: 'yes' }, effect: 'primary' },
         { id: 'inv_no', label: '回信婉拒', hint: '不去，这件事照常发生，以后也不再为它来信', action: 'histInvite', params: { go: 'no' } },
-        { id: 'inv_mute', label: '这一百年不必再来信', hint: `一百年内不再收这类来信（平时每 ${INVITE_GAP} 年左右一封）`, action: 'histInvite', params: { go: 'mute' } },
+        { id: 'inv_mute', label: '这一百年不必再来信', hint: `这封也不去，一百年内不再收这类来信（平时每 ${INVITE_GAP} 年左右一封）`, action: 'histInvite', params: { go: 'mute' } },
       ],
     };
   }
@@ -7782,7 +7785,7 @@ export class Game {
     // v9.12 以静制动：你连着硬攻两合以上，对手可能收势等你，硬攻会被卸力反震，法术、破罡、符箓能破
     if (!enemy.mortal && turn >= 3 && aStreak >= 2 && pCd <= 0 && this.rng.chance(Math.min(0.5, 0.24 + (aStreak - 2) * 0.1))) {
       if (cb) cb.parryCd = 3;
-      return { kind: 'parry', label: '沉肩敛息·以静制动（硬攻会被卸力反震；法术、破罡、符箓可破，防守则两相对峙）', mult: 1.2 };
+      return { kind: 'parry', label: '沉肩敛息·以静制动（出手、重击、绝招都会被卸掉一半力道，还要挨反震；法术、破罡、用符可破；防守则双方对峙）', mult: 1.2 };
     }
     if (canGuardBreak && turn >= 2 && gbCd <= 0) {
       const gbChance = Math.min(0.78, gStreak > 0 ? 0.24 + gStreak * 0.28 : 0.14);
@@ -7944,15 +7947,15 @@ export class Game {
     if (!o) return '';
     const s = this.state;
     const c = s.char;
-    const word = o.rate <= 0.09 ? '十有八九能渡过' : o.rate <= 0.34 ? '多半能渡过，但有风险' : o.rate <= 0.67 ? '生死各半' : '凶多吉少';
+    const word = o.rate <= 0.09 ? '十有八九能渡过' : o.rate <= 0.34 ? '多半能渡过，但有风险' : o.rate < 0.6 ? '生死各半' : '凶多吉少';
     const tips = [];
     if ((c.hp || 0) < (c.maxHp || 1) * 0.95) tips.push('先静养把气血养满');
-    if (!this.hasTribulationProtector()) tips.push('请道侣，或交情 45 以上、境界不比你低两境的挚友来护道（雷威减一成六到两成）');
+    if (!this.hasTribulationProtector()) tips.push('请道侣（最多比你低两个大境界），或结拜兄弟、交情很深的挚友（最多比你低一个大境界）来护道，雷威能减一成六到两成');
     if ((c.artifactLevel || 0) < Math.min(12, (c.realm || 0) + 2)) tips.push('把本命法宝多祭炼几阶（用法宝挡时减伤更多）');
     if ((c.demon || 0) >= 20) tips.push('压一压心魔（心魔越重越难稳住心神）');
     if (!hasItem(s, 'tianjie_dan') && (c.realm || 0) >= 6) tips.push('备一颗天劫丹');
     const tipText = o.rate > 0.09 && tips.length ? `\n能降风险的准备：${tips.slice(0, 3).join('；')}。` : '';
-    return `【渡劫推演】照你眼下的气血和准备，冲关成了以后渡${REALMS[c.realm + 1]?.name}之劫，私下推演 ${o.ran} 遍，有 ${o.dead} 遍死在天劫下：${word}。${tipText}`;
+    return `【渡劫推演】按你眼下的气血和准备，若冲关成功、接着渡${REALMS[c.realm + 1]?.name}天劫，推演 ${o.ran} 次，有 ${o.dead} 次死在雷下：${word}。${tipText}`;
   }
 
   /** 眼下渡劫有没有人护道（和 startTribulation 的判定一致，只看不改）。 */
@@ -8149,7 +8152,7 @@ export class Game {
       },
       {
         label: (cb.heavyCd || 0) > 0 ? '重击（调息）' : '重击',
-        hint: `耗 7% 灵力，隔合可用 · 沉身猛劈（受击微增）${c.gender === '男' ? '，阳刚+8%' : ''}${bodyShockPreview}`,
+        hint: shownKind === 'parry' ? '慎选：对方以静制动，重击也会被卸掉一半力道，还要挨反震' : `耗 7% 灵力，隔合可用 · 沉身猛劈（受击微增）${c.gender === '男' ? '，阳刚+8%' : ''}${bodyShockPreview}`,
         action: 'combatHeavy',
         require: 'char.mp >= char.maxMp * 0.07',
         requireHint: '灵力不足以催动重击',

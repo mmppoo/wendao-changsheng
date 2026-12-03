@@ -12,7 +12,7 @@ const REGION_LATER = {
   yaosen: '东岭的谷地。上游铜谷的矿脉还在往山里挖，下游七十二涧的清水养着药田。浊水一下来药苗就枯，上下游为这条水争了一纪又一纪。',
   guixu: '九峰相连的东岭群山，地脉在这里汇成一处，历代宗门都想在此立山门。主峰的护山大阵废了又修，修了又废。',
   beihuang: '雁门关以北，冻土深厚，关城和堡寨沿山而筑。关外朔川草滩是牧道，关内关外为互市和冬营起摩擦，换了几代人也没断。',
-  zhongzhou: '中原腹地，河洛平原一望无际。宁朝早已湮没在史书里，宁京旧址上起过几座新城，又倒过几座。谁占着这片平原，谁就敢说自己是天下之主。',
+  zhongzhou: '中原腹地，河洛平原一望无际。前朝的国号早已湮没在史书里，旧都遗址上起过几座新城，又倒过几座。谁占着这片平原，谁就敢说自己是天下之主。',
   kunlun: '玉门关扼着西陲的咽喉，往西是沙州绿洲。十三大井仍是商道的命脉，守井的人换了一拨又一拨，沙盗还在暗处盯着井位。流沙下埋着不止一朝的废墟。',
   jiuxiao: '白驼以北是一片沙海。赤霞旧府的残殿埋在沙下，风大时露出一角。这是上古修士妄引天火地脉的地方，千里沃壤至今没有缓过来。',
 };
@@ -55,7 +55,7 @@ export function eraSwap(state, text) {
   return text.replaceAll('宁京城', '京城').replaceAll('宁京', '京城').replaceAll('宁朝', power);
 }
 
-const SPEC_LATER = { zhongzhou: '河洛平原 · 宁京旧址 · 门阀庄园' };
+const SPEC_LATER = { zhongzhou: '河洛平原 · 前朝旧都 · 门阀庄园' };
 export function regionSpecialtyFor(state, region) {
   if (!region) return '';
   return laterEra(state) && SPEC_LATER[region.id] ? SPEC_LATER[region.id] : region.specialty;
