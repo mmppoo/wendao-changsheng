@@ -324,3 +324,73 @@ test('v9.13 宝阁改价：老存档读进来剩余轮回点一点不少，已�
   assert.equal(fresh.priceV, M.PRICE_VERSION);
   assert.equal(fresh.karmaPoints, 0);
 });
+
+test('v9.13 玄灵谱：自然测出的灵根修到对应境界才铭道；定根指定的不算；定根玉台要铭道够数才能买', async () => {
+  const M = await import('../src/engine/meta.js');
+  const g = new Game(); g.newRun({ seed: 21, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling' });
+  g.state.char.realm = 2; M.recordLifeStats(g.state.meta, g.state);
+  assert.ok(!M.rootMastered(g.state.meta, 'shuangling'), '双灵根要修到元婴');
+  g.state.char.realm = 3; M.recordLifeStats(g.state.meta, g.state);
+  assert.ok(M.rootMastered(g.state.meta, 'shuangling'));
+  const g2 = new Game(); g2.newRun({ seed: 22, name: '测', gender: '男', originId: 'farmer', rootId: 'lei' });
+  g2.state.char.realm = 3; M.recordLifeStats(g2.state.meta, g2.state);
+  assert.ok(!M.rootMastered(g2.state.meta, 'lei'), '雷灵根要修到化神');
+  const g3 = new Game(); g3.newRun({ seed: 23, name: '测', gender: '男', originId: 'farmer', rootId: 'jin', rootDesignated: { tier: 1, penalty: 0.1 } });
+  g3.state.char.realm = 5; M.recordLifeStats(g3.state.meta, g3.state);
+  assert.ok(!M.rootMastered(g3.state.meta, 'jin'), '定根指定的那一世不算铭道');
+  const meta = { karmaPoints: 5000, rootMastery: ['wuling', 'siling', 'sanling', 'shuangling'] };
+  assert.equal(M.buyMetaUpgrade(meta, 'u_root_altar').ok, false, '铭道不够五种买不了');
+  meta.rootMastery.push('jin');
+  assert.equal(M.buyMetaUpgrade(meta, 'u_root_altar').ok, true);
+  assert.equal(M.buyMetaUpgrade(meta, 'u_root_altar').ok, false, '二阶要十种');
+  assert.ok(M.canDesignateRoot(meta, 'jin'));
+  assert.ok(!M.canDesignateRoot(meta, 'lei'), '没铭道的不能指定');
+});
+
+test('v9.13 定根指定：扣点记进花费总账，合并存档守恒；这一世结算轮回点按档打折', async () => {
+  const M = await import('../src/engine/meta.js');
+  const { mergeMeta } = await import('../src/engine/save.js');
+  const meta = M.migrateMeta({ karmaPoints: 300, rootMastery: ['jin', 'wuling', 'siling', 'sanling', 'shuangling'], metaUpgrades: { u_root_altar: 1 } });
+  meta.karmaEarned = 300 + M.spentTotalKarma(meta);
+  const r = M.payRootDesignation(meta, 'jin');
+  assert.equal(r.ok, true); assert.equal(r.cost, 15); assert.equal(r.penalty, 0.1);
+  assert.equal(meta.karmaPoints, 285);
+  const merged = mergeMeta({ ...meta }, { ...meta, rootDesignSpent: 0, karmaPoints: 300 });
+  assert.equal(merged.karmaPoints, 285, '旧档不能把定根花的点退回来');
+  const base = M.endingKarma({ ending: { tier: '凡' }, firstTime: false, realm: 3, lifeScore: 60, years: 300 });
+  const cut = M.endingKarma({ ending: { tier: '凡' }, firstTime: false, realm: 3, lifeScore: 60, years: 300, designatePenalty: 0.25 });
+  assert.ok(cut.total < base.total && cut.total >= Math.floor(base.total * 0.75) - 1);
+});
+
+test('v9.13 洗髓灵台：五灵根结丹后可蜕变为五行归藏灵根；伪灵根六十岁悟法后可破茧为太素空灵根；每世一次', async () => {
+  const M = await import('../src/engine/meta.js');
+  const { hasWulingResonance, gainLawExp } = await import('../src/engine/state.js');
+  const g = new Game(); g.newRun({ seed: 31, name: '测', gender: '男', originId: 'farmer', rootId: 'wuling', meta: { metaUpgrades: { u_xisui: 1 } } });
+  const c = g.state.char;
+  assert.equal(g.xisuiPlan('wuxing').ok, false, '炼气不行');
+  c.realm = 2; c.stones = 1e9; recomputeDerived(c);
+  const plan = g.xisuiPlan('wuxing');
+  assert.equal(plan.ok, true);
+  g.rng.next = () => 0; // 必成
+  g.act_xisuiTransform({ params: { kind: 'wuxing' } });
+  assert.equal(c.rootId, 'wuxing_guizang');
+  assert.ok(hasWulingResonance(c), '结丹起就有五行轮转');
+  assert.equal(g.xisuiPlan('wuxing').show, false, '已经不是五灵根');
+  assert.equal(g.state.flags.startRootId, 'wuling');
+  const g2 = new Game(); g2.newRun({ seed: 32, name: '测', gender: '女', originId: 'farmer', rootId: 'wulinggen', meta: { metaUpgrades: { u_xisui: 1 } } });
+  const c2 = g2.state.char;
+  c2.age = 61 * 12; c2.laws = { sword: 1 }; c2.lifespan = Math.max(c2.lifespan, 100 * 12);
+  assert.equal(g2.xisuiPlan('taisu').ok, true);
+  g2.rng.next = () => 0.999; // 必败
+  g2.act_xisuiTransform({ params: { kind: 'taisu' } });
+  assert.equal(c2.rootId, 'wulinggen');
+  assert.equal(g2.xisuiPlan('taisu').ok, false, '每世只能试一次');
+  const t = new Game(); t.newRun({ seed: 33, name: '测', gender: '女', originId: 'farmer', rootId: 'taisu' });
+  const n = new Game(); n.newRun({ seed: 33, name: '测', gender: '女', originId: 'farmer', rootId: 'wulinggen' });
+  const amt = (gm) => { const line = gainLawExp(gm.state, 10, 'sword')[0]; return Number(line.match(/\+(\d+)/)[1]); };
+  assert.ok(amt(t) >= amt(n) * 2, '太素空灵根法则感悟多一倍以上');
+  const meta = {}; const st = { char: { rootId: 'taisu', age: 61 * 12, realm: 0, jieshu: 0 }, flags: { startRootId: 'wulinggen' }, stats: {} };
+  M.recordLifeStats(meta, st);
+  assert.equal(meta.lowRootSurvived, true, '伪灵根开局活过六十岁就解锁洗髓灵台');
+  assert.equal(M.buyMetaUpgrade({ karmaPoints: 500 }, 'u_xisui').ok, false, '没达成条件买不了');
+});

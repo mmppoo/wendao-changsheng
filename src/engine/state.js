@@ -1339,7 +1339,8 @@ export function gainLawExp(state, amount, preferredLawId = null, { allowCascade 
   const arrayBoost = (lid === 'array' && perks.array) ? (1 + perks.array) : 1;
   const gfLawBoost = gfLawGainMult(state, lid);
   const genderLawBoost = (c.gender === '女' && (lid === 'pill' || lid === 'star')) ? 1.12 : 1;
-  const finalAmount = Math.max(1, Math.round(amount * (era.lawMult || 1) * arrayBoost * gfLawBoost * genderLawBoost));
+  const taisuBoost = c.rootId === 'taisu' ? 2.2 : 1; // v9.13 太素空灵根：法则感悟 +120%
+  const finalAmount = Math.max(1, Math.round(amount * (era.lawMult || 1) * arrayBoost * gfLawBoost * genderLawBoost * taisuBoost));
   c.lawExps[lid] = (c.lawExps[lid] || 0) + finalAmount;
   const out = [cascadedFrom
     ? `${LAW_BY_ID[cascadedFrom].name}法则已圆满，余韵自然流转入${LAW_BY_ID[lid].name}法则感悟 +${finalAmount}`
@@ -1350,6 +1351,10 @@ export function gainLawExp(state, amount, preferredLawId = null, { allowCascade 
     c.laws[lid] = (c.laws[lid] || 0) + 1;
     out.push(`【法则突破】${LAW_BY_ID[lid].name}法则迈入「${LAW_STAGES[c.laws[lid]]}」。`);
     recomputeDerived(c);
+    if (c.rootId === 'taisu' && c.realm < REALMS.length - 1) {
+      const add = gainExp(state, Math.round(needExp(c) * 0.2));
+      if (add > 0) out.push(`【太素照见】法则进阶，化作修为 +${add.toLocaleString()}。`);
+    }
     need = 60 * (c.laws[lid] + 1) * (c.laws[lid] + 1);
   }
   c.lawExp = c.lawExps[c.mainLawId || defLaw] || 0;
@@ -1412,7 +1417,7 @@ export function recomputeDerived(char) {
 
   const baseMaxHp = toStandard((120 + effectiveAttr(char, '根骨') * 16) * pm * layerMult * qMult * lawHpMult, char.realm, char.layer, 'hp');
   const daoGuoHp = 1 + 0.02 * (Number(char.daoGuoEff) || 0);
-  char.maxHp = Math.round((char.rootId === 'wulinggen' ? baseMaxHp * 1.35 : baseMaxHp) * daoGuoHp);
+  char.maxHp = Math.round((char.rootId === 'wulinggen' || char.rootId === 'taisu' ? baseMaxHp * 1.35 : baseMaxHp) * daoGuoHp);
   char.maxMp = Math.round((80 + effectiveAttr(char, '神识') * 14) * pm * layerMult * qMult * lawMpMult + equipMp * Math.sqrt(pm));
 
   const baseYears = (realm?.lifespan || 100)
@@ -1590,6 +1595,7 @@ export function rootPillEfficiency(state) {
   const rootId = c?.rootId || 'shuangling';
   const baseMap = {
     wulinggen: 0.50,
+    taisu: 0.85,
     wuling: 0.62,
     siling: 0.76,
     sanling: 0.90,
@@ -1608,8 +1614,10 @@ export function rootPillEfficiency(state) {
 
 export function hasWulingResonance(char) {
   return Boolean(
-    char?.rootId === 'wuling'
-    && ((char.realm || 0) >= 4 || activeTechniques(char).some((t) => WUXING_CHAOS_TECH_IDS.includes(t.id))),
+    (char?.rootId === 'wuling'
+      && ((char.realm || 0) >= 4 || activeTechniques(char).some((t) => WUXING_CHAOS_TECH_IDS.includes(t.id))))
+    // v9.13 五行归藏灵根：结丹起即开五行轮转
+    || (char?.rootId === 'wuxing_guizang' && ((char.realm || 0) >= 2 || activeTechniques(char).some((t) => WUXING_CHAOS_TECH_IDS.includes(t.id)))),
   );
 }
 
@@ -1669,7 +1677,7 @@ export function techStatMult(char, techId) {
     const prof = techProficiencyOf(char, techId);
     mult *= prof >= 100 ? 1.35 : (1 + Math.floor(prof / 25) * 0.06);
   }
-  if (char.rootId === 'wuling' && WUXING_CHAOS_TECH_IDS.includes(techId)) {
+  if ((char.rootId === 'wuling' || char.rootId === 'wuxing_guizang') && WUXING_CHAOS_TECH_IDS.includes(techId)) {
     mult *= 1.45;
   }
   // v9.8.1：本门功法在本门修行时有长辈指点、同门印证（宗门路线不再被故人功法、书肆完全取代）
@@ -1678,7 +1686,7 @@ export function techStatMult(char, techId) {
     const tObj = char.techniques?.find((t) => t.id === techId);
     if (tObj?.sectId && tObj.sectId === char.sectId) mult *= sectTechMult(char);
   }
-  if (char.rootId === 'wulinggen') {
+  if (char.rootId === 'wulinggen' || char.rootId === 'taisu') {
     const tObj = char.techniques?.find((t) => t.id === techId) || ALL_TECH_BY_ID[techId];
     if (BODY_SAINT_TECH_IDS.includes(techId) || tObj?.category === '体术') {
       mult *= 1.60;

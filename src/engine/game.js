@@ -278,6 +278,21 @@ function rebuildChanceText(gap) {
   return ({ 0.6: '六成', 0.45: '四成五', 0.35: '三成五', 0.25: '两成五' })[rebuildChance(gap)];
 }
 
+/** v9.13 敌势：按敌人境界的加成（炼气不动，新手期不受影响）。 */
+export const ENEMY_BOOST_V913 = [
+  { hp: 1, atk: 1, def: 1 },
+  { hp: 1.3, atk: 1.15, def: 1.1 },
+  { hp: 1.5, atk: 1.25, def: 1.15 },
+  { hp: 1.55, atk: 1.28, def: 1.15 },
+  { hp: 1.7, atk: 1.35, def: 1.2 },
+  { hp: 1.75, atk: 1.38, def: 1.2 },
+  { hp: 1.8, atk: 1.4, def: 1.22 },
+  { hp: 1.85, atk: 1.42, def: 1.22 },
+  { hp: 1.9, atk: 1.45, def: 1.25 },
+];
+/** v9.13 榜单对手（天骄、骨龄、越阶、试剑、黑榜）在敌势之上再提一截。 */
+export const LADDER_BOOST_V913 = 1.25;
+
 export class Game {
   constructor({ meta = {}, registry = null } = {}) {
     this.meta = {
@@ -298,7 +313,7 @@ export class Game {
 
   /* ---------------- lifecycle ---------------- */
 
-  newRun({ seed, name, gender, originId, rootId, goldenFingerId, meta, jieshu = 0, allocAttrs = null, dailyDate = null } = {}) {
+  newRun({ seed, name, gender, originId, rootId, goldenFingerId, meta, jieshu = 0, allocAttrs = null, dailyDate = null, rootDesignated = null } = {}) {
     const s = createRun({
       seed: seed ?? (Date.now() >>> 0), name, gender, originId, rootId, goldenFingerId,
       meta: meta || this.meta, jieshu: dailyDate ? 0 : jieshu, allocAttrs: dailyDate ? null : allocAttrs, pure: !!dailyDate,
@@ -306,6 +321,9 @@ export class Game {
     this.rng = new RNG(s.seed);
     this.state = s;
     if (dailyDate) s.flags.dailyLife = dailyDate;
+    s.flags.startRootId = s.char.rootId;
+    // v9.13 定根玉台指定开局：记下折运比例，结算时打折，且不算第一次铭道
+    if (rootDesignated && !dailyDate && Number(rootDesignated.penalty) > 0) s.flags.rootDesignated = { penalty: Number(rootDesignated.penalty), tier: Number(rootDesignated.tier) || 1 };
     syncEraTimeline(s);
     this.meta = s.meta;
     this.state.scene = { id: 'hub', result: null };
@@ -1051,6 +1069,20 @@ export class Game {
         hint: `${stanceHint(c)} · 点一下换成「${AURA_STANCES[nextStance(c)].name}」`,
         action: 'cycleAuraStance',
       },
+      ...['wuxing', 'taisu'].map((kind) => {
+        const plan = this.xisuiPlan(kind);
+        if (!plan.show) return null;
+        return {
+          id: `xisui_${kind}`,
+          label: kind === 'wuxing' ? '洗髓灵台 · 五行归藏' : '洗髓灵台 · 太素破茧',
+          hint: plan.ok ? `${plan.costText} · 成功约 ${Math.round(plan.p * 100)}% · 失败${plan.failText}` : plan.reason,
+          action: 'xisuiTransform',
+          params: { kind },
+          disabled: !plan.ok,
+          reason: plan.reason,
+          effect: plan.ok ? 'primary' : '',
+        };
+      }).filter(Boolean),
       { id: 'open_alchemy', label: '开炉炼丹', hint: '照丹方炼破境、疗伤丹', action: 'openAlchemy' },
       { id: 'open_garden', label: `药园（${gardenPlotCount(c)} 块地）`, hint: gardenSummary(this.state), action: 'openGarden' },
       ...(this.state.calamity?.type ? [{ id: 'open_calamity_prep', label: `大劫筹备 · ${GC_TYPES[this.state.calamity.type].name}`, hint: `约 ${yearsUntil(this.state)} 年后到 · 已备 ${prepStatus(this.state, regionVein(this.state, c.regionId)).filter((p) => p.ok).length}/3`, action: 'openCalamityPrep', effect: 'primary' }] : []),
@@ -1975,6 +2007,84 @@ export class Game {
     return this.finishEnding(this.pickNaturalEnding({ kind: 'bingjie' }), { kind: 'bingjie' });
   }
 
+  /**
+   * v9.13 洗髓灵台：五灵根（结丹～化神）可蜕变为五行归藏灵根；伪灵根（六十岁以上、悟得一门法则）可破茧为太素空灵根。
+   * 每世只能试一次。返回 { show, ok, reason, p, costText, failText }。
+   */
+  xisuiPlan(kind) {
+    const s = this.state;
+    const c = s?.char;
+    const off = { show: false, ok: false };
+    if (!c || (s.meta?.metaUpgrades?.u_xisui || 0) < 1) return off;
+    const from = kind === 'wuxing' ? 'wuling' : 'wulinggen';
+    if (c.rootId !== from) return off;
+    if (s.flags.xisuiTried) return { show: true, ok: false, reason: '这一世已经试过洗髓了' };
+    const clampP = (x) => Math.max(0.3, Math.min(0.9, x));
+    if (kind === 'wuxing') {
+      if ((c.realm || 0) < 2) return { show: true, ok: false, reason: '结丹以后才能引五行归藏' };
+      if ((c.realm || 0) > 4) return { show: true, ok: false, reason: '已过化神，五气定型，错过了洗髓的时机' };
+      const stones = Math.round(fortifyCost(c) * 4);
+      const ok = c.stones >= stones;
+      const p = clampP(0.5 + ((c.attrs.根骨 || 0) + (c.attrs.道心 || 0) - 60) * 0.004);
+      return { show: true, ok, reason: ok ? null : `需灵石 ${stones.toLocaleString()} 采买五行灵物`, p, stones, costText: `三年 · 灵石 ${stones.toLocaleString()} 采买五行灵物`, failText: '寿元永久折去四分之一' };
+    }
+    const laws = Object.values(c.laws || {}).some((v) => Number(v) >= 1);
+    if ((c.age || 0) < 60 * 12) return { show: true, ok: false, reason: '活过六十岁，凡躯才熬得住破茧' };
+    if (!laws) return { show: true, ok: false, reason: '先悟得任意一门法则（入门以上）' };
+    const p = clampP(0.55 + ((c.attrs.悟性 || 0) - 30) * 0.005);
+    return { show: true, ok: true, reason: null, p, costText: '一年 · 散尽身上灵石，折去剩余寿元一成半', failText: '重伤，这一世不能再试' };
+  }
+
+  act_xisuiTransform(ch = {}) {
+    const s = this.state;
+    const c = s.char;
+    const kind = ch?.params?.kind === 'taisu' ? 'taisu' : 'wuxing';
+    const plan = this.xisuiPlan(kind);
+    if (!plan.ok) return { error: plan.reason || '眼下不能洗髓' };
+    s.flags.xisuiTried = true;
+    const lines = [];
+    if (kind === 'wuxing') {
+      c.stones -= plan.stones;
+      lines.push(...advanceMonths(s, 36, this.rng));
+    } else {
+      const lost = Math.round(Math.max(0, c.lifespan - c.age) * 0.15);
+      c.stones = 0;
+      c.bonusLifespan = (c.bonusLifespan || 0) - lost;
+      recomputeDerived(c);
+      lines.push(`散尽灵石，折去寿元约 ${Math.round(lost / 12)} 年。`);
+      lines.push(...advanceMonths(s, 12, this.rng));
+    }
+    if (isDead(s)) { this.afterAction(); this.emit(); return {}; }
+    const win = this.rng.next() < plan.p;
+    let text;
+    if (win) {
+      const to = kind === 'wuxing' ? 'wuxing_guizang' : 'taisu';
+      c.rootId = to;
+      s.meta.rootsSeen = Array.from(new Set([...(s.meta.rootsSeen || []), to]));
+      s.counters.roots_seen = s.meta.rootsSeen.length;
+      recomputeDerived(c);
+      text = kind === 'wuxing'
+        ? '金木水火土五件灵物在丹田里各据一方，起初互相撕扯，痛得你三日不能言语。第四日，五气忽然首尾相衔，转成一个圆。你睁开眼时，经脉里流着的已不是杂气。'
+        : '你在破庙里枯坐了一年。丹田依旧不纳一丝灵气，可某个清晨，你忽然看清了檐下那滴雨落下的道理。原来这具闭塞的凡躯，照见的从来不是灵气，而是法则本身。';
+      lines.push(`【灵根蜕变】你的灵根化为「${ROOT_BY_ID[to].name}」！`);
+    } else if (kind === 'wuxing') {
+      const lost = Math.round(c.lifespan * 0.25);
+      c.bonusLifespan = (c.bonusLifespan || 0) - lost;
+      recomputeDerived(c);
+      text = '五气在丹田里撞成一团，灵物尽数化为飞灰。你咬牙撑过了这一关，镜中却多了满头白发。';
+      lines.push(`洗髓失败，寿元永久折去约 ${Math.round(lost / 12)} 年。`);
+    } else {
+      c.hp = Math.max(1, Math.round(c.maxHp * 0.3));
+      c.injuries = (c.injuries || 0) + 1;
+      text = '破茧到最后一步，凡躯终究没能撑住。你吐出一口血，那点照见法则的光也散了。';
+      lines.push('破茧失败，重伤。这一世不能再试。');
+    }
+    s.scene = { id: 'cave', result: { text, lines, returnTo: 'cave' } };
+    this.afterAction();
+    this.emit();
+    return {};
+  }
+
   act_openTechEquip(ch = {}) {
     const page = Math.max(0, Number(ch?.params?.page) || 0);
     this.state.scene = { id: 'techEquip', page, result: null };
@@ -2120,7 +2230,7 @@ export class Game {
     const c = s.char;
     const lawAlch = lawBonusSum(c, 'alchemy') + (titleBonuses(c).alchemy || 0) + (s.buffs?.alchemyBonus || 0);
     const sectAlch = Math.min(0.25, sectPerks(c).alchemy || 0);
-    const rootAlch = c.rootId === 'huo' ? 0.15 : 0;
+    const rootAlch = c.rootId === 'huo' || c.rootId === 'taisu' ? 0.15 : 0;
     const eraAlch = currentWorldEra(s).alchemy || 0;
     return c.attrs.悟性 * 0.006 + lawAlch + rootAlch + sectAlch + eraAlch;
   }
@@ -8106,6 +8216,14 @@ export class Game {
       const eg = enemyGrowth(enemy.realm || 0);
       enemy = { ...enemy, hp: Math.round(enemy.hp * eg.hp), atk: Math.round(enemy.atk * eg.atk), def: Math.round(enemy.def * eg.def) };
     }
+    // v9.13 敌势加强：炼气之后的修士、妖兽按境界整体加血加攻（玩家反馈「同境两三招打死、顶层还能越境」）；
+    // 大劫对手另有标定曲线，不叠加；榜单对手再提一截
+    if (!enemy.mortal && !(typeof spec === 'object' && (spec.scaleMultByRealm || spec.overrideStats))) {
+      const er = enemy.realm || 0;
+      const boost = ENEMY_BOOST_V913[Math.max(0, Math.min(ENEMY_BOOST_V913.length - 1, er))];
+      const board = typeof spec === 'object' && spec.returnToOnFlee === 'tianji' ? LADDER_BOOST_V913 : 1;
+      enemy = { ...enemy, hp: Math.round(enemy.hp * boost.hp * board), atk: Math.round(enemy.atk * boost.atk * Math.sqrt(board)), def: Math.round(enemy.def * boost.def) };
+    }
     // v9.5：诸天万界理论数值上限怪物支持直接锚定理论极限面板
     if (typeof spec === 'object' && spec.overrideStats) {
       const ov = spec.overrideStats;
@@ -9419,6 +9537,7 @@ export class Game {
       prevMaxBase,
       marks: markCount(s),
       transcend: ending.id === 'e_transcend',
+      designatePenalty: s.flags.rootDesignated?.penalty || 0,
     });
     // v9.13 每日机缘按「一世最多拿到的轮回点」折算（不含首见结局的一次性奖励），只升不降
     s.meta.bestLifeKarma = Math.max(Number(s.meta.bestLifeKarma) || 0, Math.max(0, (karma.total || 0) - (karma.first || 0)));

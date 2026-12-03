@@ -40,8 +40,9 @@ test('表达式：优先级、括号、布尔与函数', () => {
   assert.equal(evaluate(parseExpression('realm == 0 && layer == 0'), ctx), true);
 });
 
-test('灵根权重总和稳定且包含 21 种', () => {
-  assert.equal(ROOTS.length, 21);
+test('灵根权重总和稳定且包含 21 种可测出的（另有 v9.13 两种只能蜕变得来的传说灵根，权重 0）', () => {
+  assert.equal(ROOTS.filter((r) => r.weight > 0).length, 21);
+  assert.equal(ROOTS.filter((r) => r.weight === 0 && r.legend).length, 2);
   const total = ROOTS.reduce((a, r) => a + r.weight, 0);
   assert.ok(total > 90 && total < 100);
   assert.ok(ROOTS.every((r) => r.speed > 0 && r.name && r.desc));
@@ -831,6 +832,7 @@ test('v7.0 可玩性跃迁：战术斗法2.0（意图/蓄势反击/战符/法则
   gainLawExp(g.state, 100, 'sword');
   g.state.char.inventory.push({ id: 'zhangxin_leifu', qty: 2 }, { id: 'dahuan_dan', qty: 1 });
   g.startCombat('jindan_elder');
+  g.state.combat.enemy.atk = 1; // v9.13 敌人加强后空白角色扛不住一招；这里只测机制
   assert.ok(g.state.combat.intent && g.state.combat.intent.label);
   // 强制敌手为蓄力重击，玩家守势应触发蓄势反击
   g.state.combat.intent = { kind: 'heavy', label: '蓄力重击', mult: 1.65 };
@@ -3952,7 +3954,8 @@ test('v9.5 扩展回归（四）：诸天万界天骄榜理论上限校准、高
   }
   assert.equal(casualWins, 0, `寻常大罗应无法正面撼动诸天第一尊（实测 ${casualWins}/8）`);
   assert.equal(maxedAutoWins, 0, `满配大罗无脑普攻也不应轻松过关（实测 ${maxedAutoWins}/8）`);
-  assert.ok(maxedTacticalWins >= 6, `满配大罗配合领域/防反/仙符应具备真实胜机（实测 ${maxedTacticalWins}/8）`);
+  // v9.13 诸天榜大幅加强：满配大罗打法得当也只是有机会，不再稳赢
+  assert.ok(maxedTacticalWins >= 1 && maxedTacticalWins <= 4, `满配大罗配合领域/防反/仙符应有机会但很难（实测 ${maxedTacticalWins}/8）`);
 
   // 3. 首胜发灵石+军功，重战给 0 军功、不刷 ladder_wins/faceslap_wins，先打第 1 再补打第 12 不倒降排位且一世评定记入诸天第一尊
   const gProg = makeDaluo(95900, true, 0);

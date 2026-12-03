@@ -58,7 +58,9 @@ export function mergeMeta(primary = {}, secondary = {}) {
   const earnedB = Math.max(b.karmaEarned || 0, (b.karmaPoints || 0) + spentTotalKarma(b));
   const karmaEarned = Math.max(earnedA, earnedB);
   const daoGuoMerged = Math.max(Number(a.daoGuo) || 0, Number(b.daoGuo) || 0);
-  const mergedSpent = spentTotalKarma({ talentLevels, talents, purchasedOrigins, purchasedGF, metaUpgrades, daoGuo: daoGuoMerged });
+  const rootDesignSpent = Math.max(Number(a.rootDesignSpent) || 0, Number(b.rootDesignSpent) || 0);
+  const mergedSpent = spentTotalKarma({ talentLevels, talents, purchasedOrigins, purchasedGF, metaUpgrades, daoGuo: daoGuoMerged, rootDesignSpent });
+  const rootMastery = Array.from(new Set([...(b.rootMastery || []), ...(a.rootMastery || [])]));
   const karmaPoints = Math.max(0, karmaEarned - mergedSpent);
   // 深度合并轮回手札（保留亲历、已改写、最高改写次数与历世并集，绝不被旧档覆盖退回风闻）
   const handbook = {};
@@ -128,6 +130,9 @@ export function mergeMeta(primary = {}, secondary = {}) {
     ...a,
     ...(checkin ? { checkin } : {}),
     ...(dailyLife ? { dailyLife } : {}),
+    rootMastery,
+    ...(rootDesignSpent ? { rootDesignSpent } : {}),
+    ...((a.lowRootSurvived || b.lowRootSurvived) ? { lowRootSurvived: true } : {}),
     ...((a.bestLifeKarma || b.bestLifeKarma) ? { bestLifeKarma: Math.max(Number(a.bestLifeKarma) || 0, Number(b.bestLifeKarma) || 0) } : {}),
     ...((a.dailyLifeLast || b.dailyLifeLast) ? { dailyLifeLast: (a.dailyLifeLast || '') > (b.dailyLifeLast || '') ? a.dailyLifeLast : b.dailyLifeLast } : {}),
     metaVersion: Math.max(a.metaVersion || 0, b.metaVersion || 0),

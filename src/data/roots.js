@@ -150,6 +150,21 @@ export const ROOTS = [
     quirk: '丹田闭塞极难引气，服药吸收减半；凡躯未受灵气冲刷，寿元多五十五年；但气血上限 +35%，体术功法词条 ×1.60，重击破罡附带气血真伤。',
     tags: ['无', '体修'],
   },
+  // v9.13 传说灵根：不进测灵池（权重 0），只能靠洗髓灵台在局内蜕变得来，或铭道后用定根玉台指定
+  {
+    id: 'wuxing_guizang', name: '五行归藏灵根', grade: '仙', element: '五行', weight: 0, speed: 2.60,
+    breakBonus: 8, lifespan: 60, legend: true, from: 'wuling',
+    desc: '五气不再相争，而是首尾相衔、循环归藏。昔日的杂灵根，成了万法皆通的根骨。',
+    quirk: '五灵根洗髓所化：修炼速度跻身稀有灵根之列；保留五灵根的「五行轮转」与混元功法加成，且结丹起即可开启（不必等到化神）。',
+    tags: ['五行', '传说'],
+  },
+  {
+    id: 'taisu', name: '太素空灵根', grade: '仙', element: '太素', weight: 0, speed: 0.60,
+    breakBonus: 2, lifespan: 70, legend: true, from: 'wulinggen',
+    desc: '太素者，质之始也。闭塞的丹田仍旧不纳灵气，却从此照见了法则本身。',
+    quirk: '伪灵根破茧所化：打坐吐纳依旧迟缓，但法则感悟 +120%，每次法则进阶直接化作当前境界两成修为；炼丹成丹 +15%；保留伪灵根的气血 +35% 与体术功法加成。',
+    tags: ['太素', '传说', '体修'],
+  },
 ];
 
 export const ROOT_BY_ID = Object.fromEntries(ROOTS.map((r) => [r.id, r]));

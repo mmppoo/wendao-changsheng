@@ -28,6 +28,8 @@ import {
   buyDaoGuo, daoGuoLevel, daoGuoCost, daoGuoEffective, DAOGUO_MAX, JIESHU_CLEAR_REALM,
   talentLevel, talentCost, talentScale, talentTotalCost, buyTalentLevel, TALENT_MAX_LEVEL,
   META_UPGRADES, META_UPGRADE_BY_ID, metaUpgradeLevel, metaUpgradeCost, buyMetaUpgrade,
+  metaUpgradeNeed, rootMasteryCount, rootMastered, ROOT_ALTAR_NEED, canDesignateRoot, payRootDesignation, rootTier, ROOT_TIERS,
+  ROOT_DESIGNATE_COST, ROOT_DESIGNATE_PENALTY, ROOT_MASTERY_REALM,
   buyOriginUnlock, buyGFUnlock, freeAttrPointsOf, FREE_ATTR_SINGLE_CAP,
   rerollChargesOf, rootLuckMultOf, availableOrigins, availableGoldenFingers, adKarmaBonus,
 } from './engine/meta.js';
@@ -642,6 +644,7 @@ function rollDaoName(gender, current = '') {
 function persistCreateDraft() {
   store.saveCreateDraft({
     rolledRootId: ui.rolledRoot?.id || null,
+    rootDesignated: ui.rootDesignated || null,
     rerollsSpent: ui.rerollsSpent || 0,
     adRerollsUsed: ui.adRerollsUsed || 0,
     trialOrigins: [...ui.trialOrigins],
@@ -661,6 +664,7 @@ function restoreCreateDraft() {
   }
   if (d.rolledRootId && ROOT_BY_ID[d.rolledRootId]) {
     ui.rolledRoot = ROOT_BY_ID[d.rolledRootId];
+    ui.rootDesignated = d.rootDesignated && Number(d.rootDesignated.penalty) > 0 ? d.rootDesignated : null;
   }
   ui.rerollsSpent = Math.max(0, Math.floor(Number(d.rerollsSpent) || 0));
   ui.adRerollsUsed = Math.max(0, Math.floor(Number(d.adRerollsUsed) || 0));
@@ -813,7 +817,42 @@ function initCreate() {
     if (btn.dataset.act === 'accept') acceptRoot();
     if (btn.dataset.act === 'reroll') rerollRoot();
     if (btn.dataset.act === 'adReroll') adRerollRoot();
+    if (btn.dataset.act === 'designate') showDesignateList();
+    if (btn.dataset.act === 'designateBack') showRolledRoot(ui.rolledRoot, false);
+    if (btn.dataset.act === 'designatePick') designateRoot(btn.dataset.root);
   });
+}
+
+/* ---------------- v9.13 定根玉台：测灵时直接指定已铭道的灵根 ---------------- */
+function designatableRoots(meta) {
+  return ROOTS.filter((r) => canDesignateRoot(meta, r.id));
+}
+
+function showDesignateList() {
+  const meta = readCurrentMeta();
+  const list = designatableRoots(meta);
+  const pts = meta.karmaPoints || 0;
+  const btns = list.map((r) => {
+    const t = rootTier(r.id);
+    const cost = ROOT_DESIGNATE_COST[t];
+    const off = Math.round(ROOT_DESIGNATE_PENALTY[t] * 100);
+    return `<button class="btn btn-ghost" data-act="designatePick" data-root="${r.id}" ${pts >= cost ? '' : 'disabled'}>${escapeHtml(r.name)}（耗 ${cost} 点 · 这一世结算 -${off}%）</button>`;
+  }).join('');
+  $('roll-desc').innerHTML = `定根玉台：指定一种已铭道的灵根开局。轮回点现有 ${pts}。指定后不能再重测，这一世结算轮回点打折，也不算第一次铭道。`;
+  $('roll-actions').innerHTML = `${btns || '<p class="daily-note">还没有能指定的灵根。</p>'}<button class="btn btn-ghost" data-act="designateBack">返回</button>`;
+}
+
+function designateRoot(rootId) {
+  if (ui.adBusy) return;
+  const meta = readCurrentMeta();
+  const r = payRootDesignation(meta, rootId);
+  if (!r.ok) { toast(r.reason); return; }
+  commitMeta(meta);
+  ui.rolledRoot = ROOT_BY_ID[rootId];
+  ui.rootDesignated = { tier: r.tier, penalty: r.penalty };
+  persistCreateDraft();
+  showRolledRoot(ui.rolledRoot, true);
+  toast(`定根玉台：指定「${ui.rolledRoot.name}」开局（耗 ${r.cost} 点）`, 'gold');
 }
 
 function unlockOriginByKarma(id, autoSelect = false) {
@@ -984,7 +1023,8 @@ function spinRoll(opts = {}) {
   const resultEl = $('roll-result');
   let ticks = 0;
   ui.rollTimer = setInterval(() => {
-    const r = ROOTS[Math.floor(Math.random() * ROOTS.length)];
+    const spinPool = ROOTS.filter((x) => x.weight > 0);
+    const r = spinPool[Math.floor(Math.random() * spinPool.length)];
     resultEl.textContent = r.name;
     ticks++;
     if (ticks > 14) {
@@ -1039,10 +1079,13 @@ function showRolledRoot(root, withFx = true) {
   const adRerollHtml = showAdBlessBtn
     ? `<button class="btn btn-primary-outline" data-act="adReroll">看视频 · 天机吉测（必除凡品 · 余 ${adRem} 次）</button>`
     : '';
+  const designed = Boolean(ui.rootDesignated);
+  const canDesignate = !designed && designatableRoots(meta).length > 0;
   $('roll-actions').innerHTML = `
     <button class="btn btn-primary" data-act="accept">就此入世</button>
-    ${normalRerollHtml}
-    ${adRerollHtml}
+    ${designed ? `<p class="daily-note">定根玉台指定 · 这一世结算轮回点 -${Math.round(ui.rootDesignated.penalty * 100)}%</p>` : `${normalRerollHtml}
+    ${adRerollHtml}`}
+    ${canDesignate ? '<button class="btn btn-ghost" data-act="designate">定根玉台 · 指定灵根</button>' : ''}
   `;
 }
 
@@ -1128,6 +1171,7 @@ function acceptRoot() {
     rootId: ui.rolledRoot.id,
     goldenFingerId: ui.goldenFingerId,
     allocAttrs: { ...ui.allocAttrs },
+    rootDesignated: ui.rootDesignated || null,
   });
 }
 
@@ -1137,6 +1181,7 @@ function startRun(opts) {
   store.remove(0);
   store.clearCreateDraft();
   ui.rolledRoot = null;
+  ui.rootDesignated = null;
   ui.rerollsSpent = 0;
   ui.adRerollsUsed = 0;
   ui.trialOrigins.clear();
@@ -2432,6 +2477,7 @@ function startReincarnation(meta) {
   game.meta = merged;
   game.state = null;
   ui.rolledRoot = null;
+  ui.rootDesignated = null;
   ui.originId = null;
   ui.rerollsSpent = 0;
   ui.adRerollsUsed = 0;
@@ -2770,6 +2816,7 @@ function wireOverlays() {
       ui.lastStoryKey = '';
       ui.originId = null;
       ui.rolledRoot = null;
+      ui.rootDesignated = null;
       ui.rerollsSpent = 0;
       ui.adRerollsUsed = 0;
       ui.trialOrigins.clear();
@@ -2956,8 +3003,10 @@ function renderShop() {
       const lv = metaUpgradeLevel(meta, u.id);
       const maxed = lv >= u.maxLevel;
       const cost = metaUpgradeCost(u.id, lv + 1);
-      const canBuy = !maxed && pts >= cost;
+      const need = maxed ? null : metaUpgradeNeed(meta, u.id);
+      const canBuy = !maxed && !need && pts >= cost;
       const pips = Array.from({ length: u.maxLevel }, (_, i) => `<i class="shop-pip ${i < lv ? 'is-on' : ''}"></i>`).join('');
+      const codexLine = u.id === 'u_root_altar' ? `<div class="shop-perk">玄灵谱已铭道 ${rootMasteryCount(meta)} 种灵根（一阶 ${ROOT_ALTAR_NEED[0]} 种、二阶 ${ROOT_ALTAR_NEED[1]} 种、三阶 ${ROOT_ALTAR_NEED[2]} 种）。多灵根与五行单灵根修到元婴、雷冰风暗血修到化神、更稀有的修到合体即可铭道；定根指定的那一世不算。</div>` : '';
       return `<div class="shop-card ${lv > 0 ? 'is-open' : ''}">
         <div class="shop-card-top">
           <b>${escapeHtml(u.name)}</b>
@@ -2966,12 +3015,13 @@ function renderShop() {
         <div class="shop-pips" aria-hidden="true">${pips}</div>
         <p>${escapeHtml(u.desc)}</p>
         <div class="shop-perk">当前：${escapeHtml(u.effectText(lv))}${!maxed ? ` → 下级：${escapeHtml(u.effectText(lv + 1))}` : ''}</div>
+        ${codexLine}
         <div class="shop-foot">
           ${maxed
             ? '<span class="shop-done">已臻圆满</span>'
             : `<span class="shop-mile">第 ${lv + 1} 级</span>
                <button type="button" class="btn btn-primary-outline btn-sm" data-shop-upgrade="${u.id}" ${canBuy ? '' : 'disabled'}>
-                 ${canBuy ? `耗 ${cost} 点升级` : `需 ${cost} 点`}
+                 ${need ? `需${escapeHtml(need)}` : canBuy ? `耗 ${cost} 点升级` : `需 ${cost} 点`}
                </button>`}
         </div>
       </div>`;
@@ -3066,14 +3116,18 @@ function renderCodex() {
     }).join('')}</div>`;
   } else if (ui.codexTab === 'roots') {
     const seen = new Set(meta.rootsSeen || []);
-    sum.textContent = `历世已觉醒 ${seen.size} / ${ROOTS.length} 种灵根`;
+    sum.textContent = `历世已觉醒 ${seen.size} / ${ROOTS.length} 种灵根 · 玄灵谱铭道 ${rootMasteryCount(meta)} 种`;
+    const realmName = (i) => ['炼气', '筑基', '结丹', '元婴', '化神', '炼虚', '合体'][i] || '';
     body.innerHTML = `<div class="ach-grid">${ROOTS.map((r) => {
       const got = seen.has(r.id);
-      const pct = ((r.weight / ROOT_WEIGHT_TOTAL) * 100).toFixed(r.weight < 1 ? 2 : 1);
+      const mastered = rootMastered(meta, r.id);
+      const pct = r.weight > 0 ? `概率 ${((r.weight / ROOT_WEIGHT_TOTAL) * 100).toFixed(r.weight < 1 ? 2 : 1)}%` : `由${escapeHtml(ROOT_BY_ID[r.from]?.name || '')}在洗髓灵台蜕变`;
+      const mLine = mastered ? '【已铭道】' : `修到${realmName(ROOT_MASTERY_REALM[rootTier(r.id)])}即可铭道`;
       return `<div class="ach ${got ? 'done' : 'locked'}">
         <b style="color:${gradeColor(r.grade)}">${escapeHtml(r.name)} · ${r.grade}品</b>
         <p>${escapeHtml(r.desc)}</p>
-        <small>修炼 ${r.speed >= 1 ? '+' : ''}${Math.round((r.speed - 1) * 100)}% · 突破 ${r.breakBonus >= 0 ? '+' : ''}${r.breakBonus}% · 概率 ${pct}%</small>
+        <small>修炼 ${r.speed >= 1 ? '+' : ''}${Math.round((r.speed - 1) * 100)}% · 突破 ${r.breakBonus >= 0 ? '+' : ''}${r.breakBonus}% · ${pct}</small>
+        <small>玄灵谱：${mLine}</small>
       </div>`;
     }).join('')}</div>`;
   } else if (ui.codexTab === 'sects') {

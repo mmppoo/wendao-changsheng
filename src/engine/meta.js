@@ -72,7 +72,79 @@ export const META_UPGRADES = [
     desc: '一世终了可额外多携一件功法、宝物、家财或道韵带入来世（与劫数名额叠加）。',
     effectText: (lv) => (lv <= 0 ? '无额外名额' : `轮回遗泽额外 +${lv} 槽位`),
   },
+  // v9.13 灵根追求：先在玄灵谱里「铭道」，再在定根玉台花点指定开局灵根
+  {
+    id: 'u_root_altar',
+    name: '定根玉台',
+    tag: '指定灵根',
+    maxLevel: 3,
+    costs: [120, 240, 420],
+    values: [0, 1, 2, 3],
+    desc: '开局测灵前，可直接指定玄灵谱里已铭道的灵根（每次指定另花轮回点，这一世结算轮回点打折）。一阶：多灵根与五行单灵根；二阶：雷冰风暗血；三阶：空间、太阴、太阳、星辰、天灵根、混沌与传说灵根。',
+    effectText: (lv) => (lv <= 0 ? '未开启' : `可指定${['', '多灵根与五行单灵根', '以上加雷冰风暗血', '全部已铭道灵根'][lv]}`),
+    need: (meta, next) => {
+      const want = ROOT_ALTAR_NEED[next - 1] || 0;
+      const have = rootMasteryCount(meta);
+      return have >= want ? null : `玄灵谱铭道 ${want} 种灵根（已 ${have} 种）`;
+    },
+  },
+  {
+    id: 'u_xisui',
+    name: '洗髓灵台',
+    tag: '灵根蜕变',
+    maxLevel: 1,
+    costs: [120],
+    values: [0, 1],
+    desc: '五灵根、伪灵根不再是死局：五灵根在结丹到化神之间可洗髓蜕变为「五行归藏灵根」，伪灵根活过六十岁、悟得一门法则后可破茧为「太素空灵根」。蜕变要过一道洗髓关，失败会折损寿元。',
+    effectText: (lv) => (lv <= 0 ? '未开启' : '五灵根、伪灵根可在洞府里蜕变'),
+    need: (meta) => (meta?.lowRootSurvived ? null : '曾以五灵根或伪灵根活过六十岁'),
+  },
 ];
+
+/* ------------------------------ v9.13 玄灵谱：灵根分档与铭道 ------------------------------ */
+// 一档：多灵根、五行单灵根（修到元婴铭道）；二档：雷冰风暗血（化神）；三档：极稀有（合体）；四档：天、混沌、传说（合体）
+export const ROOT_TIERS = {
+  wulinggen: 1, wuling: 1, siling: 1, sanling: 1, shuangling: 1, jin: 1, mu: 1, shui: 1, huo: 1, tu: 1,
+  lei: 2, bing: 2, feng: 2, an: 2, xue: 2,
+  kongjian: 3, taiyin: 3, taiyang: 3, xingchen: 3,
+  tianling: 4, hundun: 4, wuxing_guizang: 4, taisu: 4,
+};
+export const ROOT_MASTERY_REALM = { 1: 3, 2: 4, 3: 6, 4: 6 };
+export const ROOT_DESIGNATE_COST = { 1: 15, 2: 30, 3: 60, 4: 100 };
+export const ROOT_DESIGNATE_PENALTY = { 1: 0.10, 2: 0.15, 3: 0.20, 4: 0.25 };
+export const ROOT_ALTAR_NEED = [5, 10, 14];
+/** 定根玉台几阶能指定哪一档：一阶→一档，二阶→二档，三阶→三、四档。 */
+export const ROOT_ALTAR_TIER_LEVEL = { 1: 1, 2: 2, 3: 3, 4: 3 };
+export const LOW_ROOTS = ['wuling', 'wulinggen'];
+
+export function rootTier(rootId) { return ROOT_TIERS[rootId] || 1; }
+export function rootMasteryList(meta) { return Array.isArray(meta?.rootMastery) ? meta.rootMastery : []; }
+export function rootMasteryCount(meta) { return rootMasteryList(meta).filter((id) => ROOT_TIERS[id]).length; }
+export function rootMastered(meta, rootId) { return rootMasteryList(meta).includes(rootId); }
+/** 本世能否用定根玉台指定这个灵根。 */
+export function canDesignateRoot(meta, rootId) {
+  if (!ROOT_TIERS[rootId] || !rootMastered(meta, rootId)) return false;
+  return metaUpgradeLevel(meta, 'u_root_altar') >= ROOT_ALTAR_TIER_LEVEL[rootTier(rootId)];
+}
+/** 指定灵根开局：扣轮回点并记进花费总账（存档合并守恒）。返回 { ok, cost, penalty, tier }。 */
+export function payRootDesignation(meta, rootId) {
+  if (!canDesignateRoot(meta, rootId)) return { ok: false, reason: '还不能指定这个灵根' };
+  const tier = rootTier(rootId);
+  const cost = ROOT_DESIGNATE_COST[tier];
+  if ((meta.karmaPoints || 0) < cost) return { ok: false, reason: `需 ${cost} 轮回点` };
+  ensureKarmaEarned(meta);
+  meta.karmaPoints -= cost;
+  meta.rootDesignSpent = (Number(meta.rootDesignSpent) || 0) + cost;
+  return { ok: true, cost, tier, penalty: ROOT_DESIGNATE_PENALTY[tier] };
+}
+/** 特权还差什么条件（没有就 null）。 */
+export function metaUpgradeNeed(meta, id) {
+  const def = META_UPGRADE_BY_ID[id];
+  if (!def?.need) return null;
+  const next = metaUpgradeLevel(meta, id) + 1;
+  if (next > def.maxLevel) return null;
+  return def.need(meta, next);
+}
 
 export const META_UPGRADE_BY_ID = Object.fromEntries(META_UPGRADES.map((u) => [u.id, u]));
 
@@ -193,6 +265,8 @@ export function buyMetaUpgrade(meta, id) {
   if (!def) return { ok: false, reason: '无此特权' };
   const cur = metaUpgradeLevel(meta, id);
   if (cur >= def.maxLevel) return { ok: false, reason: '已臻圆满' };
+  const need = def.need ? def.need(meta, cur + 1) : null;
+  if (need) return { ok: false, reason: `需${need}` };
   const cost = metaUpgradeCost(id, cur + 1);
   if ((meta.karmaPoints || 0) < cost) return { ok: false, reason: `需 ${cost} 轮回点` };
   ensureKarmaEarned(meta);
@@ -437,6 +511,8 @@ export function spentTotalKarma(meta = {}) {
   }
   // 5. v9.13 道果
   spent += daoGuoTotalCost(daoGuoLevel(meta));
+  // 6. v9.13 定根玉台每次指定灵根花的点
+  spent += Math.max(0, Number(meta.rootDesignSpent) || 0);
   return spent;
 }
 
@@ -520,7 +596,7 @@ function gradeBonusKarma(score = 0) {
 export function endingKarma({
   ending, firstTime, realm = 0, jieshu = 0, pureMortal = false, pureMortalAscended = false,
   lifeScore = 0, years = 0, rewrites = 0, meta = null,
-  earlyBingjie = false, repeatRun = false, prevMaxBase = 0, marks = 0, transcend = false,
+  earlyBingjie = false, repeatRun = false, prevMaxBase = 0, marks = 0, transcend = false, designatePenalty = 0,
 }) {
   const items = [];
   const first = firstTime ? (ENDING_TIER_KARMA[ending?.tier] || 3) : 0;
@@ -576,9 +652,10 @@ export function endingKarma({
   const base = Math.max(0, subtotal - first);
   const jieshuMult = jieshuMods(jieshu).karmaMult;
   const rateMult = karmaBonusMultOf(meta);
-  const mult = +(jieshuMult * rateMult).toFixed(4);
+  const designMult = 1 - Math.max(0, Math.min(0.5, Number(designatePenalty) || 0));
+  const mult = +(jieshuMult * rateMult * designMult).toFixed(4);
   const total = subtotal <= 0 ? 0 : Math.max(1, Math.round(subtotal * mult));
-  return { base, rawBase: fullBase, first, subtotal, jieshuMult, rateMult, mult, total, items, earlyBingjie, repeatRun: effectiveRepeat };
+  return { base, rawBase: fullBase, first, subtotal, jieshuMult, rateMult, designMult, mult, total, items, earlyBingjie, repeatRun: effectiveRepeat };
 }
 
 /** 一世终了时更新跨世统计（解锁条件读这些）。 */
@@ -596,6 +673,14 @@ export function recordLifeStats(meta, state) {
   // v9.13：过关要修到这一重劫要求的境界（零重劫活过第 200 年也算）；越高的劫要修得越深
   const needRealm = JIESHU_CLEAR_REALM[Math.min(JIESHU_MAX, j)] ?? 9;
   if ((j === 0 && year >= 200) || attainedRealm >= needRealm) meta.jieshuCleared = Math.max(meta.jieshuCleared ?? -1, j);
+  // v9.13 玄灵谱：自然测出（或蜕变得来）的灵根修到对应境界即铭道；定根指定的不算第一次铭道
+  const rid = c.rootId;
+  if (ROOT_TIERS[rid] && !state.flags?.rootDesignated && attainedRealm >= ROOT_MASTERY_REALM[rootTier(rid)]) {
+    meta.rootMastery = Array.from(new Set([...rootMasteryList(meta), rid]));
+  }
+  // 洗髓灵台的解锁条件：以五灵根或伪灵根活过六十岁（按开局灵根算，蜕变后也算）
+  const startRoot = state.flags?.startRootId || rid;
+  if (LOW_ROOTS.includes(startRoot) && (c.age || 0) >= 60 * 12) meta.lowRootSurvived = true;
   if (meta.metaVersion === 9) {
     meta.unlockedGF = Array.from(new Set([...(meta.unlockedGF || []), 'gf_bottle', 'gf_sword_elder', 'gf_none']));
   }
@@ -694,6 +779,7 @@ export function migrateMeta(meta) {
     for (const id of meta.talents) if (!meta.talentLevels[id]) meta.talentLevels[id] = 1;
   }
   meta.metaUpgrades = ensureObj(meta.metaUpgrades);
+  meta.rootMastery = ensureArr(meta.rootMastery);
   // v9.13 宝阁改价：老存档第一次读到时，把已买东西按新价多出来的部分补进「累计获得」，剩余轮回点保持不变
   if ((Number(meta.priceV) || 1) < PRICE_VERSION) {
     const up = priceUpliftV2(meta);

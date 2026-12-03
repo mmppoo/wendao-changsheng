@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game } from '../src/engine/game.js';
+import { Game, ENEMY_BOOST_V913 } from '../src/engine/game.js';
 import { migrateStateInPlace, recomputeDerived } from '../src/engine/state.js';
 import { compileCondition, buildContext } from '../src/engine/expr.js';
 import { ALL_EVENTS } from '../src/data/events/index.js';
@@ -136,7 +136,10 @@ test('v9.8.1 大劫：对手强度随玩家境界取倍率', () => {
   const withCurve = g.state.combat?.enemy?.maxHp || g.state.combat?.enemy?.hp;
   const g2 = calamityGame(6);
   g2.startCombat({ ...spec, scaleMultByRealm: undefined }, { onWin: null });
-  const plain = g2.state.combat?.enemy?.maxHp || g2.state.combat?.enemy?.hp;
+  const plain0 = g2.state.combat?.enemy?.maxHp || g2.state.combat?.enemy?.hp;
+  // v9.13 普通对手另有敌势加成（大劫对手不叠加），比较时把它扣掉
+  const er = g2.state.combat?.enemy?.realm || 0;
+  const plain = plain0 / ENEMY_BOOST_V913[Math.min(ENEMY_BOOST_V913.length - 1, er)].hp;
   assert.ok(withCurve > plain * 1.3, `倍率应生效：${withCurve} vs ${plain}`);
 });
 

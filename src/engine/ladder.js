@@ -301,7 +301,21 @@ export function formatSubRealm(realm, layer = 0, tierOverride = null) {
  * - 前四境榜首适度拉高 scaleMult，保证满装大圆满玩家仍需 7~10 回合激战而非 4 回合碾压；
  * - 渡劫严格遵守 3 层（layer 0/1/2），最高为 渡劫三劫圆满（layer: 2），杜绝越界 layer 3！
  */
+/** v9.13 诸天第一尊的加成（其余按名次递减）。 */
+export const MV_BOOST = { hp: 1.15, atk: 1.06, def: 1.05 };
+
+/** v9.13 榜首与前列大幅加强：榜首 ×1.6、二三名 ×1.45、前十 ×1.3、前三十六 ×1.15。 */
+export function prodigyRankBoost(rank) {
+  const rk = Math.max(1, rank | 0);
+  return rk === 1 ? 1.6 : rk <= 3 ? 1.45 : rk <= 10 ? 1.3 : rk <= 36 ? 1.15 : 1.05;
+}
+
 export function prodigySubRealmSpec(realm, rank) {
+  const spec = prodigySubRealmSpecBase(realm, rank);
+  return { ...spec, scaleMult: +((spec.scaleMult || 1) * prodigyRankBoost(rank)).toFixed(3) };
+}
+
+function prodigySubRealmSpecBase(realm, rank) {
   const r = Math.max(0, Math.min(REALMS.length - 1, realm | 0));
   const rk = Math.max(1, rank | 0);
   const ped = PEAK_PEDIGREE[r] || {};
@@ -2495,7 +2509,7 @@ export function startLadderChallenge(game, params = {}) {
     return game.startCombat({
       enemy: target.enemyId,
       matchRealm: r,
-      scaleMult: target.scaleMult,
+      scaleMult: Math.max(target.scaleMult || 1, prodigySubRealmSpec(r, target.rank).scaleMult), // v9.13 老存档里的旧倍率按新表补上
       realmLabel: target.subRealmLabel,
       isDemon: false,
       nonLethal: true,
@@ -2736,7 +2750,7 @@ export function startLadderChallenge(game, params = {}) {
     return game.startCombat({
       enemy: target.enemyId,
       matchRealm: r,
-      scaleMult: target.scaleMult,
+      scaleMult: Math.max(target.scaleMult || 1, prodigySubRealmSpec(r, target.rank).scaleMult),
       realmLabel: target.subRealmLabel,
       isDemon: false,
       nonLethal: true,
@@ -2833,7 +2847,10 @@ export function startLadderChallenge(game, params = {}) {
     const mb = ensureMultiverseBoard(game);
     const firstWin = !mb.defeated.includes(rank);
     const improvesRank = rank < (mb.bestRank || 13);
-    const ceil = computeTheoreticalCeiling(target.realm, target.layer, target.ceilingRatio);
+    const ceil0 = computeTheoreticalCeiling(target.realm, target.layer, target.ceilingRatio);
+    // v9.13 诸天榜加强：越靠前越强（第一尊血 ×MV_HP、攻 ×MV_ATK；第十二尊约为一成）
+    const mvT = (13 - rank) / 12;
+    const ceil = { ...ceil0, hp: Math.round(ceil0.hp * (1 + mvT * (MV_BOOST.hp - 1))), atk: Math.round(ceil0.atk * (1 + mvT * (MV_BOOST.atk - 1))), def: Math.round(ceil0.def * (1 + mvT * (MV_BOOST.def - 1))) };
     const lines = advanceMonths(s, 6, game.rng);
     if (isDead(s) || (c.demon || 0) >= 100) { game.afterAction(); game.emit(); return {}; }
     s.ladderCdUntil = c.age + 6;
