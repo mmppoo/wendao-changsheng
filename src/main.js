@@ -836,10 +836,10 @@ function showDesignateList() {
     const t = rootTier(r.id);
     const cost = ROOT_DESIGNATE_COST[t];
     const off = Math.round(ROOT_DESIGNATE_PENALTY[t] * 100);
-    return `<button class="btn btn-ghost" data-act="designatePick" data-root="${r.id}" ${pts >= cost ? '' : 'disabled'}>${escapeHtml(r.name)} · ${cost} 点 · 结算 -${off}%</button>`;
+    return `<button class="designate-pick" data-act="designatePick" data-root="${r.id}" ${pts >= cost ? '' : 'disabled'}><b style="color:${gradeColor(r.grade)}">${escapeHtml(r.name)}</b><span>${cost} 点 · 结算 -${off}%</span></button>`;
   }).join('');
-  $('roll-desc').innerHTML = `定根玉台：指定一种已铭道的灵根开局。轮回点现有 ${pts}。指定后不能再重测，这一世结算轮回点打折，也不算第一次铭道。`;
-  $('roll-actions').innerHTML = `${btns || '<p class="daily-note">还没有能指定的灵根。</p>'}<button class="btn btn-ghost" data-act="designateBack">返回</button>`;
+  $('roll-desc').innerHTML = `定根玉台 · 轮回点 ${pts}<br><span style="color:var(--paper-faint)">指定后不能再重测，这一世结算打折，也不算第一次铭道。</span>`;
+  $('roll-actions').innerHTML = `${btns ? `<div class="designate-grid">${btns}</div>` : '<p class="daily-note">还没有能指定的灵根。</p>'}<button class="btn btn-ghost" data-act="designateBack">返回测灵结果</button>`;
 }
 
 function designateRoot(rootId) {
@@ -2344,41 +2344,51 @@ function renderDaily() {
   if (!box) return;
   const meta = readCurrentMeta();
   const st = checkinStatus(meta);
+  const unit = dailyUnit(meta);
   const cells = CHECKIN_REWARDS.map((n, i) => {
     const d = i + 1;
     const done = st.claimed ? d <= st.day : d < st.day;
     const today = d === st.day;
-    return `<div class="daily-cell${done ? ' is-done' : ''}${today ? ' is-today' : ''}"><span>第${d}天</span><b>+${n * dailyUnit(meta)}</b></div>`;
+    return `<div class="daily-cell${done ? ' is-done' : ''}${today ? ' is-today' : ''}${d === 7 ? ' is-big' : ''}"><span>${d === 7 ? '七日' : `第${d}天`}</span><b>+${n * unit}</b><i>${done ? '已领' : today ? '今日' : ''}</i></div>`;
   }).join('');
   const adBtn = st.claimed && !st.adDone && isAdAvailable()
-    ? `<button type="button" class="btn btn-primary-outline btn-sm" data-daily-ad="1">看视频 · 再领一份（+${st.reward}）</button>` : '';
+    ? `<button type="button" class="btn btn-primary-outline btn-sm" data-daily-ad="1">看视频 · 再领一份 +${st.reward}</button>` : '';
   const spec = dailySpecToday();
   const parked = store.parked();
-  const parkedLine = parked ? `<p>收着的一世：${escapeHtml(parked.state.char?.name || '无名')}（${escapeHtml(realmLabel(parked.state.char))}）<button type="button" class="btn btn-sm" data-daily-unpark="1">回到那一世</button></p>` : '';
   const best = dailyLifeBest(meta);
-  const hist = (meta.dailyLife?.history || []).slice(-7).reverse().map((x) => `<li>${escapeHtml(x.date.slice(5))}：${x.best} 分</li>`).join('');
-  const root = ROOT_BY_ID[spec.rootId]?.name || spec.rootId;
+  const hist = (meta.dailyLife?.history || []).slice(-7);
+  const histCells = hist.length
+    ? `<div class="daily-cap">近七日成绩</div><div class="daily-hist">${hist.map((x) => `<div class="daily-hist-cell${x.date === todayKey() ? ' is-today' : ''}"><span>${escapeHtml(x.date.slice(5).replace('-', '/'))}</span><b>${x.best}</b></div>`).join('')}</div>`
+    : '';
+  const rootDef = ROOT_BY_ID[spec.rootId];
   const origin = ORIGINS.find((o) => o.id === spec.originId)?.name || spec.originId;
   const gf = GOLDEN_FINGER_BY_ID[spec.goldenFingerId]?.name || spec.goldenFingerId;
+  const parkedHtml = parked ? `<div class="daily-park"><span>收着的一世</span><b>${escapeHtml(parked.state.char?.name || '无名')} · ${escapeHtml(realmLabel(parked.state.char))}</b><button type="button" class="btn btn-ghost btn-sm" data-daily-unpark="1">回到那一世</button></div>` : '';
   box.innerHTML = `
-    <div class="daily-sec">
-      <div class="lr-sub">签到</div>
-      <p>每天来领一次轮回点，七天一轮，越往后越多；断一天就从第一天重来。领多少按你一世最多拿到过的轮回点折算，修得越好，每天领得越多。${st.claimed ? `今天已领，连签 ${st.streak} 天。` : `今天是连签第 ${st.streak} 天。`}</p>
+    <div class="shop-card daily-card${st.claimed ? ' is-open' : ''}">
+      <div class="shop-card-top"><b>每日签到</b><span class="shop-tag">${st.claimed ? `今日已领 · 连签 ${st.streak} 天` : `连签第 ${st.streak} 天`}</span></div>
+      <p>七天一轮，越往后越多，断一天从头来。每份按你一世最多拿过的轮回点折算。</p>
       <div class="daily-cells">${cells}</div>
-      <div class="roll-actions">
+      <div class="shop-foot">
         <button type="button" class="btn btn-primary btn-sm" data-daily-claim="1" ${st.claimed ? 'disabled' : ''}>${st.claimed ? '今天已领' : `领取 +${st.reward} 轮回点`}</button>
         ${adBtn}
       </div>
     </div>
-    <div class="daily-sec">
-      <div class="lr-sub">今日一世</div>
-      <p>今天所有人都从同一个开局出发，看同一手牌你能走多远：同样的灵根、出身、机缘，不带天赋、遗泽，也不开劫数（前世轮回手札里记下的见闻照样能用）。按一世评定计分，今天第一次走完，除了这一世本来的结算，另得 2～5 份奖励（一份就是签到第一天那么多，分数越高份数越多），之后再走只记最高分。</p>
-      <p>今日开局：${escapeHtml(spec.name)}（${spec.gender}）· ${escapeHtml(root)} · ${escapeHtml(origin)} · ${escapeHtml(gf)}</p>
-      <p>今日最佳：${best == null ? '还没走过' : `${best} 分`}</p>
-      ${hist ? `<ul class="daily-hist">${hist}</ul>` : ''}
-      <div class="roll-actions"><button type="button" class="btn btn-primary btn-sm" data-daily-life="1">开始今日一世</button></div>
-      ${parkedLine}
-      <p class="daily-note">正在玩的那一世会先收好，今日一世走完自动接着玩。没解锁的出身、机缘，今日一世里也能用。</p>
+    <div class="shop-card daily-card">
+      <div class="shop-card-top"><b>今日一世</b><span class="shop-tag">今日最佳 ${best == null ? '—' : `${best} 分`}</span></div>
+      <p>人人同一手牌，看你能走多远。不带天赋、遗泽、劫数；今天第一次走完，另得 2～5 份签到奖励（分数越高越多）。</p>
+      <div class="daily-spec">
+        <span class="roll-stat">${escapeHtml(spec.name)} · ${spec.gender}</span>
+        <span class="roll-stat" style="color:${gradeColor(rootDef?.grade)}">${escapeHtml(rootDef?.name || spec.rootId)}</span>
+        <span class="roll-stat">${escapeHtml(origin)}</span>
+        <span class="roll-stat">${escapeHtml(gf)}</span>
+      </div>
+      ${histCells}
+      ${parkedHtml}
+      <div class="shop-foot">
+        <span class="shop-mile">正在玩的那一世会先收好，走完自动接回</span>
+        <button type="button" class="btn btn-primary btn-sm" data-daily-life="1">开始今日一世</button>
+      </div>
     </div>`;
 }
 
