@@ -808,6 +808,7 @@ export function migrateMeta(meta) {
       const oldSpent = spentTotalKarma(meta) - up;
       const earned = Math.max(Number(meta.karmaEarned) || 0, (Number(meta.karmaPoints) || 0) + oldSpent);
       meta.karmaEarned = earned + up;
+      meta.priceUplift = up; // 记下补了多少（每日机缘估「一世挣多少」时要扣掉）
     }
     meta.priceV = PRICE_VERSION;
   }

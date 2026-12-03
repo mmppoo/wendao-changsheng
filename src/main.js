@@ -543,7 +543,7 @@ function showLockedGFDetail(gf, meta) {
   const pts = meta.karmaPoints || 0;
   const cost = rule?.cost || 0;
   const canBuy = cost > 0 && pts >= cost && (!rule?.paidOnly || rule.test(meta));
-  const trialBtn = isAdAvailable()
+  const trialBtn = isAdAvailable() && !rule?.paidOnly
     ? `<button type="button" class="btn btn-primary btn-sm" data-trial-gf="${gf.id}">看视频 · 本世免费试用</button>`
     : '';
   el.classList.add('is-locked');
@@ -746,6 +746,7 @@ function initCreate() {
     if (trialBtn) {
       const id = trialBtn.dataset.trialGf;
       const g = GOLDEN_FINGER_BY_ID[id];
+      if (GF_UNLOCKS[id]?.paidOnly) { toast('这件机缘要先达成条件再花点买，不能试用'); return; }
       runRewardedAd('trial_gf', () => {
         ui.trialGF.add(id);
         ui.goldenFingerId = id;
@@ -1179,13 +1180,16 @@ function startRun(opts) {
   if (ui.adBusy) return;
   const seed = Number.isFinite(opts.seed) ? (opts.seed >>> 0) : ((Math.random() * 0xffffffff) >>> 0);
   store.remove(0);
-  store.clearCreateDraft();
-  ui.rolledRoot = null;
-  ui.rootDesignated = null;
-  ui.rerollsSpent = 0;
-  ui.adRerollsUsed = 0;
-  ui.trialOrigins.clear();
-  ui.trialGF.clear();
+  // 今日一世不清建角草稿：建角页里已花点指定的灵根、试用的机缘回来还在
+  if (!opts.dailyDate) {
+    store.clearCreateDraft();
+    ui.rolledRoot = null;
+    ui.rootDesignated = null;
+    ui.rerollsSpent = 0;
+    ui.adRerollsUsed = 0;
+    ui.trialOrigins.clear();
+    ui.trialGF.clear();
+  }
   ui.lastStoryKey = '';
   game.newRun({ ...opts, seed, meta: readCurrentMeta(), jieshu: opts.dailyDate ? 0 : (ui.jieshu || 0), allocAttrs: opts.allocAttrs || null, dailyDate: opts.dailyDate || null });
   game.markSeen(Date.now());
@@ -2483,7 +2487,8 @@ function startReincarnation(meta) {
     }
   }
   store.remove(0);
-  store.clearCreateDraft();
+  const keepDraft = wasDaily; // 今日一世之前建角页里的草稿（含已花点指定的灵根）留着
+  if (!keepDraft) store.clearCreateDraft();
   game.meta = merged;
   game.state = null;
   ui.rolledRoot = null;
@@ -2501,6 +2506,7 @@ function startReincarnation(meta) {
     c.classList.remove('is-active');
     c.setAttribute('aria-checked', 'false');
   });
+  if (keepDraft) restoreCreateDraft();
   $('create-hint').textContent = `第 ${merged.cycle || 1} 世 · 轮回点 ${merged.karmaPoints || 0}。重选出身与随身机缘，再入一世。`;
   renderTalents();
   seedTitleMeta();
@@ -3044,7 +3050,7 @@ function renderShop() {
       return `<div class="shop-sec-title">道果（${lv}/${DAOGUO_MAX} 级）</div>
       <div class="shop-card ${lv > 0 ? 'is-open' : ''}">
         <div class="shop-card-top"><b>道果</b><span class="shop-tag">劫中显化 · ${lv}/${DAOGUO_MAX}</span></div>
-        <p>多出来的轮回点可以种进道果（宝阁买完以后尤其有用）。每级让攻、防、气血 +2%，但只在劫中显化：每重劫最多显化 5 级，十二重劫才能把六十级全用上；常世不加。越往后越贵。</p>
+        <p>多出来的轮回点可以种进道果（宝阁买完以后尤其有用）。每级让攻、防、气血 +2%，但只在劫中显化：每重劫最多显化 5 级，十二重劫才能把六十级全用上；常世不加。越往后越贵。开局时定下，种下的道果从下一世起生效。</p>
         <div class="shop-perk">一重劫显化 ${daoGuoEffective(lv, 1)} 级 · 六重劫 ${daoGuoEffective(lv, 6)} 级 · 十二重劫 ${daoGuoEffective(lv, 12)} 级</div>
         <div class="shop-foot">${maxed ? '<span class="shop-done">已满六十级</span>' : `<span class="shop-mile">第 ${lv + 1} 级</span>
           <button type="button" class="btn btn-primary-outline btn-sm" data-shop-daoguo="1" ${canBuy ? '' : 'disabled'}>${canBuy ? `耗 ${cost} 点种下` : `需 ${cost} 点`}</button>`}</div>

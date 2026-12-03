@@ -475,3 +475,52 @@ test('v9.13 长线机缘只能买：老玩家的全开放不含它们，里程�
   const m2 = M.migrateMeta({ karmaPoints: 1000, hardTribWins: 4, jieshuCleared: 4 });
   assert.equal(M.buyGFUnlock(m2, 'gf_leiji').ok, true);
 });
+
+test('v9.13 审查修补：朱批也能用在「手札未载就藏起来」的先知选项；没这个机缘照旧藏着', () => {
+  const node = 'era1a_b004_dongling_xinkeng';
+  const find = (g) => g.choices().find((x) => /封坑撤人/.test(x.label));
+  const plain = new Game(); plain.newRun({ seed: 61, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling' });
+  plain.state.scene = { id: node, result: null };
+  assert.ok(plain.choices().length > 0, '节点存在');
+  assert.equal(find(plain), undefined, '没记过又没青史孤笔：藏着');
+  const g = new Game(); g.newRun({ seed: 61, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', goldenFingerId: 'gf_qingshi' });
+  g.state.char.lifespan = Math.max(g.state.char.lifespan, 200 * 12);
+  g.state.scene = { id: node, result: null };
+  const zp = find(g);
+  assert.ok(zp && zp.label.startsWith('【朱批】') && !zp.disabled, '有朱批次数就露出来');
+  g.choose(zp.index);
+  assert.equal(g.state.flags.zhupiUsed, 1, '选了扣一次朱批');
+  g.state.flags.zhupiUsed = 2;
+  g.state.scene = { id: node, result: null };
+  assert.equal(find(g), undefined, '次数用完又藏回去');
+});
+
+test('v9.13 审查修补：今日一世走完不加世数；险渡次数等结局才入账，同一世读档再结算不重复记', () => {
+  const g = new Game(); g.newRun({ seed: 71, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', meta: { cycle: 5 } });
+  g.state.flags.dailyLife = '2026-12-03';
+  g.state.flags.reincarnated = false;
+  g.act_reincarnate();
+  assert.equal(g.meta.cycle, 5, '今日一世不算一世');
+  const n = new Game(); n.newRun({ seed: 72, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling', meta: { cycle: 5 } });
+  n.act_reincarnate();
+  assert.equal(n.meta.cycle, 6, '正常一世照加');
+  // 险渡：本世计数，结局时并入
+  const h = new Game(); h.newRun({ seed: 73, name: '测', gender: '男', originId: 'farmer', rootId: 'shuangling' });
+  h.state.counters.hardTribRun = 2;
+  assert.equal(Number(h.state.meta.hardTribWins) || 0, 0, '渡完还没结局，不先记进存档');
+  const snap = JSON.parse(JSON.stringify(h.state));
+  h.state.char.age = 80 * 12; h.state.char.lifespan = 80 * 12;
+  h.finishEnding(h.pickNaturalEnding({ kind: 'old_age' }), { kind: 'old_age' });
+  assert.equal(h.state.meta.hardTribWins, 2);
+  // 读回结局前的档再结算一遍（存档已记过这一世）
+  const again = new Game(); again.state = JSON.parse(JSON.stringify(snap)); again.state.meta = h.state.meta; again.meta = h.state.meta;
+  again.finishEnding(again.pickNaturalEnding({ kind: 'old_age' }), { kind: 'old_age' });
+  assert.equal(again.state.meta.hardTribWins, 2, '同一世不重复记');
+});
+
+test('v9.13 审查修补：老存档换价补的轮回点不算进「每日一份」的估算', async () => {
+  const M = await import('../src/engine/meta.js');
+  const old = M.migrateMeta({ runs: 10, karmaPoints: 100, karmaEarned: 1000, talents: [], metaUpgrades: { u_free_points: 5, u_rerolls: 3, u_root_luck: 4, u_karma_rate: 4, u_legacy_slot: 2 } });
+  assert.ok(old.priceUplift > 0, '老档有补');
+  assert.equal(dailyUnit(old), Math.max(1, Math.round(((old.karmaEarned - old.priceUplift) / 10) * 0.035)));
+});

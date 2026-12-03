@@ -32,7 +32,9 @@ export function dailyUnit(meta) {
   if (!best) {
     const runs = Number(meta?.runs) || 0;
     const earned = Number(meta?.karmaEarned) || 0;
-    if (runs > 0 && earned > 0) best = earned / runs;
+    // 换算新价时补给老存档的那笔不算「一世挣的」
+    const uplift = Number(meta?.priceUplift) || 0;
+    if (runs > 0 && earned - uplift > 0) best = (earned - uplift) / runs;
   }
   return Math.max(1, Math.min(DAILY_UNIT_MAX, Math.round(best * DAILY_UNIT_RATE)));
 }

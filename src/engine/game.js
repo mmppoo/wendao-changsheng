@@ -508,14 +508,16 @@ export class Game {
     const out = [];
     const ctx = contextOf(s, this);
     list.forEach((ch, i) => {
-      if (ch.hideIf) {
+      // v9.13 青史孤笔：只因「手札未载」而藏起来的先知选项，还有朱批次数时照样摆出来
+      const hiddenZhupi = this.zhupiHiddenUsable(node, ch, ctx);
+      if (ch.hideIf && !hiddenZhupi) {
         try { if (compileCondition(ch.hideIf)(ctx)) return; } catch { /* ignore */ }
       }
       let avail = choiceAvailable(s, node, ch, this);
       if (avail.ok && TRAVEL_ACTIONS.has(ch.action) && travelBlocked(s)) avail = { ok: false, reason: '封闭自守中：要游历探索，先在主界「破关出世」' };
       // 靠轮回手札才有的「先知」选项：没记过就不显示，免得没轮回过的玩家看到一条灰掉的「手札未载」
       // v9.13 青史孤笔：还有朱批次数时，没记过的先知选项也能拼着折寿选
-      const zhupi = !avail.ok && this.zhupiUsable(node, ch);
+      const zhupi = hiddenZhupi || (!avail.ok && this.zhupiUsable(node, ch));
       if (zhupi) avail = { ok: true };
       if (!avail.ok && typeof ch.require === 'string' && ch.require.includes('known(')) return;
       const baseLabel = typeof ch.label === 'function' ? ch.label(s) : ch.label;
@@ -550,6 +552,18 @@ export class Game {
   zhupiUsable(node, ch) {
     if (!ch || typeof ch.require !== 'string' || !ch.require.includes('known(')) return false;
     if (this.zhupiLeft() <= 0) return false;
+    return choiceAvailable(this.state, node, ch, this, { assumeKnown: true }).ok;
+  }
+
+  /** 带 hideIf: '!known(...)' 的先知选项：平常藏着，当作「手札有记」就会露出来，并且那时也选得了。 */
+  zhupiHiddenUsable(node, ch, ctx = contextOf(this.state, this)) {
+    if (!ch || typeof ch.hideIf !== 'string' || !ch.hideIf.includes('known(')) return false;
+    if (this.zhupiLeft() <= 0) return false;
+    try {
+      const cond = compileCondition(ch.hideIf);
+      if (!cond(ctx)) return false; // 本来就看得见，用不着朱批
+      if (cond({ ...ctx, assumeKnown: true })) return false; // 当作记过也还是藏着，不关手札的事
+    } catch { return false; }
     return choiceAvailable(this.state, node, ch, this, { assumeKnown: true }).ok;
   }
 
@@ -609,7 +623,11 @@ export class Game {
     if (!ch) return;
     let avail = choiceAvailable(s, node, ch, this);
     let zhupiLines = null;
-    if (!avail.ok && this.zhupiUsable(node, ch)) {
+    if (this.zhupiHiddenUsable(node, ch)) {
+      avail = { ok: true };
+      zhupiLines = this.spendZhupi();
+    }
+    if (!zhupiLines && !avail.ok && this.zhupiUsable(node, ch)) {
       avail = { ok: true };
       zhupiLines = this.spendZhupi();
     }
@@ -7861,7 +7879,8 @@ export class Game {
       s.counters.leiCui = Math.min(10, (Number(s.counters.leiCui) || 0) + 1);
       (t.logs || []).push(`【雷淬道体】劫雷入骨，攻防再涨一分（${s.counters.leiCui}/10）。`);
     }
-    if (t.pN && t.pSum / t.pN < 0.65 && s.meta) s.meta.hardTribWins = (Number(s.meta.hardTribWins) || 0) + 1;
+    // 记在本世，等这一世结局时才并进存档（中途读档重渡刷不出次数）
+    if (t.pN && t.pSum / t.pN < 0.65) s.counters.hardTribRun = (Number(s.counters.hardTribRun) || 0) + 1;
     const lostYears = Math.round((t.lifespanLostMonths || failedCount * 120) / 12);
     s.tribulation = null;
     s.stats.tribulations = (s.stats.tribulations || 0) + 1;
@@ -9668,6 +9687,8 @@ export class Game {
     });
     // v9.13 每日机缘按「一世最多拿到的轮回点」折算（不含首见结局的一次性奖励），只升不降
     s.meta.bestLifeKarma = Math.max(Number(s.meta.bestLifeKarma) || 0, Math.max(0, (karma.total || 0) - (karma.first || 0)));
+    // v9.13 险渡次数：这一世第一次结算时才并进存档（同一世读档再结算不重复记）
+    if (!repeatRun && Number(s.counters.hardTribRun) > 0) s.meta.hardTribWins = (Number(s.meta.hardTribWins) || 0) + Number(s.counters.hardTribRun);
     if (s.meta.karmaEarned == null) s.meta.karmaEarned = (s.meta.karmaPoints || 0) + spentTotalKarma(s.meta);
     if (karma.total > 0) {
       s.meta.karmaPoints = (s.meta.karmaPoints || 0) + karma.total;
@@ -9784,7 +9805,8 @@ export class Game {
     if (!s) return { reincarnate: true, meta: this.meta };
     if (!s.flags.reincarnated) {
       s.flags.reincarnated = true;
-      s.meta.cycle = (s.meta.cycle || 1) + 1;
+      // 今日一世不算一世：不加世数，免得挂起的那一世回来后把自己刚亲历的事当成「前世手札」
+      if (!s.flags.dailyLife) s.meta.cycle = (s.meta.cycle || 1) + 1;
     }
     this.meta = s.meta;
     this.state = null;

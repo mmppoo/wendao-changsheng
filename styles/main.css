@@ -2490,6 +2490,11 @@ button { cursor: pointer; }
   height: calc(100dvh - 2rem - var(--tap-safe-top, 0px) - 38px - var(--safe-bottom, 0px));
   max-height: calc(100dvh - 2rem - var(--tap-safe-top, 0px) - 38px - var(--safe-bottom, 0px));
 }
+/* 普通弹窗同理，矮屏上不顶出屏幕 */
+:root[data-taptap-h5="1"] .modal:not(.modal-wide) {
+  max-height: calc(100vh - 2rem - var(--tap-safe-top, 0px) - 38px - var(--safe-bottom, 0px));
+  max-height: calc(100dvh - 2rem - var(--tap-safe-top, 0px) - 38px - var(--safe-bottom, 0px));
+}
 @media (max-width: 1099px) {
   :root[data-taptap-h5="1"] .topbar {
     padding-top: calc(0.36rem + var(--tap-safe-top, 0px));
