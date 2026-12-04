@@ -423,6 +423,8 @@ export function useFightBuff(x) {
   let gear = {};
   if (num(b.fight) > 0) { pct = num(b.fightPct); b.fight -= 1; if (b.fight <= 0) { b.fight = 0; b.fightPct = 0; } }
   if (b.fx && num(b.fx.n) > 0) { gear = { ...b.fx.gear }; b.fx.n -= 1; if (b.fx.n <= 0) delete b.fx; }
+  // 引路人助战：和战灵丹叠加
+  if (b.mentor && num(b.mentor.n) > 0) { pct += num(b.mentor.pct); b.mentor.n -= 1; if (b.mentor.n <= 0) delete b.mentor; }
   return { pct, gear };
 }
 /** 仙身的斗法面板说明。kind：base / challenge / trial / defend；extra：临时加成（战灵丹、破障丹、压制、克制）。 */
@@ -637,8 +639,29 @@ export function gateStatus(x) {
 }
 
 /** 加道行：自动长层；到圆满后存着，最多存一层的量，等破境。 */
+/**
+ * 新人追赶「天道灵气潮汐」：落后前两成玩家 2 境以上，道行 +35%；3 境 +65%；4 境及以上 +100%；每天多一趟秘境。
+ * 只加速道行和圆满以下的法则；入道、合道、塔、天劫还得自己打。
+ * 前两成玩家在哪一境：联网时服务器给（x.catchRef，两天内有效）；单机按全勤玩家的进度表算（从仙界篇上线那天起）。
+ */
+export const CATCHUP_CURVE = [0, 16, 40, 86, 160, 258, 377, 501, 630, 764];
+export const CATCHUP_RELEASE = Date.UTC(2026, 11, 3, 16, 0, 0);
+export const CATCHUP_MUL = { 2: 0.35, 3: 0.65, 4: 1.0 };
+export function catchupInfo(x, now = x?.lastSeen) {
+  let ref;
+  const cr = x?.catchRef;
+  if (cr && Number.isFinite(Number(cr.realm)) && num(now) - num(cr.at) < 2 * DAY) ref = Math.max(0, Math.min(9, Math.floor(num(cr.realm))));
+  else {
+    const days = Math.max(0, (num(now) - CATCHUP_RELEASE) / DAY);
+    ref = 0;
+    for (let i = 0; i < CATCHUP_CURVE.length; i++) if (days >= CATCHUP_CURVE[i]) ref = i;
+  }
+  const gap = Math.max(0, ref - num(x?.realm));
+  const mul = gap >= 4 ? CATCHUP_MUL[4] : CATCHUP_MUL[gap] || 0;
+  return { ref, gap, mul, extraMijing: gap >= 2 ? 1 : 0, on: mul > 0 };
+}
 export function addDx(x, amount) {
-  const n = Math.max(0, Math.round(num(amount)));
+  const n = Math.max(0, Math.round(num(amount) * (1 + catchupInfo(x).mul)));
   if (!n) return { gained: 0, layers: 0 };
   x.dx += n;
   x.dxTotal += n;
@@ -683,6 +706,7 @@ export function addLawExp(x, amount, lawId = null) {
   let n = Math.max(0, Math.round(num(amount)));
   if (x.office === 'yaochi') n = Math.round(n * 1.5);
   if (x.office === 'leibu' && lid === 'thunder') n *= 2;
+  if (num(x.laws?.[lid]) < LAW_FULL) n = Math.round(n * (1 + catchupInfo(x).mul));
   if (!n) return { gained: 0, ups: [] };
   const ups = [];
   if ((x.laws[lid] || 0) >= LAW_HE) return { gained: 0, ups, lid };

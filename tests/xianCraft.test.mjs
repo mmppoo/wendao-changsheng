@@ -562,7 +562,6 @@ test('单机联网玩法（残影兜底）：圣位只占一席、连任衰减�
   assert.ok(af.ok && af.bouts.length >= 2 && af.bouts.length <= 3);
   // 天劫：弱点倍率
   assert.equal(W.weakMul('sword', 'sword'), 2.5);
-  const counter = Object.keys(K.LAW_COUNTER_FOR_TEST)[0];
   assert.ok(W.weakMul('thunder', 'blood') === 1.8);
   const js = L.jieStatus(x, t);
   if (js.open) { const r = L.jieAttack(x, t); assert.ok(r.ok && r.dmg > 0 && r.got.daoyun >= 2); }
@@ -581,7 +580,6 @@ test('单机联网玩法（残影兜底）：圣位只占一席、连任衰减�
   y.world.proj.have = y.world.proj.need;
   L.projStatus(y, W.WORLD_EPOCH + 29 * X.DAY);
   assert.equal(y.wonders[ps.options[0].id], 1);
-  assert.ok(K.pillRate(y, RECIPE_BY_ID.juling) >= 0.9 || true);
   // 道统：输了也让守军累
   const z = fresh(123, 3);
   assert.ok(L.warJoin(z, 'san', t).ok);
@@ -597,4 +595,44 @@ test('单机联网玩法（残影兜底）：圣位只占一席、连任衰减�
   let ap = L.warStatus(z, t).ap;
   while (ap > 0) { L.warAttack(z, 'jianbi', t); ap = L.warStatus(z, t).ap; }
   assert.equal(L.warAttack(z, 'jianbi', t).ok, false, '战意用完');
+});
+
+test('新人追赶：落后两境道行 +35%、多一趟秘境，三境 +65%，四境以上翻倍；只加圆满以下的法则；引路人助战', async () => {
+  const L = await import('../src/engine/xianWorldLocal.js');
+  const late = X.CATCHUP_RELEASE + 200 * X.DAY; // 全勤这时在道祖
+  const x = fresh(131, 2);
+  x.lastSeen = late;
+  const c = X.catchupInfo(x, late);
+  assert.equal(c.ref, 4);
+  assert.equal(c.gap, 2);
+  assert.equal(c.mul, 0.35);
+  const dx0 = x.dxTotal;
+  X.addDx(x, 1000);
+  assert.equal(x.dxTotal - dx0, 1350);
+  x.realm = 0;
+  assert.equal(X.catchupInfo(x, late).mul, 1.0);
+  // 服务器给的参照优先
+  x.catchRef = { realm: 1, at: late };
+  assert.equal(X.catchupInfo(x, late).mul, 0);
+  delete x.catchRef;
+  // 圆满以上的法则不加速
+  x.laws.sword = 5; x.lawExp.sword = 0;
+  X.addLawExp(x, 100, 'sword');
+  assert.equal(x.lawExp.sword, 100);
+  x.laws.star = 2; x.lawExp.star = 0;
+  X.addLawExp(x, 100, 'star');
+  assert.equal(x.lawExp.star, 200);
+  // 多一趟秘境
+  x.realm = 2;
+  const now = late + 3600e3;
+  assert.equal(K.mijingStatus(x, now).left, 3);
+  // 引路
+  const r = L.mentorAsk(x, now);
+  assert.ok(r.ok && r.buff.pct > 0);
+  assert.equal(L.mentorAsk(x, now + 1).ok, false, '一天一次');
+  const ex = X.useFightBuff(x);
+  assert.ok(ex.pct >= 0.12);
+  const y = fresh(132, 6);
+  y.lastSeen = X.CATCHUP_RELEASE + 10 * X.DAY;
+  assert.equal(L.mentorAsk(y, y.lastSeen).ok, false, '不落后不能请');
 });

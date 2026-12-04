@@ -3,7 +3,7 @@
  * 联网时由 online.js 调服务器，同一套规则（engine/xianWorld.js）在服务器上跑。
  * 这里负责：从仙身拼出 me、给每一场一个种子、把奖励入账、把奇观等级抄到 x.wonders。
  */
-import { playerSpec, daoOf, rankOf, addRes, addLawExp, touch } from './xian.js';
+import { playerSpec, daoOf, rankOf, addRes, addLawExp, touch, catchupInfo } from './xian.js';
 import * as W from './xianWorld.js';
 import { LAWS } from '../data/realms.js';
 import { wonderBonus } from '../data/xianCraft.js';
@@ -79,3 +79,12 @@ export function warGarrison(x, fortId, now) { return guard(x, now) || W.warGarri
 export function warAttack(x, fortId, now) { return guard(x, now) || give(x, W.warAttack(world(x), meOf(x), fortId, now, seed(x, 'war', now))); }
 export function warDaily(x, now) { return guard(x, now) || give(x, W.warDaily(world(x), meOf(x), now)); }
 export { W as rules };
+// 引路（单机：残影引路人）
+export function mentorAsk(x, now) {
+  const g = guard(x, now); if (g) return g;
+  const r = W.mentorAsk(world(x), meOf(x), catchupInfo(x, now).gap, [], now);
+  if (r.ok) { x.craft.buff = x.craft.buff || {}; x.craft.buff.mentor = { ...r.buff }; }
+  return r;
+}
+export function mentorStatus(x) { return W.mentorStatus(world(x), meOf(x)); }
+export function mentorClaim(x, now) { return guard(x, now) || give(x, W.mentorClaim(world(x), meOf(x))); }

@@ -9,7 +9,7 @@
 import {
   HOUR, DAY, FEN, XIAN_REALMS, touch, dayState, addDx, addLawExp, addRes, playerPower, levelPower,
   craftRamp, winChance, LAW_FULL, LAW_HE, normalizeCraft, slotBonus, useFightBuff,
-  playerSpec, levelSpec, duel, duelChance, bagTake, lawBlocked, openLawGate, sijiAdd, bountyTick,
+  playerSpec, levelSpec, duel, duelChance, bagTake, lawBlocked, openLawGate, sijiAdd, bountyTick, catchupInfo,
 } from './xian.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import { buildFighter, fight as fightRaw } from './xianFight.js';
@@ -579,7 +579,7 @@ export function mijingStatus(x, now) {
   const floor = mijingFloor(x);
   const perfect = num(c.mijing.perfect?.[floor]);
   return {
-    used: num(d.mj), max: MIJING_PER_DAY, left: d.locked ? 0 : MIJING_PER_DAY - num(d.mj), run, floor, name: MIJING_FLOORS[floor],
+    used: num(d.mj), max: MIJING_PER_DAY, left: d.locked ? 0 : MIJING_PER_DAY + catchupInfo(x, now).extraMijing - num(d.mj), run, floor, name: MIJING_FLOORS[floor],
     affixes: mijingAffixes(now), perfect, canSweep: perfect >= MIJING_SWEEP_NEED, sweepGain: gainPreview(mijingSweepGain(), x.realm),
   };
 }
@@ -616,7 +616,7 @@ export function mijingStart(x, now) {
   const c = C(x);
   if (c.mijing.run) return { ok: false, reason: '上一趟秘境还没走完' };
   const d = dayState(x, now);
-  if (d.locked || num(d.mj) >= MIJING_PER_DAY) return { ok: false, reason: '今天的秘境次数用完了' };
+  if (d.locked || num(d.mj) >= MIJING_PER_DAY + catchupInfo(x, now).extraMijing) return { ok: false, reason: '今天的秘境次数用完了' };
   d.mj = num(d.mj) + 1;
   const id = newJobId(x);
   const floor = mijingFloor(x);

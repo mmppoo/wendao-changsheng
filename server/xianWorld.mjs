@@ -20,6 +20,9 @@ export function installWorld(db, routes, { auth, now, httpErr, limiter, randomFn
     put: db.prepare('INSERT INTO xian_world(key, json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at'),
     active: db.prepare('SELECT COUNT(*) AS n FROM xian WHERE updated_at > ?'),
     top: db.prepare('SELECT MAX(realm * 4 + layer) AS m FROM xian WHERE updated_at > ?'),
+    // 前两成玩家在哪一境（新人追赶用）
+    p80: db.prepare('SELECT realm FROM xian WHERE updated_at > ? ORDER BY realm DESC, layer DESC LIMIT 1 OFFSET ?'),
+    mentors: db.prepare('SELECT player_no, name FROM xian WHERE updated_at > ? AND realm >= ? ORDER BY player_no LIMIT 200'),
   };
   const readLimit = limiter(90, now);
   const writeLimit = limiter(40, now);
@@ -43,6 +46,8 @@ export function installWorld(db, routes, { auth, now, httpErr, limiter, randomFn
     return { id: String(p.no), name: row.name || `道友${p.no}`, level: row.realm + row.layer / 4, realm: row.realm, laws, main: spec.main, spec, lineup, rank: row.rank || 8 };
   }
   const seed = () => String(Math.floor(randomFn() * 1e9));
+  /** 前两成玩家所在境界（人太少时按最高的算）。 */
+  const catchRef = (t) => { const n = active(t); const r = st.p80.get(t - 7 * DAY, Math.max(0, Math.floor(n * 0.2) - 1)); return r ? r.realm : 0; }
 
   routes['GET /v1/xian/world'] = async (req) => {
     const p = auth(req);
@@ -55,7 +60,7 @@ export function installWorld(db, routes, { auth, now, httpErr, limiter, randomFn
     const out = {
       thrones: W.throneStatus(w, me, t, ref(t)), throneDefense: def,
       arena: W.arenaStatus(w, me, t), arenaFoes: W.arenaFoes(w, me, t),
-      jie: W.jieStatus(w, me, t, n), proj: W.projStatus(w, me, t, n), war: W.warStatus(w, me, t, ref(t)), active: n, serverTime: t,
+      jie: W.jieStatus(w, me, t, n), proj: W.projStatus(w, me, t, n), war: W.warStatus(w, me, t, ref(t)), mentor: W.mentorStatus(w, me), catchRef: { realm: catchRef(t), at: t }, active: n, serverTime: t,
     };
     save(w, t);
     return out;
@@ -103,6 +108,13 @@ export function installWorld(db, routes, { auth, now, httpErr, limiter, randomFn
         break;
       }
       case 'war.daily': r = W.warDaily(w, me, t); break;
+      case 'mentor.ask': {
+        const gap = Math.max(0, catchRef(t) - me.realm);
+        const list = st.mentors.all(t - 7 * DAY, me.realm + 2).map((q) => ({ id: String(q.player_no), name: q.name || `道友${q.player_no}` }));
+        r = W.mentorAsk(w, me, gap, list, t);
+        break;
+      }
+      case 'mentor.claim': r = W.mentorClaim(w, me); break;
       default: throw httpErr(400, '没有这个动作');
     }
     save(w, t);

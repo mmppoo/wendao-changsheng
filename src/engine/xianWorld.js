@@ -15,7 +15,7 @@ import {
   ARENA_TIERS, ARENA_TEAM_TIER, ARENA_DAILY, ARENA_DEF_LOSS_MAX, ARENA_RULES, ARENA_SHOP,
   ERA_DAYS, JIE_OPEN_DAYS, JIE_DAILY, JIE_HP_PER_PLAYER, JIE_BOSSES, JIE_PHASES,
   PROJ_DAYS, PROJ_VOTE_DAYS, PROJ_NEED_PER_PLAYER, WONDERS, DONATE_WEIGHT,
-  FACTIONS, FORTS, WAR_AP, FORT_ENV, FORT_HIT, FATIGUE_STEP, wonderBonus,
+  FACTIONS, FORTS, WAR_AP, FORT_ENV, FORT_HIT, FATIGUE_STEP, wonderBonus, MENTOR,
 } from '../data/xianCraft.js';
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -35,11 +35,11 @@ function mainAs(spec, lawId) { return { ...spec, main: lawId, subs: (spec.subs |
 function scaleXj(v, realm) { return Math.round(v * (1 + 0.15 * num(realm))); }
 function daily(rec, t) { const d = cnDate(t); if (rec.day !== d) { rec.day = d; rec.used = 0; rec.defLoss = 0; rec.ap = WAR_AP; } return rec; }
 
-export function emptyWorld() { return { v: 1, thrones: {}, arena: {}, jie: {}, proj: {}, war: {} }; }
+export function emptyWorld() { return { v: 1, thrones: {}, arena: {}, jie: {}, proj: {}, war: {}, mentor: {} }; }
 export function normalizeWorld(w) {
   const o = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   const out = o(w);
-  for (const k of ['thrones', 'arena', 'jie', 'proj', 'war']) out[k] = o(out[k]);
+  for (const k of ['thrones', 'arena', 'jie', 'proj', 'war', 'mentor']) out[k] = o(out[k]);
   out.v = 1;
   return out;
 }
@@ -535,4 +535,34 @@ export function warDaily(w, me, t) {
   rec.claimed = cnDate(t);
   const n = war.forts.filter((f) => f.owner === fac).length;
   return { ok: true, forts: n, got: { xianjing: scaleXj(50 * n, me.realm) } };
+}
+
+// =====================================================================
+// 引路（新人追赶）
+// =====================================================================
+function M(w) { const m = w.mentor; m.merit = m.merit || {}; m.paid = m.paid || {}; m.asked = m.asked || {}; m.names = m.names || {}; return m; }
+/**
+ * 新人请引路人助战。gap：调用方算好的落后境数；mentors：能当引路人的真人 [{id, name}]（单机传空，用残影）。
+ * 返回 buff（接下来几场斗法加成），真人引路人记一点功德。
+ */
+export function mentorAsk(w, me, gap, mentors, t) {
+  if (gap < MENTOR.minGap) return { ok: false, reason: `落后前两成玩家 ${MENTOR.minGap} 境以上才能请引路人` };
+  const m = M(w);
+  if (m.asked[me.id] === cnDate(t)) return { ok: false, reason: '今天已经请过了' };
+  m.asked[me.id] = cnDate(t);
+  const list = (mentors || []).filter((q) => String(q.id) !== String(me.id));
+  const pick = list.length ? list[hash(`mt|${cnDate(t)}|${me.id}`) % list.length] : null;
+  if (pick) { m.merit[pick.id] = num(m.merit[pick.id]) + 1; m.names[pick.id] = pick.name; }
+  return { ok: true, by: pick ? pick.name : '引路残影', real: Boolean(pick), buff: { n: MENTOR.fights, pct: MENTOR.pct } };
+}
+export function mentorStatus(w, me) {
+  const m = M(w);
+  const merit = num(m.merit[me.id]);
+  return { merit, unpaid: merit - num(m.paid[me.id]), title: merit >= MENTOR.title.need ? MENTOR.title.name : null, titleNeed: MENTOR.title.need };
+}
+export function mentorClaim(w, me) {
+  const st = mentorStatus(w, me);
+  if (st.unpaid <= 0) return { ok: false, reason: '还没有新的功德' };
+  M(w).paid[me.id] = st.merit;
+  return { ok: true, got: { daoyun: st.unpaid * MENTOR.meritDaoyun } };
 }
