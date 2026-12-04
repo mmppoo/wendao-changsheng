@@ -21,6 +21,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { installXian } from './xianCourt.mjs';
+import { installFeedback } from './feedback.mjs';
 
 const PORT = Number(process.env.WENDAO_PORT || 8130);
 const DB_PATH = process.env.WENDAO_DB || './wendao.db';
@@ -150,7 +151,7 @@ function limiter(perMin, clock = () => Date.now()) {
   };
 }
 
-export function createApp(db, { exchange = exchangeCode, now = () => Date.now(), randomFn = undefined } = {}) {
+export function createApp(db, { exchange = exchangeCode, now = () => Date.now(), randomFn = undefined, adminKey = undefined } = {}) {
   const st = {
     playerByOpenid: db.prepare('SELECT * FROM players WHERE openid = ?'),
     playerByNo: db.prepare('SELECT * FROM players WHERE no = ?'),
@@ -312,6 +313,8 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now(),
   };
   // v10.1 仙界联网：神庭官位、真人挑战、共享榜单
   installXian(db, routes, { auth, now, httpErr, limiter, ...(randomFn ? { randomFn } : {}) });
+  // 问题反馈与自动报错
+  installFeedback(db, routes, { auth, now, httpErr, limiter, ...(adminKey !== undefined ? { adminKey } : {}) });
 
   return async function handle(req, res) {
     const url = new URL(req.url, 'http://x');

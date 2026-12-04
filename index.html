@@ -9,6 +9,7 @@
 <meta name="wendao-privacy-url" content="" />
 <meta name="wendao-api-base" content="" />
 <meta name="wendao-api-dev" content="" />
+<meta name="wendao-version" content="" />
 <title>这仙我修定了 · 像素修仙 RPG</title>
 <meta name="description" content="像素国风修仙模拟：十一种出身、十一种金手指，从凡人修起，身死之后带着记忆轮回重修。" />
 <script>
@@ -82,6 +83,7 @@
         <button id="btn-ui-title" class="ui-switch" type="button">界面风格</button>
         <button id="btn-music-title" class="ui-switch" type="button">背景音乐：开</button>
         <button id="btn-privacy-title" class="ui-switch" type="button">隐私政策</button>
+        <button id="btn-feedback-title" class="ui-switch" type="button" hidden>问题反馈</button>
       </div>
       <div class="title-highlights" aria-label="游戏特性">
         <span>十一种出身</span>
@@ -361,6 +363,7 @@
         <button class="menu-item" id="menu-ui">界面风格</button>
         <button class="menu-item" id="menu-restart">重入轮回</button>
         <button class="menu-item" id="menu-title">返回卷首</button>
+        <button class="menu-item" id="menu-feedback" hidden>问题反馈</button>
         <button class="menu-item" id="menu-help">修行指引</button>
         <button class="menu-item" id="menu-privacy">隐私政策</button>
         <button class="menu-item" id="menu-about">关于本作</button>
@@ -370,6 +373,24 @@
   </div>
 
   <!-- 隐私政策（TapTap 合规内置声明） -->
+  <!-- v10.1 问题反馈 -->
+  <div class="overlay" id="feedback-overlay" hidden>
+    <div class="modal px-frame modal-narrow">
+      <header class="modal-head">
+        <h3>问题反馈</h3>
+        <button class="icon-btn" data-close="feedback-overlay" aria-label="关闭">×</button>
+      </header>
+      <div class="codex-body feedback-body">
+        <p class="feedback-tip">遇到卡住、丢档、看不懂的地方，或者有想法，都可以写在这里，会直接送到开发者手里。</p>
+        <textarea id="feedback-text" maxlength="2000" rows="6" placeholder="比如：第几世、在做什么、出了什么问题"></textarea>
+        <label class="feedback-check"><input type="checkbox" id="feedback-save" checked /> 附上我的存档（方便复现问题，只用于查问题）</label>
+        <div class="shop-foot">
+          <span class="shop-mile" id="feedback-status"></span>
+          <button type="button" class="btn btn-primary btn-sm" id="feedback-send">发送</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <!-- v10 仙界篇 -->
   <div class="overlay" id="xian-overlay" hidden>
     <div class="modal px-frame xian-modal">

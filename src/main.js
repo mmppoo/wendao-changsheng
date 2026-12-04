@@ -2,6 +2,8 @@ import { Game } from './engine/game.js';
 import { SaveStore, mergeMeta, describeSave } from './engine/save.js';
 import { createCloudSync } from './engine/cloud.js';
 import { createXianPanel } from './ui/xianPanel.js';
+import { breadcrumb, sendFeedback, installErrorReporting } from './engine/report.js';
+import { onlineEnabled } from './engine/online.js';
 import {
   recomputeDerived, maxTechSlots, activeTechniques,
   techAlignmentConflict, lifespanAlert, titleBonuses, monthlyExp,
@@ -211,6 +213,7 @@ function boot() {
   wireOverlays();
   wireLadderBoard();
   wireDaily();
+  wireFeedback();
   xianPanel.wire();
   xianPanel.ensure();
   wireCloudBox();
@@ -1689,6 +1692,45 @@ function showNewItemHints() {
   else toast(`新得 ${defs.map((d) => `「${d.name}」`).join('')}，用途在储物袋里看`, 'gold');
 }
 
+/** v10.1 问题反馈：报错时带上的现场信息。 */
+function reportContext() {
+  const s = game.state;
+  const c = s?.char;
+  const meta = store.meta() || {};
+  return {
+    screen: ['title', 'create', 'game'].find((k) => !$(`${k}-screen`)?.hidden) || '',
+    char: c ? { name: c.name, realm: realmLabel(c), age: Math.floor((c.age || 0) / 12), scene: s.scene?.id || '' } : null,
+    runs: meta.runs || 0,
+    xian: meta.xian ? { realm: meta.xian.realm, layer: meta.xian.layer, seat: meta.xian.court?.mine || null } : null,
+  };
+}
+
+function wireFeedback() {
+  installErrorReporting({ getContext: reportContext });
+  const on = onlineEnabled();
+  if ($('menu-feedback')) $('menu-feedback').hidden = !on;
+  if ($('btn-feedback-title')) $('btn-feedback-title').hidden = !on;
+  const openFb = () => { $('feedback-status').textContent = ''; $('feedback-overlay').hidden = false; breadcrumb('打开问题反馈'); };
+  $('menu-feedback')?.addEventListener('click', () => { $('menu-overlay').hidden = true; openFb(); });
+  $('btn-feedback-title')?.addEventListener('click', openFb);
+  $('feedback-send')?.addEventListener('click', async () => {
+    const text = $('feedback-text').value.trim();
+    if (text.length < 2) { $('feedback-status').textContent = '先写一两句遇到了什么'; return; }
+    const btn = $('feedback-send');
+    btn.disabled = true;
+    $('feedback-status').textContent = '正在发送……';
+    const r = await sendFeedback(text, { getContext: reportContext, getSave: $('feedback-save').checked ? () => store.exportBundle() : null });
+    btn.disabled = false;
+    if (r.ok) {
+      $('feedback-text').value = '';
+      $('feedback-status').textContent = `已收到，编号 ${r.id}。谢谢你！`;
+      toast(`反馈已送到，编号 ${r.id}`, 'gold');
+    } else {
+      $('feedback-status').textContent = r.reason;
+    }
+  });
+}
+
 function renderBagMarkup() {
   const c = game.state.char;
   if (!c.inventory.length) {
@@ -2362,6 +2404,7 @@ function pick(index) {
   if (ui.adBusy) return;
   const prev = snapshotChar();
   const ch = game.choices().find((c) => c.index === index);
+  if (ch) breadcrumb(`选「${ch.label}」`);
   if (ch?.action === 'openXian') { sfx.play('click'); xianPanel.open(); return; }
   const res = game.choose(index);
   if (ch && WALK_ACTIONS.has(ch.action)) pixelStage.triggerAction('walk');

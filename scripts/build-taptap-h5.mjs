@@ -125,6 +125,7 @@ html = html.replace(
 
 // v10.1 仙界联网：账号服务地址（不传就是单机，正式提审前要确认过域名白名单）
 html = html.replace(/<meta\s+name="wendao-api-base"\s+content="[^"]*"\s*\/?>/i, `<meta name="wendao-api-base" content="${escapeAttr(opts.apiBase)}" />`);
+html = html.replace(/<meta\s+name="wendao-version"\s+content="[^"]*"\s*\/?>/i, `<meta name="wendao-version" content="${escapeAttr(pkg.version)}" />`);
 html = html.replace(/<meta\s+name="wendao-api-dev"\s+content="[^"]*"\s*\/?>/i, `<meta name="wendao-api-dev" content="${escapeAttr(opts.apiDev || '')}" />`);
 
 if (/cdn\.jsdelivr\.net|fonts\.googleapis\.com/i.test(html)) {

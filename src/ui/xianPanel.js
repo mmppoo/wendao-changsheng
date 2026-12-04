@@ -5,6 +5,7 @@
 import * as X from '../engine/xian.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import { onlineEnabled, onlineState, api, apiPublic, xianSnapshot, applyCourtState } from '../engine/online.js';
+import { breadcrumb } from '../engine/report.js';
 
 export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtml, getRunState, getAutoChar, now = () => Date.now() }) {
   const ui = { tab: 'body', fight: null, timer: null, net: { targets: null, court: null, boards: null, loading: false, error: '' } };
@@ -437,6 +438,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
 
   function act(kind, arg) {
     const t = now();
+    breadcrumb(`仙界：${kind}${arg ? ` ${arg}` : ''}`);
     if (kind === 'challenge' && isOnline(readMeta().xian)) { challengeOnline(arg); return; }
     if (kind === 'closefight') { ui.fight = null; render(); return; }
     const res = withXian((x) => {

@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { openDb, createApp } from '../server/wendao-api.mjs';
+
+test('问题反馈：不登录也能发，附存档；同一个报错只存一条记次数；管理口令才能看', async () => {
+  const db = openDb(':memory:');
+  let t = 1_800_000_000_000;
+  const app = createApp(db, { exchange: async (c) => ({ openid: `o${c}` }), now: () => t, adminKey: 'k1' });
+  const srv = http.createServer(app);
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const call = async (m, p, b, tok) => { const r = await fetch(base + p, { method: m, headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, json: await r.json() }; };
+  assert.equal((await call('POST', '/v1/feedback', { kind: 'manual', text: '' })).status, 400);
+  const m = await call('POST', '/v1/feedback', { kind: 'manual', text: '读档后境界没了', version: '10.1.0', context: { steps: ['闭关'] }, save: { kind: 'wendao-cloud', meta: { runs: 3 } } });
+  assert.equal(m.status, 200);
+  const tok = (await call('POST', '/v1/login', { code: 'A' })).json.token;
+  const e1 = await call('POST', '/v1/feedback', { kind: 'error', text: 'TypeError: x is undefined', where: 'main.js:10' }, tok);
+  const e2 = await call('POST', '/v1/feedback', { kind: 'error', text: 'TypeError: x is undefined', where: 'main.js:10' });
+  assert.equal(e2.json.id, e1.json.id);
+  assert.equal(e2.json.merged, true);
+  assert.equal((await call('GET', '/v1/admin/feedback')).status, 403);
+  const list = await call('GET', '/v1/admin/feedback?key=k1');
+  assert.equal(list.json.list.length, 2);
+  const err = list.json.list.find((x) => x.kind === 'error');
+  assert.equal(err.count, 2);
+  assert.equal(err.player_no, 100001);
+  const one = await call('GET', `/v1/admin/feedback?key=k1&id=${m.json.id}&save=1`);
+  assert.equal(one.json.item.save.meta.runs, 3);
+  assert.deepEqual(one.json.item.context.steps, ['闭关']);
+  srv.close();
+});
