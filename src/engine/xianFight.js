@@ -8,7 +8,7 @@
  * - 第 11 回合起双方伤害逐回合加重、回复减弱；20 回合打满按剩余气血比例判。
  * 所有数值在 data/xianSkills.js。
  */
-import { LAW_FX, SKILLS, SKILL_BY_ID, LAW_SKILLS, RING_COUNTER, RING_BONUS, FIGHT_K, LAW_TUNE, LAW_TUNE_HE } from '../data/xianSkills.js';
+import { LAW_FX, SKILLS, SKILL_BY_ID, LAW_SKILLS, RING_COUNTER, RING_BONUS, FIGHT_K, LAW_TUNE, LAW_TUNE_HE, NPC_ARCH_BY_ID, NPC_ARCHES } from '../data/xianSkills.js';
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -86,6 +86,16 @@ export function buildFighter(spec) {
     pen: base.pen + num(gear.pen), blk: base.blk + num(gear.blk), reg: base.reg, eva: base.eva + num(gear.eva), ls: base.ls,
     pills: Math.max(0, Math.min(2, Math.floor(num(spec.pills, 0)))),
   };
+  // 众仙流派（攻伐 / 坚守 / 迅捷 / 术法 / 均衡）
+  const arch = spec.arch ? NPC_ARCH_BY_ID[spec.arch] : null;
+  if (arch) {
+    const am = arch.mod;
+    for (const [k, v] of Object.entries(am)) {
+      if (k === 'hp') f.maxHp *= v; else if (['atk', 'def', 'spi'].includes(k)) f[k] *= v; else f[k] = num(f[k]) + v;
+    }
+    f.arch = arch.id;
+    f.archName = arch.name;
+  }
   // 能用的神通：1 重开第一门、3 重开第二门、5 重开被动
   const known = [];
   for (const lawId of [main, ...subs]) {

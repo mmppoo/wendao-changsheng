@@ -126,3 +126,16 @@ export const SKILLS = [
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 export const LAW_SKILLS = {};
 for (const s of SKILLS) (LAW_SKILLS[s.law] ||= []).push(s);
+
+/**
+ * 众仙流派：同样强弱的仙家，属性偏向不同。atk/hp/def/spi 是乘数，spd/eva/res/crit/blk/pen 是加数。
+ * mains：这一流派常修的主修（挑主修时优先从里面挑）。各流派总体强弱由 tests/fight-sim.mjs 校准到相近。
+ */
+export const NPC_ARCHES = [
+  { id: 'gong', name: '攻伐', mains: ['sword', 'thunder', 'blood', 'star'], mod: { atk: 1.22, hp: 0.9, def: 0.85, crit: 0.06, pen: 0.06 } },
+  { id: 'shou', name: '坚守', mains: ['array', 'pill', 'chaos', 'blood'], mod: { atk: 0.86, hp: 1.12, def: 1.22, blk: 0.06, res: 0.05 } },
+  { id: 'ji', name: '迅捷', mains: ['space', 'time', 'sword', 'thunder'], mod: { atk: 1.0, hp: 0.92, def: 0.92, spd: 16, eva: 0.045 } },
+  { id: 'shu', name: '术法', mains: ['karma', 'time', 'chaos', 'star'], mod: { atk: 1.02, hp: 1.04, spi: 1.5, res: 0.08 } },
+  { id: 'jun', name: '均衡', mains: null, mod: { atk: 1.04, hp: 1.05, def: 1.02 } },
+];
+export const NPC_ARCH_BY_ID = Object.fromEntries(NPC_ARCHES.map((a) => [a.id, a]));

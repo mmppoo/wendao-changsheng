@@ -55,3 +55,31 @@ test('机器人：十道主修总胜率接近、克制占便宜、低一大境�
   const c = cr.reduce((a, b) => a + b.rate, 0) / cr.length;
   assert.ok(c < 0.3, `低一大境 ${c}`);
 });
+
+test('众仙分流派：攻伐道攻高、坚守气血护体高，五个流派互打胜率接近', async () => {
+  const X = await import('../src/engine/xian.js');
+  const { NPC_ARCHES } = await import('../src/data/xianSkills.js');
+  const g = buildFighter(X.levelSpec(5, { arch: 'gong', seed: 'x' }));
+  const s = buildFighter(X.levelSpec(5, { arch: 'shou', seed: 'x' }));
+  assert.ok(g.atk > s.atk * 1.3 && s.def > g.def * 1.2 && s.maxHp > g.maxHp * 1.2);
+  assert.equal(g.archName, '攻伐');
+  const ids = NPC_ARCHES.map((a) => a.id);
+  for (const a of ids) {
+    let w = 0; let t = 0;
+    for (const b of ids) {
+      if (a === b) continue;
+      for (let k = 0; k < 16; k++) {
+        const A = buildFighter(X.levelSpec(5, { arch: a, seed: `a${k}` }));
+        const B = buildFighter(X.levelSpec(5, { arch: b, seed: `b${k}` }));
+        w += fight(A, B, `t|${a}|${b}|${k}`, { keepLog: false }).win ? 1 : 0;
+        w += fight(B, A, `t2|${a}|${b}|${k}`, { keepLog: false }).win ? 0 : 1;
+        t += 2;
+      }
+    }
+    assert.ok(w / t > 0.38 && w / t < 0.64, `${a} ${w / t}`);
+  }
+  // 神庭众仙带流派
+  const x = X.createXian({ now: Date.now(), name: '测' });
+  const kinds = new Set(Array.from({ length: 30 }, (_, i) => X.npcOf(x, `6:${i}`).archName));
+  assert.ok(kinds.size >= 4, [...kinds].join(','));
+});

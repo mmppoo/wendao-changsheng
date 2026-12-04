@@ -13,6 +13,7 @@ function todayKey(now = new Date()) {
 }
 import { LAWS, LAW_BY_ID, LAW_STAGES } from '../data/realms.js';
 import { buildFighter, fight as runFight, ringCounter } from './xianFight.js';
+import { NPC_ARCHES } from '../data/xianSkills.js';
 import {
   RES_IDS, BONUS_CAP, BONUS_TOTAL_CAP, TYPICAL_BONUS, TYPICAL_RAMP_DAYS, tierOfRealm,
   RECIPE_BY_ID, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, REFINE_STEP, SPIRIT_STEP,
@@ -383,11 +384,15 @@ export function craftRamp(x) {
  * 某个强度（境界 + 层/4）的普通仙家的斗法面板：法则按同境界普通玩家，主修、辅修按种子挑，
  * 法宝、永久丹按同境界普通玩家的加成（乘新内容开放进度）。mult 是相对强弱。
  */
-export function levelSpec(level, { ramp = 1, mult = 1, seed = 'npc', name = '仙家', main = null } = {}) {
+export function levelSpec(level, { ramp = 1, mult = 1, seed = 'npc', name = '仙家', main = null, arch = null } = {}) {
   const L = Math.max(0, num(level));
   const ids = LAWS.map((l) => l.id);
   const h = hash(`${seed}|lv`);
-  const mainId = main && LAW_BY_ID[main] ? main : ids[h % ids.length];
+  // 流派：按种子挑（指定了主修就挑一个常修这道的流派），主修也偏向流派常修的几道
+  const archs = NPC_ARCHES.filter((a) => !main || !a.mains || a.mains.includes(main));
+  const archObj = arch ? NPC_ARCHES.find((a) => a.id === arch) || NPC_ARCHES[4] : archs[(h >>> 17) % archs.length];
+  const pool = archObj.mains || ids;
+  const mainId = main && LAW_BY_ID[main] ? main : pool[h % pool.length];
   const others = ids.filter((id) => id !== mainId);
   const s1 = others[(h >>> 5) % others.length];
   const rest = others.filter((id) => id !== s1);
@@ -402,7 +407,7 @@ export function levelSpec(level, { ramp = 1, mult = 1, seed = 'npc', name = '仙
   if (L >= 9) laws[s1] = LAW_HE;
   const b = typicalBonus(L, ramp);
   const subs = L >= 3 ? [s1, s2] : L >= 1 ? [s1] : [];
-  return { name, level: Math.min(12, L), laws, main: mainId, subs, gear: { atk: b * 0.5, hp: b * 0.5, def: b * 0.3, spi: b * 0.3 }, perm: 0, mult, pills: L >= 2 ? 1 : 0 };
+  return { name, level: Math.min(12, L), laws, main: mainId, subs, arch: archObj.id, archName: archObj.name, gear: { atk: b * 0.5, hp: b * 0.5, def: b * 0.3, spi: b * 0.3 }, perm: 0, mult, pills: L >= 2 ? 1 : 0 };
 }
 /** 某个强度的普通仙家的面板战力（数字，显示和粗估用）。 */
 export function levelPower(level, ramp = 1, mult = 1) {
@@ -752,7 +757,7 @@ export function npcOf(x, id) {
   // v10.3 斗法：席位加成换算到新斗法（旧版战力比四次方 ≈ 新版十八次方）
   const seatBonus = k === 1 ? 0.75 : k === 2 ? 0.15 + 0.3 * s : k === 3 ? 0.08 * s : 0;
   const spec = levelSpec(level, { ramp: craftRamp(x), mult: k === 1 ? 1.4 : Math.pow(1 + seatBonus, 0.12), seed: `${x.seed}|npc|${id}`, name });
-  return { id, name, realm, layer, lawPts, spec, power: buildFighter(spec).power, main: spec.main, realmText: `${XIAN_REALMS[realm].name}${XIAN_LAYERS[layer]}` };
+  return { id, name, realm, layer, lawPts, spec, power: buildFighter(spec).power, main: spec.main, arch: spec.arch, archName: spec.archName, mainName: LAW_BY_ID[spec.main]?.name, realmText: `${XIAN_REALMS[realm].name}${XIAN_LAYERS[layer]}` };
 }
 
 /** 某个座位现在坐着谁：'me' 或 NPC id。 */
