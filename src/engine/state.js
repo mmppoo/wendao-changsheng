@@ -947,6 +947,13 @@ function addItemRaw(char, id, qty = 1) {
 export function addItem(state, id, qty = 1) {
   const def = ITEM_BY_ID[id];
   if (!def) return `未知物品 ${id}`;
+  // v10.0.1 这一世第一次拿到的道具记下来，界面上提示一句用途（老存档按已有的算见过，不刷屏）
+  const ch = state.char;
+  if (!Array.isArray(ch.itemsSeen)) ch.itemsSeen = Array.from(new Set((ch.inventory || []).map((it) => it.id)));
+  if (!ch.itemsSeen.includes(id)) {
+    ch.itemsSeen.push(id);
+    state.newItemHints = [...(Array.isArray(state.newItemHints) ? state.newItemHints : []), id].slice(-6);
+  }
   const existing = state.char.inventory.find((it) => it.id === id);
   if (existing && def.stack !== false) existing.qty += qty;
   else state.char.inventory.push({ id, qty });

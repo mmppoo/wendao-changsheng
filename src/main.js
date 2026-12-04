@@ -23,7 +23,8 @@ import { ALL_TECHNIQUES } from './data/techniques.js';
 import { NPCS } from './data/npcs.js';
 import { ACHIEVEMENTS } from './data/achievements.js';
 import { ENDINGS } from './data/endings.js';
-import { ITEM_BY_ID, itemEffectText } from './data/items.js';
+import { ITEM_BY_ID } from './data/items.js';
+import { itemUsageText, itemUsageShort } from './engine/itemUsage.js';
 import { TALENTS } from './data/talents.js';
 import {
   migrateMeta, originUnlocked, goldenFingerUnlocked, ORIGIN_UNLOCKS, GF_UNLOCKS, maxSelectableJieshu, jieshuMods, JIESHU_DESC,
@@ -1434,6 +1435,7 @@ function computeDeltas(prev, curr) {
 
 function renderAll(deltas = []) {
   if (!game.state) return;
+  showNewItemHints();
   // v10 本世修成大罗：生成仙身，弹出证道飞升
   if ((game.state.char?.realm || 0) >= 12 && !game.state.meta?.xian) xianPanel.ensure();
   renderMobileHud();
@@ -1675,6 +1677,18 @@ function kickerFor(node) {
   return node.pool === 'sect' ? '门户' : node.pool === 'inner' ? '静修' : node.pool === 'story' ? '因缘' : '见闻';
 }
 
+/** v10.0.1 第一次拿到的道具：顶上提示一句用途，详细的在储物袋里。 */
+function showNewItemHints() {
+  const q = game.state?.newItemHints;
+  if (!Array.isArray(q) || !q.length) return;
+  game.state.newItemHints = [];
+  const c = game.state.char;
+  const defs = q.map((id) => ITEM_BY_ID[id]).filter(Boolean);
+  if (!defs.length) return;
+  if (defs.length === 1) toast(`新得「${defs[0].name}」：${itemUsageShort(defs[0], c)}`, 'gold');
+  else toast(`新得 ${defs.map((d) => `「${d.name}」`).join('')}，用途在储物袋里看`, 'gold');
+}
+
 function renderBagMarkup() {
   const c = game.state.char;
   if (!c.inventory.length) {
@@ -1688,7 +1702,7 @@ function renderBagMarkup() {
       <div class="bag-item">
         <div class="bag-item-meta">
           <b>${escapeHtml(def?.name || it.id)}${it.qty > 1 ? ` ×${it.qty}` : ''}</b>
-          <span>${escapeHtml(def?.desc || '')}${itemEffectText(def) ? `<br><em class="bag-effect">${escapeHtml(itemEffectText(def))}</em>` : ''}</span>
+          <span>${escapeHtml(def?.desc || '')}${def ? `<br><em class="bag-effect">用途：${escapeHtml(itemUsageText(def, c))}</em>` : ''}</span>
         </div>
         ${usable
           ? `<button type="button" class="bag-use-btn" data-use-item="${it.id}">${btnText}</button>`

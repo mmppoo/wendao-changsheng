@@ -58,6 +58,7 @@ import { computeTheoreticalCeiling } from '../data/multiverse_board.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory, DOMAIN_NAMES } from './history.js';
 import { recordDailyLife, OFFLINE_MIN_HOURS, OFFLINE_MAX_HOURS } from './daily.js';
 import { lifeBonus } from './xian.js';
+import { REFINE_KEY_MATS, itemUsageText } from './itemUsage.js';
 import { inviteState, pickInvite, inviteRegion, inviteSender, inviteWhere, inviteStillOpen, inviteReward, hongchenLevel, HONGCHEN_TIERS, INVITE_GAP } from './invites.js';
 import { GC_TYPES, calamityOn, scheduleCalamity, foreshadow, noteDeed, prepStatus, calamityThreat, fortifyCost, threatWord, yearsUntil } from './calamity.js';
 import { VEIN_ITEM, VEIN_HARVEST_MIN, VEIN_HARVEST_COST, VEIN_CRYSTAL_GAIN, VEIN_STONE_GAIN, VEIN_PAUSE_ARM, VEIN_PAUSE_AT, veinsOn, regionVein, setRegionVein, veinEff, veinWord, veinDrainPerYear, veinStoneCost, veinLine } from './veins.js';
@@ -185,12 +186,6 @@ function artifactGradeMult(c) {
   const base = g == null ? 1 : (ARTIFACT_GRADES[g]?.mult || 1);
   return base * (c?.artifactSpirit ? 1.1 : 1);
 }
-const REFINE_KEY_MATS = [
-  ['xuantie'],
-  ['leimu', 'bihai_xuanbing'],
-  ['jiuyou_mingjing', 'xuesha_jing', 'longxue_jing'],
-  ['yuwaixinghe', 'taichu_xingsui', 'xukong_jing'],
-];
 function refineKeyBand(lvl) {
   return lvl < 3 ? 0 : lvl < 6 ? 1 : lvl < 9 ? 2 : 3;
 }
@@ -9957,7 +9952,7 @@ export class Game {
         return {
           id: `buy_${it.id}`,
           label: `买 ${it.name}（${price.toLocaleString()} 灵石）`,
-          hint: itemEffectText(it) ? `${itemEffectText(it)}。${it.desc}` : it.desc,
+          hint: `用途：${itemUsageText(it, s.char)}。${it.desc}`,
           action: 'buyItem',
           params: { id: it.id, price },
           disabled: s.char.stones < price,
