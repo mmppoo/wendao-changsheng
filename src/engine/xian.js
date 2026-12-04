@@ -17,6 +17,7 @@ import { NPC_ARCHES } from '../data/xianSkills.js';
 import {
   RES_IDS, BONUS_CAP, BONUS_TOTAL_CAP, TYPICAL_BONUS, TYPICAL_RAMP_DAYS, tierOfRealm,
   RECIPE_BY_ID, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, REFINE_STEP, SPIRIT_STEP,
+  LINGYIN, AFFIXES, SET_BONUS, SPIRIT_SKILLS,
 } from '../data/xianCraft.js';
 
 export const HOUR = 3600 * 1000;
@@ -228,6 +229,7 @@ export function normalizeXian(x) {
   x.day = x.day && typeof x.day === 'object' ? x.day : { date: '' };
   x.trials = x.trials && typeof x.trials === 'object' ? x.trials : {};
   for (const [old, nu] of Object.entries(LEGACY_TRIAL)) if (x.trials[old] && !x.trials[nu]) x.trials[nu] = x.trials[old];
+  if (x.daopu && !Array.isArray(x.daopu)) delete x.daopu;
   x.jie = x.jie && typeof x.jie === 'object' ? { cd: num(x.jie.cd), stacks: Math.max(0, Math.min(3, Math.floor(num(x.jie.stacks)))) } : { cd: 0, stacks: 0 };
   const c = x.court && typeof x.court === 'object' ? x.court : {};
   x.court = {
@@ -259,7 +261,11 @@ export function normalizeCraft(c, now) {
   for (const sl of GEAR_SLOTS) {
     const g = src.gear?.[sl.id];
     if (g && typeof g === 'object' && GEAR_GRADES[g.g]) {
-      gear[sl.id] = { g: Math.floor(num(g.g)), q: Math.max(0, Math.min(GEAR_QUALITIES.length - 1, Math.floor(num(g.q)))), r: Math.max(0, Math.min(15, Math.floor(num(g.r)))), bless: Math.max(0, num(g.bless)), s: Math.max(0, Math.min(5, Math.floor(num(g.s)))) };
+      gear[sl.id] = {
+        g: Math.floor(num(g.g)), q: Math.max(0, Math.min(GEAR_QUALITIES.length - 1, Math.floor(num(g.q)))), r: Math.max(0, Math.min(15, Math.floor(num(g.r)))), bless: Math.max(0, num(g.bless)), s: Math.max(0, Math.min(5, Math.floor(num(g.s)))),
+        ly: LINGYIN[g.ly] ? g.ly : 'none', af: Array.isArray(g.af) ? g.af.filter((a) => a && AFFIXES[a.k]).slice(0, 3).map((a) => ({ k: a.k, v: Math.max(0, num(a.v)) })) : [],
+        ...(g.cand && AFFIXES[g.cand.k] ? { cand: { idx: Math.floor(num(g.cand.idx)), k: g.cand.k, v: num(g.cand.v) } } : {}),
+      };
     }
   }
   const obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
@@ -354,8 +360,25 @@ export function gearStats(x) {
     if (sl.id === 'pei') { out.spi += 4 * b; out.mp += 1000 * b; }
     if (sl.id === 'bao') { out.atk += 1.5 * b; out.hp += 1.5 * b; }
     if (sl.id === 'yin') { out.spd += 150 * b; out.eva += 0.5 * b; }
+    // 词条
+    for (const a of g.af || []) out[a.k] = num(out[a.k]) + a.v * Math.min(1, scale);
+  }
+  // 套装共鸣
+  const cnt = {};
+  for (const sl of GEAR_SLOTS) { const ly = x.craft?.gear?.[sl.id]?.ly; if (ly && ly !== 'none') cnt[ly] = (cnt[ly] || 0) + 1; }
+  for (const [ly, n] of Object.entries(cnt)) {
+    const sb = SET_BONUS[ly];
+    const tier = n >= 5 ? sb?.[5] : n >= 3 ? sb?.[3] : null;
+    if (tier) for (const [k, v] of Object.entries(tier)) out[k] = num(out[k]) + v;
   }
   return out;
+}
+/** 这场带哪两个器灵技（道谱里选的；没选就挑器灵阶最高的两个）。 */
+export function spiritsOf(x) {
+  const has = (id) => num(x.craft?.gear?.[id]?.s) > 0;
+  const chosen = (x.dao?.spirits || []).filter(has);
+  const rest = GEAR_SLOTS.map((s) => s.id).filter((id) => has(id) && !chosen.includes(id)).sort((a, b) => num(x.craft.gear[b].s) - num(x.craft.gear[a].s));
+  return [...chosen, ...rest].slice(0, 2).map((id) => ({ id: SPIRIT_SKILLS[id].id, lv: num(x.craft.gear[id].s) }));
 }
 /**
  * 斗法前服下的药力：紫霄（全属性 %）和各种专项丹（护体、遁速、神识、会心……）。
@@ -385,7 +408,7 @@ export function playerSpec(x, kind = 'base', extra = 0) {
   const fx = ex.gear || x.craft?.buff?.fx?.gear;
   if (fx) for (const [k, v] of Object.entries(fx)) gear[k] = num(gear[k]) + num(v);
   const pills = x.craft ? Math.min(2, bagCount(x, 'humin')) : Math.min(2, num(x.pills2));
-  return { name: x.name || '仙身', level: num(x.realm) + num(x.layer) / 4, laws: x.laws || {}, main: d.main, subs: d.subs, order: d.order, gear, perm, pills };
+  return { name: x.name || '仙身', level: num(x.realm) + num(x.layer) / 4, laws: x.laws || {}, main: d.main, subs: d.subs, order: d.order, gear, perm, pills, spirits: x.craft ? spiritsOf(x) : (Array.isArray(x.dao?.sp) ? x.dao.sp : []) };
 }
 
 /** 同境界普通玩家的永久加成（level = 境界 + 层/4），乘上新内容开放以来的进度（0~1）。 */

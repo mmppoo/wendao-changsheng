@@ -5,7 +5,8 @@
  */
 import * as X from '../src/engine/xian.js';
 import * as K from '../src/engine/xianCraft.js';
-import { RECIPES, GEAR_SLOTS, BONUS_CAP } from '../src/data/xianCraft.js';
+import { RECIPES, GEAR_SLOTS, BONUS_CAP, AFFIXES } from '../src/data/xianCraft.js';
+const num0 = (v) => (Number.isFinite(Number(v)) ? Math.abs(Math.floor(Number(v))) : 0);
 
 const MAX_LAYER = X.XIAN_REALMS.length * 4 - 1;
 
@@ -61,6 +62,9 @@ export function craftSession(x, now, { style = 'normal' } = {}) {
     const slots = GEAR_SLOTS.map((s) => ({ id: s.id, b: X.slotBonus(x.craft.gear[s.id]), g: x.craft.gear[s.id]?.g ?? -1 })).sort((a, b) => a.b - b.b);
     for (const s of slots) {
       if (s.g >= g) continue;
+      // 灵引：每个机器人认准一种，凑套装
+      const ly = ['gong', 'shou', 'su', 'shen'][num0(x.seed) % 4];
+      if (x.craft.res.qitu > 0 && K.startForge(x, s.id, g, now, ly).ok) break;
       if (K.startForge(x, s.id, g, now).ok) break;
     }
   }
@@ -68,11 +72,19 @@ export function craftSession(x, now, { style = 'normal' } = {}) {
   for (let i = 0; i < 6; i++) {
     const s = GEAR_SLOTS.map((q) => ({ id: q.id, g: x.craft.gear[q.id] })).filter((q) => q.g).sort((a, b) => a.g.r - b.g.r)[0];
     if (!s || x.craft.res.xianjing < 400) break;
-    if (!K.refineGear(x, s.id, now).ok) break;
+    if (!K.refineGear(x, s.id, now, style === 'pvp' ? 'risky' : 'steady').ok) break;
   }
   // 丹炉升级、器灵：材料宽裕时
   for (let i = 0; i < 2; i++) { const fu = K.furnaceUpgradeInfo(x); if (fu.top || x.craft.res.xianjing < fu.cost.xianjing + 600) break; if (!K.upgradeFurnace(x, now).ok) break; }
   for (const s of GEAR_SLOTS) { const si = K.spiritInfo(x, s.id); if (si.ok && x.craft.res.xianjing > si.cost.xianjing + 800) K.awakenSpirit(x, s.id, now); }
+  // 洗练：器魂宽裕时，洗最低的一条，数值高了就留
+  for (const s of GEAR_SLOTS) {
+    const g = x.craft.gear[s.id];
+    if (!g?.af?.length || x.craft.res.qihun < 40 || x.craft.res.xianjing < 3000) continue;
+    const idx = g.af.reduce((m, a, i, arr) => (a.v / AFFIXES[a.k].hi < arr[m].v / AFFIXES[arr[m].k].hi ? i : m), 0);
+    const r = K.rerollAffix(x, s.id, idx, now);
+    if (r.ok) K.acceptAffix(x, s.id, r.cand.v / AFFIXES[r.cand.k].hi > r.old.v / AFFIXES[r.old.k].hi, now);
+  }
   // 重铸：成色最差的、仙晶宽裕时
   const worst = GEAR_SLOTS.map((q) => ({ id: q.id, g: x.craft.gear[q.id] })).filter((q) => q.g && q.g.q < 2).sort((a, b) => a.g.q - b.g.q)[0];
   if (worst && x.craft.res.xianjing > 1500) K.recastGear(x, worst.id, now);

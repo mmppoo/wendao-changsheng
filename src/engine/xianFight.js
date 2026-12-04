@@ -85,6 +85,8 @@ export function buildFighter(spec) {
     crit: base.crit + num(gear.crit), cdmg: base.cdmg + num(gear.cdmg), res: base.res + num(gear.res),
     pen: base.pen + num(gear.pen), blk: base.blk + num(gear.blk), reg: base.reg, eva: base.eva + num(gear.eva), ls: base.ls,
     pills: Math.max(0, Math.min(2, Math.floor(num(spec.pills, 0)))),
+    // 器灵技：最多两门，lv 1~5（效果每阶 +15%）
+    spirits: Object.fromEntries((spec.spirits || []).slice(0, 2).map((q) => [q.id, 1 + 0.15 * (Math.max(1, num(q.lv, 1)) - 1)])),
   };
   // 众仙流派（攻伐 / 坚守 / 迅捷 / 术法 / 均衡）
   const arch = spec.arch ? NPC_ARCH_BY_ID[spec.arch] : null;
@@ -164,6 +166,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     return clamp(p, 0.05, 0.95);
   };
   const tryControl = (att, def, base) => {
+    if (def.spirits?.jingxin && !def.flags.jingxin) { def.flags.jingxin = true; say(def, `${def.name}的净心器灵化去控制`); return false; }
     // 星宿护主：星辉 ≥5 时每 3 回合免疫一次控制
     if (has(def, 'star_p') && def.stacks.glow >= 5 && (def.flags.immuneAt || -9) <= round() - 3) { def.flags.immuneAt = round(); say(def, `${def.name}星辉护体，化去控制`); return false; }
     return rng() < hitChance(att, def, base);
@@ -199,6 +202,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     if (has(u, 'time_p')) r += 0.08 * Math.min(4, u.stacks.time);
     if (has(u, 'star_p') || u.main === 'star') r += 0.05 * Math.min(14, u.stacks.glow) * (u.main === 'star' ? 1 : 0.5);
     if (stOf(u, 'steal') && u.st.steal.stat === 'dmg') r += 0.1;
+    if (u.spirits?.gongming) r += 0.06 * u.spirits.gongming * Math.min(3, Math.floor((round() - 1) / 3));
     return r;
   };
   const heal = (u, amt, why = '') => {
@@ -269,6 +273,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     d *= gap >= 0 ? 1 + 0.05 * gap : 1 - 0.04 * -gap;
     d *= late();
     // 虚化：下一次主动神通伤害 -60%
+    if (opts.skill && att.spirits?.poyue && !att.flags.poyue) { att.flags.poyue = true; d *= 1 + 0.4 * att.spirits.poyue; }
     if (opts.skill && stOf(def, 'void')) { d *= 0.4; delete def.st.void; say(def, `${def.name}虚化，卸去六成`); }
     // 护盾
     // 善恶有报：单次重击超过 15% 气血的部分减三成
@@ -288,6 +293,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     }
     def.hp -= toHp;
     att.dealt += d;
+    if (def.spirits?.xuanjia && !def.flags.xuanjia && def.hp > 0 && def.hp < def.maxHp * 0.5) { def.flags.xuanjia = true; shieldUp(def, def.maxHp * 0.2 * def.spirits.xuanjia); say(def, `${def.name}的玄甲器灵护体`); }
     // 吸血
     const ls = att.ls + num(opts.ls) + (has(att, 'blood_p') ? 0.1 : 0);
     if (ls > 0 && toHp > 0) {
@@ -337,6 +343,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
   // ---------- 开场 ----------
   for (const u of [A, B]) {
     if (has(u, 'space_p')) u.bar += 250;
+    if (u.spirits?.taxu) u.bar += 300 * u.spirits.taxu;
     if (u.he) say(u, `${u.name}展开${LAW_FX[u.main].domain}`);
     if (u.he && u.main === 'array') shieldUp(u, defOf(u) * 2.8);
     if (u.he && u.main === 'star') u.flags.glowCap = 14;

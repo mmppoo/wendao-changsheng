@@ -254,3 +254,60 @@ test('专项丹药力：金刚丹加护体，打一场用掉一场', () => {
   for (let i = 0; i < 3; i++) X.useFightBuff(x);
   assert.equal(x.craft.buff.fx, undefined);
 });
+
+test('炼器加深：灵引定词条池、洗练可留旧、稳炼不掉险炼会掉', async () => {
+  const { LINGYIN, AFFIXES, REFINE_SAFE_FROM } = await import('../src/data/xianCraft.js');
+  const x = fresh(11, 6);
+  const q0 = x.craft.res.qitu;
+  const r = K.startForge(x, 'bing', K.maxGrade(x), T0, 'gong');
+  assert.ok(r.ok);
+  assert.equal(x.craft.res.qitu, q0 - 1, '放灵引耗一张器图');
+  assert.ok(r.job.af.length >= 1 && r.job.af.every((a) => LINGYIN.gong.pool.includes(a.k)), '词条全出自攻伐池');
+  assert.equal(new Set(r.job.af.map((a) => a.k)).size, r.job.af.length, '词条不重样');
+  // 强制成功后收
+  r.job.ok = true;
+  K.collectJob(x, r.job.id, T0 + 48 * H);
+  const g = x.craft.gear.bing;
+  assert.equal(g.ly, 'gong');
+  const before = clone(g.af);
+  const rr = K.rerollAffix(x, 'bing', 0, T0 + 49 * H);
+  assert.ok(rr.ok && AFFIXES[rr.cand.k]);
+  K.acceptAffix(x, 'bing', false, T0 + 49 * H);
+  assert.deepEqual(g.af, before, '选留旧就不变');
+  assert.equal(g.cand, undefined);
+  // 稳炼：失败不掉重；险炼：失败掉一重
+  g.r = REFINE_SAFE_FROM; g.bless = 0;
+  let drops = 0, steadyDrop = 0;
+  for (let i = 0; i < 40; i++) {
+    const y = clone(x); y.seed = 100 + i;
+    const a = K.refineGear(y, 'bing', T0 + 50 * H + i, 'steady');
+    if (a.ok && !a.success && y.craft.gear.bing.r < REFINE_SAFE_FROM) steadyDrop++;
+    const z = clone(x); z.seed = 100 + i;
+    const b = K.refineGear(z, 'bing', T0 + 50 * H + i, 'risky');
+    if (b.dropped) drops++;
+  }
+  assert.equal(steadyDrop, 0);
+  assert.ok(drops > 0, '险炼会掉');
+});
+
+test('套装共鸣和器灵技进斗法；道谱存取', async () => {
+  const x = fresh(12, 6);
+  for (const s of ['bing', 'yi', 'pei', 'bao', 'yin']) x.craft.gear[s] = { g: 5, q: 3, r: 4, bless: 0, s: 2, ly: 'gong', af: [] };
+  const st = X.gearStats(x);
+  const y = clone(x); for (const s of Object.keys(y.craft.gear)) y.craft.gear[s].ly = 'none';
+  assert.ok(st.atk > X.gearStats(y).atk && st.crit > X.gearStats(y).crit, '五件攻伐套有加成');
+  const sp = X.spiritsOf(x);
+  assert.equal(sp.length, 2, '只带两门器灵技');
+  assert.ok(K.setDao(x, { main: 'sword', subs: ['array', 'blood'], spirits: ['yin', 'pei'] }).ok);
+  assert.deepEqual(X.spiritsOf(x).map((q) => q.id), ['taxu', 'jingxin']);
+  assert.ok(K.saveDaopu(x, 2).ok);
+  K.setDao(x, { main: 'thunder' });
+  assert.ok(K.loadDaopu(x, 2).ok);
+  assert.equal(x.dao.main, 'sword');
+  assert.equal(K.loadDaopu(x, 4).ok, false);
+  // 踏虚：带了就先手
+  const { buildFighter, fight } = await import('../src/engine/xianFight.js');
+  const base = { level: 6, laws: { sword: 6 }, main: 'sword', gear: {} };
+  const a = fight(buildFighter({ ...base, name: '甲', spirits: [{ id: 'taxu', lv: 5 }] }), buildFighter({ ...base, name: '乙' }), 'tx', { keepLog: true });
+  assert.equal(a.log.find((e) => e.who)?.who, 'A', '踏虚先出手');
+});

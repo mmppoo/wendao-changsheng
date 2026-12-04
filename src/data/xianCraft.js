@@ -255,3 +255,45 @@ export const FURNACE_NAMES = ['', '凡火青铜鼎', '紫铜丹鼎', '离火丹�
 export function furnaceCost(L) { return { xianjing: 600 * L, 'jin@': 4 * L, xingsha: 15 * L }; }
 export const FURNACE_RATE_STEP = 0.015;
 export const FURNACE_TIME_STEP = 0.03;
+
+// ---------- v10.4 炼器加深 ----------
+/** 灵引：开锻时放一张器图残卷定词条走向。 */
+export const LINGYIN = {
+  none: { name: '不放灵引', pool: null },
+  gong: { name: '攻伐灵引', pool: ['atk', 'pen', 'crit', 'cdmg'] },
+  shou: { name: '坚守灵引', pool: ['hp', 'def', 'res', 'blk'] },
+  su: { name: '迅捷灵引', pool: ['spd', 'eva', 'atk', 'crit'] },
+  shen: { name: '神识灵引', pool: ['spi', 'mp', 'res', 'hp'] },
+};
+/** 词条：每一档品阶的数值（品阶 0 → 7 线性涨到上限）。 */
+export const AFFIXES = {
+  atk: { name: '道攻', lo: 0.01, hi: 0.035, pct: true }, hp: { name: '气血', lo: 0.01, hi: 0.035, pct: true }, def: { name: '护体', lo: 0.015, hi: 0.05, pct: true },
+  spi: { name: '神识', lo: 0.02, hi: 0.08, pct: true }, mp: { name: '法力', lo: 30, hi: 120 }, spd: { name: '遁速', lo: 2, hi: 7 },
+  eva: { name: '闪避', lo: 0.005, hi: 0.018, pct: true }, crit: { name: '会心', lo: 0.006, hi: 0.022, pct: true }, cdmg: { name: '会伤', lo: 0.02, hi: 0.08, pct: true },
+  res: { name: '韧性', lo: 0.006, hi: 0.022, pct: true }, pen: { name: '穿透', lo: 0.006, hi: 0.025, pct: true }, blk: { name: '御守', lo: 0.006, hi: 0.022, pct: true },
+};
+export const AFFIX_IDS = Object.keys(AFFIXES);
+/** 词条数：品阶 0~2 一条，3~5 两条，6~7 三条。 */
+export function affixCount(g) { return g >= 6 ? 3 : g >= 3 ? 2 : 1; }
+export function affixValue(k, g, roll) { const a = AFFIXES[k]; const base = a.lo + (a.hi - a.lo) * (g / 7); return +(base * (0.7 + 0.6 * roll)).toFixed(4); }
+/** 洗练一条词条：器魂 + 仙晶。 */
+export function rerollCost(g) { return { qihun: 2 + g, xianjing: 150 + 80 * g }; }
+/** 祭炼 6 重起可选稳炼（贵 2.5 倍，失败不掉）或险炼（失败掉一重，祝福多攒）。 */
+export const REFINE_SAFE_FROM = 6;
+/** 套装共鸣：同一种灵引的仙器凑够 3 件 / 5 件。 */
+export const SET_BONUS = {
+  gong: { 3: { atk: 0.025 }, 5: { atk: 0.04, crit: 0.02 } },
+  shou: { 3: { def: 0.04, hp: 0.02 }, 5: { def: 0.06, hp: 0.03, res: 0.015 } },
+  su: { 3: { spd: 4 }, 5: { spd: 7, eva: 0.015 } },
+  shen: { 3: { spi: 0.06 }, 5: { spi: 0.1, res: 0.02 } },
+};
+/** 器灵技：每个槽的器灵各有一门，一场斗法只能带两门。 */
+export const SPIRIT_SKILLS = {
+  bing: { id: 'poyue', name: '破岳', desc: '每场第一门主动神通伤害 +40%' },
+  yi: { id: 'xuanjia', name: '玄甲', desc: '气血第一次掉到一半以下时，得两成气血的护盾' },
+  pei: { id: 'jingxin', name: '净心', desc: '免疫第一次控制' },
+  bao: { id: 'gongming', name: '共鸣', desc: '每 3 回合伤害 +6%，最多叠 3 层' },
+  yin: { id: 'taxu', name: '踏虚', desc: '开场行动条前置 30%' },
+};
+/** 道谱：最多存 5 套。 */
+export const DAOPU_MAX = 5;

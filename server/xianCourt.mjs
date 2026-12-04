@@ -177,11 +177,14 @@ export function sanitizeSnapshot(x, firstSeen, t) {
   const main = ids.includes(d.main) ? d.main : null;
   const slots = realm >= 3 ? 2 : realm >= 1 ? 1 : 0;
   const subs = (Array.isArray(d.subs) ? d.subs : []).filter((q, i, arr) => ids.includes(q) && q !== main && arr.indexOf(q) === i).slice(0, slots);
-  const dao = main ? { main, subs } : {};
+  const SP = ['poyue', 'xuanjia', 'jingxin', 'gongming', 'taxu'];
+  const sp = (Array.isArray(d.sp) ? d.sp : []).filter((q, i, arr) => q && SP.includes(q.id) && arr.findIndex((w) => w?.id === q.id) === i).slice(0, 2).map((q) => ({ id: q.id, lv: Math.max(1, Math.min(5, Math.floor(Number(q.lv) || 1))) }));
+  const order = (Array.isArray(d.order) ? d.order : []).filter((q) => typeof q === 'string' && q.length < 24).slice(0, 3);
+  const dao = main ? { main, subs, order, sp } : {};
   // 法宝属性：每项不超过五槽全满的理论值，再按本境加成上限折算
   const G = src.gear && typeof src.gear === 'object' ? src.gear : {};
   const fr = BONUS_CAP[realm] / 0.9;
-  const lim = { atk: 0.585, hp: 0.52, def: 0.325, spi: 0.52, mp: 130, spd: 19.5, eva: 0.065, crit: 0.04, res: 0.04 };
+  const lim = { atk: 0.85, hp: 0.75, def: 0.6, spi: 0.95, mp: 650, spd: 50, eva: 0.16, crit: 0.2, res: 0.16, cdmg: 0.4, pen: 0.13, blk: 0.12 };
   const gear = {};
   for (const [k, m] of Object.entries(lim)) gear[k] = Math.max(0, Math.min(m * fr, Number(G[k]) || 0));
   const pills = Math.max(0, Math.min(2, Math.floor(Number(src.pills) || 0)));

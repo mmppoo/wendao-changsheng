@@ -19,6 +19,7 @@ import {
   MIJING_PER_DAY, MIJING_FLOORS, MIJING_EVENTS, MIJING_EVENT_BY_ID, MIJING_BOSSES, MIJING_BOSS_MULT, MIJING_BOSS_GAIN,
   TOWER_SEAL_STEP, LAW_COUNTER, COUNTER_PCT, EXAM_PER_LAW, EXAM_LAW_STEP, EXAM_WIN, EXAM_LOSE, EXAM_MIN_REALM,
   SPIRIT_MIN_GRADE, SPIRIT_MAX, spiritCost, FURNACE_MAX, FURNACE_NAMES, furnaceCost, FURNACE_RATE_STEP, FURNACE_TIME_STEP,
+  LINGYIN, AFFIXES, AFFIX_IDS, affixCount, affixValue, rerollCost, REFINE_SAFE_FROM, DAOPU_MAX, SPIRIT_SKILLS,
   TOWER_FLOORS, TOWER_LOSSES_PER_DAY, TOWER_CLIMB_PER_DAY, towerLevel, TOWER_BOSS_MULT, TOWER_DEMONS,
 } from '../data/xianCraft.js';
 
@@ -352,25 +353,39 @@ export function gearName(x, slotId) {
   return `${GEAR_QUALITIES[g.q].name}·${GEAR_GRADES[g.g].name}`;
 }
 
-export function startForge(x, slotId, grade, now) {
+/** 开锻。lingyin：none / gong / shou / su / shen（放灵引要一张器图残卷）。 */
+export function startForge(x, slotId, grade, now, lingyin = 'none') {
   if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
   if (!GEAR_SLOT_BY_ID[slotId]) return { ok: false, reason: '没有这个槽' };
   const g = Math.floor(num(grade));
   if (!GEAR_GRADES[g]) return { ok: false, reason: '没有这个品阶' };
   if (g > maxGrade(x)) return { ok: false, reason: `${XIAN_REALMS[GEAR_GRADES[g].minRealm].name}境才锻得了${GEAR_GRADES[g].name}` };
   if (jobsOf(x, 'gear').length) return { ok: false, reason: '器炉正在锻造，等出炉再开' };
+  const ly = LINGYIN[lingyin] ? lingyin : 'none';
   const cost = forgeCost(g);
+  if (ly !== 'none') cost.qitu = 1;
   if (!canPay(x, cost)) return { ok: false, reason: lackText(x, cost) };
   pay(x, cost);
   const id = newJobId(x);
   const ok = rand01(`${x.seed}|job|${id}|ok`) < forgeRate(x, g);
   const q = pickWeighted(GEAR_QUALITIES, rand01(`${x.seed}|job|${id}|q`));
+  const af = rollAffixes(x, id, g, ly);
   const t = num(now);
-  const job = { id, kind: 'gear', slot: slotId, g, q, ok, start: t, end: t + GEAR_GRADES[g].hours * HOUR, cost };
+  const job = { id, kind: 'gear', slot: slotId, g, q, ok, ly, af, start: t, end: t + GEAR_GRADES[g].hours * HOUR, cost };
   C(x).jobs.push(job);
   return { ok: true, job, name: GEAR_GRADES[g].name };
 }
 
+/** 掷词条：放了灵引就从灵引的词条池里挑，不重样。 */
+function rollAffixes(x, id, g, ly) {
+  const pool = (LINGYIN[ly]?.pool || AFFIX_IDS).slice();
+  const out = [];
+  for (let i = 0; i < affixCount(g) && pool.length; i++) {
+    const k = pool.splice(Math.floor(rand01(`${x.seed}|af|${id}|${i}`) * pool.length), 1)[0];
+    out.push({ k, v: affixValue(k, g, rand01(`${x.seed}|afv|${id}|${i}`)) });
+  }
+  return out;
+}
 function collectGear(x, j) {
   const c = C(x);
   const gr = GEAR_GRADES[j.g];
@@ -383,8 +398,10 @@ function collectGear(x, j) {
   }
   c.pity.forge = 0;
   const old = c.gear[j.slot] || null;
-  const fresh = { g: j.g, q: j.q, r: old ? old.r : 0, bless: old ? num(old.bless) : 0, s: old ? num(old.s) : 0 };
-  const keepNew = !old || slotBonus(fresh) >= slotBonus(old);
+  const fresh = { g: j.g, q: j.q, r: old ? old.r : 0, bless: old ? num(old.bless) : 0, s: old ? num(old.s) : 0, ly: j.ly || 'none', af: j.af || [] };
+  // 品阶更高就换；同品阶比成色加词条
+  const score = (it) => slotBonus(it) + 0.002 * (it.af || []).length;
+  const keepNew = !old || j.g > old.g || (j.g === old.g && score(fresh) >= score(old));
   // 没换上的那件拆掉，退四成主材
   const scrap = keepNew ? old : { g: j.g, q: j.q };
   let refund = 0;
@@ -400,20 +417,26 @@ function collectGear(x, j) {
 }
 
 /** 祭炼：立刻出结果；失败不掉重数，攒「祝福」下次更容易。重数换更高品阶时全额继承。 */
-export function refineGear(x, slotId, now) {
+/** 祭炼。mode：steady 稳炼（6 重起可选，贵 2.5 倍，失败不掉）/ risky 险炼（6 重起失败掉一重，祝福多攒）。6 重以下失败都不掉。 */
+export function refineGear(x, slotId, now, mode = 'steady') {
   if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
   const g = gearOf(x, slotId);
   if (!g) return { ok: false, reason: '这个槽还没有仙器' };
   if (g.r >= refineCap(x.realm)) return { ok: false, reason: `眼下最多祭炼到 ${refineCap(x.realm)} 重，境界高了还能再往上` };
+  const high = g.r >= REFINE_SAFE_FROM;
+  const steady = !high || mode !== 'risky';
   const cost = refineCost(g.r);
+  if (high && steady) for (const k of Object.keys(cost)) cost[k] = Math.ceil(cost[k] * 2.5);
   if (!canPay(x, cost)) return { ok: false, reason: lackText(x, cost) };
   pay(x, cost);
   const id = newJobId(x);
   C(x).collected = [...(C(x).collected || []), id].slice(-60);
   const rate = Math.min(1, refineRate(g.r) + num(g.bless));
   const ok = rand01(`${x.seed}|job|${id}|ok`) < rate;
-  if (ok) { g.r += 1; g.bless = 0; } else g.bless = Math.min(0.5, num(g.bless) + 0.1);
-  return { ok: true, success: ok, level: g.r, rate };
+  let dropped = false;
+  if (ok) { g.r += 1; g.bless = 0; } else if (steady) g.bless = Math.min(0.5, num(g.bless) + 0.1);
+  else { g.r = Math.max(0, g.r - 1); g.bless = Math.min(0.6, num(g.bless) + 0.15); dropped = true; }
+  return { ok: true, success: ok, level: g.r, rate, dropped, mode: steady ? 'steady' : 'risky' };
 }
 
 /** 器灵：先天灵宝以上能唤醒，每阶 +0.4%；换新器时器灵跟着走。 */
@@ -434,6 +457,52 @@ export function awakenSpirit(x, slotId, now) {
   const g = gearOf(x, slotId);
   g.s = num(g.s) + 1;
   return { ok: true, level: g.s };
+}
+
+/** 洗练一条词条：先出一条候选，玩家再选留新的还是留旧的。 */
+export function rerollAffix(x, slotId, idx, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const g = gearOf(x, slotId);
+  if (!g || !g.af?.[idx]) return { ok: false, reason: '没有这条词条' };
+  const cost = rerollCost(g.g);
+  if (!canPay(x, cost)) return { ok: false, reason: lackText(x, cost) };
+  pay(x, cost);
+  const id = newJobId(x);
+  C(x).collected = [...(C(x).collected || []), id].slice(-60);
+  const pool = (LINGYIN[g.ly]?.pool || AFFIX_IDS).filter((k) => !g.af.some((a, i) => i !== idx && a.k === k));
+  const k = pool[Math.floor(rand01(`${x.seed}|rr|${id}`) * pool.length)];
+  g.cand = { idx, k, v: affixValue(k, g.g, rand01(`${x.seed}|rrv|${id}`)) };
+  return { ok: true, cand: g.cand, old: g.af[idx] };
+}
+export function acceptAffix(x, slotId, takeNew, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const g = gearOf(x, slotId);
+  if (!g?.cand) return { ok: false, reason: '没有待定的洗练' };
+  if (takeNew) g.af[g.cand.idx] = { k: g.cand.k, v: g.cand.v };
+  delete g.cand;
+  return { ok: true };
+}
+
+/** 道谱：主修、辅修、神通顺序、带哪两个器灵技；最多存 5 套，切换不要钱。 */
+export function setDao(x, dao) {
+  const ids = LAWS.map((l) => l.id);
+  if (!ids.includes(dao.main)) return { ok: false, reason: '没有这道法则' };
+  const slots = x.realm >= 3 ? 2 : x.realm >= 1 ? 1 : 0;
+  const subs = (dao.subs || []).filter((q, i, a) => ids.includes(q) && q !== dao.main && a.indexOf(q) === i).slice(0, slots);
+  const spirits = (dao.spirits || []).filter((q, i, a) => SPIRIT_SKILLS[q] && num(gearOf(x, q)?.s) > 0 && a.indexOf(q) === i).slice(0, 2);
+  x.dao = { main: dao.main, subs, order: (dao.order || []).slice(0, 3), spirits, name: String(dao.name || '').slice(0, 8) };
+  return { ok: true, dao: x.dao };
+}
+export function saveDaopu(x, idx) {
+  if (!(idx >= 0 && idx < DAOPU_MAX)) return { ok: false, reason: '只能存五套' };
+  x.daopu = Array.isArray(x.daopu) ? x.daopu.slice(0, DAOPU_MAX) : [];
+  x.daopu[idx] = { ...(x.dao || {}) };
+  return { ok: true };
+}
+export function loadDaopu(x, idx) {
+  const d = x.daopu?.[idx];
+  if (!d) return { ok: false, reason: '这一格是空的' };
+  return setDao(x, d);
 }
 
 /** 重铸成色：只会变好，不会变差。 */
