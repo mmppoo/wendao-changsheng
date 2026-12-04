@@ -12,6 +12,7 @@ function todayKey(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 import { LAWS, LAW_BY_ID, LAW_STAGES } from '../data/realms.js';
+import { buildFighter, fight as runFight, ringCounter } from './xianFight.js';
 import {
   RES_IDS, BONUS_CAP, BONUS_TOTAL_CAP, TYPICAL_BONUS, TYPICAL_RAMP_DAYS, tierOfRealm,
   RECIPE_BY_ID, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, REFINE_STEP, SPIRIT_STEP,
@@ -28,25 +29,48 @@ export const XIAN_LAYERS = ['初期', '中期', '后期', '圆满'];
  * 十境。need：每一层要的道行（四层一样）。gate：离开这一境（破入下一境）还要的条件。
  * 数值按「每天上线、做满差事」约 355 天修满来定（tests/xian.test.mjs 里有三种玩家的模拟）。
  */
+/**
+ * 每一层要的道行 = 基础 need × NEED_SCALE（v10.3 放慢：全勤一年到鸿蒙、约 900 天修满）。
+ * 第 0 位起对应准圣…无极；由 tests/xian-bots.mjs 校准。
+ */
+export const NEED_SCALE = [1.455, 1.602, 2.607, 3.226, 3.63, 3.419, 3.046, 2.703, 2.276, 2.041];
+/**
+ * 十境。gate：离开这一境还要的条件（v10.3 四道门槛：法则 / 神庭 / 镇魔塔层数，最后渡破境天劫）。
+ * trial：这一境的破境天劫（要渡劫丹；输了调息一天、叠一层劫韵）。
+ */
 export const XIAN_REALMS = [
-  { id: 'zhunsheng', name: '准圣', need: 1550, gate: { fullLaws: 6 }, desc: '大罗之上，半步圣境。先把第六道法则修到圆满。' },
-  { id: 'hunyuan', name: '混元', need: 2200, gate: { trial: 'hunyuan' }, desc: '混元一气，万法归一。要过混元试炼。' },
-  { id: 'shengren', name: '圣人', need: 2900, gate: { rank: 7 }, desc: '圣人不死。要在神庭当过天将以上的官。' },
-  { id: 'tianzun', name: '天尊', need: 4150, gate: { fullLaws: 7, trial: 'tianzun' }, desc: '天尊临世。七道法则圆满，再过天尊试炼。' },
-  { id: 'daozu', name: '道祖', need: 5400, gate: { ruLaws: 1 }, desc: '一道开宗。要有一道法则修到「入道」。' },
-  { id: 'hongmeng', name: '鸿蒙', need: 7500, gate: { rank: 4 }, desc: '鸿蒙未判。要在神庭当过二十八星宿以上。' },
-  { id: 'taichu', name: '太初', need: 9800, gate: { fullLaws: 8, trial: 'taichu' }, desc: '太初有道。八道法则圆满，再过太初试炼。' },
-  { id: 'taishi', name: '太始', need: 11600, gate: { ruLaws: 2 }, desc: '太始成形。要有两道法则修到「入道」。' },
-  { id: 'taiji', name: '太极', need: 15700, gate: { rank: 3, trial: 'taiji' }, desc: '太极生两仪。要当过五方帝君以上，再过太极试炼。' },
+  { id: 'zhunsheng', name: '准圣', need: 1550, gate: { fullLaws: 6, tower: 25, trial: 'jie0' }, desc: '大罗之上，半步圣境。第六道法则圆满、镇魔塔二十五层，再渡准圣心魔劫。' },
+  { id: 'hunyuan', name: '混元', need: 2200, gate: { tower: 75, trial: 'jie1' }, desc: '混元一气，万法归一。镇魔塔七十五层，再渡混元雷劫。' },
+  { id: 'shengren', name: '圣人', need: 2900, gate: { rank: 7, tower: 125, trial: 'jie2' }, desc: '圣人不死。当过天将、镇魔塔一百二十五层，再渡三灾圣劫。' },
+  { id: 'tianzun', name: '天尊', need: 4150, gate: { fullLaws: 7, tower: 175, trial: 'jie3' }, desc: '天尊临世。七道圆满、镇魔塔一百七十五层，再渡五衰天尊劫。' },
+  { id: 'daozu', name: '道祖', need: 5400, gate: { ruLaws: 1, tower: 225, trial: 'jie4' }, desc: '一道开宗。一道入道、镇魔塔二百二十五层，再渡六道劫。' },
+  { id: 'hongmeng', name: '鸿蒙', need: 7500, gate: { rank: 4, tower: 275, trial: 'jie5' }, desc: '鸿蒙未判。当过二十八星宿、镇魔塔二百七十五层，再渡鸿蒙紫气劫。' },
+  { id: 'taichu', name: '太初', need: 9800, gate: { fullLaws: 8, ruLaws: 2, tower: 325, trial: 'jie6' }, desc: '太初有道。八道圆满、两道入道、镇魔塔三百二十五层，再渡太初裂空劫。' },
+  { id: 'taishi', name: '太始', need: 11600, gate: { heLaws: 1, tower: 375, trial: 'jie7' }, desc: '太始成形。一道合道、镇魔塔三百七十五层，再渡太始万象劫。' },
+  { id: 'taiji', name: '太极', need: 15700, gate: { rank: 3, ruLaws: 3, tower: 425, trial: 'jie8' }, desc: '太极生两仪。当过五方帝君、三道入道、镇魔塔四百二十五层，再渡阴阳逆乱大劫。' },
   { id: 'wuji', name: '无极', need: 27950, gate: null, desc: '无极而太极。仙道顶点，可以去争神庭之主。' },
-];
+].map((r, i) => ({ ...r, need: Math.round(r.need * NEED_SCALE[i] / 10) * 10 }));
 
+/** 破境天劫（每一境一道）。mult：比同境圆满的普通仙家强多少。旧版四道试炼的名字留着认老存档。 */
 export const XIAN_TRIALS = {
+  jie0: { name: '准圣心魔劫', foe: '心魔', mult: 1.0 },
+  jie1: { name: '混元雷劫', foe: '混元劫雷', mult: 1.03 },
+  jie2: { name: '三灾圣劫', foe: '三灾劫主', mult: 1.05 },
+  jie3: { name: '五衰天尊劫', foe: '天人五衰', mult: 1.07 },
+  jie4: { name: '六道劫', foe: '六道轮回影', mult: 1.09 },
+  jie5: { name: '鸿蒙紫气劫', foe: '鸿蒙劫灵', mult: 1.11 },
+  jie6: { name: '太初裂空劫', foe: '太初古神', mult: 1.13 },
+  jie7: { name: '太始万象劫', foe: '万象劫主', mult: 1.15 },
+  jie8: { name: '阴阳逆乱大劫', foe: '两仪道影', mult: 1.18 },
   hunyuan: { name: '混元试炼', foe: '混元劫主', mult: 1.12 },
   tianzun: { name: '天尊试炼', foe: '天尊心魔', mult: 1.15 },
   taichu: { name: '太初试炼', foe: '太初古神', mult: 1.18 },
   taiji: { name: '太极试炼', foe: '两仪道影', mult: 1.2 },
 };
+/** 旧版试炼过了，算这一境的天劫也渡过了。 */
+const LEGACY_TRIAL = { hunyuan: 'jie1', tianzun: 'jie3', taichu: 'jie6', taiji: 'jie8' };
+export const JIE_COOLDOWN_MS = 24 * 3600 * 1000;
+export const JIEYUN_STEP = 0.08;
 
 /** 仙界的法则多两段：圆满之上「入道」「合道」。 */
 export const XIAN_LAW_STAGES = [...LAW_STAGES, '入道', '合道'];
@@ -202,6 +226,8 @@ export function normalizeXian(x) {
   x.tianshiAt = num(x.tianshiAt, x.bornAt);
   x.day = x.day && typeof x.day === 'object' ? x.day : { date: '' };
   x.trials = x.trials && typeof x.trials === 'object' ? x.trials : {};
+  for (const [old, nu] of Object.entries(LEGACY_TRIAL)) if (x.trials[old] && !x.trials[nu]) x.trials[nu] = x.trials[old];
+  x.jie = x.jie && typeof x.jie === 'object' ? { cd: num(x.jie.cd), stacks: Math.max(0, Math.min(3, Math.floor(num(x.jie.stacks)))) } : { cd: 0, stacks: 0 };
   const c = x.court && typeof x.court === 'object' ? x.court : {};
   x.court = {
     mine: typeof c.mine === 'string' ? c.mine : null,
@@ -248,7 +274,7 @@ export function normalizeCraft(c, now) {
     week: obj(src.week),
     buff: obj(src.buff),
     gear,
-    tower: { best: Math.max(0, Math.min(300, Math.floor(num(src.tower?.best)))) },
+    tower: { best: Math.max(0, Math.min(500, Math.floor(num(src.tower?.best)))) },
     furnace: Math.max(1, Math.min(9, Math.floor(num(src.furnace, 1)))),
     mijing: obj(src.mijing),
   };
@@ -294,6 +320,51 @@ export function permBonus(x) {
   const raw = x?.craft ? gearBonus(x) + pillBonus(x) : num(x?.permBonus);
   return Math.max(0, Math.min(cap, raw));
 }
+/**
+ * 斗法道谱：主修一道 + 辅修（混元开第一槽、天尊开第二槽）+ 神通顺序。没配过就按法则重数自动挑。
+ */
+export function daoOf(x) {
+  const ids = LAWS.map((l) => l.id);
+  const d = x.dao && typeof x.dao === 'object' ? x.dao : {};
+  const byLv = ids.slice().sort((a, b) => num(x.laws?.[b]) - num(x.laws?.[a]) || (a === x.mainLaw ? -1 : b === x.mainLaw ? 1 : 0));
+  const main = LAW_BY_ID[d.main] ? d.main : byLv[0];
+  const slots = x.realm >= 3 ? 2 : x.realm >= 1 ? 1 : 0;
+  const subs = [];
+  for (const id of [...(Array.isArray(d.subs) ? d.subs : []), ...byLv]) if (subs.length < slots && LAW_BY_ID[id] && id !== main && !subs.includes(id)) subs.push(id);
+  return { main, subs, order: Array.isArray(d.order) ? d.order.slice(0, 3) : [], slots };
+}
+/** 五件仙器各管什么：仙兵管攻，仙衣管气血护体，仙佩管神识法力，本命仙宝全面，道印管遁速闪避。 */
+export function gearStats(x) {
+  const out = { atk: 0, hp: 0, def: 0, spi: 0, mp: 0, spd: 0, eva: 0, crit: 0, res: 0 };
+  const raw = gearBonus(x);
+  const cap = BONUS_CAP[Math.max(0, Math.min(BONUS_CAP.length - 1, num(x.realm)))];
+  const scale = raw > 0 ? Math.min(1, Math.max(0, cap - Math.min(cap, pillBonus(x))) / raw) : 0;
+  for (const sl of GEAR_SLOTS) {
+    const g = x.craft?.gear?.[sl.id];
+    if (!g) continue;
+    const b = slotBonus(g) * scale;
+    const sp = num(g.s);
+    if (sl.id === 'bing') { out.atk += 3 * b; out.crit += 0.008 * sp; }
+    if (sl.id === 'yi') { out.hp += 2.5 * b; out.def += 2.5 * b; out.res += 0.008 * sp; }
+    if (sl.id === 'pei') { out.spi += 4 * b; out.mp += 1000 * b; }
+    if (sl.id === 'bao') { out.atk += 1.5 * b; out.hp += 1.5 * b; }
+    if (sl.id === 'yin') { out.spd += 150 * b; out.eva += 0.5 * b; }
+  }
+  return out;
+}
+/** 仙身的斗法面板说明。kind：base / challenge / trial / defend；extra：临时加成（战灵丹、破障丹、压制、克制）。 */
+export function playerSpec(x, kind = 'base', extra = 0) {
+  const d = daoOf(x);
+  let bonus = num(extra);
+  if (x.office === 'leibu' && (kind === 'trial' || kind === 'challenge')) bonus += 0.08;
+  if (x.office === 'doubu' && kind === 'challenge') bonus += 0.05;
+  if (x.office === 'tianshu' && kind === 'defend') bonus += 0.1;
+  const perm = Math.min(BONUS_CAP[Math.max(0, Math.min(9, num(x.realm)))], x.craft ? pillBonus(x) : num(x.permBonus)) + bonus;
+  const gear = x.craft ? gearStats(x) : (x.gearStats || {});
+  const pills = x.craft ? Math.min(2, bagCount(x, 'humin')) : Math.min(2, num(x.pills2));
+  return { name: x.name || '仙身', level: num(x.realm) + num(x.layer) / 4, laws: x.laws || {}, main: d.main, subs: d.subs, order: d.order, gear, perm, pills };
+}
+
 /** 同境界普通玩家的永久加成（level = 境界 + 层/4），乘上新内容开放以来的进度（0~1）。 */
 export function typicalBonus(level, ramp = 1) {
   const L = Math.max(0, Math.min(9.99, num(level)));
@@ -308,8 +379,37 @@ export function craftRamp(x) {
   if (!Number.isFinite(since)) return 0;
   return Math.max(0, Math.min(1, (num(x.lastSeen) - since) / (TYPICAL_RAMP_DAYS * DAY)));
 }
-/** 某个强度（境界 + 层/4）的普通仙家：法则重数和加成都按同境界普通玩家算。 */
+/**
+ * 某个强度（境界 + 层/4）的普通仙家的斗法面板：法则按同境界普通玩家，主修、辅修按种子挑，
+ * 法宝、永久丹按同境界普通玩家的加成（乘新内容开放进度）。mult 是相对强弱。
+ */
+export function levelSpec(level, { ramp = 1, mult = 1, seed = 'npc', name = '仙家', main = null } = {}) {
+  const L = Math.max(0, num(level));
+  const ids = LAWS.map((l) => l.id);
+  const h = hash(`${seed}|lv`);
+  const mainId = main && LAW_BY_ID[main] ? main : ids[h % ids.length];
+  const others = ids.filter((id) => id !== mainId);
+  const s1 = others[(h >>> 5) % others.length];
+  const rest = others.filter((id) => id !== s1);
+  const s2 = rest[(h >>> 11) % rest.length];
+  // 法则：先五道圆满（主修、辅修在内），往上按境界多修几重；主修最先入道、合道
+  const laws = Object.fromEntries(ids.map((id) => [id, 2]));
+  const full = [mainId, s1, s2, ...others.filter((id) => id !== s1 && id !== s2)].slice(0, 5 + Math.min(5, Math.floor(L / 1.6)));
+  for (const id of full) laws[id] = LAW_FULL;
+  if (L >= 4) laws[mainId] = LAW_RU;
+  if (L >= 6.5) laws[mainId] = LAW_HE;
+  if (L >= 7.5) laws[s1] = LAW_RU;
+  if (L >= 9) laws[s1] = LAW_HE;
+  const b = typicalBonus(L, ramp);
+  const subs = L >= 3 ? [s1, s2] : L >= 1 ? [s1] : [];
+  return { name, level: Math.min(12, L), laws, main: mainId, subs, gear: { atk: b * 0.5, hp: b * 0.5, def: b * 0.3, spi: b * 0.3 }, perm: 0, mult, pills: L >= 2 ? 1 : 0 };
+}
+/** 某个强度的普通仙家的面板战力（数字，显示和粗估用）。 */
 export function levelPower(level, ramp = 1, mult = 1) {
+  return buildFighter(levelSpec(level, { ramp, mult })).power;
+}
+/** 旧版战力（只给还没换斗法的老地方兜底）。 */
+export function levelPowerOld(level, ramp = 1, mult = 1) {
   // 超过无极圆满的（镇魔塔顶层）：每多 1 境强 1.55 倍
   const over = Math.max(0, num(level) - 9.75);
   if (over > 0) return Math.round(levelPower(9.75, ramp, mult) * Math.pow(1.55, over));
@@ -368,6 +468,14 @@ export function gateStatus(x) {
   if (g.ruLaws) {
     const have = ruLawCount(x);
     items.push({ text: `${g.ruLaws} 道法则入道`, have: `${have}/${g.ruLaws}`, ok: have >= g.ruLaws });
+  }
+  if (g.heLaws) {
+    const have = heLawCount(x);
+    items.push({ text: `${g.heLaws} 道法则合道`, have: `${have}/${g.heLaws}`, ok: have >= g.heLaws });
+  }
+  if (g.tower) {
+    const have = num(x.craft?.tower?.best);
+    items.push({ text: `镇魔塔 ${g.tower} 层`, have: `${have}/${g.tower}`, ok: have >= g.tower });
   }
   if (g.rank) {
     const ok = (x.court?.best || 8) <= g.rank;
@@ -535,6 +643,10 @@ export function powerOf({ realm = 0, layer = 0, lawPts = 25, bonus = 0 }) {
   return Math.round(1000 * Math.pow(1.55, realm + layer / 4) * (1 + 0.03 * lawPts) * (1 + bonus));
 }
 export function playerPower(x, kind = 'base', extra = 0) {
+  return buildFighter(playerSpec(x, kind, extra)).power;
+}
+/** 旧版战力公式（服务器老数据兜底）。 */
+export function playerPowerOld(x, kind = 'base', extra = 0) {
   let bonus = 0;
   if (x.office === 'leibu' && (kind === 'trial' || kind === 'challenge')) bonus += 0.08;
   if (x.office === 'doubu' && kind === 'challenge') bonus += 0.05;
@@ -544,14 +656,38 @@ export function playerPower(x, kind = 'base', extra = 0) {
   return powerOf({ realm: x.realm, layer: x.layer, lawPts: lawPoints(x), bonus: Math.min(BONUS_TOTAL_CAP, bonus) });
 }
 
-/** 胜率：战力比的四次方。 */
+/**
+ * 粗估胜率（只用来显示「稳胜 / 五五开 / 难敌」，真打一律走斗法引擎）：
+ * 斗法引擎实测，同配置下战力差 6% 胜率约 25%、差 10% 约 10%，相当于战力比的 18 次方。
+ */
 export function winChance(p, q) {
-  const a = Math.pow(Math.max(1, p), 4);
-  const b = Math.pow(Math.max(1, q), 4);
-  return a / (a + b);
+  const r = Math.max(1e-6, q) / Math.max(1e-6, p);
+  return 1 / (1 + Math.pow(r, 18));
 }
 
 /** 生成一场斗法的过程（几回合）。先定胜负，再写过程，读档重来也是同一个结果。 */
+/**
+ * v10.3 真打一场：两边都是斗法面板说明（spec），返回胜负和给界面用的战报（气血按百分比）。
+ * 同一个种子结果永远一样，读档重来也一样。
+ */
+export function duel(meSpec, foeSpec, seedStr) {
+  const fa = buildFighter(meSpec);
+  const fb = buildFighter(foeSpec);
+  const r = runFight(fa, fb, seedStr);
+  const pctA = (v) => Math.max(0, Math.round((v / fa.maxHp) * 100));
+  const pctB = (v) => Math.max(0, Math.round((v / fb.maxHp) * 100));
+  const log = r.log.filter((l) => l.who).map((l) => ({ text: l.text, a: pctA(l.a), b: pctB(l.b), r: l.r }));
+  return { win: r.win, rounds: r.rounds, log, full: r.log, me: fa, foe: fb, stats: r.stats };
+}
+/** 粗估：用面板战力 + 克制估胜率（显示用）。 */
+export function duelChance(meSpec, foeSpec) {
+  const fa = buildFighter(meSpec);
+  const fb = buildFighter(foeSpec);
+  const c = ringCounter(fa.main, fb.main);
+  return winChance(fa.power * (c === 1 ? 1.06 : c === -1 ? 0.95 : 1), fb.power);
+}
+
+/** 旧版战报（服务器老接口兜底用）。 */
 export function fightLog(seedStr, myName, foeName, p, q, win) {
   const lines = [];
   let hpA = 100;
@@ -588,7 +724,7 @@ const SEAT_OFFSET = (() => { const o = [0, 0]; for (let k = 1; k <= 7; k++) o.pu
 const NPC_TITLE = ['真君', '道君', '天君', '元君', '星君', '神君', '帝君', '天尊'];
 
 /** 各品 NPC 的强弱区间（境界下标 + 层/4）：[末位, 头把交椅]。 */
-const NPC_BANDS = [null, [9.75, 9.75], [8.6, 9.6], [7.0, 8.6], [5.55, 6.95], [4.55, 5.7], [3.55, 4.7], [2.55, 3.7], [0.3, 2.4]];
+const NPC_BANDS = [null, [9.75, 9.75], [8.85, 9.65], [7.3, 8.7], [5.85, 7.0], [4.85, 5.8], [3.85, 4.8], [2.85, 3.8], [0.3, 2.4]];
 
 /** NPC 的样子：id 形如「品:座次」，按它最初坐的位置决定强弱。 */
 export function npcOf(x, id) {
@@ -613,7 +749,10 @@ export function npcOf(x, id) {
   const combos = NPC_SURNAME.length * NPC_GIVEN.length; // 600
   const ni = k <= 7 ? ((SEAT_OFFSET[k] + i) * 377 + (num(x.seed) % combos)) % combos : h % combos;
   const name = `${NPC_SURNAME[ni % NPC_SURNAME.length]}${NPC_GIVEN[Math.floor(ni / NPC_SURNAME.length)]}${title}`;
-  return { id, name, realm, layer, lawPts, power: powerOf({ realm, layer, lawPts, bonus }), realmText: `${XIAN_REALMS[realm].name}${XIAN_LAYERS[layer]}` };
+  // v10.3 斗法：席位加成换算到新斗法（旧版战力比四次方 ≈ 新版十八次方）
+  const seatBonus = k === 1 ? 0.75 : k === 2 ? 0.15 + 0.3 * s : k === 3 ? 0.08 * s : 0;
+  const spec = levelSpec(level, { ramp: craftRamp(x), mult: k === 1 ? 1.4 : Math.pow(1 + seatBonus, 0.12), seed: `${x.seed}|npc|${id}`, name });
+  return { id, name, realm, layer, lawPts, spec, power: buildFighter(spec).power, main: spec.main, realmText: `${XIAN_REALMS[realm].name}${XIAN_LAYERS[layer]}` };
 }
 
 /** 某个座位现在坐着谁：'me' 或 NPC id。 */
@@ -644,7 +783,7 @@ export function challengeTargets(x, now, count = 5) {
     const key = `${k}:${i}`;
     const occ = occupantOf(x, key);
     const npc = npcOf(x, occ);
-    return { key, seat: i + 1, npc, chance: winChance(playerPower(x, 'challenge'), npc.power) };
+    return { key, seat: i + 1, npc, chance: duelChance(playerSpec(x, 'challenge'), npc.spec) };
   });
   return { rank: k, list, reason: '' };
 }
@@ -685,11 +824,12 @@ export function challenge(x, key, now) {
   const d = dayState(x, now);
   d.challenges = num(d.challenges) + 1;
   const npc = npcOf(x, occupantOf(x, key));
-  const p = playerPower(x, 'challenge');
-  const chance = winChance(p, npc.power);
+  const mine = playerSpec(x, 'challenge');
+  const chance = duelChance(mine, npc.spec);
   const seedStr = `${x.seed}|ch|${d.date}|${d.challenges}|${key}`;
-  const win = rand01(seedStr) < chance;
-  const log = fightLog(seedStr, x.name, npc.name, p, npc.power, win);
+  const du = duel(mine, npc.spec, seedStr);
+  const win = du.win;
+  const log = du.log;
   if (win) {
     swapInto(x, key);
     x.court.protectUntil = num(now) + PROTECT_MS;
@@ -729,8 +869,7 @@ export function resolveDefenses(x, now) {
     const occ = below === 8 ? ckey : occupantOf(x, ckey);
     if (occ === 'me') continue;
     const npc = npcOf(x, occ);
-    const p = playerPower(x, 'defend');
-    const win = rand01(`${seedStr}|w`) < winChance(p, npc.power);
+    const win = duel(playerSpec(x, 'defend'), npc.spec, `${seedStr}|w`).win;
     const rankName = COURT_RANKS[rk].name;
     if (win) {
       x.stats.defends = num(x.stats.defends) + 1;
@@ -758,8 +897,10 @@ export function trialFoe(x, now, n) {
   const date = dateOf(now);
   const foes = ['九幽劫主', '域外天魔', '上古凶神', '心魔化身', '混沌古兽', '堕仙残念'];
   const h = hash(`${x.seed}|tf|${date}|${n}`);
-  const mult = 0.82 + rand01(`${x.seed}|tm|${date}|${n}`) * 0.3;
-  return { name: foes[h % foes.length], power: Math.round(playerPower(x) * mult) };
+  // 对手跟着你的境界走，强弱在 ±5% 上下（新斗法里 5% 已经是明显差距）
+  const mult = 0.95 + rand01(`${x.seed}|tm|${date}|${n}`) * 0.1;
+  const spec = levelSpec(x.realm + x.layer / 4, { ramp: craftRamp(x), mult, seed: `${x.seed}|tf|${date}|${n}`, name: foes[h % foes.length] });
+  return { name: foes[h % foes.length], spec, power: buildFighter(spec).power };
 }
 
 export function dailyTrial(x, now) {
@@ -769,42 +910,74 @@ export function dailyTrial(x, now) {
   if (d.locked || used >= TRIALS_PER_DAY) return { ok: false, reason: '今天的试炼打完了' };
   d.trials = used + 1;
   const foe = trialFoe(x, now, used);
-  const p = playerPower(x, 'trial');
   const seedStr = `${x.seed}|tr|${d.date}|${used}`;
-  const win = rand01(seedStr) < winChance(p, foe.power);
+  const du = duel(playerSpec(x, 'trial'), foe.spec, seedStr);
+  const win = du.win;
   const mult = x.office === 'siming' ? 1.5 : 1;
   const r = addDx(x, Math.round((win ? 2 : 0.5) * FEN * mult));
   const law = addLawExp(x, Math.round((win ? 60 : 20) * mult));
   x.stats.trials = num(x.stats.trials) + 1;
   const res = addRes(x, { daoyun: Math.round((win ? 3 : 1) * mult) });
-  return { ok: true, win, foe, res, log: fightLog(seedStr, x.name, foe.name, p, foe.power, win), dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: TRIALS_PER_DAY - d.trials };
+  return { ok: true, win, foe, res, log: du.log, dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: TRIALS_PER_DAY - d.trials };
 }
 
-/** 破境试炼：卡在需要试炼的那一境的圆满时开放，每天 3 次。 */
+/** 丹囊里某种丹有几颗（不分成色）。 */
+export function bagCount(x, id) {
+  return Object.entries(x.craft?.bag || {}).filter(([k, n]) => k.startsWith(`${id}:`) && num(n) > 0).reduce((a2, [, n]) => a2 + num(n), 0);
+}
+function bagTake(x, id, n = 1) {
+  let left = n;
+  const keys = Object.keys(x.craft?.bag || {}).filter((k) => k.startsWith(`${id}:`) && num(x.craft.bag[k]) > 0).sort((a2, b2) => num(a2.split(':')[1]) - num(b2.split(':')[1]));
+  for (const k of keys) {
+    while (left > 0 && num(x.craft.bag[k]) > 0) { x.craft.bag[k] -= 1; left--; }
+    if (num(x.craft.bag[k]) <= 0) delete x.craft.bag[k];
+  }
+  return n - left;
+}
+
+/**
+ * 破境天劫：圆满、而且这一境别的门槛都满足了才开；每次渡劫耗一颗渡劫丹。
+ * 输了不掉境界不扣道行，调息一天，叠一层劫韵（下次战力 +8%，最多三层）。
+ */
 export function realmTrialInfo(x) {
   const g = XIAN_REALMS[x.realm].gate;
   if (!g?.trial || x.trials?.[g.trial]) return null;
   const t = XIAN_TRIALS[g.trial];
-  return { id: g.trial, ...t, open: x.layer >= 3, power: Math.round(powerOf({ realm: x.realm, layer: 3, lawPts: lawPoints(x), bonus: typicalBonus(x.realm + 0.75, craftRamp(x)) }) * t.mult) };
+  const spec = levelSpec(x.realm + 0.85, { ramp: craftRamp(x), mult: Math.pow(t.mult, 4 / 18), seed: `jie|${g.trial}`, name: t.foe });
+  const others = gateStatus(x).items.filter((it) => it.text !== t.name);
+  const ready = others.every((it) => it.ok);
+  const stacks = num(x.jie?.stacks);
+  return {
+    id: g.trial, ...t, open: x.layer >= 3 && ready, ready, need: others.filter((it) => !it.ok).map((it) => it.text),
+    spec, power: buildFighter(spec).power, pills: bagCount(x, 'dujie'), cooldown: Math.max(0, num(x.jie?.cd) - num(x.lastSeen)), stacks, bonus: JIEYUN_STEP * stacks,
+  };
 }
-
 export function realmTrial(x, now) {
   if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
   const info = realmTrialInfo(x);
-  if (!info) return { ok: false, reason: '眼下没有要过的破境试炼' };
-  if (!info.open) return { ok: false, reason: `修到${XIAN_REALMS[x.realm].name}圆满才能挑战${info.name}` };
+  if (!info) return { ok: false, reason: '眼下没有要渡的天劫' };
+  if (x.layer < 3) return { ok: false, reason: `修到${XIAN_REALMS[x.realm].name}圆满才能渡${info.name}` };
+  if (!info.ready) return { ok: false, reason: `先满足：${info.need.join('、')}` };
+  if (num(x.jie?.cd) > num(now)) return { ok: false, reason: `上次渡劫失败，还要调息 ${Math.ceil((x.jie.cd - num(now)) / 3600000)} 小时` };
+  if (info.pills < 1) return { ok: false, reason: '没有渡劫丹，先去丹房炼一颗' };
   const d = dayState(x, now);
-  const used = num(d.rtrials);
-  if (d.locked || used >= REALM_TRIALS_PER_DAY) return { ok: false, reason: `今天的${info.name}次数用完了` };
-  d.rtrials = used + 1;
-  // 破障金丹：打这一场才消耗
+  if (d.locked) return { ok: false, reason: '手机日期不对' };
+  bagTake(x, 'dujie', 1);
+  d.rtrials = num(d.rtrials) + 1;
+  // 破障金丹、劫韵：打这一场才算
   const pz = num(x.craft?.buff?.rtrial);
-  const p = playerPower(x, 'trial', pz);
+  const seedStr = `${x.seed}|jie|${info.id}|${num(x.stats?.jieTries)}`;
+  x.stats.jieTries = num(x.stats.jieTries) + 1;
+  const mine = playerSpec(x, 'trial', pz + info.bonus);
+  const du = duel(mine, info.spec, seedStr);
   if (pz && x.craft) x.craft.buff.rtrial = 0;
-  const seedStr = `${x.seed}|rt|${d.date}|${used}|${info.id}`;
-  const win = rand01(seedStr) < winChance(p, info.power);
-  if (win) x.trials[info.id] = num(now) || 1;
-  return { ok: true, win, pill: pz > 0, foe: { name: info.foe, power: info.power }, name: info.name, log: fightLog(seedStr, x.name, info.foe, p, info.power, win), left: REALM_TRIALS_PER_DAY - d.rtrials };
+  // 护命丹真扣
+  const used = du.full.filter((l) => l.who === 'A' && /服下护命丹/.test(l.text)).length;
+  if (used) bagTake(x, 'humin', used);
+  const win = du.win;
+  if (win) { x.trials[info.id] = num(now) || 1; x.jie = { cd: 0, stacks: 0 }; }
+  else x.jie = { cd: num(now) + JIE_COOLDOWN_MS, stacks: Math.min(3, num(x.jie?.stacks) + 1) };
+  return { ok: true, win, pill: pz > 0, foe: { name: info.foe, power: info.power }, name: info.name, log: du.log, stacks: x.jie.stacks, cooldown: win ? 0 : JIE_COOLDOWN_MS };
 }
 
 // ---------- 凡界那边送来的 ----------
@@ -874,6 +1047,7 @@ export function mergeXian(a, b) {
     }
   }
   out.trials = { ...(lo.trials || {}), ...(hi.trials || {}) };
+  out.jie = { cd: Math.max(num(a.jie?.cd), num(b.jie?.cd)), stacks: Math.max(num(a.jie?.stacks), num(b.jie?.stacks)) };
   const da = a.day || {};
   const db = b.day || {};
   if ((da.date || '') !== (db.date || '')) out.day = { ...((da.date || '') > (db.date || '') ? da : db) };

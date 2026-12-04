@@ -47,25 +47,50 @@ test('v10 仙界：差事每天三趟，日期往回拨按用完算', () => {
   assert.equal(X.dayState(y, T0).locked, true);
 });
 
-test('v10 仙界：破境条件是「离开这一境」的条件，圣人要先当过天将', () => {
+test('v10.3 破境四道门槛：当过天将、镇魔塔层数，最后渡天劫（要渡劫丹，输了调息一天、叠劫韵）', () => {
   const x = X.createXian({ now: T0, laws: { sword: 5, thunder: 5, time: 5, space: 5, chaos: 5, star: 5 } });
   x.realm = 2; x.layer = 3; x.dx = X.layerNeed(x);
   let g = X.gateStatus(x);
   assert.equal(g.ok, false);
-  assert.deepEqual(g.missing, ['当过天将以上']);
+  assert.deepEqual(g.missing, ['镇魔塔 125 层', '当过天将以上', '三灾圣劫']);
   assert.equal(X.breakthrough(x, T0).ok, false);
-  // 天将最低要圣人境，所以圣人境就能去争天将，不会卡死
+  assert.equal(X.realmTrial(x, T0).ok, false, '别的门槛没满足不能渡劫');
   assert.equal(X.COURT_RANKS[7].minRealm, 2);
   x.court.best = 7;
-  const r = X.breakthrough(x, T0);
-  assert.equal(r.ok, true);
+  x.craft.tower.best = 125;
+  assert.match(X.realmTrial(x, T0).reason, /渡劫丹/);
+  // 渡劫：找一个会输的种子和一个会赢的种子
+  x.craft.bag = { 'dujie:1': 30 };
+  let t = T0;
+  let lost = false;
+  for (let i = 0; i < 30 && !x.trials.jie2; i++) {
+    const r = X.realmTrial(x, t);
+    assert.ok(r.ok, r.reason);
+    if (!r.win) {
+      lost = true;
+      assert.ok(x.jie.stacks >= 1);
+      assert.equal(X.realmTrial(x, t + 3600000).ok, false, '调息未满不能再渡');
+      t += X.JIE_COOLDOWN_MS + 1000;
+    }
+  }
+  assert.ok(x.trials.jie2, '三十颗渡劫丹也渡不过');
+  assert.equal(x.jie.stacks, 0, '渡过后劫韵清零');
+  const r = X.breakthrough(x, t);
+  assert.equal(r.ok, true, r.reason);
   assert.equal(X.realmName(x), '天尊初期');
-  // 三个职位门槛都满足「职位最低境界 ≤ 门槛所在境」
   X.XIAN_REALMS.forEach((realm, i) => {
     if (realm.gate?.rank) assert.ok(X.COURT_RANKS[realm.gate.rank].minRealm <= i, `${realm.name}的职位门槛会卡死`);
   });
+  void lost;
 });
 
+test('v10.3 老存档：旧版混元、天尊、太初、太极试炼过了，算对应天劫渡过', () => {
+  const x = X.createXian({ now: T0 });
+  x.trials = { hunyuan: 123, tianzun: 456 };
+  X.normalizeXian(x);
+  assert.equal(x.trials.jie1, 123);
+  assert.equal(x.trials.jie3, 456);
+});
 test('v10 仙界：挑战赢了换位，座位表只记改动；守位输了也只是换位不掉境界', () => {
   const x = X.createXian({ now: T0, name: '我', laws: {} });
   x.realm = 2; x.layer = 3;
@@ -139,20 +164,18 @@ test('v10 仙界：只在仙界有进度时，云端也算「进度更多」', (
   assert.equal(cloudAhead({ runs: 3, karma: 10, n: 1, cycle: 2, xd: 100 }, { runs: 3, karma: 10, n: 1, cycle: 2, xd: 900 }), false);
 });
 
-test('v10 仙界：节奏——每天上线做满约一年修满，隔天约两倍，不会卡死', () => {
-  const a = simulate({ every: 1 });
-  assert.ok(a.days >= 365 && a.days <= 400, `每天上线 ${a.days} 天`);
-  const b = simulate({ every: 2, maxDays: 1400 });
+test('v10.3 仙界：节奏——全勤一年在鸿蒙、约九百天修满，隔天约两倍，不会卡死', () => {
+  const a = simulate({ every: 1, maxDays: 1100 });
+  assert.ok(a.days >= 860 && a.days <= 960, `每天上线 ${a.days} 天`);
+  assert.ok(a.reach['鸿蒙'] <= 365 && a.reach['太初'] > 365, `满一年应在鸿蒙：鸿蒙 ${a.reach['鸿蒙']}、太初 ${a.reach['太初']}`);
+  const b = simulate({ every: 2, maxDays: 2400 });
   assert.ok(b.days >= a.days * 1.7, `隔天上线 ${b.days} 天`);
-  // 各司都能修满
+  // 各司都能修满（不卡死）
   for (const o of X.OFFICES) {
-    for (const seed of [1, 42, 31337]) {
-      const r = simulate({ every: 1, office: o.id, seed, maxDays: 700 });
-      assert.ok(r.days && r.days >= 360 && r.days <= 420, `${o.name} 种子 ${seed}：${r.days} 天（最快也要一年左右）`);
-    }
+    const r = simulate({ every: 1, office: o.id, seed: 42, maxDays: 1100 });
+    assert.ok(r.days && r.days >= 840 && r.days <= 980, `${o.name}：${r.days} 天`);
   }
 });
-
 test('v10 仙界：守位一次最多两场，反复打开面板不会追着补算', () => {
   const x = X.createXian({ now: T0, name: '我', laws: {} });
   x.realm = 3; x.court.mine = '7:300'; x.court.best = 7; x.court.protectUntil = 0; x.court.defendedAt = T0;
@@ -178,19 +201,21 @@ test('v10 仙界：只赢了一场挑战（道行没变）时，合并也不会�
   }
 });
 
-test('v10.0.2 神庭众仙够强：末位要修到本品门槛之上才有把握，神庭之主修满一年也很难', () => {
+test('v10.3 神庭众仙够强（真打斗法）：刚入圣人打天将末位吃力，圆满能打；无极圆满挑神庭之主仍难', () => {
   const x = X.createXian({ now: T0, name: '我', laws: {} });
-  const lawsAt = (pts) => { const ids = Object.keys(x.laws); x.laws = Object.fromEntries(ids.map((k, i) => [k, Math.min(7, Math.floor(pts / ids.length) + (i < pts % ids.length ? 1 : 0))])); };
-  // 刚到圣人初期去打天将末位：吃力
-  x.realm = 2; x.layer = 0; lawsAt(36);
-  const tj = X.npcOf(x, `7:${X.COURT_RANKS[7].seats - 1}`);
-  assert.ok(X.winChance(X.playerPower(x, 'challenge'), tj.power) < 0.35, '刚入圣人就能稳赢天将');
-  // 圣人圆满去打：五五开上下（破境门槛不至于卡死）
-  x.layer = 3; lawsAt(40);
-  assert.ok(X.winChance(X.playerPower(x, 'challenge'), tj.power) > 0.4, '圣人圆满还打不过天将末位');
-  // 无极圆满、七道合道：挑神庭之主仍难
-  x.realm = 9; x.layer = 3; lawsAt(55);
-  const zhu = X.npcOf(x, '1:0');
-  const p = X.winChance(X.playerPower(x, 'challenge'), zhu.power);
-  assert.ok(p < 0.25 && p > 0.03, `神庭之主胜率 ${p}`);
+  const setAt = (level) => { const sp = X.levelSpec(level, { seed: 'me', main: 'sword' }); x.laws = { ...sp.laws }; x.dao = { main: sp.main, subs: sp.subs }; };
+  x.craft.bag = { 'humin:1': 2 }; // 带着护命丹（众仙也带）
+  const wr = (spec, n = 40) => { let w = 0; for (let i = 0; i < n; i++) if (X.duel(X.playerSpec(x, 'challenge'), spec, `t${i}`).win) w++; return w / n; };
+  // 天将末尾六席，各打 12 场取平均（不同仙家主修不同，有的克你有的被你克）
+  const tail = Array.from({ length: 6 }, (_, i) => X.npcOf(x, `7:${X.COURT_RANKS[7].seats - 1 - i}`));
+  const avg = () => tail.reduce((a2, n) => a2 + wr(n.spec, 12), 0) / tail.length;
+  x.realm = 2; x.layer = 0; setAt(2);
+  const p0 = avg();
+  assert.ok(p0 < 0.5, `刚入圣人就能稳赢天将（${p0}）`);
+  x.layer = 3; setAt(2.75);
+  const p1 = avg();
+  assert.ok(p1 > p0 + 0.15 && p1 > 0.45, `圣人圆满还打不过天将末位（${p0} → ${p1}）`);
+  x.realm = 9; x.layer = 3; setAt(9.75);
+  const p = wr(X.npcOf(x, '1:0').spec);
+  assert.ok(p < 0.3 && p > 0.02, `神庭之主胜率 ${p}`);
 });

@@ -37,6 +37,7 @@ export function craftSession(x, now, { style = 'normal' } = {}) {
   for (const b of K.bagList(x)) {
     const r = RECIPES.find((q) => q.id === b.id);
     if (r.kind === 'fight') continue; // 战灵丹打之前再服
+    if (r.kind === 'dujie' || r.kind === 'humin') continue;
     if (r.kind === 'rtrial' && !X.realmTrialInfo(x)?.open) continue;
     for (let i = 0; i < b.count; i++) if (!K.usePill(x, b.id, now).ok) break;
   }
@@ -78,6 +79,8 @@ function prio(x, r, now, style) {
   if (r.kind === 'law') return st.left - have - inFurnace > 0 && !(r.onlyRu && x.laws[x.mainLaw] < X.LAW_FULL) ? 80 : 0;
   if (r.kind === 'rtrial') return X.realmTrialInfo(x) && x.layer >= 2 && have + inFurnace < 1 ? 85 : 0;
   if (r.kind === 'fight') return style === 'pvp' && have + inFurnace < 2 ? 95 : 0;
+  if (r.kind === 'dujie') return X.realmTrialInfo(x) && x.layer >= 2 && have + inFurnace < 1 ? 120 : 0;
+  if (r.kind === 'humin') return have + inFurnace < 2 ? 70 : 0;
   return 0;
 }
 

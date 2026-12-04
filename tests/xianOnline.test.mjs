@@ -38,7 +38,7 @@ test('仙界联网：境界和法则按「第一次上传后过了几天」卡�
   // 换手机传上来旧档，境界不倒退
   const r3 = await call('PUT', '/v1/xian', { xian: { name: '许松年', realm: 1, layer: 0, laws: allLaws(5) } }, tok);
   assert.equal(r3.json.realm, 3);
-  assert.ok(maxLayerIndex(0, 365 * DAY) >= 39, '一年后不卡正常玩家');
+  assert.ok(maxLayerIndex(0, 910 * DAY) >= 39, '九百天后不卡正常玩家');
   assert.ok(sanitizeSnapshot({ laws: allLaws(7) }, 0, 0).laws.sword <= 7);
   // 单机先玩了一阵：按自己的生成时间算，但最早只认到仙界篇上线那天
   const tok2 = await login('C', '丙');

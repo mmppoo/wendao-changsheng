@@ -442,7 +442,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     if (u.he && u.main === 'time' && round() % 4 === 0 && u.flags.timeRound !== round() && foe.hp > 0) { u.flags.timeRound = round(); u.bar += 1000 * (u.flags.domainHalf ? 0.5 : 1); say(u, '时光长河倒卷，再动一手'); }
     // 护命丹
     for (const v of [u, foe]) {
-      if (v.hp > 0 && v.pillsLeft > 0 && v.hp < v.maxHp * 0.35) { v.pillsLeft--; heal(v, v.maxHp * 0.25); cleanse(v, 1); say(v, `${v.name}服下护命丹`); }
+      if (v.hp > 0 && v.pillsLeft > 0 && v.hp < v.maxHp * 0.35) { v.pillsLeft--; heal(v, v.maxHp * 0.12); cleanse(v, 1); say(v, `${v.name}服下护命丹`); }
     }
   }
 }

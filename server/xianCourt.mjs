@@ -11,7 +11,7 @@
 import crypto from 'node:crypto';
 import {
   COURT_RANKS, XIAN_REALMS, XIAN_LAYERS, LAW_HE, OFFICE_BY_ID,
-  npcOf, powerOf, playerPower, winChance, fightLog, lawPoints,
+  npcOf, powerOf, playerPower, winChance, fightLog, lawPoints, playerSpec, duel, duelChance,
   tianliYear, XIAN_LAW_STAGES, LAW_RU,
 } from '../src/engine/xian.js';
 import { LAWS } from '../src/data/realms.js';
@@ -118,13 +118,16 @@ export function migrateXian(db) {
   `);
   // v10.2 仙器、永久仙丹的加成（游戏上传，按境界封顶）
   try { db.exec('ALTER TABLE xian ADD COLUMN perm_bonus REAL NOT NULL DEFAULT 0'); } catch { /* 已经有了 */ }
+  // v10.3 斗法：道谱（主修、辅修）和法宝属性
+  try { db.exec("ALTER TABLE xian ADD COLUMN dao TEXT NOT NULL DEFAULT '{}'"); } catch { /* 已经有了 */ }
+  try { db.exec("ALTER TABLE xian ADD COLUMN gear TEXT NOT NULL DEFAULT '{}'"); } catch { /* 已经有了 */ }
 }
 
 /**
  * 最快的玩家第几天进到每一境（tests/xian-sim.mjs 八个司、多个种子里最快的，最后一项是无极圆满）。
  * 服务器的上限按这张表再快三成、外加一层余量，认真玩的人永远碰不到。
  */
-export const FASTEST_ENTRY_DAYS = [0, 12, 28, 48, 74, 105, 144, 191, 244, 308, 387];
+export const FASTEST_ENTRY_DAYS = [0, 16, 41, 87, 160, 258, 376, 499, 628, 762, 901];
 function fastestDayOfLayer(L) {
   const r = Math.floor(L / 4);
   const f = (L % 4) / 4;
@@ -168,12 +171,41 @@ export function sanitizeSnapshot(x, firstSeen, t) {
   const name = String(src.name ?? '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 12) || null;
   // 仙器 + 永久仙丹：按境界封顶（和游戏里同一张表）
   const permBonus = Math.max(0, Math.min(BONUS_CAP[realm], Number(src.bonus) || 0));
-  return { realm, layer, laws, office, name, clamped, permBonus };
+  // 道谱：主修一道、辅修按境界开槽
+  const ids = LAWS.map((l) => l.id);
+  const d = src.dao && typeof src.dao === 'object' ? src.dao : {};
+  const main = ids.includes(d.main) ? d.main : null;
+  const slots = realm >= 3 ? 2 : realm >= 1 ? 1 : 0;
+  const subs = (Array.isArray(d.subs) ? d.subs : []).filter((q, i, arr) => ids.includes(q) && q !== main && arr.indexOf(q) === i).slice(0, slots);
+  const dao = main ? { main, subs } : {};
+  // 法宝属性：每项不超过五槽全满的理论值，再按本境加成上限折算
+  const G = src.gear && typeof src.gear === 'object' ? src.gear : {};
+  const fr = BONUS_CAP[realm] / 0.9;
+  const lim = { atk: 0.585, hp: 0.52, def: 0.325, spi: 0.52, mp: 130, spd: 19.5, eva: 0.065, crit: 0.04, res: 0.04 };
+  const gear = {};
+  for (const [k, m] of Object.entries(lim)) gear[k] = Math.max(0, Math.min(m * fr, Number(G[k]) || 0));
+  const pills = Math.max(0, Math.min(2, Math.floor(Number(src.pills) || 0)));
+  return { realm, layer, laws, office, name, clamped, permBonus, dao, gear, pills };
 }
 
+/** 服务器这边的仙身斗法面板（用上传、洗过的数据）。 */
+function rowSpec(row, kind = 'base') {
+  const j = (v) => (typeof v === 'string' ? JSON.parse(v || '{}') : (v || {}));
+  const g = j(row.gear);
+  return playerSpec({ name: row.name || `道友${row.player_no}`, realm: row.realm, layer: row.layer, laws: j(row.laws), office: row.office, permBonus: Number(row.perm_bonus) || 0, gearStats: g, dao: j(row.dao), pills2: Number(g.pills) || 0 }, kind);
+}
 function snapPower(row, kind = 'base') {
-  const laws = typeof row.laws === 'string' ? JSON.parse(row.laws || '{}') : (row.laws || {});
-  return playerPower({ realm: row.realm, layer: row.layer, laws, office: row.office, permBonus: Number(row.perm_bonus) || 0 }, kind);
+  return playerPower({ realm: row.realm, layer: row.layer, laws: typeof row.laws === 'string' ? JSON.parse(row.laws || '{}') : (row.laws || {}), office: row.office, permBonus: Number(row.perm_bonus) || 0, gearStats: typeof row.gear === 'string' ? JSON.parse(row.gear || '{}') : (row.gear || {}), dao: typeof row.dao === 'string' ? JSON.parse(row.dao || '{}') : (row.dao || {}) }, kind);
+}
+/**
+ * 服务器判一场：胜负由服务器掷（按斗法粗估的胜率），战报从斗法引擎里挑一场结果一致的（同一种子能复算）。
+ */
+function judge(meSpec, foeSpec, randomFn, seedBase) {
+  const chance = duelChance(meSpec, foeSpec);
+  const win = randomFn() < chance;
+  let pick = null;
+  for (let i = 0; i < 24; i++) { const d = duel(meSpec, foeSpec, `${seedBase}|${i}`); if (d.win === win) { pick = d; break; } if (!pick) pick = d; }
+  return { win, chance, log: pick.log };
 }
 
 export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn = () => crypto.randomInt(0, 1e9) / 1e9 }) {
@@ -185,6 +217,7 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 8, ?, ?, ?, ?, ?)`),
     update: db.prepare(`UPDATE xian SET name = ?, realm = ?, layer = ?, law_pts = ?, laws = ?, office = ?, power = ?, realm_at = ?, updated_at = ?, clamped = ? WHERE player_no = ?`),
     setBonus: db.prepare('UPDATE xian SET perm_bonus = ? WHERE player_no = ?'),
+    setDaoGear: db.prepare('UPDATE xian SET dao = ?, gear = ?, power = ? WHERE player_no = ?'),
     setBest: db.prepare('UPDATE xian SET best_rank = MIN(best_rank, ?) WHERE player_no = ?'),
     setDefended: db.prepare('UPDATE xian SET defended_at = ? WHERE player_no = ?'),
     setCooldown: db.prepare('UPDATE xian SET cooldown_until = ? WHERE player_no = ?'),
@@ -270,12 +303,12 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
       if (x) {
         return {
           kind: 'player', no: s.player_no, name: x.name || `道友${s.player_no}`, realm: x.realm, layer: x.layer,
-          realmText: `${XIAN_REALMS[x.realm].name}${XIAN_LAYERS[x.layer]}`, power: snapPower(x, 'defend'), protectUntil: s.protect_until, row: x,
+          realmText: `${XIAN_REALMS[x.realm].name}${XIAN_LAYERS[x.layer]}`, power: snapPower(x, 'defend'), spec: rowSpec(x, 'defend'), protectUntil: s.protect_until, row: x,
         };
       }
     }
     const n = npcAt(seat);
-    return { kind: 'npc', id: n.id, name: n.name, realm: n.realm, layer: n.layer, realmText: n.realmText, power: n.power, protectUntil: 0 };
+    return { kind: 'npc', id: n.id, name: n.name, realm: n.realm, layer: n.layer, realmText: n.realmText, power: n.power, spec: n.spec, protectUntil: 0 };
   }
 
   function publicOcc(seat, o, t) {
@@ -321,8 +354,7 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
       const cseat = seatKey(below, j);
       if (below <= 7 && st.seatGet.get(cseat)) continue; // 下一品那个位置是真人，NPC 不替真人出手
       const npc = below === 8 ? npcOf(npcWorld, cseat) : npcAt(cseat);
-      const me = snapPower(x, 'defend');
-      const win = randomFn() < winChance(me, npc.power);
+      const win = judge(rowSpec(x, 'defend'), npc.spec, randomFn, `${COURT_SEED}|def|${t}|${playerNo}`).win;
       const rankName = COURT_RANKS[rk].name;
       if (win) {
         const text = `${npc.name}（${npc.realmText}）来挑战你的${rankName}之位，被你击退。`;
@@ -422,6 +454,20 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
       st.setBonus.run(pb, p.no);
     }
     if (!old) st.setBonus.run(s.permBonus, p.no);
+    // 道谱按最新的；法宝属性每项只升不降（不超过本境上限），护命丹按最新
+    {
+      const row = st.get.get(p.no);
+      const oldG = old ? JSON.parse(old.gear || '{}') : {};
+      const g = {};
+      for (const k of Object.keys(s.gear)) g[k] = Math.max(s.gear[k], Number(oldG[k]) || 0);
+      const fr = BONUS_CAP[row.realm] / 0.9;
+      const lim = { atk: 0.585, hp: 0.52, def: 0.325, spi: 0.52, mp: 130, spd: 19.5, eva: 0.065, crit: 0.04, res: 0.04 };
+      for (const k of Object.keys(g)) g[k] = Math.min(g[k], lim[k] * fr);
+      g.pills = s.pills;
+      const dao = s.dao.main ? s.dao : JSON.parse(old?.dao || '{}');
+      const pw = snapPower({ ...row, dao: JSON.stringify(dao), gear: JSON.stringify(g) });
+      st.setDaoGear.run(JSON.stringify(dao), JSON.stringify(g), pw, p.no);
+    }
     const cur = st.get.get(p.no);
     const curLaws = JSON.parse(cur.laws || '{}');
     const done = firsts(p.no, cur.name, cur.realm, curLaws, t, !s.clamped);
@@ -479,11 +525,11 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
       const h = crypto.createHash('sha256').update(`${COURT_SEED}|tg|${date}|${k}|${p.no}|${c++}`).digest().readUInt32BE(0) / 4294967296;
       picks.add(Math.floor(Math.pow(h, 0.7) * info.seats));
     }
-    const me = snapPower(x, 'challenge');
+    const mine = rowSpec(x, 'challenge');
     const list = [...picks].sort((a, b) => a - b).map((i) => {
       const seat = seatKey(k, i);
       const o = occupant(seat);
-      return { ...publicOcc(seat, o, t), chance: winChance(me, o.power) };
+      return { ...publicOcc(seat, o, t), chance: duelChance(mine, o.spec) };
     });
     return { rank: k, list, reason: '' };
   };
@@ -507,10 +553,8 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
     if (o.kind === 'player' && o.no === p.no) throw httpErr(400, '这是你自己的位置');
     if ((o.protectUntil || 0) > t) throw httpErr(400, `${o.name}刚上任，还有 ${Math.ceil((o.protectUntil - t) / HOUR)} 小时保护`);
     st.dailyInc.run(p.no, cnDate(t));
-    const me = snapPower(x, 'challenge');
-    const chance = winChance(me, o.power);
-    const win = randomFn() < chance;
-    const log = fightLog(`${COURT_SEED}|ch|${t}|${p.no}|${seat}`, x.name || `道友${p.no}`, o.name, me, o.power, win);
+    const jd = judge(rowSpec(x, 'challenge'), o.spec, randomFn, `${COURT_SEED}|ch|${t}|${p.no}|${seat}`);
+    const { chance, win, log } = jd;
     const rankName = COURT_RANKS[rank].name;
     if (win) {
       swapInto(p.no, seat, t);

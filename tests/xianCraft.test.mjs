@@ -146,14 +146,14 @@ test('两台手机合并：收过的炉不能再收，材料不相加，永久�
 
 test('机器人试玩：节奏、加成、刷凡界不占便宜', () => {
   const by = Object.fromEntries(PERSONAS.map((p) => [p.id, p]));
-  const max = runPersona(by.max, { maxDays: 520 });
-  const office = runPersona(by.office, { maxDays: 520 });
-  const lives = runPersona(by.lives, { maxDays: 520 });
-  assert.ok(max.days >= 360 && max.days <= 405, `满勤 ${max.days} 天`);
+  const max = runPersona(by.max, { maxDays: 1100 });
+  const office = runPersona(by.office, { maxDays: 1100 });
+  const lives = runPersona(by.lives, { maxDays: 400 });
+  assert.ok(max.days >= 860 && max.days <= 960, `满勤 ${max.days} 天`);
   assert.ok(office.days >= max.days, '上班族不比满勤快');
   assert.ok(lives.level < office.level || (lives.days || 9e9) > office.days, '只刷凡界不能比做仙界日常快');
   assert.ok(max.bonus > 0.6 && max.bonus <= BONUS_CAP[9]);
-  assert.ok(max.tower > 200 && max.tower < 300, `满勤一年爬到 ${max.tower} 层，塔顶留给第二年`);
+  assert.ok(max.tower >= 425, `满勤修满时镇魔塔 ${max.tower} 层`);
 });
 
 test('秘境事件：法则考校按重数过、换物要材料够、灵泉加本趟战力；四个岔口不重样', () => {

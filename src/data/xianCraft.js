@@ -49,6 +49,8 @@ export const RECIPES = [
   { id: 'zixiao', name: '紫霄战灵丹', kind: 'fight', hours: 2, rate: 0.75, minRealm: 2, cost: { 'cao@': 3, xingsha: 5, daoyun: 3, xianjing: 80 }, buff: 0.12, fights: 3, desc: '服下后 3 场斗法战力 +12%（挑战、秘境、镇魔塔）' },
   { id: 'taiqing', name: '太清锻骨丹', kind: 'perm', hours: 5, rate: 0.68, minRealm: 3, cost: { 'cao@': 4, xingsha: 8, xianjing: 150 }, bonus: 0.004, life: 20, weeklyUse: 3, desc: '永久战力 +0.4%，一生最多 20 颗，每周最多 3 颗' },
   { id: 'tianyan', name: '天衍神悟丹', kind: 'law', hours: 6, rate: 0.65, minRealm: 4, cost: { 'cao@': 5, daoyun: 15, xingsha: 6, xianjing: 160 }, law: 420, weeklyUse: 3, onlyRu: true, desc: '已圆满的主修法则领悟 +420（冲入道、合道用），每周最多 3 颗' },
+  { id: 'dujie', name: '渡劫丹', kind: 'dujie', hours: 4, rate: 0.7, minRealm: 0, cost: { 'cao@': 5, xingsha: 8, daoyun: 6, xianjing: 200 }, desc: '渡破境天劫时用掉一颗；没有它渡不了劫' },
+  { id: 'humin', name: '护命丹', kind: 'humin', hours: 2, rate: 0.8, minRealm: 0, cost: { 'cao@': 3, xingsha: 4, xianjing: 80 }, desc: '斗法中气血见底自动服一颗（回一成二气血、解一个负面）；身上最多带两颗，天劫和秘境首领战里真扣' },
   { id: 'hunyuan', name: '混元造化丹', kind: 'perm', hours: 8, rate: 0.55, minRealm: 6, cost: { 'cao@': 5, xingsha: 12, xianjing: 260 }, bonus: 0.006, life: 20, weeklyUse: 3, desc: '永久战力 +0.6%，一生最多 20 颗，每周最多 3 颗' },
 ];
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
@@ -182,12 +184,12 @@ export const MIJING_BOSS_MULT = 1.0;
 export const MIJING_BOSS_GAIN = { 'cao@': 3, 'jin@': 3, xingsha: 6, xianjing: 120, daoyun: 3 };
 
 // ---------- 镇魔天塔 ----------
-export const TOWER_FLOORS = 300;
+export const TOWER_FLOORS = 500;
 /** 每天输到第 3 次就收手；每天最多爬 12 层（防止一口气刷穿）。 */
 export const TOWER_LOSSES_PER_DAY = 3;
 export const TOWER_CLIMB_PER_DAY = 12;
-/** 第 f 层的强度：大约相当于境界 (f-1)/26 + 0.1 的普通仙家（顶上二十几层比无极圆满还强）；每 5 层是镇守魔将，强一成半。 */
-export function towerLevel(f) { return (f - 1) / 26 + 0.1; }
+/** 第 f 层的强度：大约相当于境界 (f-1)/50 + 0.1 的普通仙家（500 层横跨十境，每 50 层一境）；每 5 层是镇守魔将，强一成半。 */
+export function towerLevel(f) { return (f - 1) / 50 + 0.1; }
 export const TOWER_BOSS_MULT = 1.15;
 export const TOWER_DEMONS = ['噬魂魔', '血煞魔将', '九幽鬼王', '天外魔胎', '骨魔', '心魔', '赤炎魔君', '冥河魔将'];
 

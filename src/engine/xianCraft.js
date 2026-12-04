@@ -8,9 +8,11 @@
  */
 import {
   HOUR, DAY, FEN, XIAN_REALMS, touch, dayState, addDx, addLawExp, addRes, playerPower, levelPower,
-  craftRamp, winChance, fightLog, LAW_FULL, LAW_HE, normalizeCraft, slotBonus,
+  craftRamp, winChance, LAW_FULL, LAW_HE, normalizeCraft, slotBonus,
+  playerSpec, levelSpec, duel, duelChance,
 } from './xian.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
+import { buildFighter } from './xianFight.js';
 import {
   RES, RECIPES, RECIPE_BY_ID, PILL_GRADES, furnaceSlots, PITY_STEP, GEAR_SLOTS, GEAR_SLOT_BY_ID, GEAR_GRADES,
   GEAR_QUALITIES, FORGE_PITY, refineCap, refineCost, refineRate, tierOfRealm, TIER_NAMES,
@@ -217,6 +219,7 @@ export function pillUseStatus(x, id, now) {
     const used = c.week.key === wk ? num(c.week[id]) : 0;
     return { used, max: r.weeklyUse, left: d.locked ? 0 : r.weeklyUse - used, per: '本周' };
   }
+  if (r.kind === 'dujie' || r.kind === 'humin') return { used: 0, max: 0, left: 0, per: '' };
   return { used: 0, max: Infinity, left: Infinity, per: '' };
 }
 
@@ -224,6 +227,7 @@ export function usePill(x, id, now) {
   if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
   const r = RECIPE_BY_ID[id];
   if (!r) return { ok: false, reason: '没有这种丹' };
+  if (r.kind === 'dujie' || r.kind === 'humin') return { ok: false, reason: `${r.name}不用服，${r.kind === 'dujie' ? '渡劫时自动用' : '斗法时气血见底自动服'}` };
   if (!bagList(x).some((b) => b.id === id)) return { ok: false, reason: `丹囊里没有${r.name}` };
   const st = pillUseStatus(x, id, now);
   if (st.left <= 0) return { ok: false, reason: `${r.name}${st.per}最多服 ${st.max} 颗` };
@@ -397,6 +401,7 @@ export function recastGear(x, slotId, now) {
 
 // ---------- 法则克制 ----------
 /** 我的主修克对手 +4%，被对手克 -4%。 */
+/** 旧版克制（v10.2）。v10.3 起克制由斗法引擎的双环处理，这里只留给界面提示。 */
 export function counterPct(x, foeLaw) {
   const me = x.mainLaw;
   if (!foeLaw || !me) return 0;
@@ -463,7 +468,11 @@ export function mijingStep(run) {
   const boss = MIJING_BOSSES[run.floor] || MIJING_BOSSES[0];
   return { boss: true, text: `${MIJING_FLOORS[run.floor]}深处，${boss.name}现身`, name: boss.name, law: boss.law };
 }
-export function mijingFoe(x, run, mult) { return levelPower(run.level, craftRamp(x), mult); }
+export function mijingFoeSpec(x, run, mult, name = '秘境妖物', law = null) {
+  return levelSpec(run.level, { ramp: craftRamp(x), mult: Math.pow(Math.max(0.3, mult), 4 / 18), seed: `mj|${run.id}|${name}`, name, main: law });
+}
+export function mijingFoe(x, run, mult, name, law) { return buildFighterPower(mijingFoeSpec(x, run, mult, name, law)); }
+function buildFighterPower(spec) { return buildFighter(spec).power; }
 
 function merge(into, add) { for (const [k, v] of Object.entries(add)) into[k] = (into[k] || 0) + v; }
 
@@ -471,9 +480,10 @@ function merge(into, add) { for (const [k, v] of Object.entries(add)) into[k] = 
 export function optionPreview(x, run, opt) {
   const out = { kind: opt.kind, label: opt.label, gain: opt.gain ? gainPreview(opt.gain, run.realm) : {}, can: true };
   if (opt.kind === 'fight') {
-    const p = playerPower(x, 'challenge', (fightBuffLeft(x).fights ? fightBuffLeft(x).pct : 0) + num(run.buff));
-    const foe = mijingFoe(x, run, opt.mult);
-    out.chance = winChance(p, foe);
+    const me = playerSpec(x, 'challenge', (fightBuffLeft(x).fights ? fightBuffLeft(x).pct : 0) + num(run.buff));
+    const fs = mijingFoeSpec(x, run, opt.mult, opt.foe);
+    const foe = buildFighterPower(fs);
+    out.chance = duelChance(me, fs);
     out.foe = opt.foe;
     out.power = foe;
     out.lose = gainPreview(opt.lose || {}, run.realm);
@@ -510,10 +520,12 @@ export function mijingChoose(x, choice0, now) {
     let pass = null;
     if (opt.kind === 'take') got = addRes(x, scaleGain(opt.gain, run.realm), run.realm);
     else if (opt.kind === 'fight') {
-      const foe = mijingFoe(x, run, opt.mult);
-      const p = playerPower(x, 'challenge', fightExtra(x) + num(run.buff));
-      const win = rand01(seedStr) < winChance(p, foe);
-      fight = { foe: opt.foe, power: foe, me: p, win, chance: winChance(p, foe), log: fightLog(seedStr, x.name, opt.foe, p, foe, win) };
+      const fs = mijingFoeSpec(x, run, opt.mult, opt.foe);
+      const me = playerSpec(x, 'challenge', fightExtra(x) + num(run.buff));
+      const chance = duelChance(me, fs);
+      const du = duel(me, fs, seedStr);
+      const win = du.win;
+      fight = { foe: opt.foe, power: du.foe.power, me: du.me.power, win, chance, log: du.log };
       got = addRes(x, scaleGain(win ? opt.gain : (opt.lose || {}), run.realm), run.realm);
     } else if (opt.kind === 'law') {
       pass = num(x.laws?.[opt.law]) >= opt.need;
@@ -533,10 +545,12 @@ export function mijingChoose(x, choice0, now) {
   }
   let win = false;
   if (choice0 === 'fight') {
-    const foe = mijingFoe(x, run, MIJING_BOSS_MULT);
-    const p = playerPower(x, 'challenge', fightExtra(x) + num(run.buff) + counterPct(x, st.law));
-    win = rand01(seedStr) < winChance(p, foe);
-    fight = { foe: st.name, power: foe, me: p, win, chance: winChance(p, foe), log: fightLog(seedStr, x.name, st.name, p, foe, win), counter: counterText(x, st.law) };
+    const fs = mijingFoeSpec(x, run, MIJING_BOSS_MULT, st.name, st.law);
+    const me = playerSpec(x, 'challenge', fightExtra(x) + num(run.buff));
+    const chance = duelChance(me, fs);
+    const du = duel(me, fs, seedStr);
+    win = du.win;
+    fight = { foe: st.name, power: du.foe.power, me: du.me.power, win, chance, log: du.log };
     if (win) got = addRes(x, scaleGain(MIJING_BOSS_GAIN, run.realm), run.realm);
   }
   merge(run.gains, got);
@@ -554,11 +568,13 @@ export function towerFoe(x, f) {
   const law = LAWS[(h >>> 7) % LAWS.length].id;
   // 镇守魔将带法则压制：考的是法则广度，不是只修一道
   const seal = boss ? LAWS[(h >>> 13) % LAWS.length].id : null;
-  return { floor: f, boss, name, law, seal, power: levelPower(towerLevel(f), craftRamp(x), boss ? TOWER_BOSS_MULT : 1), tier: tierOfRealm(Math.min(9, Math.floor(towerLevel(f)))) };
+  const spec = levelSpec(towerLevel(f), { ramp: craftRamp(x), mult: Math.pow(boss ? TOWER_BOSS_MULT : 1, 4 / 18), seed: `tower|${f}`, name, main: law });
+  return { floor: f, boss, name, law, seal, spec, power: buildFighterPower(spec), tier: tierOfRealm(Math.min(9, Math.floor(towerLevel(f)))) };
 }
 /** 压制和克制合在一起，打这一层时战力加减多少。 */
 export function towerMod(x, foe) {
-  let m = counterPct(x, foe.law);
+  // 克制由斗法引擎的双环处理；这里只算法则压制
+  let m = 0;
   if (foe.seal) m += Math.max(-0.2, Math.min(0.08, TOWER_SEAL_STEP * (num(x.laws?.[foe.seal]) - LAW_FULL)));
   return m;
 }
@@ -568,7 +584,7 @@ export function towerStatus(x, now) {
   const next = best >= TOWER_FLOORS ? null : towerFoe(x, best + 1);
   return {
     best, next,
-    chance: next ? winChance(playerPower(x, 'challenge', (fightBuffLeft(x).fights ? fightBuffLeft(x).pct : 0) + towerMod(x, next)), next.power) : 0,
+    chance: next ? duelChance(playerSpec(x, 'challenge', (fightBuffLeft(x).fights ? fightBuffLeft(x).pct : 0) + towerMod(x, next)), next.spec) : 0,
     mod: next ? towerMod(x, next) : 0,
     losses: num(d.twLoss), climbs: num(d.twClimb),
     canFight: !d.locked && next && num(d.twLoss) < TOWER_LOSSES_PER_DAY && num(d.twClimb) < TOWER_CLIMB_PER_DAY,
@@ -593,10 +609,12 @@ export function towerFight(x, now) {
   const d = dayState(x, now);
   const foe = st.next;
   const extra = fightExtra(x) + towerMod(x, foe);
-  const p = playerPower(x, 'challenge', extra);
+  const me = playerSpec(x, 'challenge', extra);
   const seedStr = `${x.seed}|tw|${d.date}|${num(d.twClimb)}|${num(d.twLoss)}|${foe.floor}`;
-  const chance = winChance(p, foe.power);
-  const win = rand01(seedStr) < chance;
+  const chance = duelChance(me, foe.spec);
+  const du = duel(me, foe.spec, seedStr);
+  const win = du.win;
+  const p = du.me.power;
   let got = {};
   if (win) {
     C(x).tower.best = foe.floor;
@@ -605,7 +623,7 @@ export function towerFight(x, now) {
   } else {
     d.twLoss = num(d.twLoss) + 1;
   }
-  return { ok: true, win, floor: foe.floor, foe, chance, me: p, got, log: fightLog(seedStr, x.name, foe.name, p, foe.power, win) };
+  return { ok: true, win, floor: foe.floor, foe, chance, me: p, got, log: du.log };
 }
 
 /** 每天一次：按最高层领镇魔所得。 */
@@ -630,20 +648,24 @@ export function examLaws(now) {
   if (j >= i) j += 1;
   return [ids[i], ids[j]];
 }
-export function examPower(x, lawId) {
-  const L = num(x.laws?.[lawId]);
-  return Math.round(playerPower(x, 'trial') * Math.max(0.6, 1 + EXAM_LAW_STEP * (L - 4)));
+/** 秘考：以这一道法则为主修应考，对手是同境界、同一道主修的古碑灵（同道内战，比的是这道法则的重数和辅修）。 */
+export function examSpec(x, lawId) {
+  const s = playerSpec(x, 'trial');
+  return { ...s, main: lawId, subs: s.subs.filter((q) => q !== lawId), order: [] };
 }
-export function examFoe(x) { return levelPower(x.realm + x.layer / 4 + 0.25, craftRamp(x)); }
+export function examFoeSpec(x, lawId) {
+  return levelSpec(x.realm + x.layer / 4 + 0.25, { ramp: craftRamp(x), seed: `exam|${lawId}|${x.realm}`, name: `${LAW_BY_ID[lawId].name}古碑灵`, main: lawId });
+}
+export function examPower(x, lawId) { return buildFighterPower(examSpec(x, lawId)); }
+export function examFoe(x, lawId = 'sword') { return buildFighterPower(examFoeSpec(x, lawId)); }
 export function examStatus(x, now) {
   const d = dayState(x, now);
   const laws = examLaws(now);
-  const foe = examFoe(x);
   return {
     open: x.realm >= EXAM_MIN_REALM,
     list: laws.map((id) => ({
       id, name: LAW_BY_ID[id].name, level: num(x.laws?.[id]), done: d.locked || num(d[`ex_${id}`]) >= EXAM_PER_LAW,
-      power: examPower(x, id), foe, chance: winChance(examPower(x, id), foe), maxed: num(x.laws?.[id]) >= LAW_HE,
+      power: examPower(x, id), foe: examFoe(x, id), chance: duelChance(examSpec(x, id), examFoeSpec(x, id)), maxed: num(x.laws?.[id]) >= LAW_HE,
     })),
   };
 }
@@ -657,12 +679,13 @@ export function examTake(x, lawId, now) {
   const d = dayState(x, now);
   d[`ex_${lawId}`] = num(d[`ex_${lawId}`]) + 1;
   const seedStr = `${x.seed}|ex|${d.date}|${lawId}`;
-  const win = rand01(seedStr) < it.chance;
+  const du = duel(examSpec(x, lawId), examFoeSpec(x, lawId), seedStr);
+  const win = du.win;
   const r = win ? EXAM_WIN : EXAM_LOSE;
   const law = addLawExp(x, r.law, lawId);
   const got = addRes(x, { daoyun: r.daoyun });
   const foeName = `${it.name}古碑灵`;
-  return { ok: true, win, law: law.gained, lawUps: law.ups, got, name: it.name, foe: { name: foeName, power: it.foe }, log: fightLog(seedStr, x.name, foeName, it.power, it.foe, win) };
+  return { ok: true, win, law: law.gained, lawUps: law.ups, got, name: it.name, foe: { name: foeName, power: it.foe }, log: du.log };
 }
 
 export const LAW_COUNTER_FOR_TEST = LAW_COUNTER;
