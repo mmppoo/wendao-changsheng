@@ -34,8 +34,10 @@ function syncWonders(x) { x.wonders = { ...(world(x).proj.levels || {}) }; }
 const guard = (x, now) => (touch(x, now) ? null : { ok: false, reason: '手机时间不对' });
 
 // 十道圣位
-export function throneStatus(x, now) { const w = world(x); const me = meOf(x); W.throneDefend(w, me.id, now, seed(x, 'thd', now), me.level); return W.throneStatus(w, me, now); }
-export function throneChallenge(x, law, i, now) { return guard(x, now) || W.throneChallenge(world(x), meOf(x), law, Number(i), now, seed(x, 'th', now)); }
+/** 单机圣位残影的参照：比自己高 0.3 境（全服最强的那批人）。 */
+const thRef = (me) => me.level + 0.3;
+export function throneStatus(x, now) { const w = world(x); const me = meOf(x); W.throneDefend(w, me.id, now, seed(x, 'thd', now), thRef(me)); return W.throneStatus(w, me, now, thRef(me)); }
+export function throneChallenge(x, law, i, now) { const me = meOf(x); return guard(x, now) || W.throneChallenge(world(x), me, law, Number(i), now, seed(x, 'th', now), thRef(me)); }
 export function throneTargets(x, law) { return W.throneTargets(world(x), meOf(x), law); }
 export function throneLecture(x, now) {
   const g = guard(x, now); if (g) return g;
@@ -68,7 +70,7 @@ export function projDonate(x, res, now) {
   if (!r.ok) return r;
   for (const [k, v] of Object.entries(real)) x.craft.res[k] -= v;
   r.paid = real;
-  r.got = addRes(x, { daoyun: Math.floor(r.value / 40) });
+  r.got = addRes(x, { daoyun: Math.floor(r.value / 120) });
   syncWonders(x);
   return r;
 }

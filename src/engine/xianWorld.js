@@ -44,17 +44,23 @@ export function normalizeWorld(w) {
   return out;
 }
 /** 残影：一个普通仙家的斗法面板。 */
-function shade(level, seed, name, main = null, arch = null, mult = 1) {
-  return levelSpec(Math.max(0, level), { seed, name, main, arch, mult: Math.pow(mult, 4 / 18) });
+/**
+ * 残影：照着来人自己的面板化出的影子，换一道主修、一个流派，再按席位或段位加减强弱（mult 直接乘属性）。
+ * 这样残影的难度跟着每个人的真实强度走，不会因为装备好坏一边倒。
+ */
+function mirror(base, law, name, mult = 1, arch = null) {
+  const s = base || levelSpec(1, { seed: 'm' });
+  return { ...s, name, main: law, subs: (s.subs || []).filter((q) => q !== law), order: [], spirits: [], arch: arch || s.arch || null, mult: num(s.mult, 1) * mult };
 }
 
 // =====================================================================
 // 十道圣位
 // =====================================================================
 function T(w) { const t = w.thrones; t.seats = t.seats || {}; t.tenure = t.tenure || {}; t.daily = t.daily || {}; return t; }
+/** 圣位残影：第九席和来人一样强，越往上越强，道尊强三成。ref 是来人的面板。 */
 function throneNpc(law, i, ref) {
   const arch = NPC_ARCHES[hash(`th|${law}|${i}`) % NPC_ARCHES.length].id;
-  return shade(ref + 0.6 - 0.07 * i, `throne|${law}|${i}`, i === 0 ? `${lawName(law)}道尊残影` : `${lawName(law)}圣使残影`, law, arch);
+  return mirror(typeof ref === 'object' ? ref : null, law, i === 0 ? `${lawName(law)}道尊残影` : `${lawName(law)}圣使残影`, 1 + 0.3 * (THRONE_SEATS - 1 - i) / (THRONE_SEATS - 1), arch);
 }
 export function throneEligible(me, law) {
   const lv = num(me.laws?.[law]);
@@ -87,7 +93,7 @@ export function throneTitle(w, id, t) {
   for (const q of THRONE_TITLES) if (weeks >= q.weeks) name = q.name;
   return { weeks: Math.floor(weeks), name };
 }
-export function throneStatus(w, me, t, ref = me.level) {
+export function throneStatus(w, me, t, ref = me.spec) {
   const mine = seatOf(w, me.id);
   const rec = daily(T(w).daily[me.id] || (T(w).daily[me.id] = {}), t);
   return {
@@ -107,7 +113,7 @@ export function throneTargets(w, me, law) {
   if (s && s.law === law) return Array.from({ length: s.i }, (_, k) => k).filter((k) => k >= s.i - 3);
   return Array.from({ length: THRONE_SEATS - 1 }, (_, k) => k + 1);
 }
-export function throneChallenge(w, me, law, i, t, seed, ref = me.level) {
+export function throneChallenge(w, me, law, i, t, seed, ref = me.spec) {
   const el = throneEligible(me, law);
   if (!el.ok) return el;
   if (!throneTargets(w, me, law).includes(i)) return { ok: false, reason: '这一席现在挑不了' };
@@ -116,8 +122,8 @@ export function throneChallenge(w, me, law, i, t, seed, ref = me.level) {
   rec.used = num(rec.used) + 1;
   const seats = T(w).seats[law] || (T(w).seats[law] = Array(THRONE_SEATS).fill(null));
   const h = seats[i];
-  const foe = holderSpec(h, law, i, ref, t);
   const mySpec = mainAs(me.spec, law);
+  const foe = holderSpec(h, law, i, mySpec, t);
   const chance = duelChance(mySpec, foe);
   const du = duel(mySpec, foe, `throne|${seed}`);
   if (!du.win) return { ok: true, win: false, chance, log: du.log, foe: foe.name };
@@ -141,8 +147,9 @@ export function throneDefend(w, id, t, seed, ref) {
   const h = seats[s.i];
   if (num(t) - num(h.defAt) < THRONE_DEF_MS) return null;
   h.defAt = num(t);
-  const ch = throneNpc(s.law, Math.min(THRONE_SEATS - 1, s.i + 1), num(ref, 0));
-  const du = duel(holderSpec(h, s.law, s.i, ref, t), ch, `thdef|${seed}`);
+  // 来挑的是下一席的残影（照着坐席的人自己化出来）
+  const ch = throneNpc(s.law, Math.min(THRONE_SEATS - 1, s.i + 1), h.spec);
+  const du = duel(holderSpec(h, s.law, s.i, h.spec, t), ch, `thdef|${seed}`);
   if (du.win) return { win: true, foe: ch.name };
   leaveSeat(w, id, t);
   const down = s.i + 1;
@@ -187,12 +194,15 @@ function arec(w, me, t) {
   return daily(r, t);
 }
 function puppet(me, k, pts) {
-  const lv = me.level + ((hash(`pp|${k}`) % 41) - 20) / 100;
+  // 段位越高傀儡越强：凡尘和你差不多，大罗强三成
+  // 段位越高傀儡越强：凡尘比你弱一成，大罗强两成
+  const ti = tierOf(pts).i;
+  const m = 0.9 + 0.05 * ti + ((hash(`pp|${k}`) % 11) - 5) / 100;
   const arch = NPC_ARCHES[hash(`ppa|${k}`) % NPC_ARCHES.length].id;
   const mains = LAWS.map((l) => l.id);
   const m0 = hash(`ppm|${k}`) % mains.length;
-  const lineup = [0, 3, 6].map((o, j) => shade(lv, `pp|${k}|${j}`, '论道傀儡', mains[(m0 + o) % mains.length], arch));
-  return { id: `pp:${k}`, name: '论道傀儡', pts, level: lv, spec: lineup[0], lineup, puppet: true };
+  const lineup = [0, 3, 6].map((o, j) => mirror(me.lineup?.[j] || me.spec, mains[(m0 + o) % mains.length], '论道傀儡', m, arch));
+  return { id: `pp:${k}`, name: '论道傀儡', pts, level: me.level, spec: lineup[0], lineup, puppet: true };
 }
 /** 今天能打的三个对手：积分接近的真人，不够用傀儡补。 */
 export function arenaFoes(w, me, t) {
@@ -321,7 +331,7 @@ export function jieAttack(w, me, t, seed, active = 1, bonus = 0) {
   if (rec.used >= JIE_DAILY) return { ok: false, reason: '今天的三次用完了' };
   rec.used += 1;
   const ph = phaseOf(j);
-  const boss0 = shade(me.level + 0.3, `jie|${e.era}`, e.boss.name, e.boss.law, 'shou');
+  const boss0 = mirror(me.spec, e.boss.law, e.boss.name, 1.1, 'shou');
   const BIG = 20;
   const boss = { ...boss0, adj: { hp: BIG }, mech: ph.mech };
   const du = duel(me.spec, boss, `jie|${seed}`, { maxRounds: 10 });
@@ -335,7 +345,7 @@ export function jieAttack(w, me, t, seed, active = 1, bonus = 0) {
   j.dmg[me.id] = num(j.dmg[me.id]) + dmg;
   let killed = false;
   if (j.hp <= 0) { j.killedAt = num(t); killed = true; }
-  return { ok: true, dmg, phase: ph.name, survived, hp: j.hp, max: j.max, killed, log: du.log, got: { daoyun: 2 + Math.floor(dmg / 60) } };
+  return { ok: true, dmg, phase: ph.name, survived, hp: j.hp, max: j.max, killed, log: du.log, got: { daoyun: 1 + Math.floor(dmg / 200) } };
 }
 export function jieClaim(w, me, t, active = 1) {
   const st = jieStatus(w, me, t, active);
@@ -404,6 +414,7 @@ export function donateValue(res) {
 /** 捐材料（调用方先扣掉玩家的材料）：换功勋。 */
 export function projDonate(w, me, res, t, active = 1) {
   const { p, day } = P(w, t, active);
+  if (!(p.options || []).length) return { ok: false, reason: '八座奇观都已修满' };
   if (day < PROJ_VOTE_DAYS || !p.chosen) return { ok: false, reason: '还在投票，投完再捐' };
   const v = donateValue(res);
   if (v <= 0) return { ok: false, reason: '这些材料不收' };
@@ -437,7 +448,7 @@ function Wr(w, t) {
   }
   return war;
 }
-function fortDef(f, ref) {
+function fortDef(f, ref, base) {
   const def = FORTS.find((q) => q.id === f.id);
   const alive = f.garrison.filter((g) => num(g.fatigue) < 0.6);
   if (alive.length) {
@@ -445,7 +456,7 @@ function fortDef(f, ref) {
     return { g, spec: { ...g.spec, mult: num(g.spec.mult, 1) * (1 - num(g.fatigue)) * (g.spec.main === def.law ? 1 + FORT_ENV : 1) } };
   }
   const owner = FACTIONS.find((q) => q.id === f.owner);
-  return { g: null, spec: shade(ref, `fort|${f.id}|${f.owner}`, `${owner.name}守军残影`, def.law, 'shou', 1 + FORT_ENV) };
+  return { g: null, spec: mirror(base, def.law, `${owner.name}守军残影`, 1 + FORT_ENV, 'shou') };
 }
 export function warStatus(w, me, t, ref = me.level) {
   const war = Wr(w, t);
@@ -498,7 +509,7 @@ export function warAttack(w, me, fortId, t, seed, ref = me.level) {
   const rec = daily(war.daily[me.id] || (war.daily[me.id] = {}), t);
   if (num(rec.ap, WAR_AP) < 1) return { ok: false, reason: '今天的战意用完了' };
   rec.ap = num(rec.ap, WAR_AP) - 1;
-  const { g, spec } = fortDef(f, ref);
+  const { g, spec } = fortDef(f, ref, me.spec);
   const mine = me.spec.main === def.law ? { ...me.spec, mult: num(me.spec.mult, 1) * (1 + FORT_ENV) } : me.spec;
   const du = duel(mine, spec, `war|${seed}`);
   if (g) g.fatigue = Math.min(1, num(g.fatigue) + FATIGUE_STEP);
@@ -508,7 +519,7 @@ export function warAttack(w, me, fortId, t, seed, ref = me.level) {
     war.score[me.id] = num(war.score[me.id]) + 3;
     if (f.hp <= 0) { f.owner = fac; f.hp = 60; f.garrison = []; taken = true; war.score[me.id] += 10; }
   } else war.score[me.id] = num(war.score[me.id]) + 1;
-  return { ok: true, win: du.win, foe: spec.name, hp: f.hp, taken, log: du.log, got: du.win ? { daoyun: taken ? 12 : 3 } : { daoyun: 1 } };
+  return { ok: true, win: du.win, foe: spec.name, hp: f.hp, taken, log: du.log, got: du.win ? { daoyun: taken ? 6 : 1 } : {} };
 }
 /** 单机：另外两个道统每天各出手一次（按日期定，人人一样）。 */
 export function warAiTick(w, myFac, t) {

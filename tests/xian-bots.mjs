@@ -6,6 +6,8 @@
 import * as X from '../src/engine/xian.js';
 import * as K from '../src/engine/xianCraft.js';
 import * as D from '../src/engine/xianDuty.js';
+import * as WL from '../src/engine/xianWorldLocal.js';
+import { WONDERS, FORTS } from '../src/data/xianCraft.js';
 import { RECIPES, GEAR_SLOTS, BONUS_CAP, AFFIXES } from '../src/data/xianCraft.js';
 const num0 = (v) => (Number.isFinite(Number(v)) ? Math.abs(Math.floor(Number(v))) : 0);
 
@@ -141,6 +143,47 @@ export function bountySession(x, now) {
   D.bountySettle(x, now);
 }
 
+/** 联网玩法（单机残影版）：讲道、擂台、天劫、工程捐余料、道统攻城、圣位、引路。 */
+export function worldSession(x, now) {
+  WL.throneLecture(x, now);
+  if (X.catchupInfo(x, now).gap >= 2) WL.mentorAsk(x, now);
+  // 擂台：每天打满
+  for (let i = 0; i < 5; i++) { const f = WL.arenaFoes(x, now); if (!WL.arenaFight(x, f[0].id, now).ok) break; }
+  const ar = WL.arenaStatus(x, now);
+  if (ar.seasonEnd) WL.arenaSeasonClaim(x, now);
+  for (const it of ['qihun', 'danfang']) WL.arenaBuy(x, it, now);
+  // 天劫
+  for (let i = 0; i < 3; i++) if (!WL.jieAttack(x, now).ok) break;
+  WL.jieClaim(x, now);
+  // 工程：投第一项，捐用不完的（仙晶留 3000，星砂留 60，各阶草和金留 30）
+  const ps = WL.projStatus(x, now);
+  if (ps.voting && !ps.voted && ps.options.length) WL.projVote(x, ps.options[0].id, now);
+  if (!ps.voting && ps.chosen) {
+    const r = x.craft.res, give = {};
+    if (r.xianjing > 3000) give.xianjing = r.xianjing - 3000;
+    if (r.xingsha > 60) give.xingsha = r.xingsha - 60;
+    for (const k of Object.keys(r)) if (/^(cao|jin)\d$/.test(k) && r[k] > 30) give[k] = r[k] - 30;
+    for (const k of Object.keys(r)) if (k.startsWith('fu_') && r[k] > 30) give[k] = r[k] - 30;
+    for (const [k, keep] of [['daoyun', 400], ['danfang', 40], ['qitu', 20]]) if (r[k] > keep) give[k] = r[k] - keep;
+    if (Object.keys(give).length) WL.projDonate(x, give, now);
+  }
+  // 道统
+  const ws = WL.warStatus(x, now);
+  if (!ws.faction) WL.warJoin(x, ['xuan', 'you', 'san'][x.seed % 3], now);
+  else {
+    WL.warDaily(x, now);
+    const mine = ws.faction.id;
+    const env = ws.forts.filter((f) => f.owner !== mine && !f.cap).sort((a, b) => (b.law === X.daoOf(x).main) - (a.law === X.daoOf(x).main) || a.hp - b.hp);
+    for (let i = 0; i < 4 && env.length; i++) if (!WL.warAttack(x, env[0].id, now).ok) break;
+  }
+  // 圣位：主修够格就挑最末席往上
+  WL.throneStatus(x, now);
+  const main = X.daoOf(x).main;
+  const tg = WL.throneTargets(x, main);
+  if (tg.length) WL.throneChallenge(x, main, tg[tg.length - 1], now);
+  WL.mentorClaim(x, now);
+}
+
 /** 秘境、镇魔塔、法则秘考。 */
 export function adventureSession(x, now, { style = 'normal' } = {}) {
   bountySession(x, now);
@@ -257,6 +300,7 @@ export function runPersona(p, { maxDays = 700, seed = 4242, craft = true } = {})
       if (craft) {
         craftSession(x, now, { style: p.style });
         if (!p.noAdventure) adventureSession(x, now, { style: p.style });
+        if (!p.noAdventure && h === p.hours[p.hours.length - 1]) worldSession(x, now);
       }
       for (let i = 0; i < 3; i++) { if (X.realmTrialInfo(x)?.open) X.realmTrial(x, now); }
       while (X.canBreak(x)) { if (!X.breakthrough(x, now).ok) break; }

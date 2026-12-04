@@ -288,9 +288,9 @@ export const TOWER_YAMO = [
 /** 十道分塔：每道 50 层，只能用这道当主修；鸿蒙境开放。 */
 export const BRANCH_FLOORS = 50;
 export const BRANCH_MIN_REALM = 5;
-export function branchLevel(f) { return 3 + (f - 1) * 0.13; }
+export function branchLevel(f) { return 5 + (f - 1) * 0.13; }
 export const BRANCH_LOSSES_PER_DAY = 3;
-export const BRANCH_CLIMB_PER_DAY = 6;
+export const BRANCH_CLIMB_PER_DAY = 2;
 /** 免费演武：不计输赢、不给东西，每天 20 次。 */
 export const TOWER_PRACTICE_PER_DAY = 20;
 
@@ -450,7 +450,7 @@ export const ARENA_SHOP = [
 export const ERA_DAYS = 28;
 export const JIE_OPEN_DAYS = 7;
 export const JIE_DAILY = 3;
-export const JIE_HP_PER_PLAYER = 5000;
+export const JIE_HP_PER_PLAYER = 3600;
 export const JIE_BOSSES = [
   { name: '九幽劫主', law: 'blood' }, { name: '灭世雷劫主', law: 'thunder' }, { name: '虚空劫主', law: 'space' },
   { name: '星陨劫主', law: 'star' }, { name: '万剑劫主', law: 'sword' }, { name: '因果劫主', law: 'karma' },
