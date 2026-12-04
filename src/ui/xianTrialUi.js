@@ -169,10 +169,8 @@ function mjIdle(x, st, t, S) {
       <div class="shop-card-top"><b>上一趟带回</b><span class="shop-tag">${last.text}</span></div>
       ${gainsBig(last.total)}
     </div>` : '';
-  // 扫荡实得：和引擎 mijingSweep 同一算法（首领那份 × 秘境天门加成，仙草再吃百草园）；mijingStatus 里的 sweepGain 没带这两样加成
-  const wb = wonderBonus(x.wonders);
-  const sweepGain = K.gainPreview(K.mijingSweepGain(), x.realm, 1 + wb.mijing);
-  if (wb.cao > 0) for (const k of Object.keys(sweepGain)) if (k.startsWith('cao')) sweepGain[k] = Math.floor(sweepGain[k] * (1 + wb.cao) + 0.5);
+  // 扫荡实得：引擎给的预览和真扫荡同一个算法（带秘境天门、百草园加成）
+  const sweepGain = K.mijingSweepPreview(x);
   const sweepBox = card('扫荡', st.canSweep ? '可扫荡' : `完美通关 ${Math.min(st.perfect, MIJING_SWEEP_NEED)}/${MIJING_SWEEP_NEED}`, `
     <p>这一重完美通关（不输一场、斩了秘境之主、不下潜也算）${MIJING_SWEEP_NEED} 次以后，可以花一趟次数直接拿走首领那份的 ${Math.round(MIJING_SWEEP_RATE * 100)}%，不用再走岔口。也算走了一趟：记司绩，吃秘境天门、百草园的长期加成；不吃本周词缀，也不算悬赏。</p>
     ${bar(Math.min(st.perfect, MIJING_SWEEP_NEED), MIJING_SWEEP_NEED, st.canSweep ? 'is-full' : '')}

@@ -615,7 +615,7 @@ export function mijingStatus(x, now) {
   const perfect = num(c.mijing.perfect?.[floor]);
   return {
     used: num(d.mj), max: MIJING_PER_DAY + catchupInfo(x, now).extraMijing, left: d.locked ? 0 : MIJING_PER_DAY + catchupInfo(x, now).extraMijing - num(d.mj), run, floor, name: MIJING_FLOORS[floor],
-    affixes: mijingAffixes(now), perfect, canSweep: perfect >= MIJING_SWEEP_NEED, sweepGain: gainPreview(mijingSweepGain(), x.realm),
+    affixes: mijingAffixes(now), perfect, canSweep: perfect >= MIJING_SWEEP_NEED, sweepGain: mijingSweepPreview(x),
   };
 }
 function scaleGain(gain, realm, mul = 1) {
@@ -869,10 +869,14 @@ export function mijingSweep(x, now) {
   // 扫荡也是走一趟秘境：记本司司绩；秘境天门、百草园的长期加成照吃。
   // 周词缀不吃（妖潮的多收是拿更强的妖物换的，扫荡不打）；悬赏「寻踪」要打赢、打首领、下潜，扫荡不算。
   sijiAdd(x, 'mijing', now);
+  return { ok: true, got: addRes(x, mijingSweepPreview(x), x.realm) };
+}
+/** 扫荡一趟实得多少（带秘境天门、百草园的长期加成；预览和实得同一个算法）。 */
+export function mijingSweepPreview(x) {
   const g = resolveCost(scaleGain(mijingSweepGain(), x.realm, 1 + WB(x).mijing), tierOfRealm(x.realm));
   const caoMul = 1 + WB(x).cao;
   if (caoMul > 1) for (const k of Object.keys(g)) if (k.startsWith('cao')) g[k] = Math.floor(g[k] * caoMul + 0.5);
-  return { ok: true, got: addRes(x, g, x.realm) };
+  return g;
 }
 
 // ---------- 镇魔天塔 ----------
