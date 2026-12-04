@@ -53,7 +53,7 @@ export const TYPICAL_RAMP_DAYS = 45;
 export const RECIPES = [
   { id: 'juling', name: '聚灵仙丹', kind: 'dx', hours: 0.5, rate: 0.9, minRealm: 0, tox: 10, cost: { 'cao@': 2, xingsha: 2, xianjing: 30 }, fen: 1.5, dailyUse: 2, desc: '服下得道行 1.5 份，每天最多服 2 颗' },
   { id: 'guyuan', name: '固元玄丹', kind: 'perm', hours: 1, rate: 0.85, minRealm: 0, tox: 25, cost: { 'cao@': 3, xingsha: 4, xianjing: 60 }, bonus: 0.0025, life: 20, weeklyUse: 3, desc: '永久战力 +0.25%，一生最多 20 颗，每周最多 3 颗' },
-  { id: 'humin', name: '护命丹', kind: 'humin', hours: 2, rate: 0.8, minRealm: 0, tox: 0, cost: { 'cao@': 3, xingsha: 4, xianjing: 80 }, desc: '斗法中气血见底自动服一颗（回一成二气血、解一个负面）；身上最多带两颗，天劫和秘境首领战里真扣' },
+  { id: 'humin', name: '护命丹', kind: 'humin', hours: 2, rate: 0.8, minRealm: 0, tox: 0, cost: { 'cao@': 3, xingsha: 4, xianjing: 80 }, desc: '斗法中气血见底自动服一颗（回一成二气血、解一个负面）；身上最多带两颗；天劫和秘境里（岔口斗法、首领战都算，一趟连着打）服了就真扣，别的斗法不扣' },
   { id: 'dujie', name: '渡劫丹', kind: 'dujie', hours: 4, rate: 0.7, minRealm: 0, tox: 0, cost: { 'cao@': 5, xingsha: 8, daoyun: 6, xianjing: 200 }, desc: '渡破境天劫时用掉一颗；没有它渡不了劫' },
   { id: 'qingdu', name: '清毒散', kind: 'detox', hours: 1, rate: 0.9, minRealm: 0, tox: 0, pages: 3, cost: { 'cao@': 2, fu_hanshui: 1, xianjing: 40 }, detox: 60, desc: '丹毒 -60' },
   { id: 'qingxin', name: '清心悟道丹', kind: 'law', hours: 2, rate: 0.8, minRealm: 1, tox: 20, pages: 4, cost: { 'cao@': 3, daoyun: 6, xingsha: 3, xianjing: 50 }, law: 140, weeklyUse: 5, desc: '主修法则领悟 +140，每周最多服 5 颗' },

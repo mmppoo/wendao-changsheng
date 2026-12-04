@@ -758,3 +758,59 @@ test('修补：存档里联网世界的格子坏了也读得出来', async () =>
   assert.doesNotThrow(() => { W.throneStatus(w, me, t); W.arenaStatus(w, me, t); W.warStatus(w, me, t); W.projStatus(w, me, t); });
   assert.equal(W.warStatus(w, me, t).forts.length, 12);
 });
+
+test('修补（历练页）：渡劫每天 3 次上限真拦；日期锁住时爬塔提示「手机日期不对」', () => {
+  const x = fresh(150, 0);
+  x.layer = 3; for (const k of Object.keys(x.laws)) x.laws[k] = 5;
+  x.craft.tower.best = 25; x.craft.bag = { 'dujie:1': 9 };
+  X.dayState(x, T0).rtrials = 3;
+  assert.match(X.realmTrial(x, T0).reason, /3 次/);
+  const y = fresh(151, 0);
+  y.day = { date: '2099-01-01' };
+  assert.equal(K.towerFight(y, T0).reason, '手机日期不对');
+});
+
+test('修补（历练页）：分塔演武要鸿蒙境、法则要存在（乱报法则不再报错）', () => {
+  const x = fresh(152, 0);
+  assert.equal(K.towerPractice(x, T0, 'sword').ok, false);
+  assert.equal(K.towerPractice(x, T0, 'nope').ok, false);
+  const y = fresh(153, 5);
+  assert.equal(K.towerPractice(y, T0, 'sword').ok, true);
+});
+
+test('修补（历练页）：秘境每天趟数含新人追赶那一趟；岔口预览算上百草园；扫荡记司绩、吃奇观加成', () => {
+  const x = fresh(154, 0);
+  x.lastSeen = X.CATCHUP_RELEASE + 300 * X.DAY;
+  const st = K.mijingStatus(x, x.lastSeen);
+  assert.equal(st.max, 3);
+  assert.equal(st.left, 3);
+  // 预览 = 实得
+  const y = fresh(155, 0);
+  y.wonders = { baicao: 10 };
+  K.mijingStart(y, T0);
+  const run = y.craft.mijing.run;
+  run.events = ['herb', ...run.events.slice(1)];
+  const pv = K.optionPreview(y, run, K.mijingStep(run).a);
+  const r = K.mijingChoose(y, 'a', T0);
+  assert.deepEqual(r.got, pv.gain);
+  const big = K.optionPreview(y, run, { kind: 'take', gain: { 'cao@': 20 } }).gain.cao0;
+  const plain = K.optionPreview({ ...y, wonders: {} }, run, { kind: 'take', gain: { 'cao@': 20 } }).gain.cao0;
+  assert.equal(big, Math.floor(plain * 1.4 + 0.5), '预览里算上了百草园 +40%');
+  // 扫荡
+  const z = fresh(156, 0);
+  z.office = 'danfang';
+  z.craft.mijing.perfect = { 0: 3 };
+  const base = K.mijingSweep(clone(z), T0).got;
+  z.wonders = { mijing: 10 };
+  const more = K.mijingSweep(z, T0).got;
+  assert.ok(more.xianjing > base.xianjing, '秘境天门加成');
+  assert.equal(X.dutyStatus(z, T0).today, 1, '扫荡记一点司绩');
+});
+
+test('修补（历练页）：本周秘境词缀的斗法场地规则有只读查询，和一趟里实际用的一样', () => {
+  const x = fresh(157, 0);
+  K.mijingStart(x, T0);
+  const run = x.craft.mijing.run;
+  assert.deepEqual(K.mijingWeekRules(T0), K.mijingRunRules(run));
+  assert.equal(K.mijingWeekRules(T0).list.length, 2);
+});

@@ -569,6 +569,23 @@ function affixOf(run) {
   }
   return { list, rules, heal, gain, foe };
 }
+/** 本周秘境词缀合起来的斗法场地规则（只读，界面直接用，别自己再拼一份）：rules 进斗法，heal / gain / foe 是秘境自己的倍率。 */
+export function mijingWeekRules(now) {
+  const r = affixOf({ aff: mijingAffixes(now).map((a) => a.id) });
+  return { list: r.list, rules: r.rules, heal: r.heal, gain: r.gain, foe: r.foe };
+}
+/** 某一趟秘境（开趟时定下的词缀）的场地规则。 */
+export function mijingRunRules(run) {
+  const r = affixOf(run || {});
+  return { list: r.list, rules: r.rules, heal: r.heal, gain: r.gain, foe: r.foe };
+}
+/** 这一趟里一份收获实际入账多少：材料换成具体那一阶、仙晶按境界放大、百草园加仙草。预览和真拿用同一个算法。 */
+function runGain(x, run, gain, mul) {
+  const g = resolveCost(scaleGain(gain || {}, run.realm, mul), tierOfRealm(run.realm));
+  const caoMul = 1 + WB(x).cao;
+  if (caoMul > 1) for (const k of Object.keys(g)) if (k.startsWith('cao')) g[k] = Math.floor(g[k] * caoMul + 0.5);
+  return g;
+}
 export function mijingStatus(x, now) {
   const d = dayState(x, now);
   const c = C(x);
@@ -576,7 +593,7 @@ export function mijingStatus(x, now) {
   const floor = mijingFloor(x);
   const perfect = num(c.mijing.perfect?.[floor]);
   return {
-    used: num(d.mj), max: MIJING_PER_DAY, left: d.locked ? 0 : MIJING_PER_DAY + catchupInfo(x, now).extraMijing - num(d.mj), run, floor, name: MIJING_FLOORS[floor],
+    used: num(d.mj), max: MIJING_PER_DAY + catchupInfo(x, now).extraMijing, left: d.locked ? 0 : MIJING_PER_DAY + catchupInfo(x, now).extraMijing - num(d.mj), run, floor, name: MIJING_FLOORS[floor],
     affixes: mijingAffixes(now), perfect, canSweep: perfect >= MIJING_SWEEP_NEED, sweepGain: gainPreview(mijingSweepGain(), x.realm),
   };
 }
@@ -654,13 +671,13 @@ function lawOf(x, opt) { return opt.law === '@main' ? (x.dao?.main || x.mainLaw 
 /** 一个选项现在能不能选、选了大概会怎样（给界面和机器人看）。 */
 export function optionPreview(x, run, opt) {
   const mul = runMul(run);
-  const out = { kind: opt.kind, label: opt.label, gain: opt.gain ? gainPreview(opt.gain, run.realm, mul) : {}, can: true };
+  const out = { kind: opt.kind, label: opt.label, gain: opt.gain ? runGain(x, run, opt.gain, mul) : {}, can: true };
   if (opt.kind === 'fight') {
     const fs = mijingFoeSpec(x, run, opt.mult, opt.foe);
     out.chance = duelChance(mijingMeSpec(x, run), fs, { rules: affixOf(run).rules });
     out.foe = opt.foe;
     out.power = buildFighterPower(fs);
-    out.lose = gainPreview(opt.lose || {}, run.realm, mul);
+    out.lose = runGain(x, run, opt.lose, mul);
   } else if (opt.kind === 'law') {
     const lid = lawOf(x, opt);
     const have = num(x.laws?.[lid]);
@@ -669,7 +686,7 @@ export function optionPreview(x, run, opt) {
     out.need = opt.need;
     out.have = have;
     out.buff = opt.buff || 0;
-    out.fail = gainPreview(opt.fail || {}, run.realm, mul);
+    out.fail = runGain(x, run, opt.fail, mul);
   } else if (opt.kind === 'pay') {
     out.cost = gainPreview(opt.cost, run.realm);
     out.can = canPay(x, out.cost);
@@ -720,12 +737,9 @@ export function mijingChoose(x, choice0, now) {
   if (run.hp == null) { run.hp = 1; run.mp = 1; run.depth = 0; run.phase = 'walk'; }
   const st = mijingStep(run);
   const seedStr = `${x.seed}|mj|${run.id}|${num(run.depth)}|${run.step}`;
-  const tier = tierOfRealm(run.realm);
   const mul = runMul(run);
-  const caoMul = 1 + WB(x).cao;
   const pend = (gain) => {
-    const g = resolveCost(scaleGain(gain, run.realm, mul), tier);
-    if (caoMul > 1) for (const k of Object.keys(g)) if (k.startsWith('cao')) g[k] = Math.floor(g[k] * caoMul + 0.5);
+    const g = runGain(x, run, gain, mul);
     merge(run.gains, g);
     return g;
   };
@@ -831,7 +845,13 @@ export function mijingSweep(x, now) {
   if (st.left <= 0) return { ok: false, reason: '今天的秘境次数用完了' };
   const d = dayState(x, now);
   d.mj = num(d.mj) + 1;
-  return { ok: true, got: addRes(x, scaleGain(mijingSweepGain(), x.realm), x.realm) };
+  // 扫荡也是走一趟秘境：记本司司绩；秘境天门、百草园的长期加成照吃。
+  // 周词缀不吃（妖潮的多收是拿更强的妖物换的，扫荡不打）；悬赏「寻踪」要打赢、打首领、下潜，扫荡不算。
+  sijiAdd(x, 'mijing', now);
+  const g = resolveCost(scaleGain(mijingSweepGain(), x.realm, 1 + WB(x).mijing), tierOfRealm(x.realm));
+  const caoMul = 1 + WB(x).cao;
+  if (caoMul > 1) for (const k of Object.keys(g)) if (k.startsWith('cao')) g[k] = Math.floor(g[k] * caoMul + 0.5);
+  return { ok: true, got: addRes(x, g, x.realm) };
 }
 
 // ---------- 镇魔天塔 ----------
@@ -915,7 +935,7 @@ export function towerFight(x, now) {
   if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
   const st = towerStatus(x, now);
   if (!st.next) return { ok: false, reason: '镇魔天塔已经登顶' };
-  if (!st.canFight) return { ok: false, reason: st.losses >= TOWER_LOSSES_PER_DAY ? '今天输了三次，明天再来' : '今天爬得够多了，明天再来' };
+  if (!st.canFight) return { ok: false, reason: dayState(x, now).locked ? '手机日期不对' : st.losses >= TOWER_LOSSES_PER_DAY ? '今天输了三次，明天再来' : '今天爬得够多了，明天再来' };
   const d = dayState(x, now);
   const foe = st.next;
   const me = towerMeSpec(x, foe, true);
@@ -945,6 +965,8 @@ export function towerPractice(x, now, lawId = null) {
   if (d.locked || num(d.twPrac) >= TOWER_PRACTICE_PER_DAY) return { ok: false, reason: '今天的演武次数用完了' };
   let me, foe;
   if (lawId) {
+    if (!LAW_BY_ID[lawId]) return { ok: false, reason: '没有这道法则' };
+    if (x.realm < BRANCH_MIN_REALM) return { ok: false, reason: `${XIAN_REALMS[BRANCH_MIN_REALM].name}境才开十道分塔` };
     const f = num(C(x).tower.br[lawId]) + 1;
     if (f > BRANCH_FLOORS) return { ok: false, reason: '这道分塔已经登顶' };
     foe = branchFoe(x, lawId, f); me = branchMeSpec(x, lawId);

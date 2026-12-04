@@ -1175,6 +1175,7 @@ export function realmTrial(x, now) {
   if (info.pills < 1) return { ok: false, reason: '没有渡劫丹，先去丹房炼一颗' };
   const d = dayState(x, now);
   if (d.locked) return { ok: false, reason: '手机日期不对' };
+  if (num(d.rtrials) >= REALM_TRIALS_PER_DAY) return { ok: false, reason: `今天已经渡了 ${REALM_TRIALS_PER_DAY} 次劫，明天再来` };
   bagTake(x, 'dujie', 1);
   d.rtrials = num(d.rtrials) + 1;
   // 破障金丹、劫韵：打这一场才算
