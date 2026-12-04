@@ -1,0 +1,62 @@
+{
+ "version": "10.0.2",
+ "note": "线上 10.0.2 规则下飞升后玩 30 天的仙身（老玩家存档格式）",
+ "xian": {
+  "v": 1,
+  "from": "ascend",
+  "bornAt": 1796428800000,
+  "seed": 3026433126,
+  "name": "旧档道友",
+  "realm": 0,
+  "layer": 3,
+  "dx": 3100,
+  "dxTotal": 13704,
+  "laws": {
+   "sword": 6,
+   "pill": 0,
+   "array": 2,
+   "thunder": 5,
+   "space": 5,
+   "time": 5,
+   "star": 3,
+   "karma": 0,
+   "blood": 0,
+   "chaos": 5
+  },
+  "lawExp": {
+   "sword": 9015
+  },
+  "mainLaw": "sword",
+  "office": "danfang",
+  "lastSeen": 1798981200000,
+  "tianshiAt": 1798981200000,
+  "day": {
+   "date": "2027-01-03",
+   "salary": true,
+   "pill": true,
+   "chores": 3,
+   "trials": 3
+  },
+  "trials": {},
+  "court": {
+   "mine": null,
+   "seats": {},
+   "best": 8,
+   "protectUntil": 0,
+   "cooldownUntil": 0,
+   "defendedAt": 1798981200000,
+   "reports": []
+  },
+  "stats": {
+   "wins": 0,
+   "losses": 0,
+   "defends": 0,
+   "lost": 0,
+   "chores": 90,
+   "trials": 90
+  },
+  "pills": 0
+ },
+ "realmName": "准圣圆满",
+ "power": 2681
+}
