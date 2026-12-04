@@ -50,7 +50,7 @@ export const NEED_SCALE = [1.455, 1.602, 2.607, 3.226, 3.63, 3.419, 3.046, 2.703
  * trial：这一境的破境天劫（要渡劫丹；输了调息一天、叠一层劫韵）。
  */
 export const XIAN_REALMS = [
-  { id: 'zhunsheng', name: '准圣', need: 1550, gate: { fullLaws: 6, tower: 25, trial: 'jie0' }, desc: '大罗之上，半步圣境。第六道法则圆满、镇魔塔二十五层，再渡准圣心魔劫。' },
+  { id: 'zhunsheng', name: '准圣', need: 1550, gate: { fullLaws: 6, tower: 15, trial: 'jie0' }, desc: '大罗之上，半步圣境。第六道法则圆满、镇魔塔十五层，再渡准圣心魔劫。' },
   { id: 'hunyuan', name: '混元', need: 2200, gate: { tower: 75, trial: 'jie1' }, desc: '混元一气，万法归一。镇魔塔七十五层，再渡混元雷劫。' },
   { id: 'shengren', name: '圣人', need: 2900, gate: { rank: 7, tower: 125, trial: 'jie2' }, desc: '圣人不死。当过天将、镇魔塔一百二十五层，再渡三灾圣劫。' },
   { id: 'tianzun', name: '天尊', need: 4150, gate: { fullLaws: 7, tower: 175, trial: 'jie3' }, desc: '天尊临世。七道圆满、镇魔塔一百七十五层，再渡五衰天尊劫。' },
