@@ -870,7 +870,7 @@ export function duel(meSpec, foeSpec, seedStr, opts = {}) {
   const pctA = (v) => Math.max(0, Math.round((v / fa.maxHp) * 100));
   const pctB = (v) => Math.max(0, Math.round((v / fb.maxHp) * 100));
   const log = r.log.filter((l) => l.who).map((l) => ({ text: l.text, a: pctA(l.a), b: pctB(l.b), r: l.r }));
-  return { win: r.win, rounds: r.rounds, log, full: r.log, me: fa, foe: fb, stats: r.stats };
+  return { win: r.win, rounds: r.rounds, reason: r.reason, log, full: r.log, play: r.play, me: fa, foe: fb, stats: r.stats };
 }
 /** 估胜率：两边各先手打 6 场（共 12 场）数一数，结果按面板缓存。只用来显示和机器人做决定，真打另算。 */
 const CHANCE_CACHE = new Map();
@@ -1043,7 +1043,7 @@ export function challenge(x, key, now) {
     x.court.cooldownUntil = num(now) + (x.office === 'tianshu' ? COOLDOWN_MS / 2 : COOLDOWN_MS);
     x.stats.losses = num(x.stats.losses) + 1;
   }
-  return { ok: true, win, npc, chance, log, rank: COURT_RANKS[rk].name, seat: idx + 1 };
+  return { ok: true, win, npc, chance, log, play: du.play, rank: COURT_RANKS[rk].name, seat: idx + 1 };
 }
 
 /**
@@ -1123,7 +1123,7 @@ export function dailyTrial(x, now) {
   const law = addLawExp(x, Math.round((win ? 60 : 20) * mult));
   x.stats.trials = num(x.stats.trials) + 1;
   const res = addRes(x, { daoyun: Math.round((win ? 3 : 1) * mult) });
-  return { ok: true, win, foe, res, log: du.log, dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: TRIALS_PER_DAY - d.trials };
+  return { ok: true, win, foe, res, log: du.log, play: du.play, dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: TRIALS_PER_DAY - d.trials };
 }
 
 /** 丹囊里某种丹有几颗（不分成色）。 */
@@ -1183,7 +1183,7 @@ export function realmTrial(x, now) {
   const win = du.win;
   if (win) { x.trials[info.id] = num(now) || 1; x.jie = { cd: 0, stacks: 0 }; }
   else x.jie = { cd: num(now) + JIE_COOLDOWN_MS, stacks: Math.min(3, num(x.jie?.stacks) + 1) };
-  return { ok: true, win, pill: pz > 0, foe: { name: info.foe, power: info.power }, name: info.name, log: du.log, stacks: x.jie.stacks, cooldown: win ? 0 : JIE_COOLDOWN_MS };
+  return { ok: true, win, pill: pz > 0, foe: { name: info.foe, power: info.power }, name: info.name, log: du.log, play: du.play, stacks: x.jie.stacks, cooldown: win ? 0 : JIE_COOLDOWN_MS };
 }
 
 // ---------- 凡界那边送来的 ----------

@@ -157,6 +157,17 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
   let actions = 0;
   const round = () => Math.floor(actions / 2) + 1;
   const say = (u, text) => { if (keepLog) log.push({ r: round(), who: u ? u.side : '', text, a: Math.max(0, Math.round(A.hp)), b: Math.max(0, Math.round(B.hp)), as: Math.round(A.shield), bs: Math.round(B.shield) }); };
+  // 回放：每一手一帧（谁出手、用了什么、跳出来的数字、出手后双方气血 / 护盾 / 法力的百分比）。只记录，不动随机数。
+  const frames = keepLog ? [] : null;
+  let cur = null;
+  let lastL0 = 0;
+  const pop = (u, k, v = 0, crit = false) => { if (cur) cur.pops.push(crit ? { to: u.side, k, v: Math.round(v), crit: 1 } : { to: u.side, k, v: Math.round(v) }); };
+  const pct = (v, m) => Math.max(0, Math.round((v / m) * 1000) / 10);
+  const snap = (who, act, pops, l0) => ({
+    r: round(), who, act, pops,
+    a: pct(A.hp, A.maxHp), b: pct(B.hp, B.maxHp), as: pct(A.shield, A.maxHp), bs: pct(B.shield, B.maxHp),
+    am: pct(A.mp, A.maxMp), bm: pct(B.mp, B.maxMp), t: log.slice(l0).map((e) => e.text),
+  });
   const foeOf = (u) => (u === A ? B : A);
   const ctr = (att, def) => {
     let m = 1;
@@ -227,6 +238,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     const real = Math.min(room, a);
     u.hp += real;
     u.healed += real;
+    if (real >= 1) pop(u, 'heal', real);
     // 丹道入道：回复溢出变护盾；血海入道：吸血溢出变血盾
     if (a > real && ((u.ru && u.main === 'pill') || (u.ru && u.main === 'blood' && why === 'ls'))) { u.shield += (a - real) * 0.6; }
     // 因果入道：对方回血叠业因
@@ -242,6 +254,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
   const shieldUp = (u, amt) => {
     const a = amt * healLate() * RULE.shieldMul;
     u.shield += a; u.shieldMax = Math.max(u.shieldMax, u.shield); u.shielded += a;
+    pop(u, 'shield', a);
     const foe = foeOf(u);
     if (foe.ru && foe.main === 'karma') markOn(foe, u, 1);
   };
@@ -252,6 +265,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     const sure = opts.sure || (att.main === 'karma' && has(att, 'karma_p') && opts.karma);
     if (!sure && rng() < evaOf(def)) {
       say(def, `${def.name}身形一晃，避开了${opts.tag || '这一击'}`);
+      pop(def, 'miss');
       if (has(def, 'space_p') && !opts.chain) { def.mp = Math.min(def.maxMp, def.mp + 100); hit(def, att, 0.6, { chain: true, tag: '闪避反击' }); }
       if (att.ru && att.main === 'karma') markOn(att, def, 1);
       return 0;
@@ -299,12 +313,14 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
         def.shield = 0;
         att.breaks += 1;
         say(def, `${def.name}的护盾碎了`);
+        pop(def, 'break');
         if (def.ru && def.main === 'array') hit(def, att, (broke * 0.45) / Math.max(1, atkOf(def)), { trueDmg: true, noBlock: true, tag: '碎盾震荡' });
         if (opts.onBreak) opts.onBreak();
       } else { def.shield -= sDmg; toHp = 0; }
     }
     def.hp -= toHp;
     att.dealt += d;
+    pop(def, 'dmg', d, crit);
     if (def.spirits?.xuanjia && !def.flags.xuanjia && def.hp > 0 && def.hp < def.maxHp * 0.5) { def.flags.xuanjia = true; shieldUp(def, def.maxHp * 0.2 * def.spirits.xuanjia); say(def, `${def.name}的玄甲器灵护体`); }
     // 吸血
     const ls = def.mech?.noLsFoe ? 0 : (att.ls + num(opts.ls) + (has(att, 'blood_p') ? 0.1 : 0)) * RULE.lsMul;
@@ -374,6 +390,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
   // 混沌合道压对方领域一半
   for (const u of [A, B]) if (u.he && u.main === 'chaos' && foeOf(u).he) foeOf(u).flags.domainHalf = true;
   say(null, `${A.name} 对 ${B.name}`);
+  if (frames) frames.push(snap('', '', [], 0));
 
   // ---------- 主循环 ----------
   let winner = null;
@@ -389,7 +406,9 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     const foe = foeOf(actor);
     actor.bar -= 1000;
     actions++;
+    if (frames) cur = { who: actor.side, act: '', pops: [], l0: log.length };
     turn(actor, foe);
+    if (frames) { frames.push(snap(cur.who, cur.act, cur.pops, cur.l0)); lastL0 = cur.l0; cur = null; }
     if (A.hp <= 0 || B.hp <= 0) winner = A.hp > 0 ? A : B.hp > 0 ? B : (A.hp >= B.hp ? A : B);
   }
   let reason = 'ko';
@@ -397,18 +416,22 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     reason = 'time';
     const ra = A.hp / A.maxHp; const rb = B.hp / B.maxHp;
     winner = Math.abs(ra - rb) > 1e-9 ? (ra > rb ? A : B) : (A.dealt >= B.dealt ? A : B);
-    say(null, `二十回合未分胜负，按剩余气血判${winner.name}胜`);
+    say(winner, `${maxRounds} 回合未分胜负，按剩余气血判${winner.name}胜`);
   }
   const loser = foeOf(winner);
   say(winner, `${winner.name}胜`);
+  if (frames) frames[frames.length - 1].t = log.slice(lastL0).map((e) => e.text);
+  const side = (u) => ({ name: u.name, main: u.main, ru: !!u.ru, he: !!u.he, pills: u.pills });
+  const stats = {
+    A: { dealt: Math.round(A.dealt), healed: Math.round(A.healed), shield: Math.round(A.shielded), hp: Math.max(0, A.hp / A.maxHp), mp: Math.max(0, A.mp / A.maxMp), casts: A.skillCasts, breaks: A.breaks, pillsUsed: A.pills - A.pillsLeft },
+    B: { dealt: Math.round(B.dealt), healed: Math.round(B.healed), shield: Math.round(B.shielded), hp: Math.max(0, B.hp / B.maxHp), mp: Math.max(0, B.mp / B.maxMp), casts: B.skillCasts, breaks: B.breaks, pillsUsed: B.pills - B.pillsLeft },
+  };
   return {
     win: winner === A, winner: winner.side, reason, rounds: round(), actions,
     log,
-    stats: {
-      A: { dealt: Math.round(A.dealt), healed: Math.round(A.healed), shield: Math.round(A.shielded), hp: Math.max(0, A.hp / A.maxHp), mp: Math.max(0, A.mp / A.maxMp), casts: A.skillCasts, breaks: A.breaks, pillsUsed: A.pills - A.pillsLeft },
-      B: { dealt: Math.round(B.dealt), healed: Math.round(B.healed), shield: Math.round(B.shielded), hp: Math.max(0, B.hp / B.maxHp), mp: Math.max(0, B.mp / B.maxMp), casts: B.skillCasts, breaks: B.breaks, pillsUsed: B.pills - B.pillsLeft },
-    },
+    stats,
     loser: loser.side,
+    ...(frames ? { play: { frames, sides: { A: side(A), B: side(B) }, reason, maxRounds, stats } } : {}),
   };
 
   // ---------- 一次出手 ----------
@@ -419,11 +442,12 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
       const p = u.st.poison;
       const dmg = u.hp * 0.04 * p.stacks * late();
       u.hp -= dmg; foe.dealt += dmg;
+      pop(u, 'dot', dmg);
       lethalCheck(u);
       if (u.hp <= 0) return;
     }
     // 雷霆合道：天罚雷池
-    if (foe.he && foe.main === 'thunder' && u.acts % 2 === 0) { const d = u.maxHp * 0.05 * (foe.flags.domainHalf ? 0.5 : 1); u.hp -= d; foe.dealt += d; lethalCheck(u); if (u.hp <= 0) return; }
+    if (foe.he && foe.main === 'thunder' && u.acts % 2 === 0) { const d = u.maxHp * 0.05 * (foe.flags.domainHalf ? 0.5 : 1); u.hp -= d; foe.dealt += d; pop(u, 'dot', d); lethalCheck(u); if (u.hp <= 0) return; }
     // 首领机制
     if (u.mech) {
       const m = u.mech;
@@ -436,6 +460,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
         if (stOf(foe, 'reflect')) { const back = d * 0.5; u.hp -= back; foe.dealt += back; d *= 0.7; }
         if (foe.shield > 0) { const s2 = Math.min(foe.shield, d); foe.shield -= s2; d -= s2; }
         foe.hp -= d; u.dealt += d;
+        pop(foe, 'dmg', d);
         say(u, `${u.name}降下灭世雷`);
         lethalCheck(foe); if (foe.hp <= 0) return;
         lethalCheck(u); if (u.hp <= 0) return;
@@ -449,7 +474,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     for (const k of Object.keys(u.st)) { if (k === 'freeze') continue; u.st[k].turns -= 1; if (u.st[k].turns <= 0) delete u.st[k]; }
     for (const k of Object.keys(u.cds)) if (u.cds[k] > 0) u.cds[k] -= 1;
     // 冻结：这一手白白丢掉
-    if (stOf(u, 'freeze')) { delete u.st.freeze; u.lostTurns++; foe.stacks.time += has(foe, 'time_p') ? 1 : 0; say(u, `${u.name}被定住，这一手落空`); return; }
+    if (stOf(u, 'freeze')) { delete u.st.freeze; u.lostTurns++; foe.stacks.time += has(foe, 'time_p') ? 1 : 0; say(u, `${u.name}被定住，这一手落空`); if (cur) cur.act = '定住'; return; }
     // 星宿护主：每回合自动一层星辉
     if (has(u, 'star_p')) u.stacks.glow = Math.min(u.flags.glowCap || 10, u.stacks.glow + 1);
     // 光阴被动：每两手随机一门神通冷却 -1
@@ -474,10 +499,12 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
       u.cds[cast.id] = cast.cd;
       u.skillCasts++;
       say(u, `${u.name}施展「${cast.name}」`);
+      if (cur && !cur.act) cur.act = cast.name;
       cast.use(ctx, u, foe);
       // 光阴入道：25% 重影
       if (u.ru && u.main === 'time' && rng() < 0.25 && foe.hp > 0) { say(u, '光阴重影，再来一次'); u.flags.echo = true; cast.use(ctx, u, foe); u.flags.echo = false; }
     } else {
+      if (cur && !cur.act) cur.act = '普攻';
       hit(u, foe, 1, { tag: '普攻' });
       u.mp = Math.min(u.maxMp, u.mp + 120);
     }

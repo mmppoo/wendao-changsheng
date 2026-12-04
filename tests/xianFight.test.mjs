@@ -83,3 +83,27 @@ test('众仙分流派：攻伐道攻高、坚守气血护体高，五个流派�
   const kinds = new Set(Array.from({ length: 30 }, (_, i) => X.npcOf(x, `6:${i}`).archName));
   assert.ok(kinds.size >= 4, [...kinds].join(','));
 });
+
+test('战报回放：只记录不改结果，最后一帧气血和结算一致，回合打满按气血判', () => {
+  const a = spec('star', ['thunder', 'space'], { mainLv: 7 });
+  const b = spec('array', ['pill', 'time'], { mainLv: 6 });
+  for (let i = 0; i < 20; i++) {
+    const fa = buildFighter(a); const fb = buildFighter(b);
+    const withLog = fight(fa, fb, `pl|${i}`);
+    const noLog = fight(fa, fb, `pl|${i}`, { keepLog: false });
+    assert.equal(withLog.win, noLog.win);
+    assert.deepEqual(withLog.stats, noLog.stats);
+    assert.equal(noLog.play, undefined);
+    const fr = withLog.play.frames;
+    assert.equal(fr.length, withLog.actions + 1);
+    const last = fr[fr.length - 1];
+    assert.ok(Math.abs(last.a - withLog.stats.A.hp * 100) < 0.1);
+    assert.ok(Math.abs(last.b - withLog.stats.B.hp * 100) < 0.1);
+    assert.ok(fr.slice(1).every((f) => f.who === 'A' || f.who === 'B'));
+    assert.equal(fr.flatMap((f) => f.t).length, withLog.log.length);
+  }
+  const t = fight(buildFighter(a), buildFighter(b), 'pl|time', { maxRounds: 2 });
+  assert.equal(t.reason, 'time');
+  assert.equal(t.play.reason, 'time');
+  assert.ok(t.log.some((l) => l.who && l.text.startsWith('2 回合未分胜负')));
+});

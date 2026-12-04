@@ -2,6 +2,7 @@
  * v10 仙界篇界面：证道飞升过场 + 仙界面板（仙身 / 神庭 / 试炼 / 法则 / 榜单）。
  * 规则都在 engine/xian.js；这里只负责画和点。存档读写走 main.js 传进来的 readMeta / commitMeta。
  */
+import { createFightView } from './xianFightView.js';
 import * as X from '../engine/xian.js';
 import * as K from '../engine/xianCraft.js';
 import { danHtml, gearHtml, mijingHtml } from './xianCraftUi.js';
@@ -11,6 +12,7 @@ import { onlineEnabled, onlineState, api, apiPublic, xianSnapshot, applyCourtSta
 import { breadcrumb } from '../engine/report.js';
 
 export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtml, getRunState, getAutoChar, now = () => Date.now() }) {
+  const fightView = createFightView({ sfx });
   const ui = { tab: 'body', sub: { board: 'board', craft: 'dan', trial: 'trial' }, gsel: null, mjLast: null, mjNote: null, fight: null, timer: null, net: { targets: null, court: null, boards: null, loading: false, error: '' } };
 
   // ---------- 生成仙身 ----------
@@ -157,7 +159,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       const x = readMeta().xian;
       const foe = r.foe.kind === 'player' ? `${r.foe.name}（玩家号 ${r.foe.no}）` : r.foe.name;
       ui.fight = {
-        title: `挑战 · ${r.rank}第 ${r.seat} 席`, me: x.name, foe: r.foe.name, win: r.win, log: r.log,
+        title: `挑战 · ${r.rank}第 ${r.seat} 席`, me: x.name, foe: r.foe.name, win: r.win, log: r.log, play: r.play,
         result: r.win ? `你坐上了${r.rank}第 ${r.seat} 席，${foe}降到你原来的位置。上任后有 6 小时保护，全服都看得到。` : '没打过，境界不掉，歇半个时辰再来。',
       };
       if (r.win) sfx?.play?.('chime');
@@ -193,9 +195,10 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     renderCalendar(x);
     document.querySelectorAll('#xian-tabs [data-xtab]').forEach((b) => b.classList.toggle('is-on', b.dataset.xtab === ui.tab));
     const box = $('xian-body');
-    const fight = ui.fight ? fightHtml(ui.fight) : '';
+    // 斗法战报单独弹出来逐手回放（挂在页面最上层，面板重画不打断）
+    if (ui.fight) { fightView.show(ui.fight); ui.fight = null; }
     const views = { body: bodyHtml, craft: craftTabHtml, court: courtHtml, trial: trialTabHtml, law: lawHtml, board: boardTabHtml };
-    box.innerHTML = fight + (views[ui.tab] || bodyHtml)(x, meta);
+    box.innerHTML = (views[ui.tab] || bodyHtml)(x, meta);
   }
 
   function bar(cur, max, cls = '') {
@@ -461,18 +464,6 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       </div>`;
   }
 
-  function fightHtml(f) {
-    const rounds = f.log.map((r, i) => `<li><span>第${i + 1}合</span>${escapeHtml(r.text)}<div class="xf-hp">${bar(r.a, 100, 'is-me')}${bar(r.b, 100, 'is-foe')}</div></li>`).join('');
-    return `
-      <div class="shop-card xian-card xian-fight ${f.win ? 'is-win' : 'is-lose'}">
-        <div class="shop-card-top"><b>${escapeHtml(f.title)}</b><span class="shop-tag">${f.win ? '胜' : '负'}</span></div>
-        <div class="xf-names"><span>${escapeHtml(f.me)}</span><em>对</em><span>${escapeHtml(f.foe)}</span></div>
-        <ol class="xf-rounds">${rounds}</ol>
-        <p class="xf-result">${escapeHtml(f.result)}</p>
-        <div class="shop-foot"><span></span><button type="button" class="btn btn-ghost btn-sm" data-x="closefight">收起</button></div>
-      </div>`;
-  }
-
   // ---------- 点 ----------
   function gainText(r) {
     const parts = [];
@@ -487,7 +478,6 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     const t = now();
     breadcrumb(`仙界：${kind}${arg ? ` ${arg}` : ''}`);
     if (kind === 'challenge' && isOnline(readMeta().xian)) { challengeOnline(arg); return; }
-    if (kind === 'closefight') { ui.fight = null; render(); return; }
     if (kind === 'gsel') { ui.gsel = ui.gsel === arg ? null : arg; sfx?.play?.('click'); render(); return; }
     const res = withXian((x) => {
       switch (kind) {
@@ -538,7 +528,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
         // 岔口上的小斗法直接在秘境里显示结果，秘境之主才弹完整战报
         if (res.fight && !res.done) { ui.mjNote = { win: res.fight.win, foe: res.fight.foe, got: res.got }; if (res.fight.win) sfx?.play?.('chime'); }
         else if (res.fight) {
-          ui.fight = { title: `九重秘境 · ${res.fight.foe}`, me: x.name, foe: res.fight.foe, win: res.fight.win, log: res.fight.log, result: res.fight.win ? `赢了。${resText(res.got) ? `得${resText(res.got)}。` : ''}` : `没打过。${resText(res.got) ? `只捡到${resText(res.got)}。` : ''}` };
+          ui.fight = { title: `九重秘境 · ${res.fight.foe}`, me: x.name, foe: res.fight.foe, win: res.fight.win, log: res.fight.log, play: res.fight.play, result: res.fight.win ? `赢了。${resText(res.got) ? `得${resText(res.got)}。` : ''}` : `没打过。${resText(res.got) ? `只捡到${resText(res.got)}。` : ''}` };
         } else if (resText(res.got)) toast(`得${resText(res.got)}`, 'gold');
         if (res.done) { ui.mjLast = { total: res.total, win: Boolean(res.fight?.win), left: arg === 'leave' }; if (arg === 'leave') toast('见好就收，出了秘境'); }
         break;
@@ -553,20 +543,19 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
         break;
       }
       case 'trial':
-        ui.fight = { title: `仙道试炼 · ${res.foe.name}`, me: x.name, foe: res.foe.name, win: res.win, log: res.log, result: `${res.win ? '胜了' : '败了'}，${gainText(res)}` };
+        ui.fight = { title: `仙道试炼 · ${res.foe.name}`, me: x.name, foe: res.foe.name, win: res.win, log: res.log, play: res.play, result: `${res.win ? '胜了' : '败了'}，${gainText(res)}` };
         break;
       case 'rtrial':
-        ui.fight = { title: res.name, me: x.name, foe: res.foe.name, win: res.win, log: res.log, result: res.win ? `${res.name}已过，可以破境了。` : `没打过，今天还能再试 ${res.left} 次。` };
+        ui.fight = { title: res.name, me: x.name, foe: res.foe.name, win: res.win, log: res.log, play: res.play, result: res.win ? `${res.name}已过，可以破境了。` : `没打过，今天还能再试 ${res.left} 次。` };
         break;
       case 'challenge':
-        ui.fight = { title: `挑战 · ${res.rank}第 ${res.seat} 席`, me: x.name, foe: res.npc.name, win: res.win, log: res.log, result: res.win ? `你坐上了${res.rank}第 ${res.seat} 席，${res.npc.name}降到你原来的位置。上任后有 6 小时保护。` : '没打过，境界不掉，歇半个时辰再来。' };
+        ui.fight = { title: `挑战 · ${res.rank}第 ${res.seat} 席`, me: x.name, foe: res.npc.name, win: res.win, log: res.log, play: res.play, result: res.win ? `你坐上了${res.rank}第 ${res.seat} 席，${res.npc.name}降到你原来的位置。上任后有 6 小时保护。` : '没打过，境界不掉，歇半个时辰再来。' };
         break;
       default: break;
     }
     if (res.win === true) sfx?.play?.('chime');
     render();
     refreshEntry();
-    if (ui.fight) $('xian-body').scrollTop = 0;
     // 破境、法则精进后马上同步：全服小喇叭能立刻喊出来
     if (isOnline(x) && (kind === 'break' || res.layers || res.lawUps?.length)) syncOnline();
   }

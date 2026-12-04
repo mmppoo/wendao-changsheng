@@ -126,7 +126,7 @@ export function throneChallenge(w, me, law, i, t, seed, ref = me.spec) {
   const foe = holderSpec(h, law, i, mySpec, t);
   const chance = duelChance(mySpec, foe);
   const du = duel(mySpec, foe, `throne|${seed}`);
-  if (!du.win) return { ok: true, win: false, chance, log: du.log, foe: foe.name };
+  if (!du.win) return { ok: true, win: false, chance, log: du.log, play: du.play, foe: foe.name };
   // 赢了：坐上去；原来的真人往下挪一席（第九席就出局），我原来的席位空出来给残影
   const prev = seatOf(w, me.id);
   leaveSeat(w, me.id, t);
@@ -137,7 +137,7 @@ export function throneChallenge(w, me, law, i, t, seed, ref = me.spec) {
     else { T(w).tenure[h.id] = num(T(w).tenure[h.id]) + Math.max(0, (num(t) - num(h.since)) / WEEK); }
   }
   seats[i] = { id: me.id, name: me.name, spec: mySpec, since: num(t), defAt: num(t) };
-  return { ok: true, win: true, chance, log: du.log, foe: foe.name, seat: i, law, bumped: h ? h.id : null };
+  return { ok: true, win: true, chance, log: du.log, play: du.play, foe: foe.name, seat: i, law, bumped: h ? h.id : null };
 }
 /** 残影来挑：坐着圣位的真人每 8 小时被下一席的残影挑一次（一次最多一场）。 */
 export function throneDefend(w, id, t, seed, ref) {
@@ -246,13 +246,13 @@ export function arenaFight(w, me, foeId, t, seed, order = [0, 1, 2]) {
   const bouts = [];
   if (!team) {
     const du = duel(me.spec, foe.spec, `ar|${seed}`, { rules });
-    bouts.push({ win: du.win, me: lawName(me.spec.main), foe: lawName(foe.spec.main), log: du.log });
+    bouts.push({ win: du.win, me: lawName(me.spec.main), foe: lawName(foe.spec.main), log: du.log, play: du.play });
   } else {
     const ord = [...new Set(order.map(Number))].filter((q) => q >= 0 && q < 3);
     const mine = ord.length === 3 ? ord.map((q) => me.lineup[q]) : me.lineup;
     for (let k = 0; k < 3; k++) {
       const du = duel(mine[k], foe.lineup[k], `ar|${seed}|${k}`, { rules });
-      bouts.push({ win: du.win, me: lawName(mine[k].main), foe: lawName(foe.lineup[k].main), log: du.log });
+      bouts.push({ win: du.win, me: lawName(mine[k].main), foe: lawName(foe.lineup[k].main), log: du.log, play: du.play });
       if (bouts.filter((b) => b.win).length >= 2 || bouts.filter((b) => !b.win).length >= 2) break;
     }
   }
@@ -345,7 +345,7 @@ export function jieAttack(w, me, t, seed, active = 1, bonus = 0) {
   j.dmg[me.id] = num(j.dmg[me.id]) + dmg;
   let killed = false;
   if (j.hp <= 0) { j.killedAt = num(t); killed = true; }
-  return { ok: true, dmg, phase: ph.name, survived, hp: j.hp, max: j.max, killed, log: du.log, got: { daoyun: 1 + Math.floor(dmg / 200) } };
+  return { ok: true, dmg, phase: ph.name, survived, hp: j.hp, max: j.max, killed, log: du.log, play: du.play, got: { daoyun: 1 + Math.floor(dmg / 200) } };
 }
 export function jieClaim(w, me, t, active = 1) {
   const st = jieStatus(w, me, t, active);
@@ -519,7 +519,7 @@ export function warAttack(w, me, fortId, t, seed, ref = me.level) {
     war.score[me.id] = num(war.score[me.id]) + 3;
     if (f.hp <= 0) { f.owner = fac; f.hp = 60; f.garrison = []; taken = true; war.score[me.id] += 10; }
   } else war.score[me.id] = num(war.score[me.id]) + 1;
-  return { ok: true, win: du.win, foe: spec.name, hp: f.hp, taken, log: du.log, got: du.win ? { daoyun: taken ? 6 : 1 } : {} };
+  return { ok: true, win: du.win, foe: spec.name, hp: f.hp, taken, log: du.log, play: du.play, got: du.win ? { daoyun: taken ? 6 : 1 } : {} };
 }
 /** 单机：另外两个道统每天各出手一次（按日期定，人人一样）。 */
 export function warAiTick(w, myFac, t) {

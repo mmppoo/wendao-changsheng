@@ -484,9 +484,9 @@ const SCENE_FX = { walkP: 1, lastX: 0, lastY: 0 };
 
 /** 绘制像素角色（站立 / 打坐 / 挥剑），随境界与灵根自动进化；带呼吸、眨眼、转头、衣摆、打坐聚气 */
 function pxDrawCultivator(ctx, cx, cy, opts = {}) {
-  const { realm = 0, rootId = 'wuling', sectId = null, pose = 'stand', t = 0, flip = false, petId = null, attackAnim = 0 } = opts;
-  const pal = pxRobePalette(realm, sectId);
-  const aura = pxRootAuraColor(rootId);
+  const { realm = 0, rootId = 'wuling', sectId = null, pose = 'stand', t = 0, flip = false, petId = null, attackAnim = 0, noTrack = false } = opts;
+  const pal = opts.robe || pxRobePalette(realm, sectId);
+  const aura = opts.aura || pxRootAuraColor(rootId);
   // 走进画面：刚探索完时从左边走到站位，脚下扬尘
   const walking = pose === 'stand' && SCENE_FX.walkP < 1;
   if (walking) cx -= Math.round((1 - SCENE_FX.walkP) * 26);
@@ -498,8 +498,10 @@ function pxDrawCultivator(ctx, cx, cy, opts = {}) {
   // 呼吸：上身和头每三秒左右起落一个像素
   const breathe = walking ? 0 : (Math.sin(t * 2.1) > 0.35 ? 1 : 0);
   const yu = y - breathe;
-  SCENE_FX.lastX = cx;
-  SCENE_FX.lastY = cy;
+  if (!noTrack) {
+    SCENE_FX.lastX = cx;
+    SCENE_FX.lastY = cy;
+  }
 
   ctx.save();
   // 高境界仙环 / 金丹光轮
@@ -1561,3 +1563,12 @@ export class PixelStage {
     requestAnimationFrame(tick);
   }
 }
+
+/** 给斗法战报用的像素画笔：画人不改主场景的记录（noTrack），其余是天幕、远山、月亮、像素块。 */
+export const PX = {
+  rect: pxRect,
+  sky: pxDrawSteppedSky,
+  mountains: pxDrawMountainRange,
+  moon: pxDrawMoon,
+  figure: (ctx, cx, cy, opts) => pxDrawCultivator(ctx, cx, cy, { ...opts, noTrack: true }),
+};

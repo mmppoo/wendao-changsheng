@@ -761,7 +761,7 @@ export function mijingChoose(x, choice0, now) {
     else if (opt.kind === 'fight') {
       const fs = mijingFoeSpec(x, run, opt.mult, opt.foe);
       const { du, chance, used } = runFightIn(x, run, fs, seedStr);
-      fight = { foe: opt.foe, power: du.foe.power, me: du.me.power, win: du.win, chance, log: du.log, pills: used };
+      fight = { foe: opt.foe, power: du.foe.power, me: du.me.power, win: du.win, chance, log: du.log, play: du.play, pills: used };
       got = pend(du.win ? opt.gain : (opt.lose || {}));
       if (du.win) bountyTick(x, 'mjWin');
       if (!du.win) { run.hp = MIJING_FLEE_HP; run.mp = Math.min(num(run.mp), 0.3); run.lost = true; }
@@ -797,7 +797,7 @@ export function mijingChoose(x, choice0, now) {
   const fs = mijingFoeSpec(x, run, MIJING_BOSS_MULT, st.name, st.law);
   const { du, chance, used } = runFightIn(x, run, fs, seedStr);
   const win = du.win;
-  fight = { foe: st.name, power: du.foe.power, me: du.me.power, win, chance, log: du.log, pills: used };
+  fight = { foe: st.name, power: du.foe.power, me: du.me.power, win, chance, log: du.log, play: du.play, pills: used };
   if (win) {
     got = pend(MIJING_BOSS_GAIN);
     bountyTick(x, 'mjWin'); bountyTick(x, 'boss');
@@ -938,7 +938,7 @@ export function towerFight(x, now) {
   } else {
     d.twLoss = num(d.twLoss) + 1;
   }
-  return { ok: true, win, floor: foe.floor, foe, chance, me: p, got, log: du.log };
+  return { ok: true, win, floor: foe.floor, foe, chance, me: p, got, log: du.log, play: du.play };
 }
 
 /** 免费演武：打下一层（或某道分塔下一层）试试，不计输赢、不给东西。 */
@@ -959,7 +959,7 @@ export function towerPractice(x, now, lawId = null) {
   d.twPrac = num(d.twPrac) + 1;
   sijiAdd(x, 'practice', now);
   const du = duel(me, foe.spec, `${x.seed}|prac|${d.date}|${d.twPrac}`);
-  return { ok: true, win: du.win, foe, log: du.log, stats: du.stats, left: TOWER_PRACTICE_PER_DAY - d.twPrac };
+  return { ok: true, win: du.win, foe, log: du.log, play: du.play, stats: du.stats, left: TOWER_PRACTICE_PER_DAY - d.twPrac };
 }
 
 /** 每天一次：按最高层领镇魔所得。 */
@@ -1030,7 +1030,7 @@ export function branchFight(x, lawId, now) {
     got = addRes(x, branchFirstGain(f));
     law = addLawExp(x, 120 + 4 * f, lawId);
   } else d.brLoss = num(d.brLoss) + 1;
-  return { ok: true, win: du.win, floor: f, foe, got, law: law?.gained || 0, lawUps: law?.ups || [], log: du.log };
+  return { ok: true, win: du.win, floor: f, foe, got, law: law?.gained || 0, lawUps: law?.ups || [], log: du.log, play: du.play };
 }
 
 // ---------- 上古法则秘考 ----------
@@ -1082,7 +1082,7 @@ export function examTake(x, lawId, now) {
   const law = addLawExp(x, r.law, lawId);
   const got = addRes(x, { daoyun: r.daoyun });
   const foeName = `${it.name}古碑灵`;
-  return { ok: true, win, law: law.gained, lawUps: law.ups, got, name: it.name, foe: { name: foeName, power: it.foe }, log: du.log };
+  return { ok: true, win, law: law.gained, lawUps: law.ups, got, name: it.name, foe: { name: foeName, power: it.foe }, log: du.log, play: du.play };
 }
 
 

@@ -134,8 +134,8 @@ export function bountyHunt(x, idx, now) {
   const d = dayState(x, now);
   const du = duel(huntMe(x, t.raises), huntFoe(x, q, t.raises), `${x.seed}|bth|${d.date}|${idx}|${t.tries}`);
   t.tries += 1;
-  if (!du.win) { t.mul = num(t.mul, 1) * BOUNTY_FAIL_MUL; return { ok: true, win: false, log: du.log, left: BOUNTY_TRIES - t.tries }; }
-  return { ok: true, win: true, log: du.log, got: complete(x, q, t, now) };
+  if (!du.win) { t.mul = num(t.mul, 1) * BOUNTY_FAIL_MUL; return { ok: true, win: false, log: du.log, play: du.play, left: BOUNTY_TRIES - t.tries }; }
+  return { ok: true, win: true, log: du.log, play: du.play, got: complete(x, q, t, now) };
 }
 
 // ---------- 急征 ----------
