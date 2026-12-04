@@ -4430,3 +4430,49 @@ test('v9.8 灵根天堑、阴阳有别、三大逆命活路、五大名门拒杂
   }
   assert.equal(gShackle.state.flags['红尘三问圆满'], true);
 });
+
+test('v10.0.3 宿敌线看玩家自己的门户：同门时不再写「去玄衡宗告状」「收你做杂役」「逐出山门」', async () => {
+  const { formatText } = await import('../src/engine/narrative.js');
+  const { NEMESIS_EVENTS } = await import('../src/data/events/nemesis.js');
+  const ev = (id) => NEMESIS_EVENTS.find((e) => e.id === id);
+  const mk = (sectId) => {
+    const g = new Game();
+    g.newRun({ seed: 7, name: '甲', gender: '女', originId: 'scholar', rootId: 'shuangling', goldenFingerId: 'gf_bottle' });
+    g.state.char.sectId = sectId;
+    g.state.char.sectRank = 1;
+    g.state.char.realm = 2;
+    return g;
+  };
+  // 退婚 × 玄衡宗弟子
+  const tx = mk('taixuan');
+  assert.ok(!formatText(ev('nem_tuihun_2').text, tx.state).includes('挑土的杂役'));
+  assert.ok(formatText(ev('nem_tuihun_2').choices[2].outcome.text, tx.state).includes('本宗外门的簿册'));
+  tx.openScene('nem_tuihun_2');
+  const book = tx.choices().find((c) => c.label.includes('外门物料录'));
+  assert.equal(book.disabled, false, '玄衡宗弟子读过本宗簿册，不该被悟性卡住');
+  assert.ok(formatText(ev('nem_tuihun_4').text, tx.state).includes('执法堂'));
+  assert.equal(ev('nem_tuihun_4').choices[1].label(tx.state), '不打，带着证据上主峰');
+  // 少主夺缘：玄衡宗弟子回宗里告状；有门户的不再是「无依无靠的外来修士」；商会自家人
+  assert.ok(ev('nem_shizu_2').choices[1].label(tx.state).startsWith('回宗里执法处'));
+  const win = ev('nem_shizu_2').choices[0].combat.win.text;
+  assert.ok(!formatText(win, tx.state).includes('无依无靠'));
+  assert.ok(formatText(win, mk('wanbao').state).includes('自家的少东家'));
+  assert.ok(formatText(win, mk(null).state).includes('无依无靠'), '无门无派时保留原句');
+  // 同门构陷 × 青崖宗弟子：只赶出药田，不逐出山门
+  const dx = mk('danxia');
+  const t1 = ev('nem_tongmen_1').choices
+    .flatMap((c) => [c.outcome?.text, c.combat?.win?.text, c.combat?.lose?.text, c.roll?.success?.text, c.roll?.fail?.text])
+    .filter(Boolean);
+  for (const t of t1) {
+    const out = formatText(t, dx.state);
+    assert.ok(!out.includes('逐出山门') && !out.includes('逐出青崖宗'), out);
+  }
+  assert.ok(formatText(ev('nem_tongmen_3').text, dx.state).includes('这位同门'));
+  // 血仇 × 黑风寨、气运之子 × 宁京客卿、炉鼎 × 赤霞遗脉
+  assert.ok(formatText(ev('nem_xuechou_2').text, mk('youming').state).includes('你如今落脚的地方'));
+  assert.ok(formatText(ev('nem_tianming_3').text, mk('wanxiang').state).includes('在籍的宁京客卿'));
+  const mozi5 = ev('nem_mozi_5').choices.find((c) => c.roll?.success);
+  assert.ok(formatText(mozi5.roll.success.text, mk('xuemo').state).includes('你我这一脉'));
+  // 不在这些门户时一字不改
+  assert.ok(formatText(ev('nem_tuihun_2').text, mk('qingyun').state).includes('挑土的杂役'));
+});
