@@ -214,6 +214,15 @@ test('九重秘境：扫荡', () => {
   const r = clickAll(x, now, 'mj', '扫荡');
   const b = r.list.find((q) => q.act === 'mj.sweep');
   assert.ok(b && !b.disabled);
+  // 有秘境天门、百草园加成时，扫荡卡上写的和真扫到的一样
+  x.wonders = { mijing: 3, baicao: 4 };
+  const html = view(x, 'mj', makeCtx(now).ctx);
+  const card = html.slice(html.indexOf('扫荡得'), html.indexOf('</div>', html.indexOf('扫荡得')));
+  const y = structuredClone(x);
+  const res = page.acts['mj.sweep'](y, undefined, now, makeCtx(now).ctx);
+  assert.equal(res.ok, true);
+  const shown = [...card.matchAll(/<\/svg>([\d,]+)<\/span>/g)].map((m) => Number(m[1].replace(/,/g, '')));
+  assert.deepEqual(shown, Object.values(res.got).filter((v) => v > 0));
 });
 
 test('十道分塔、每日秘考：没开放时说清什么时候开；开放时能选能打', () => {
@@ -285,4 +294,12 @@ test('仙道试炼：渡劫能点、战报写清；调息期间禁用并写清�
   const html = view(x, 'trial', makeCtx(now).ctx);
   assert.ok(buttons(html).find((q) => q.act === 'trial.realm').disabled);
   assert.match(textOf(html), /还要调息 5 小时/);
+  // 今天已渡满三次
+  x.jie = { cd: 0, stacks: 1 };
+  X.dayState(x, now).rtrials = X.REALM_TRIALS_PER_DAY;
+  const h2 = view(x, 'trial', makeCtx(now).ctx);
+  assert.ok(buttons(h2).find((q) => q.act === 'trial.realm').disabled);
+  assert.match(textOf(h2), /今天已经渡了 3 次劫/);
+  const r3 = page.acts['trial.realm'](structuredClone(x), undefined, now, makeCtx(now).ctx);
+  assert.equal(r3.ok, false);
 });

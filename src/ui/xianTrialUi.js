@@ -8,18 +8,18 @@ import * as X from '../engine/xian.js';
 import * as K from '../engine/xianCraft.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import {
-  MIJING_FLOORS, MIJING_BOSSES, MIJING_BOSS_GAIN, MIJING_BOSS_MULT, MIJING_BOSS_RARE, MIJING_AFFIXES, MIJING_PER_DAY,
+  MIJING_FLOORS, MIJING_BOSSES, MIJING_BOSS_GAIN, MIJING_BOSS_MULT, MIJING_BOSS_RARE, MIJING_PER_DAY,
   MIJING_DIVE_MAX, MIJING_DIVE_GAIN, MIJING_DIVE_NODES, MIJING_SWEEP_NEED, MIJING_SWEEP_RATE, MIJING_FLEE_HP, MIJING_STEP_REGEN,
   TOWER_FLOORS, TOWER_LOSSES_PER_DAY, TOWER_CLIMB_PER_DAY, TOWER_PRACTICE_PER_DAY, TOWER_MECHS, TOWER_YAMO, towerLevel,
   BRANCH_FLOORS, BRANCH_MIN_REALM, BRANCH_CLIMB_PER_DAY, BRANCH_LOSSES_PER_DAY,
-  EXAM_MIN_REALM, EXAM_PER_LAW, EXAM_WIN, EXAM_LOSE, tierOfRealm,
+  EXAM_MIN_REALM, EXAM_PER_LAW, EXAM_WIN, EXAM_LOSE, tierOfRealm, wonderBonus,
 } from '../data/xianCraft.js';
 import {
   px, R, matIcon, fmt, pct, chanceWord, chanceCls, card, foot, foeRow, btn, gotoBtn, bar, gainRow, costRow, gainText, list, empty, tip, resName,
 } from './xianKit.js';
 
 const CN = '一二三四五六七八九十';
-const LOCK_TEXT = '手机日期比上次进仙界时早，今天的次数按用完算；把日期调回来就好。';
+const LOCK_TEXT = '手机日期不对：比上次进仙界时早，今天的次数按用完算；把日期调回来就好。';
 const stageName = (lv) => X.XIAN_LAW_STAGES[Math.max(0, Math.min(X.XIAN_LAW_STAGES.length - 1, Math.floor(Number(lv) || 0)))] || '未入门';
 const realmName = (i) => X.XIAN_REALMS[i]?.name || '';
 /** 胜算小牌：稳胜 · 约 83%。 */
@@ -46,12 +46,14 @@ function trialHtml(x, ctx) {
   const rt = X.realmTrialInfo(x);
   const rtUsed = d.locked ? X.REALM_TRIALS_PER_DAY : d.rtrials || 0;
   let rtNote = '';
+  // 和引擎 realmTrial 的检查顺序、原因一致
   if (rt) {
-    if (!rt.ready) rtNote = `先满足：${rt.need.join('、')}`;
-    else if (!rt.open) rtNote = `修到${realmName(x.realm)}圆满开放`;
-    else if (rt.pills < 1) rtNote = '没有渡劫丹，先去丹房炼一颗';
+    if (x.layer < 3) rtNote = `修到${realmName(x.realm)}圆满才能渡${rt.name}`;
+    else if (!rt.ready) rtNote = `先满足：${rt.need.join('、')}`;
     else if (Number(x.jie?.cd) > t) rtNote = `上次渡劫失败，还要调息 ${Math.ceil((Number(x.jie.cd) - t) / 3600000)} 小时`;
-    else if (rtUsed >= X.REALM_TRIALS_PER_DAY) rtNote = '今天渡劫次数用完了，明天零点再来';
+    else if (rt.pills < 1) rtNote = '没有渡劫丹，先去丹房炼一颗';
+    else if (d.locked) rtNote = LOCK_TEXT;
+    else if (rtUsed >= X.REALM_TRIALS_PER_DAY) rtNote = `今天已经渡了 ${X.REALM_TRIALS_PER_DAY} 次劫，明天零点再来`;
   }
   const towerLack = rt && rt.need?.some((s) => s.startsWith('镇魔塔'));
   return card('仙道试炼', `今日 ${used}/${X.TRIALS_PER_DAY}`, `
@@ -113,15 +115,6 @@ const AFFIX_ICON = {
   bao: px(R(5, 0, 2, 2, '#fff4c4') + R(1, 5, 2, 2, '#fff4c4') + R(9, 5, 2, 2, '#fff4c4') + R(3, 3, 6, 6, '#ffcf5c') + R(4, 4, 4, 4, '#ffe699') + R(5, 10, 2, 2, '#fff4c4')),
   chao: px(R(1, 4, 2, 2, '#f07660') + R(5, 2, 2, 2, '#f07660') + R(9, 4, 2, 2, '#f07660') + R(0, 7, 12, 4, '#3a0c12') + R(2, 6, 2, 1, '#ffcf5c') + R(6, 6, 2, 1, '#ffcf5c') + R(9, 7, 1, 1, '#ffcf5c')),
 };
-/** 本趟秘境斗法的场地规则（和引擎 affixOf(run).rules 同一算法：各条词缀的 rules 相乘）。 */
-function mjRules(affIds) {
-  const rules = {};
-  for (const id of affIds || []) {
-    const a = MIJING_AFFIXES.find((q) => q.id === id);
-    for (const [k, v] of Object.entries(a?.rules || {})) rules[k] = (Number.isFinite(rules[k]) ? rules[k] : 1) * v;
-  }
-  return rules;
-}
 function affixStrip(list) {
   return `<div class="mj-affix"><span class="mj-affix-k">本周词缀</span>${list.map((a) => `<div class="mj-affix-it">${AFFIX_ICON[a.id] || AFFIX_ICON.sha}<b>${a.name}</b><small>${a.desc}</small></div>`).join('')}</div>`;
 }
@@ -142,7 +135,6 @@ function mjHead(x, st, run, t) {
   const buff = K.fightBuffLeft(x);
   const p = X.playerPower(x, 'challenge', buff.fights ? buff.pct : 0);
   const floors = MIJING_FLOORS.map((n, i) => `<i class="${i < floor ? 'is-past' : i === floor ? 'is-now' : ''}" title="${n}"></i>`).join('');
-  const total = st.used + st.left;
   const d = X.dayState(x, t);
   return `
     <div class="shop-card xian-card mj-head">
@@ -150,8 +142,8 @@ function mjHead(x, st, run, t) {
         <div class="mj-title"><small>九重秘境 · 第${CN[floor]}重${depth ? ` · 下潜第${CN[depth - 1]}层` : ''}</small><b>${MIJING_FLOORS[floor]}</b></div>
       </div>
       <div class="mj-floors">${floors}</div>
-      <div class="mj-meta"><span>${d.locked ? '今日次数已锁' : `今日 ${st.used}/${Math.max(total, st.max)} 趟`}</span><span>战力 ${fmt(p)}${buff.fights ? `（紫霄药力 ${buff.fights} 场）` : ''}</span></div>
-      ${affixStrip(run ? (run.aff || []).map((id) => MIJING_AFFIXES.find((a) => a.id === id)).filter(Boolean) : st.affixes)}
+      <div class="mj-meta"><span>${d.locked ? '今日次数已锁' : `今日 ${st.used}/${st.max} 趟`}</span><span>战力 ${fmt(p)}${buff.fights ? `（紫霄药力 ${buff.fights} 场）` : ''}</span></div>
+      ${affixStrip(run ? K.mijingRunRules(run).list : st.affixes)}
     </div>`;
 }
 
@@ -168,7 +160,7 @@ function mjIdle(x, st, t, S) {
   // 预估：用本周词缀、满气血满法力的一趟去估秘境之主（真进去后对手的种子会变，胜算会有一点出入）
   const pseudo = { id: 'yugu', floor: st.floor, realm: x.realm, level: x.realm + 0.5, aff: st.affixes.map((a) => a.id), depth: 0, hp: 1, mp: 1, buff: 0 };
   const fs = K.mijingFoeSpec(x, pseudo, MIJING_BOSS_MULT, boss.name, boss.law);
-  const ch = X.duelChance(K.mijingMeSpec(x, pseudo), fs, { rules: mjRules(pseudo.aff) });
+  const ch = X.duelChance(K.mijingMeSpec(x, pseudo), fs, { rules: K.mijingWeekRules(t).rules });
   const bossPow = K.mijingFoe(x, pseudo, MIJING_BOSS_MULT, boss.name, boss.law);
   const why = d.locked ? LOCK_TEXT : st.left > 0 ? '' : `今天的 ${st.used} 趟走完了，明天零点刷新`;
   const last = S.mjLast;
@@ -177,10 +169,14 @@ function mjIdle(x, st, t, S) {
       <div class="shop-card-top"><b>上一趟带回</b><span class="shop-tag">${last.text}</span></div>
       ${gainsBig(last.total)}
     </div>` : '';
+  // 扫荡实得：和引擎 mijingSweep 同一算法（首领那份 × 秘境天门加成，仙草再吃百草园）；mijingStatus 里的 sweepGain 没带这两样加成
+  const wb = wonderBonus(x.wonders);
+  const sweepGain = K.gainPreview(K.mijingSweepGain(), x.realm, 1 + wb.mijing);
+  if (wb.cao > 0) for (const k of Object.keys(sweepGain)) if (k.startsWith('cao')) sweepGain[k] = Math.floor(sweepGain[k] * (1 + wb.cao) + 0.5);
   const sweepBox = card('扫荡', st.canSweep ? '可扫荡' : `完美通关 ${Math.min(st.perfect, MIJING_SWEEP_NEED)}/${MIJING_SWEEP_NEED}`, `
-    <p>这一重完美通关（不输一场、斩了秘境之主、不下潜也算）${MIJING_SWEEP_NEED} 次以后，可以花一趟次数直接拿走首领那份的 ${Math.round(MIJING_SWEEP_RATE * 100)}%，不用再走岔口。</p>
+    <p>这一重完美通关（不输一场、斩了秘境之主、不下潜也算）${MIJING_SWEEP_NEED} 次以后，可以花一趟次数直接拿走首领那份的 ${Math.round(MIJING_SWEEP_RATE * 100)}%，不用再走岔口。也算走了一趟：记司绩，吃秘境天门、百草园的长期加成；不吃本周词缀，也不算悬赏。</p>
     ${bar(Math.min(st.perfect, MIJING_SWEEP_NEED), MIJING_SWEEP_NEED, st.canSweep ? 'is-full' : '')}
-    ${foot(st.canSweep ? `扫荡得 ${gainRow(st.sweepGain)}` : `还要完美通关 ${MIJING_SWEEP_NEED - st.perfect} 次`, btn('扫荡', 'mj.sweep', '', { disabled: !st.canSweep || st.left <= 0, style: 'outline' }))}
+    ${foot(st.canSweep ? `扫荡得 ${gainRow(sweepGain)}` : `还要完美通关 ${MIJING_SWEEP_NEED - st.perfect} 次`, btn('扫荡', 'mj.sweep', '', { disabled: !st.canSweep || st.left <= 0, style: 'outline' }))}
     ${st.canSweep && st.left <= 0 ? tip(why) : ''}`, 'mj-sweep');
   return `${lastBox}
     <div class="shop-card xian-card mj-enter">
@@ -270,7 +266,7 @@ function mjRun(x, st, t, S, esc) {
       </div>`;
   } else if (step.boss) {
     const fs = K.mijingFoeSpec(x, run, MIJING_BOSS_MULT, step.name, step.law);
-    const ch = X.duelChance(K.mijingMeSpec(x, run), fs, { rules: mjRules(run.aff) });
+    const ch = X.duelChance(K.mijingMeSpec(x, run), fs, { rules: K.mijingRunRules(run).rules });
     const power = K.mijingFoe(x, run, MIJING_BOSS_MULT, step.name, step.law);
     const bossGain = K.optionPreview(x, run, { kind: 'take', gain: MIJING_BOSS_GAIN }).gain;
     const ct = K.counterText(x, step.law);
@@ -407,8 +403,8 @@ function towerHtml(x, ctx) {
   if (st.next) {
     const f = st.next;
     const why = d.locked ? LOCK_TEXT
-      : st.losses >= TOWER_LOSSES_PER_DAY ? `今天输满 ${TOWER_LOSSES_PER_DAY} 次了，明天零点再来（输了不耗东西）`
-        : st.climbs >= TOWER_CLIMB_PER_DAY ? `今天已爬 ${TOWER_CLIMB_PER_DAY} 层，明天零点再来`
+      : st.losses >= TOWER_LOSSES_PER_DAY ? '今天输了三次，明天零点再来（输了不耗东西）'
+        : st.climbs >= TOWER_CLIMB_PER_DAY ? `今天爬得够多了（${TOWER_CLIMB_PER_DAY} 层），明天零点再来`
           : '';
     const seal = f.seal ? `<div class="tw-seal"><b>法则压制</b><span>这一层的魔将压你的${LAW_BY_ID[f.seal]?.name || ''}：你${stageName(x.laws?.[f.seal])}，战力 ${signPct(st.mod)}（圆满不增不减，每低一重 -4%、最多 -20%；入道 +4%、合道 +8%）</span></div>` : '';
     const firstGain = K.resolveCost(K.towerFirstGain(f.floor), f.tier);

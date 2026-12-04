@@ -8,6 +8,7 @@ import { bountyStatus } from '../engine/xianDuty.js';
 import { LAWS } from '../data/realms.js';
 import { TOWER_CLIMB_PER_DAY } from '../data/xianCraft.js';
 import { fmt, pct, bar, card, foot, btn, gotoBtn, leftText } from './xianKit.js';
+import { watchMain, mainMovedText } from './xianLawUi.js';
 
 /** 按钮上的「道行 +N」：在副本上照引擎真领一次（含新人追赶加成），保证和领到的一样。 */
 export function preview(x, fn) {
@@ -70,12 +71,12 @@ const GATE_KEYS = ['fullLaws', 'ruLaws', 'heLaws', 'tower', 'rank', 'trial'];
 
 /** 每道门槛「去哪做」：说明 + 跳页按钮。 */
 function whereOf(key, x, t) {
-  const stuck = LAWS.filter((l) => K.gateTarget(x, l.id) && (x.lawExp[l.id] || 0) >= X.lawNeed(x.laws[l.id] || 0)).length;
+  const stuck = LAWS.filter((l) => X.lawStuck(x, l.id)).length;
   const lawTip = stuck ? `有 ${stuck} 道卡在瓶颈，先去法则页考过秘考` : null;
   switch (key) {
-    case 'fullLaws': return [lawTip || '法则页：把一道没圆满的设为主修攒领悟，冲圆满要过秘考', gotoBtn('去法则', 'law')];
-    case 'ruLaws': return [lawTip || '法则页：圆满的法则设为主修攒领悟，冲入道要过秘考', gotoBtn('去法则', 'law')];
-    case 'heLaws': return [lawTip || '法则页：入道的法则设为主修攒领悟，冲合道要过秘考', gotoBtn('去法则', 'law')];
+    case 'fullLaws': return [lawTip || '法则页：把一道没圆满的设为参悟方向攒领悟，冲圆满要过秘考', gotoBtn('去法则', 'law')];
+    case 'ruLaws': return [lawTip || '法则页：圆满的法则设为参悟方向攒领悟，冲入道要过秘考', gotoBtn('去法则', 'law')];
+    case 'heLaws': return [lawTip || '法则页：入道的法则设为参悟方向攒领悟，冲合道要过秘考', gotoBtn('去法则', 'law')];
     case 'tower': return ['历练页 · 镇魔天塔，往上爬', gotoBtn('去爬塔', 'trial', 'tower')];
     case 'rank': return ['神庭页 · 官位：挑战高你一品的在任者', gotoBtn('去挑战', 'court', 'office')];
     case 'trial': {
@@ -158,12 +159,12 @@ export default {
     return heroHtml(x, t, ctx) + tianshiHtml(x, t) + gateHtml(x, t, ctx) + todayHtml(x, t, ctx);
   },
   acts: {
-    'body.tianshi': (x, arg, t) => X.claimTianshi(x, t),
+    'body.tianshi': watchMain((x, arg, t) => X.claimTianshi(x, t)),
     'body.break': (x, arg, t) => X.breakthrough(x, t),
     'body.pill': (x, arg, t) => X.takePill(x, t),
   },
   after(kind, res, x, ctx) {
-    if (kind === 'body.tianshi') { ctx.sfx?.play?.('chime'); ctx.toast(`领了 ${res.hours} 个时辰的天时：${gainText(res)}`, 'gold'); }
+    if (kind === 'body.tianshi') { ctx.sfx?.play?.('chime'); ctx.toast(`领了 ${res.hours} 个时辰的天时：${gainText(res)}${mainMovedText(res) ? `。${mainMovedText(res)}` : ''}`, 'gold'); }
     if (kind === 'body.break') { ctx.sfx?.play?.('chime'); ctx.toast(`破境成功：${res.from} → ${res.to}`, 'gold'); }
     if (kind === 'body.pill') ctx.toast(`服下九转仙丹：${gainText(res)}`, 'gold');
   },

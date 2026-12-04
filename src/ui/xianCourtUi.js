@@ -8,6 +8,7 @@
 import * as X from '../engine/xian.js';
 import * as D from '../engine/xianDuty.js';
 import { applyCourtState } from '../engine/online.js';
+import { watchMain, mainMovedText } from './xianLawUi.js';
 import { BOUNTY_RAISES, BOUNTY_RAISE_CAP, BOUNTY_FAIL_MUL, BOUNTY_TRIES, BOUNTY_MIN_REALM } from '../data/xianCraft.js';
 import { fmt, pct, bar, card, foot, btn, gotoBtn, foeRow, empty, tip, list, gainRow, gainText as resText, chanceWord, chanceCls, px, R } from './xianKit.js';
 
@@ -278,7 +279,7 @@ export default {
   uiActs: ['court.btSel', 'court.btRaise'],
   acts: {
     'court.salary': (x, arg, t) => X.claimSalary(x, t),
-    'court.chore': (x, arg, t) => X.doChore(x, t),
+    'court.chore': watchMain((x, arg, t) => X.doChore(x, t)),
     'court.office': (x, arg, t) => X.setOffice(x, arg, t),
     'court.challenge': (x, arg, t) => X.challenge(x, arg, t),
     'court.dutyClaim': (x, arg, t) => X.claimDutyReward(x, t),
@@ -320,7 +321,7 @@ export default {
   after(kind, res, x, ctx, arg) {
     switch (kind) {
       case 'court.salary': ctx.toast(`领了${res.rank}的俸禄：${gainText(res)}${res.pill ? '，另得九转仙丹一枚' : ''}`, 'gold'); break;
-      case 'court.chore': ctx.toast(`${res.text}：${gainText(res)}`, 'gold'); break;
+      case 'court.chore': ctx.toast(`${res.text}：${gainText(res)}${mainMovedText(res) ? `。${mainMovedText(res)}` : ''}`, 'gold'); break;
       case 'court.office': ctx.toast(`调任${X.OFFICE_BY_ID[arg].name}`, 'gold'); break;
       case 'court.dutyClaim': ctx.toast(`领了司务赏：${resText(res.got) || '无'}`, 'gold'); break;
       case 'court.btTake': ctx.toast(res.mul > 1 ? `接下了，加码后赏金 ×${res.mul.toFixed(2)}` : '接下了', 'gold'); break;

@@ -1,5 +1,5 @@
 /**
- * 仙界「法则」页：十道法则进境、改主修、瓶颈秘考（文考 + 武考）、万法圆满进度。
+ * 仙界「法则」页：十道法则进境、改参悟方向（领悟进哪一道；斗法主修在道谱里另设）、瓶颈秘考（文考 + 武考）、万法圆满进度。
  * 规则在 engine/xian.js（法则）和 engine/xianCraft.js（瓶颈秘考）。
  *
  * 瓶颈：法则冲圆满（5 重）、入道（6 重）、合道（7 重）要先过文考和武考。
@@ -15,13 +15,33 @@ import { fmt, pct, bar, card, foot, btn, tip, leftText, chanceWord, chanceCls } 
 
 const STAGE = X.XIAN_LAW_STAGES;
 
+/**
+ * 参悟方向那一道合道后，规则会自动换到下一道没合道的法则。
+ * 包一层动作：动作前后参悟方向变了，就在结果里带上 mainMoved，after 里弹提示。神庭、仙身页也用。
+ */
+export function watchMain(fn) {
+  return (x, ...rest) => {
+    const before = x?.mainLaw;
+    const r = fn(x, ...rest);
+    if (r && typeof r === 'object' && r.ok !== false && x && before && x.mainLaw && x.mainLaw !== before) {
+      return { ...r, mainMoved: { from: before, to: x.mainLaw } };
+    }
+    return r;
+  };
+}
+/** 参悟方向自动换了的提示（没换返回空字）。 */
+export function mainMovedText(res) {
+  const m = res?.mainMoved;
+  if (!m) return '';
+  return `${LAW_BY_ID[m.from]?.name || ''}已合道，参悟方向自动换到${LAW_BY_ID[m.to]?.name || ''}`;
+}
+
 /** 这道法则的瓶颈情况；没有瓶颈返回 null。stuck：领悟攒满了、不考不涨。 */
 export function gateOf(x, lid, t) {
   const target = K.gateTarget(x, lid);
   if (!target) return null;
   const g = K.gateStatusOf(x, lid, t);
-  const lv = x.laws[lid] || 0;
-  const stuck = (x.lawExp[lid] || 0) >= X.lawNeed(lv);
+  const stuck = X.lawStuck(x, lid);
   const canWen = !g.wen && g.wenCd <= 0;
   const canWu = !g.wu && g.wuCd <= 0;
   return { ...g, stuck, canWen, canWu, can: canWen || canWu };
@@ -90,10 +110,10 @@ function paneHtml(x, l, g, t, S, esc) {
   const lv = x.laws[l.id] || 0;
   const main = x.mainLaw === l.id;
   const mainLine = lv >= X.LAW_HE
-    ? tip('已经合道，这一道修到头了，不能再当主修。')
+    ? tip('已经合道，这一道修到头了，不能再当参悟方向。')
     : main
-      ? tip('这是你的主修：天时、差事、试炼得的领悟都进这一道。')
-      : foot('天时、差事、试炼得的领悟只进主修那一道。', btn('设为主修', 'law.main', l.id, { style: 'outline' }));
+      ? tip('这是你的参悟方向：天时、差事、试炼得的领悟都进这一道。合道后会自动换到下一道没合道的法则。')
+      : foot('天时、差事、试炼得的领悟只进参悟方向那一道。斗法用哪道主修在道谱里另设。', btn('设为参悟方向', 'law.main', l.id, { style: 'outline' }));
   if (!g) return `<div class="xl-pane">${mainLine}</div>`;
   const need = X.lawNeed(lv);
   const exp = x.lawExp[l.id] || 0;
@@ -130,7 +150,7 @@ function lawHtml(x, ctx) {
     return `<div class="xl-row${open ? ' is-open' : ''}${g?.stuck ? ' is-stuck' : ''}">
       <button type="button" class="xian-law ${cls}${main ? ' is-main' : ''}" data-act="law.open" data-arg="${l.id}">
         <span class="xl-el">${esc(l.element)}</span>
-        <span class="xl-main"><b>${esc(l.name)}${tag}</b><em>${STAGE[lv]}${main ? ' · 主修' : ''}</em>${lv < X.LAW_HE ? bar(exp, need, g?.stuck ? 'is-stuck' : '') : ''}</span>
+        <span class="xl-main"><b>${esc(l.name)}${tag}</b><em>${STAGE[lv]}${main ? ' · 参悟方向' : ''}</em>${lv < X.LAW_HE ? bar(exp, need, g?.stuck ? 'is-stuck' : '') : ''}</span>
         <span class="xl-num">${lv >= X.LAW_HE ? '合道' : `${fmt(exp)}/${fmt(need)}`}<small>${open ? '收起' : '展开'}</small></span>
         ${g?.stuck ? `<span class="xl-stuck">${stuckLine(g)}</span>` : ''}
       </button>
@@ -151,7 +171,7 @@ function lawHtml(x, ctx) {
   const full = X.fullLawCount(x);
   const wanfa = full >= LAWS.length;
   return `${top}${card('十道法则', `圆满 ${full} · 入道 ${X.ruLawCount(x)} · 合道 ${X.heLawCount(x)}`, `
-    <p>圆满之上还有「入道」「合道」两段。天时、差事、试炼得的领悟都进主修那一道；冲圆满、入道、合道要先过秘考。点一道法则展开，可以改主修、去考。</p>
+    <p>圆满之上还有「入道」「合道」两段。天时、差事、试炼得的领悟都进「参悟方向」那一道；冲圆满、入道、合道要先过秘考。点一道法则展开，可以改参悟方向、去考。斗法用哪道主修在丹器页的道谱里设。</p>
     <div class="xl-wanfa${wanfa ? ' is-ok' : ''}"><span>万法圆满</span><b>${wanfa ? `已成 · 全属性 +${pct(WANFA_BONUS)}` : `${full}/${LAWS.length} 道圆满 · 十道都圆满全属性 +${pct(WANFA_BONUS)}`}</b></div>
     ${bar(full, LAWS.length, wanfa ? 'is-full' : '')}
     ${ahead.length ? tip(`${ahead.map((l) => LAW_BY_ID[l.id].name).join('、')}下一重要考，领悟还没攒满，可以先考。`) : ''}
@@ -183,7 +203,7 @@ export default {
     'law.rule': (x, arg, t, ctx) => { const [lid, rule] = splitArg(arg); const S = ctx.state('law'); (S.rule ||= {})[lid] = rule; return null; },
     'law.main': (x, arg) => X.setMainLaw(x, arg),
     /** 交卷：先记下题目和自己的选择（交卷后题目会换），再交。 */
-    'law.wen': (x, arg, t, ctx) => {
+    'law.wen': watchMain((x, arg, t, ctx) => {
       const [lid, rest] = splitArg(arg);
       const picks = rest.split('.').map((v) => (v === '' ? -1 : Number(v)));
       const quiz = K.gateQuiz(x, lid, t);
@@ -194,20 +214,20 @@ export default {
         if (S.picks) S.picks[lid] = [];
       }
       return r.ok ? { ...r, lawUps: r.ups } : r;
-    },
+    }),
     /** 武考：先算回放（同一个 now、过关前），再真打。 */
-    'law.wu': (x, arg, t) => {
+    'law.wu': watchMain((x, arg, t) => {
       const [lid, rule] = splitArg(arg);
-      const play = K.gateWuReplay(x, lid, t, rule || 'hp');
       const name = LAW_BY_ID[lid]?.name || '';
       const stage = STAGE[K.gateTarget(x, lid)] || '';
       const r = K.gateWu(x, lid, t, rule || 'hp');
-      return r.ok ? { ...r, play, lawName: name, stage, lawUps: r.ups } : r;
-    },
+      // 回放用武考本身返回的（和结果同一场）
+      return r.ok ? { ...r, lawName: name, stage, lawUps: r.ups } : r;
+    }),
   },
   after(kind, res, x, ctx, arg) {
     const ups = (res.ups || []).join('，');
-    if (kind === 'law.main') ctx.toast(`主修改为${LAW_BY_ID[arg]?.name || ''}`);
+    if (kind === 'law.main') ctx.toast(`参悟方向改为${LAW_BY_ID[arg]?.name || ''}，之后的领悟都进这一道`);
     if (kind === 'law.wen') {
       if (!res.pass) ctx.toast(`文考没过：答对 ${res.right}/${res.total}，歇 ${GATE_WEN_CD_H} 小时再考`);
       else if (res.opened) { ctx.sfx?.play?.('chime'); ctx.toast(`文考过了，两场秘考都过了${ups ? `：${ups}` : '，领悟攒满就迈入下一重'}`, 'gold'); }
@@ -221,5 +241,7 @@ export default {
           : `没打过古碑灵。歇 ${GATE_WU_CD_H} 小时再考，可以换一种考法。`;
       ctx.openFight({ title: `武考 · ${res.lawName}冲${res.stage}`, me: x.name, foe: `${res.lawName}守关古碑灵`, win: res.win, log: res.log, play: res.play, result: why });
     }
+    // 参悟方向那道合道、自动换了下一道：最后再弹一条（盖过前面的提示）
+    if (mainMovedText(res)) ctx.toast(mainMovedText(res), 'gold');
   },
 };

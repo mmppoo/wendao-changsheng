@@ -225,10 +225,22 @@ test('法则：文考答错，显示对错和冷却，红点熄灭', () => {
 test('法则：下一重要考但领悟没满，不算卡住；十道圆满进度', () => {
   const { x, now } = xianSeed(2);
   const ctx = makeCtx(now);
-  const ahead = Object.keys(x.laws).filter((l) => K.gateTarget(x, l));
-  assert.ok(ahead.length > 0);
+  // 造一道「下一重要考、领悟还没攒满」的法则
+  const lid = Object.keys(x.laws).find((l) => x.laws[l] < X.LAW_FULL) || 'karma';
+  x.laws[lid] = X.LAW_FULL - 1;
+  x.lawGate[lid] = X.LAW_FULL - 1;
+  x.lawExp[lid] = 10;
+  assert.equal(X.lawBlocked(x, lid), true, '下一重要考');
+  assert.equal(X.lawStuck(x, lid), false, '领悟没满，不算卡住');
   const html = view(law, null, x, ctx);
+  checkHtml(html, '法则下一重要考');
   assert.match(html, /下一重要考/);
+  assert.ok(!/卡在瓶颈/.test(html), '没卡住就不能标卡在瓶颈');
+  assert.equal(law.dot(x, now, ctx), false, '没卡住不亮红点');
+  // 攒满了才算卡住
+  x.lawExp[lid] = X.lawNeed(X.LAW_FULL - 1);
+  assert.equal(X.lawStuck(x, lid), true);
+  assert.match(view(law, null, x, ctx), /卡在瓶颈：要过文考和武考/);
   assert.match(html, /万法圆满/);
   assert.match(html, new RegExp(`${X.fullLawCount(x)}/10 道圆满`));
   const { x: x390 } = xianSeed(390);
@@ -407,4 +419,49 @@ test('联网时官位页用服务器给的名单', () => {
   ctx.state('court').targets = null;
   ctx.ui.net.error = '连不上神庭';
   assert.match(view(court, 'office', x, ctx), /连不上神庭/);
+});
+
+// ---------- 参悟方向（领悟进哪一道） ----------
+test('参悟方向：改叫法、合道后自动换道有提示', () => {
+  const { x, now } = xianSeed(150);
+  const ctx = makeCtx(now);
+  const lid = Object.keys(x.laws).find((l) => x.laws[l] < X.LAW_HE && l !== x.mainLaw);
+  law.acts['law.open'](null, lid, now, ctx);
+  const html = view(law, null, x, ctx);
+  assert.match(html, /设为参悟方向/);
+  assert.ok(!/设为主修/.test(html));
+  const b = buttons(html).find((v) => v.act === 'law.main');
+  const r = law.acts['law.main'](x, b.arg, now, ctx);
+  assert.equal(r.ok, true);
+  law.after('law.main', r, x, ctx, b.arg);
+  assert.match(ctx.toasts.at(-1), /参悟方向改为/);
+  // 自动换道的提示（不管规则用哪个字段报，界面按前后参悟方向比较）
+  const other = Object.keys(x.laws).find((l) => x.laws[l] < X.LAW_HE && l !== lid);
+  const moved = { ok: true, mainMoved: { from: lid, to: other }, hours: 3, dx: 30 };
+  body.after('body.tianshi', moved, x, ctx);
+  assert.match(ctx.toasts.at(-1), /已合道，参悟方向自动换到/);
+  law.after('law.wen', { ok: true, pass: true, opened: true, right: 3, total: 3, ups: [], ...moved }, x, ctx);
+  assert.match(ctx.toasts.at(-1), /自动换到/);
+  for (const s of ctx.toasts) assert.ok(!/undefined|NaN/.test(s), s);
+});
+
+// ---------- 虚职：先翻周再判，司务页和天时、俸禄一致 ----------
+test('虚职：离开几周再回来，司务页说虚职，天时和俸禄也真打对折', () => {
+  const { x, now } = xianSeed(390);
+  const ctx = makeCtx(now);
+  X.dutyStatus(x, now);
+  const s = x.craft.duty;
+  Object.assign(s, { wk: s.wk - 3, since: s.wk - 10, pts: 9, prev: 9 });
+  // 先不翻周，直接问天时：应已按虚职算
+  const ts = X.claimTianshi(structuredClone(x), now);
+  const full = X.COURT_RANKS[X.rankOf(x)].speed;
+  assert.ok(ts.speed < full, `离开几周回来应是虚职（天时 ×${ts.speed}，全额 ×${full}）`);
+  const duty = view(court, 'duty', structuredClone(x), ctx);
+  assert.match(duty, /你现在是虚职/);
+  const office = view(court, 'office', structuredClone(x), ctx);
+  assert.match(office, /虚职/);
+  const sal = office.match(/领俸禄 \+([\d,]+)/);
+  if (sal) assert.equal(Number(sal[1].replace(/,/g, '')), X.claimSalary(structuredClone(x), now).dx);
+  const tsBtn = view(body, null, structuredClone(x), ctx).match(/领取 · 道行 \+([\d,]+)/);
+  if (tsBtn) assert.equal(Number(tsBtn[1].replace(/,/g, '')), ts.dx);
 });
