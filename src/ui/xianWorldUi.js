@@ -13,7 +13,7 @@ import { RING_COUNTER } from '../data/xianSkills.js';
 import {
   THRONE_SEATS, THRONE_DAILY, THRONE_DEF_MS, THRONE_DECAY, THRONE_TITLES, THRONE_LECTURE,
   ARENA_TIERS, ARENA_TEAM_TIER, ARENA_DAILY, ERA_DAYS, JIE_OPEN_DAYS, JIE_DAILY, JIE_PHASES,
-  PROJ_DAYS, PROJ_VOTE_DAYS, WONDERS, FACTIONS, FORTS, WAR_AP, FORT_ENV, FORT_HIT, MENTOR, wonderBonus,
+  PROJ_DAYS, PROJ_VOTE_DAYS, WONDERS, FACTIONS, FORTS, WAR_AP, FORT_ENV, FORT_HIT, MENTOR, WORLD_MIN_REALM, wonderBonus,
 } from '../data/xianCraft.js';
 import { R, px, fmt, pct, leftText, card, foot, btn, foeRow, empty, tip, list, bar, gainRow, gainText, gotoBtn } from './xianKit.js';
 
@@ -33,25 +33,16 @@ const S_ = (ctx) => ctx.state(TAB);
 // =====================================================================
 const isNet = (x, ctx) => Boolean(ctx.isOnline(x) && !S_(ctx).local);
 
-/** 单机：坐圣位的满 8 小时要守一次（残影来挑）。在存档上结算并记下战报。 */
+/**
+ * 单机：坐圣位的满 8 小时要守一次（残影来挑）。到点时在存档上结算一次（引擎把战报记进 x.throneReports），
+ * 顺手把奇观等级抄回仙身；没到点什么都不做。
+ */
 function settleLocal(x, ctx, t) {
   const seats = x.world?.thrones?.seats || {};
   let due = false;
   for (const arr of Object.values(seats)) for (const h of arr || []) if (h && h.id === 'me' && t - num(h.defAt) >= THRONE_DEF_MS) due = true;
   if (!due || typeof ctx.withXian !== 'function') return x;
-  const seatOf = (xx) => { for (const [law, arr] of Object.entries(xx.world?.thrones?.seats || {})) { const i = (arr || []).findIndex((h) => h && h.id === 'me'); if (i >= 0) return { law, i }; } return null; };
-  const rep = ctx.withXian((xx) => {
-    const before = seatOf(xx);
-    WL.throneStatus(xx, t);
-    WL.projStatus(xx, t);
-    const after = seatOf(xx);
-    return { before, after };
-  });
-  if (rep && rep.before) {
-    const lost = !rep.after || rep.after.i !== rep.before.i || rep.after.law !== rep.before.law;
-    const foe = `${lawName(rep.before.law)}圣使残影`;
-    S_(ctx).defense = { at: t, law: rep.before.law, win: !lost, foe, now: rep.after && rep.after.law === rep.before.law ? rep.after.i : null };
-  }
+  ctx.withXian((xx) => { WL.throneStatus(xx, t); WL.projStatus(xx, t); });
   const fresh = ctx.readMeta?.()?.xian;
   if (fresh) { X.normalizeXian(fresh); return fresh; }
   return x;
@@ -70,11 +61,9 @@ function sameLevels(a, b) {
 function snap(x, ctx, { settle = true } = {}) {
   const S = S_(ctx);
   const t = ctx.now();
-  const today = cnDate(t);
   if (isNet(x, ctx)) {
     const n = S.net;
     if (!n) return null;
-    const done = S.done || {};
     const bonus = wonderBonus(x.wonders).jie;
     return {
       net: true, x, t,
@@ -83,7 +72,8 @@ function snap(x, ctx, { settle = true } = {}) {
       jie: { ...n.jie, mul: num(n.jie?.mul, 1) * (1 + bonus) },
       proj: n.proj, war: n.war, mentor: n.mentor,
       gap: Math.max(0, num(n.catchRef?.realm) - num(x.realm)), ref: num(n.catchRef?.realm), active: num(n.active, 1),
-      done: { lecture: done.lecture === today, warDaily: done.warDaily === today, mentor: done.mentor === today },
+      reports: S.defense ? [S.defense] : [],
+      done: { lecture: Boolean(n.thrones?.lectured), warDaily: Boolean(n.war?.claimedToday), mentor: Boolean(n.mentor?.askedToday) },
     };
   }
   const real = settle ? settleLocal(x, ctx, t) : x;
@@ -92,7 +82,7 @@ function snap(x, ctx, { settle = true } = {}) {
     net: false, x: real, t,
     thrones: WL.throneStatus(c, t), throneDefense: null,
     arena: WL.arenaStatus(c, t), arenaFoes: WL.arenaFoes(c, t),
-    jie: WL.jieStatus(c, t), proj: WL.projStatus(c, t), war: WL.warStatus(c, t), mentor: WL.mentorStatus(c),
+    jie: WL.jieStatus(c, t), proj: WL.projStatus(c, t), war: WL.warStatus(c, t), mentor: WL.mentorStatus(c, t),
   };
   const ci = X.catchupInfo(real, t);
   out.gap = ci.gap; out.ref = ci.ref; out.active = 1;
@@ -102,12 +92,8 @@ function snap(x, ctx, { settle = true } = {}) {
     const fresh = ctx.readMeta?.()?.xian;
     if (fresh) { X.normalizeXian(fresh); out.x = fresh; }
   }
-  const w = c.world || {};
-  out.done = {
-    lecture: w.thrones?.daily?.me?.lecture === today,
-    warDaily: w.war?.daily?.me?.claimed === today,
-    mentor: w.mentor?.asked?.me === today,
-  };
+  out.reports = Array.isArray(out.thrones.reports) ? out.thrones.reports : [];
+  out.done = { lecture: Boolean(out.thrones.lectured), warDaily: Boolean(out.war.claimedToday), mentor: Boolean(out.mentor.askedToday) };
   return out;
 }
 
@@ -154,6 +140,20 @@ function netWait(x, ctx) {
     ${foot(err ? '可以先看单机，残影代打，规则一样。' : '', btn('重连', 'world.reload', '', { style: 'outline', disabled: ctx.ui.busy }) + (err ? btn('先看单机', 'world.local', '', { style: 'ghost' }) : ''))}`)}`;
 }
 
+/** 没到开放境界：整页只放一张说明。 */
+const realmText = (r) => `${X.XIAN_REALMS[Math.max(0, Math.min(X.XIAN_REALMS.length - 1, num(r)))]?.name || ''}境`;
+function lockedCard(x, title, key, intro, gets) {
+  const need = WORLD_MIN_REALM[key];
+  return card(title, `${realmText(need)}开放`, `
+    <p>${intro}</p>
+    ${list([`能得：${gets}`, `你现在是${realmText(x.realm)}，修到${realmText(need)}就开放。`])}`, 'is-locked');
+}
+const timeText = (at) => new Date(num(at) + 8 * X.HOUR).toISOString().slice(5, 16).replace('-', '月').replace('T', '日 ');
+function reportText(r) {
+  const seat = num(r.seat) === 0 ? '道尊' : `第 ${num(r.seat)} 席`;
+  return `${timeText(r.at)} · ${r.foe || '残影'}来挑你的${lawName(r.law)}${seat}，${r.win ? '你守住了' : r.now != null ? `你没守住，退到第 ${r.now} 席` : '你没守住，离开了圣位'}`;
+}
+
 // =====================================================================
 // 十道圣位
 // =====================================================================
@@ -162,6 +162,7 @@ function throneView(x, d, ctx) {
   const esc = ctx.escapeHtml;
   const t = d.t;
   const th = d.thrones;
+  if (!th.unlocked) return lockedCard(x, '十道圣位', 'throne', '十道法则各有十个圣位：1 位道尊、9 位护道圣使。以这道为主修、法则圆满就能去争，挑下哪席坐哪席。', '圣位称号（守道者、护道真君、万古道主）；道尊每天给同道讲道');
   const main = X.daoOf(x).main;
   const net = d.net;
   const law = LAW_BY_ID[S.thLaw] ? S.thLaw : (th.mine?.law || main);
@@ -177,8 +178,10 @@ function throneView(x, d, ctx) {
     mineHtml = `<p>你坐在<b class="xw-hl">${lawName(th.mine.law)}${th.mine.i === 0 ? '道尊' : `第 ${th.mine.i} 席护道圣使`}</b>，这一任已坐 ${Math.floor(weeks)} 周。${decay > 0 ? `连任太久，守席时战力 -${pct(decay)}。` : `连任满 ${THRONE_DECAY.after} 周后每周 -${pct(THRONE_DECAY.step)}（最多 -${pct(THRONE_DECAY.max)}）。`}</p>`;
   } else mineHtml = '<p>你还没有圣位。挑下哪一席就坐哪一席，每人只占一席。</p>';
   const nextTitle = THRONE_TITLES.find((q) => q.weeks > th.title.weeks);
-  const def = d.throneDefense || S.defense;
-  const defHtml = def ? `<p class="${def.win ? 'xw-ok' : 'xw-bad'}">守位战报：${esc(def.foe || '残影')}来挑，${def.win ? '你守住了。' : def.now != null ? `你没守住，退到第 ${def.now} 席。` : '你没守住，离开了圣位。'}</p>` : '';
+  const reps = (d.reports || []).slice().reverse();
+  const latest = reps[0];
+  const defHtml = reps.length ? `<p class="xw-sub">守位战报</p><ul class="xk-list">${reps.map((r) => `<li class="${r.win ? 'is-ok' : 'is-bad'}">${esc(reportText(r))}</li>`).join('')}</ul>
+    ${latest && (latest.play || latest.log) ? foot('', btn('看回放', 'world.thReplay', '', { style: 'ghost' })) : ''}` : '';
   const top = card('我的圣位', `今日挑战 ${th.left}/${THRONE_DAILY}`, `
     ${head(ICO.seat, th.title.name ? `称号 · ${th.title.name}` : '十道圣位', `累计坐席 ${th.title.weeks} 周${nextTitle ? ` · 满 ${nextTitle.weeks} 周得「${nextTitle.name}」` : ' · 称号已到顶'}`)}
     <p>十道法则各有十个圣位：1 位道尊、9 位护道圣使。挑下哪席坐哪席，坐得越久称号越高，道尊还能天天给同道讲道。</p>
@@ -205,6 +208,7 @@ function throneView(x, d, ctx) {
   const sel = seats[seatSel];
   let reason = '';
   if (!L.eligible.ok) reason = esc(L.eligible.reason);
+  else if (law !== main) reason = `争${lawName(law)}圣位要以${lawName(law)}为主修。`;
   else if (sel.me) reason = '这是你自己的席位。';
   else if (!targets.includes(seatSel)) reason = th.mine?.law === law ? (th.mine.i === 0 ? '你已是道尊。' : `你在这一道第 ${th.mine.i} 席，只能往上挑三席以内。`) : '外人先从第 1～9 席挑起，道尊要从前三席挑上去。';
   else if (th.left <= 0) reason = `今天的挑战用完了，${refreshText(t)}。`;
@@ -220,8 +224,9 @@ function throneView(x, d, ctx) {
     <div class="xw-chips">${chips}</div>
     <div class="xw-seats">${tile(seats[0])}<div class="xw-seat-grid">${seats.slice(1).map(tile).join('')}</div></div>
     ${detail}${why(reason)}
+    ${law !== main ? foot(`你现在主修${lawName(main)}。`, gotoBtn('换道谱', 'craft', 'daopu')) : ''}
     ${rules([
-      `每道 1 位道尊 + ${THRONE_SEATS - 1} 位护道圣使，打的是你以这道为主修的面板。`,
+      `每道 1 位道尊 + ${THRONE_SEATS - 1} 位护道圣使；要以这道为主修才能争。`,
       '这道要圆满才能争；道祖境以上要入道。',
       '外人挑第 1～9 席；已在这道的只能往上挑三席以内。赢了换位，原来的人往下挪一席。',
       `连任满 ${THRONE_DECAY.after} 周后每周战力 -${pct(THRONE_DECAY.step)}，最多 -${pct(THRONE_DECAY.max)}。`,
@@ -251,8 +256,10 @@ function arenaView(x, d, ctx) {
   const esc = ctx.escapeHtml;
   const t = d.t;
   const ar = d.arena;
+  if (!ar.unlocked) return lockedCard(x, '论道擂台', 'arena', '和积分相近的人斗法论道，赢了加分升段。七个段位，凌霄段起打三对三田忌赛马。', '每场论道玉（换器魂、丹方残页、器图残卷、龙血藤），季末按段位再发');
   const net = d.net;
-  const team = Boolean(ar.tier.team);
+  const team = Boolean(ar.team);
+  const teamWait = Boolean(ar.tier.team) && !team;
   const next = ARENA_TIERS[ar.tier.i + 1];
   const dayInSeason = cnDayOf(t) % ERA_DAYS;
   const lineup = WL.lineupLaws(x);
@@ -300,13 +307,13 @@ function arenaView(x, d, ctx) {
       ${foot(S.arSel != null ? '再点一张，和它对调' : '', btn('按克制排', 'world.arAuto', pick, { style: 'ghost' }) + btn('开打', net ? 'world.arFightNet' : 'world.arFight', pick, { disabled: ar.left <= 0 || ctx.ui.busy }))}`);
   }
   const foesCard = card(team ? '今日对手 · 三对三' : '今日对手 · 一对一', `还能打 ${ar.left} 场`, `
-    <p>${team ? '你已到凌霄段，打三对三：备三套主修不同的道谱，三局两胜。先点「排阵」。' : `凡尘到登云是一对一，你出主修${lawName(main)}。凌霄段（${ARENA_TIERS[ARENA_TEAM_TIER].min} 分）起改打三对三。`}赢一场 +3 论道玉，输了也 +1。</p>
+    <p>${team ? '你已到凌霄段，打三对三：备三套主修不同的道谱，三局两胜。先点「排阵」。' : teamWait ? `你的段位已到凌霄，但${realmText(WORLD_MIN_REALM.team)}才打三对三，眼下还是一对一，出主修${lawName(main)}。` : `凡尘到登云是一对一，你出主修${lawName(main)}。凌霄段（${ARENA_TIERS[ARENA_TEAM_TIER].min} 分）且${realmText(WORLD_MIN_REALM.team)}起改打三对三。`}赢一场 +3 论道玉，输了也 +1。</p>
     ${rows || empty('今天没有对手')}`);
   // 三套道谱
   const draft = Array.isArray(S.luDraft) ? S.luDraft : null;
   const luChips = draft ? `<div class="xw-chips">${LAWS.map((l) => `<button type="button" class="xw-chip${draft.includes(l.id) ? ' is-on' : ''}" data-act="world.luPick" data-arg="${l.id}"><b>${l.name}</b><span>${X.XIAN_LAW_STAGES[num(x.laws?.[l.id])] || ''}${draft.includes(l.id) ? ` · 第${'一二三'[draft.indexOf(l.id)]}套` : ''}</span></button>`).join('')}</div>
     ${foot(`已选 ${draft.length}/3`, btn('取消', 'world.luEdit', '', { style: 'ghost' }) + btn('定下', 'world.lineup', draft.join(','), { disabled: draft.length !== 3 }))}` : foot('', btn('换三套', 'world.luEdit', '', { style: 'outline' }));
-  const luCard = card('我的三套道谱', team ? '三对三用' : '凌霄起用', `
+  const luCard = card('我的三套道谱', team ? '三对三用' : `凌霄段且${realmText(WORLD_MIN_REALM.team)}起用`, `
     <p>三套主修：${lineup.map(lawName).join('、')}。辅修和神通照你现在的道谱。${net ? '换了会同步到全服。' : ''}</p>${luChips}`);
   // 论道玉
   const shop = card('论道玉换东西', `有 ${fmt(ar.yu)} 块`, `<div class="xw-shop">${ar.shop.map((it) => `<div class="xw-shop-row">${gainRow(it.give)}<b>${esc(it.name)}</b><span>${it.cost} 玉</span>${btn('换', net ? 'world.arBuyNet' : 'world.arBuy', it.id, { style: 'outline', disabled: ar.yu < it.cost || ctx.ui.busy })}</div>`).join('')}</div>
@@ -326,6 +333,7 @@ function arenaView(x, d, ctx) {
 function jieView(x, d, ctx) {
   const esc = ctx.escapeHtml;
   const j = d.jie;
+  if (!j.unlocked) return lockedCard(x, '纪元天劫', 'jie', `每 ${ERA_DAYS} 天降一次纪元天劫，大家一起打劫主的一管血，开 ${JIE_OPEN_DAYS} 天；每天换一个弱点，主修对上伤害翻倍。`, '每次攻打得道韵精粹；斩下劫主按出力分仙晶、器魂、丹方残页、道韵精粹');
   const t = d.t;
   const net = d.net;
   const main = X.daoOf(x).main;
@@ -339,8 +347,7 @@ function jieView(x, d, ctx) {
     + `你主修${lawName(main)}，${good ? '正对上弱点。' : '没对上弱点。'}`
     + best.map(([q]) => `${lawName(q)}你是「${X.XIAN_LAW_STAGES[num(x.laws?.[q])] || ''}」`).join('，') + '。';
   let reason = '';
-  // 下一届还有几天：引擎的 nextOpen 按总天数算多了，这里按「本届第几天」算
-  const nextIn = ERA_DAYS - num(j.day);
+  const nextIn = num(j.nextOpen);
   if (!j.open) reason = `这一届已经闭劫，${nextIn} 天后开第 ${num(j.era) + 2} 届。${j.canClaim ? '先把本届奖励领了。' : j.myDmg > 0 ? '本届奖励已领。' : ''}`;
   else if (j.killed) reason = '劫主已经被斩了，等这一届七天过完领奖。';
   else if (j.left <= 0) reason = `今天的 ${JIE_DAILY} 次打完了，${refreshText(t)}。`;
@@ -386,6 +393,7 @@ function surplus(x) {
 function projView(x, d, ctx) {
   const esc = ctx.escapeHtml;
   const p = d.proj;
+  if (!p.unlocked) return lockedCard(x, '八司工程', 'proj', `${PROJ_DAYS} 天一轮，大家投票选一座奇观来修，再捐用不完的材料换功勋。八座奇观各 10 级，加成对所有人生效。`, '功勋回道韵精粹；奇观加成（成丹率、炼器率、秘境收获、天劫伤害等）');
   const t = d.t;
   const net = d.net;
   const triple = X.rankOf(x) <= 3;
@@ -411,8 +419,8 @@ function projView(x, d, ctx) {
     body = card(`开工 · ${esc(c?.name || '')}`, `本轮还剩 ${PROJ_DAYS - p.day} 天`, `
       ${head(ICO.proj, `${esc(c?.name || '')} · 现 ${num(lv[c?.id])} 级`, esc(c?.desc || ''))}${cyc}
       ${bar(p.have, p.need)}<p class="xw-num">功勋 ${fmt(p.have)} / ${fmt(p.need)}${p.have >= p.need ? ' · 已完工' : ''}</p>
-      <p>捐你用不完的材料换功勋，每 120 功勋回 1 道韵精粹。完工这座奇观 +1 级，没完工只 +0.5 级。你这轮捐了 ${fmt(p.mine)} 功勋。</p>
-      ${val > 0 ? `<p>这次会捐：</p>${gainRow(give)}<p class="xw-num">约 ${fmt(val)} 功勋，回道韵精粹 ${Math.floor(val / 120)}</p>` : ''}
+      <p>捐你用不完的材料换功勋，每 ${W.DONATE_DAOYUN_PER} 功勋回 1 道韵精粹。完工这座奇观 +1 级，没完工只 +0.5 级。你这轮捐了 ${fmt(p.mine)} 功勋。</p>
+      ${val > 0 ? `<p>这次会捐：</p>${gainRow(give)}<p class="xw-num">约 ${fmt(val)} 功勋，回道韵精粹 ${Math.floor(val / W.DONATE_DAOYUN_PER)}</p>` : ''}
       ${foot(`只捐超出部分：仙晶留 ${fmt(KEEP.xianjing)}，星砂留 ${KEEP.xingsha}，道韵精粹留 ${KEEP.daoyun}，丹方留 ${KEEP.danfang}，器图留 ${KEEP.qitu}，各阶药材矿材留 ${KEEP_TIER}，器魂不捐。`,
         btn('捐出多余', net ? 'world.pjGiveNet' : 'world.pjGive', '', { disabled: val <= 0 || ctx.ui.busy }))}
       ${val <= 0 ? why('现在没有用不完的材料。') : ''}`);
@@ -461,6 +469,7 @@ function warView(x, d, ctx) {
   const S = S_(ctx);
   const esc = ctx.escapeHtml;
   const war = d.war;
+  if (!war.unlocked) return lockedCard(x, '道统争锋', 'war', `玄门、幽冥、散修三家争十二座要塞。每天 ${WAR_AP} 点战意，驻守自家要塞或攻打别家要塞。`, '攻城得道韵精粹；每天按自家要塞数领仙晶');
   const t = d.t;
   const net = d.net;
   const main = X.daoOf(x).main;
@@ -553,11 +562,11 @@ function dots(x, d) {
   const p = d.proj;
   const war = d.war;
   return {
-    throne: (th.left > 0 && th.laws.some((q) => q.eligible.ok)) || !d.done.lecture,
-    arena: ar.left > 0 || Boolean(ar.seasonEnd),
-    jie: (j.open && !j.killed && j.left > 0) || Boolean(j.canClaim),
-    proj: (p.voting && !p.voted && (p.options || []).length > 0) || (!p.voting && Boolean(p.chosen) && W.donateValue(surplus(x)) > 0 && p.mine <= 0),
-    war: Boolean(war.faction) && (war.ap > 0 || !d.done.warDaily),
+    throne: Boolean(th.unlocked) && ((th.left > 0 && th.laws.some((q) => q.eligible.ok)) || !d.done.lecture),
+    arena: Boolean(ar.unlocked) && (ar.left > 0 || Boolean(ar.seasonEnd)),
+    jie: Boolean(j.unlocked) && ((j.open && !j.killed && j.left > 0) || Boolean(j.canClaim)),
+    proj: Boolean(p.unlocked) && ((p.voting && !p.voted && (p.options || []).length > 0) || (!p.voting && Boolean(p.chosen) && W.donateValue(surplus(x)) > 0 && p.mine <= 0)),
+    war: Boolean(war.unlocked) && Boolean(war.faction) && (war.ap > 0 || !d.done.warDaily),
     mentor: (d.gap >= MENTOR.minGap && !d.done.mentor) || d.mentor.unpaid > 0,
   };
 }
@@ -590,7 +599,6 @@ async function post(ctx, feature, action, args, apply) {
   return r;
 }
 const giveGot = (x, r) => { if (r.got) r.got = X.addRes(x, r.got); };
-const markDone = (ctx, key) => { const S = S_(ctx); S.done = { ...(S.done || {}), [key]: cnDate(ctx.now()) }; };
 
 // =====================================================================
 // 页面
@@ -615,11 +623,21 @@ export default {
     if (x && !ctx.isOnline(x)) return;
     try { await fetchWorld(ctx); } catch (e) { S_(ctx).netErr = e?.message || '连不上'; throw e; }
   },
-  uiActs: ['world.thLaw', 'world.thSeat', 'world.arPick', 'world.arSwap', 'world.arAuto', 'world.arBout', 'world.luEdit', 'world.luPick', 'world.wSel', 'world.local'],
+  uiActs: ['world.thReplay', 'world.thLaw', 'world.thSeat', 'world.arPick', 'world.arSwap', 'world.arAuto', 'world.arBout', 'world.luEdit', 'world.luPick', 'world.wSel', 'world.local'],
   acts: {
     // ---- 只改界面 ----
     'world.thLaw': (x, arg, t, ctx) => { const S = S_(ctx); S.thLaw = arg; S.thSeat = null; return null; },
     'world.thSeat': (x, arg, t, ctx) => { S_(ctx).thSeat = Number(arg); return null; },
+    'world.thReplay': (x, arg, t, ctx) => {
+      const xx = ctx.readMeta?.()?.xian;
+      const d = xx ? safeSnap(xx, ctx) : null;
+      const r = (d?.reports || []).slice().reverse().find((q) => q.play || q.log);
+      if (r) {
+        const seat = num(r.seat) === 0 ? '道尊' : `第 ${num(r.seat)} 席`;
+        ctx.openFight({ title: `守位 · ${lawName(r.law)}${seat}`, me: xx.name || '仙身', foe: r.foe || '残影', win: Boolean(r.win), log: r.log, play: r.play, result: r.win ? '残影来挑，你守住了席位。' : r.now != null ? `没守住，退到第 ${r.now} 席。` : '没守住，离开了圣位。' });
+      }
+      return null;
+    },
     'world.arPick': (x, arg, t, ctx) => { const S = S_(ctx); S.arPick = arg; S.arSel = null; return null; },
     'world.arSwap': (x, arg, t, ctx) => {
       const S = S_(ctx);
@@ -682,15 +700,11 @@ export default {
     async 'world.reload'(arg, ctx) { const S = S_(ctx); S.local = false; await fetchWorld(ctx); return { ok: true, quiet: true }; },
     async 'world.goNet'(arg, ctx) { const S = S_(ctx); S.local = false; try { await fetchWorld(ctx); } catch (e) { S.netErr = e?.message || '连不上'; } return { ok: true, quiet: true }; },
     async 'world.thFightNet'(arg, ctx) { const [law, i] = String(arg).split(':'); return post(ctx, 'throne', 'challenge', { law, i: Number(i) }); },
-    async 'world.thLectureNet'(arg, ctx) {
-      const r = await post(ctx, 'throne', 'lecture', {}, (x, res) => { const l = X.addLawExp(x, res.exp, res.law); res.gained = l.gained; res.lawUps = l.ups; });
-      if (r.ok || /听过/.test(r.reason || '')) markDone(ctx, 'lecture');
-      return r;
-    },
+    async 'world.thLectureNet'(arg, ctx) { return post(ctx, 'throne', 'lecture', {}, (x, res) => { const l = X.addLawExp(x, res.exp, res.law); res.gained = l.gained; res.lawUps = l.ups; }); },
     async 'world.arFightNet'(arg, ctx) { return post(ctx, 'arena', 'fight', { foe: arg, order: orderOf(S_(ctx)) }); },
     async 'world.arBuyNet'(arg, ctx) { return post(ctx, 'arena', 'buy', { item: arg }, giveGot); },
     async 'world.arSeasonNet'(arg, ctx) { return post(ctx, 'arena', 'season', {}); },
-    async 'world.jieHitNet'(arg, ctx) { const x = ctx.readMeta().xian; return post(ctx, 'jie', 'attack', { bonus: wonderBonus(x?.wonders).jie }, giveGot); },
+    async 'world.jieHitNet'(arg, ctx) { return post(ctx, 'jie', 'attack', {}, giveGot); },
     async 'world.jieClaimNet'(arg, ctx) { return post(ctx, 'jie', 'claim', {}, giveGot); },
     async 'world.pjVoteNet'(arg, ctx) { return post(ctx, 'proj', 'vote', { id: arg }); },
     async 'world.pjGiveNet'(arg, ctx) {
@@ -701,22 +715,14 @@ export default {
         const paid = {};
         for (const [k, v] of Object.entries(give)) { const n = Math.min(num(xx.craft.res[k]), v); if (n > 0) { xx.craft.res[k] -= n; paid[k] = n; } }
         r.paid = paid;
-        r.got = X.addRes(xx, { daoyun: Math.floor(num(r.value) / 120) });
+        r.got = X.addRes(xx, r.got || {});
       });
     },
     async 'world.wJoinNet'(arg, ctx) { return post(ctx, 'war', 'join', { fac: arg }); },
     async 'world.wGuardNet'(arg, ctx) { return post(ctx, 'war', 'garrison', { fort: arg }); },
     async 'world.wHitNet'(arg, ctx) { return post(ctx, 'war', 'attack', { fort: arg }, giveGot); },
-    async 'world.wDailyNet'(arg, ctx) {
-      const r = await post(ctx, 'war', 'daily', {}, giveGot);
-      if (r.ok || /领过/.test(r.reason || '')) markDone(ctx, 'warDaily');
-      return r;
-    },
-    async 'world.mAskNet'(arg, ctx) {
-      const r = await post(ctx, 'mentor', 'ask', {}, (x, res) => { x.craft.buff = x.craft.buff || {}; x.craft.buff.mentor = { ...res.buff }; });
-      if (r.ok || /请过/.test(r.reason || '')) markDone(ctx, 'mentor');
-      return r;
-    },
+    async 'world.wDailyNet'(arg, ctx) { return post(ctx, 'war', 'daily', {}, giveGot); },
+    async 'world.mAskNet'(arg, ctx) { return post(ctx, 'mentor', 'ask', {}, (x, res) => { x.craft.buff = x.craft.buff || {}; x.craft.buff.mentor = { ...res.buff }; }); },
     async 'world.mClaimNet'(arg, ctx) { return post(ctx, 'mentor', 'claim', {}, giveGot); },
   },
   after(kind, res, x, ctx, arg) {

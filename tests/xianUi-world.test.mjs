@@ -10,7 +10,7 @@ import * as X from '../src/engine/xian.js';
 import * as W from '../src/engine/xianWorld.js';
 import * as WL from '../src/engine/xianWorldLocal.js';
 import { LAWS } from '../src/data/realms.js';
-import { FORTS } from '../src/data/xianCraft.js';
+import { FORTS, WORLD_MIN_REALM, wonderBonus } from '../src/data/xianCraft.js';
 import { xianSeed } from './fixtures/xianSeeds.mjs';
 
 const SUBS = ['throne', 'arena', 'jie', 'proj', 'war', 'mentor'];
@@ -117,7 +117,7 @@ for (const [days, plus] of CASES) {
       const html = page.view(sub, holder.x, null, ctx);
       checkText(html, `第${days}天 ${sub}`);
       const bs = buttons(html);
-      assert.ok(bs.length > 0, `${sub} 一个按钮都没有`);
+      assert.ok(bs.length > 0 || /境开放/.test(html), `${sub} 一个按钮都没有，也不是没开放`);
       for (const b of bs) clickLocal(holder.x, now, ctx.state('world') && { world: structuredClone(ctx.state('world')) }, sub, b, 2, `第${days}天 ${sub}`);
     }
   });
@@ -176,7 +176,7 @@ function fakeServer(holder, clock, { teamPts = 0 } = {}) {
       return JSON.parse(JSON.stringify({
         thrones: W.throneStatus(w, m, t, ref), throneDefense: def,
         arena: W.arenaStatus(w, m, t), arenaFoes: W.arenaFoes(w, m, t),
-        jie: W.jieStatus(w, m, t, 3), proj: W.projStatus(w, m, t, 3), war: W.warStatus(w, m, t, ref), mentor: W.mentorStatus(w, m),
+        jie: W.jieStatus(w, m, t, 3), proj: W.projStatus(w, m, t, 3), war: W.warStatus(w, m, t, ref), mentor: W.mentorStatus(w, m, t),
         catchRef: { realm: Math.min(9, num(holder.x.realm) + 3), at: t }, active: 3, serverTime: t,
       }));
     }
@@ -189,7 +189,7 @@ function fakeServer(holder, clock, { teamPts = 0 } = {}) {
         case 'arena.fight': r = W.arenaFight(w, m, String(a.foe), t, seed(), Array.isArray(a.order) ? a.order : undefined); break;
         case 'arena.buy': r = W.arenaBuy(w, m, String(a.item), t); break;
         case 'arena.season': r = W.arenaSeasonClaim(w, m, t); break;
-        case 'jie.attack': r = W.jieAttack(w, m, t, seed(), 3, Number(a.bonus) > 0 ? Math.min(0.5, Number(a.bonus)) : 0); break;
+        case 'jie.attack': r = W.jieAttack(w, m, t, seed(), 3, wonderBonus(w.proj?.levels).jie); break;
         case 'jie.claim': r = W.jieClaim(w, m, t, 3); break;
         case 'proj.vote': r = W.projVote(w, m, String(a.id), t, 3); break;
         case 'proj.donate': r = W.projDonate(w, m, a.res || {}, t, 3); break;
@@ -341,5 +341,46 @@ test('天下页 联网出错：不白屏，能退回单机', async () => {
     checkText(h, `退回单机 ${sub}`);
     assert.ok(h.includes('单机'));
     assert.ok(h.includes('回全服'));
+  }
+});
+
+test('天下页：没到开放境界整页只放说明，没有能点的按钮', () => {
+  const { x, now } = xianSeed(2);
+  assert.equal(x.realm, 0);
+  const holder = { x };
+  const { ctx } = makeCtx(holder, now);
+  for (const [sub, key] of [['throne', 'throne'], ['arena', 'arena'], ['jie', 'jie'], ['proj', 'proj'], ['war', 'war']]) {
+    const html = page.view(sub, holder.x, null, ctx);
+    assert.ok(x.realm < WORLD_MIN_REALM[key]);
+    assert.match(html, /境开放/, `${sub} 要写开放境界`);
+    assert.equal(buttons(html).length, 0, `${sub} 没开放不该有按钮`);
+  }
+  const subs = Object.fromEntries(page.subs(holder.x, ctx).map(([k, , dot]) => [k, dot]));
+  for (const k of ['throne', 'arena', 'jie', 'proj', 'war']) assert.equal(subs[k], false, `${k} 没开放不该亮红点`);
+});
+
+test('天下页 单机：守位战报列表、最新一条看回放；今天做过的按钮变灰', () => {
+  const { x, now: n0 } = xianSeed(150);
+  // 挪到守位到点之后（下一次 8 小时），进页会结算一场守位战
+  const now = n0 + 9 * X.HOUR;
+  const holder = { x };
+  const { ctx, log } = makeCtx(holder, now);
+  assert.ok(WL.throneStatus(structuredClone(x), n0).mine, '第 150 天坐着圣位');
+  const html = page.view('throne', holder.x, null, ctx);
+  checkText(html, '守位战报');
+  assert.ok(Array.isArray(holder.x.throneReports) && holder.x.throneReports.length > 0, '战报记进了存档');
+  assert.match(html, /守位战报/);
+  assert.ok(html.includes('data-act="world.thReplay"'));
+  page.acts['world.thReplay'](null, '', now, ctx);
+  assert.equal(log.fights.length, 1);
+  assert.ok(log.fights[0].play && Array.isArray(log.fights[0].play.frames), '回放带逐手');
+  // 讲道、要塞俸、请引路人做过后按钮变灰
+  const r = page.acts['world.thLecture'](holder.x, '', now, ctx);
+  assert.equal(r.ok, true);
+  assert.match(page.view('throne', holder.x, null, ctx), /今天听过了/);
+  const ws = WL.warStatus(structuredClone(holder.x), now);
+  if (ws.faction) {
+    assert.equal(page.acts['world.wDaily'](holder.x, '', now, ctx).ok, true);
+    assert.match(page.view('war', holder.x, null, ctx), /今天领过了/);
   }
 });
