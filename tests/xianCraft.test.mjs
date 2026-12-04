@@ -455,3 +455,73 @@ test('瓶颈秘考：法则冲 5/6/7 重要过文考和武考；答错两题冷�
   for (const l of Object.keys(y.laws)) y.laws[l] = 5;
   assert.ok(X.playerSpec(y).perm - a >= 0.079);
 });
+
+test('司务司绩：本司的事才记、一天最多 3 点；三品以上不干活变虚职，俸禄天时打对折；上周满 10 点领司务赏', () => {
+  const x = fresh(101, 6);
+  x.office = 'leibu';
+  const wk0 = T0;
+  assert.equal(X.sijiAdd(x, 'mijing', wk0), 0, '别司的事不算');
+  for (let i = 0; i < 5; i++) X.sijiAdd(x, 'trial', wk0 + i);
+  assert.equal(X.dutyStatus(x, wk0).today, 3, '一天最多 3 点');
+  // 坐三品、隔两周不干活
+  x.court.mine = '3:0';
+  const full = X.rankInfo(x).speed;
+  const later = wk0 + 15 * X.DAY;
+  X.dutyStatus(x, later);
+  assert.ok(X.dutyIdle(x), '虚职');
+  assert.ok(X.rankInfo(x).speed < full && X.rankInfo(x).idle);
+  for (let i = 0; i < 3; i++) X.sijiAdd(x, 'challenge', later + i);
+  assert.equal(X.dutyIdle(x), false, '本周干够 3 点就坐稳');
+  // 司务赏
+  const y = fresh(102, 2);
+  y.office = 'tianhe';
+  for (let d = 0; d < 6; d++) for (let i = 0; i < 2; i++) X.sijiAdd(y, 'practice', T0 + d * X.DAY + i);
+  const nextWeek = T0 + 7 * X.DAY;
+  assert.ok(X.dutyStatus(y, nextWeek).canClaim);
+  assert.ok(X.claimDutyReward(y, nextWeek).ok);
+  assert.equal(X.claimDutyReward(y, nextWeek + 1).ok, false, '一周一次');
+});
+
+test('天庭悬赏：每天六张挑三张；缉拿可加码、输了降一档；急征按成色交丹；寻踪按进度交', async () => {
+  const D = await import('../src/engine/xianDuty.js');
+  const x = fresh(111, 4);
+  const now = T0 + 2 * H;
+  const st = D.bountyStatus(x, now);
+  assert.ok(st.open && st.list.length === 6);
+  assert.deepEqual(D.bountyBoard(x, now), D.bountyBoard(clone(x), now), '同一天悬赏单一样');
+  const hunt = st.list.find((q) => q.type === 'hunt');
+  if (hunt) {
+    const r = D.bountyTake(x, hunt.i, now, ['nopill', 'strong', 'fastfoe', 'nospirit']);
+    assert.ok(r.ok && r.mul <= 1.65 + 1e-9, '加码最多 ×1.65');
+    const f = D.bountyHunt(x, hunt.i, now);
+    assert.ok(f.ok);
+    if (!f.win) assert.ok(D.bountyStatus(x, now).list.find((q) => q.i === hunt.i).mul < r.mul, '输了降一档');
+  }
+  // 寻踪：接下之后才算进度
+  const y = fresh(112, 4);
+  const day = T0 + 3 * X.DAY;
+  const trail = D.bountyBoard(y, day).find((q) => q.type === 'trail') || { i: -1 };
+  if (trail.i >= 0) {
+    X.bountyTick(y, trail.k, 9);
+    assert.ok(D.bountyTake(y, trail.i, day).ok);
+    assert.equal(D.bountyClaim(y, trail.i, day).ok, false, '接之前的不算');
+    X.bountyTick(y, trail.k, trail.n);
+    const rep = y.craft.bounty.rep;
+    assert.ok(D.bountyClaim(y, trail.i, day).ok);
+    assert.equal(y.craft.bounty.rep, rep + 10);
+  }
+  // 一天最多三张
+  const z = fresh(113, 4);
+  const ids = D.bountyBoard(z, now).map((q) => q.i);
+  const oks = ids.map((i) => D.bountyTake(z, i, now).ok).filter(Boolean).length;
+  assert.equal(oks, 3);
+  // 急征：成色不够交不了
+  const dl = D.bountyBoard(z, now).find((q) => q.type === 'deliver');
+  if (dl && D.bountyStatus(z, now).list.find((q) => q.i === dl.i).taken) {
+    z.craft.bag = { [`${dl.pill}:0:`]: 9 };
+    assert.equal(D.bountyDeliver(z, dl.i, now).ok, false);
+    z.craft.bag[`${dl.pill}:${dl.q}:`] = dl.n;
+    assert.ok(D.bountyDeliver(z, dl.i, now).ok);
+    assert.equal(z.craft.bag[`${dl.pill}:0:`], 9, '下品的没动');
+  }
+});

@@ -5,6 +5,7 @@
  */
 import * as X from '../src/engine/xian.js';
 import * as K from '../src/engine/xianCraft.js';
+import * as D from '../src/engine/xianDuty.js';
 import { RECIPES, GEAR_SLOTS, BONUS_CAP, AFFIXES } from '../src/data/xianCraft.js';
 const num0 = (v) => (Number.isFinite(Number(v)) ? Math.abs(Math.floor(Number(v))) : 0);
 
@@ -125,8 +126,24 @@ export function pickOption(x, run, st) {
   return score(st.a) >= score(st.b) ? 'a' : 'b';
 }
 
+/** 天庭悬赏：先挑能交的急征、寻踪，缉拿挑胜率高的，胜率很高就加码。 */
+export function bountySession(x, now) {
+  const st = D.bountyStatus(x, now);
+  if (!st.open) return;
+  if (st.takenN < st.takeMax) {
+    const score = (q) => (q.type === 'deliver' ? (q.have >= q.n ? 3 : -1) : q.type === 'trail' ? 1.5 : q.chance > 0.45 ? 1 + q.chance : -1);
+    const picks = st.list.filter((q) => !q.taken && score(q) > 0).sort((a, b) => score(b) - score(a)).slice(0, st.takeMax - st.takenN);
+    for (const q of picks) D.bountyTake(x, q.i, now, q.type === 'hunt' && q.chance > 0.8 ? ['nopill'] : []);
+  }
+  for (const q of D.bountyStatus(x, now).list) {
+    if (q.taken && !q.done && q.type === 'hunt' && q.tries < 2) D.bountyHunt(x, q.i, now);
+  }
+  D.bountySettle(x, now);
+}
+
 /** 秘境、镇魔塔、法则秘考。 */
 export function adventureSession(x, now, { style = 'normal' } = {}) {
+  bountySession(x, now);
   const fightPill = () => { if (style === 'pvp' && !K.fightBuffLeft(x).fights) K.usePill(x, 'zixiao', now); };
   while (K.mijingStatus(x, now).left > 0) {
     // 完美通关够了：第二趟扫荡
@@ -157,7 +174,7 @@ export function adventureSession(x, now, { style = 'normal' } = {}) {
     if (!g.wu && !g.wuCd) { const r = ['fast', 'break', 'hp'].map((id) => ({ id, ch: K.gateWuChance(x, l, id) })).sort((p, q) => q.ch - p.ch)[0]; K.gateWu(x, l, now, r.id); }
   }
   const ex = K.examStatus(x, now);
-  if (ex.open) for (const it of ex.list) if (!it.done && !it.maxed) K.examTake(x, it.id, now);
+  if (ex.open) for (const it of ex.list) if (!it.done && (!it.maxed || x.office === 'yaochi')) K.examTake(x, it.id, now);
   for (let i = 0; i < 20; i++) {
     // 大首领前：挨个试压魔令，挑胜率最高的
     const f = x.craft.tower.best + 1;
@@ -173,6 +190,10 @@ export function adventureSession(x, now, { style = 'normal' } = {}) {
     if (!K.towerFight(x, now).ok) break;
   }
   K.towerSweep(x, now);
+  // 演武一场（顺手做司务）
+  K.towerPractice(x, now);
+  D.bountySettle(x, now);
+  X.claimDutyReward(x, now);
   // 十道分塔：挑胜率最高的那道爬
   for (let i = 0; i < 8; i++) {
     const bs = K.branchStatus(x, now);

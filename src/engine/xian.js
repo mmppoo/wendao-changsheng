@@ -115,6 +115,27 @@ export const OFFICES = [
   { id: 'tianshu', name: '天枢院', short: '任免', desc: '挑战冷却减半，守位战力 +10%', chore: ['审核仙官考绩', '起草任免文书', '巡查各司'] },
 ];
 export const OFFICE_BY_ID = Object.fromEntries(OFFICES.map((o) => [o.id, o]));
+/** 司务：每个司自己的小差事（做别的玩法顺手完成），每完成一次记 1 点司绩，一天最多 3 点。 */
+export const DUTIES = {
+  pantao: { act: ['mijing', 'trial'], text: '走一趟秘境采办仙果，或打一场每日试炼' },
+  danfang: { act: ['pill', 'mijing'], text: '收一炉成丹，或去秘境采药' },
+  yaochi: { act: ['exam', 'trial'], text: '参加一次法则秘考，或打一场每日试炼' },
+  tianhe: { act: ['tower', 'practice'], text: '镇魔塔胜一层、领镇魔所得，或演武一场' },
+  leibu: { act: ['trial', 'challenge'], text: '打一场每日试炼，或挑战一次神庭仙位' },
+  doubu: { act: ['challenge', 'practice'], text: '挑战一次神庭仙位，或去镇魔塔演武一场' },
+  siming: { act: ['bounty', 'trial'], text: '交一张天庭悬赏，或打一场每日试炼' },
+  tianshu: { act: ['forge', 'practice'], text: '收一件仙器、祭炼一次，或演武一场' },
+};
+export const SIJI_DAY_MAX = 3;
+/** 三品以上：上周司绩不到 6 点、本周也不到 3 点，就是「虚职」——俸禄和天时加速打对折。 */
+export const SIJI_KEEP_LAST = 6;
+export const SIJI_KEEP_NOW = 3;
+/** 上周司绩满 10 点，本周可以领一次司务赏。 */
+export const SIJI_REWARD_NEED = 10;
+export const DUTY_REWARD = {
+  pantao: { 'cao@': 6, fu_lingquan: 1 }, danfang: { 'cao@': 3, fu_hanshui: 2, danfang: 1 }, yaochi: { daoyun: 12 }, tianhe: { xianjing: 600, xingsha: 6 },
+  leibu: { daoyun: 6, xingsha: 6 }, doubu: { qihun: 3, xianjing: 200 }, siming: { danfang: 2, xingsha: 4 }, tianshu: { qihun: 2, qitu: 1, 'jin@': 3 },
+};
 
 export const CHORES_PER_DAY = 3;
 export const CHORE_FEN = 3;
@@ -297,6 +318,8 @@ export function normalizeCraft(c, now) {
     toxAt: num(src.toxAt, num(now)),
     mijing: obj(src.mijing),
     exam: obj(src.exam),
+    duty: obj(src.duty),
+    bounty: obj(src.bounty),
   };
 }
 
@@ -508,7 +531,70 @@ export function rankOf(x) {
   if (!mine) return 8;
   return Math.max(1, Math.min(8, Number(String(mine).split(':')[0]) || 8));
 }
-export function rankInfo(x) { return COURT_RANKS[rankOf(x)]; }
+export function rankInfo(x) {
+  const r = COURT_RANKS[rankOf(x)];
+  if (!dutyIdle(x)) return r;
+  return { ...r, speed: 1 + (r.speed - 1) * 0.5, salary: r.salary * 0.5, idle: true };
+}
+function weekOf(now) {
+  const d = new Date(num(now));
+  const day0 = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
+  return Math.floor((day0 + 3) / 7);
+}
+function dutyState(x, now = null) {
+  if (!x.craft) return null;
+  const s = x.craft.duty && typeof x.craft.duty === 'object' ? x.craft.duty : (x.craft.duty = {});
+  if (now != null) {
+    const wk = weekOf(now);
+    if (s.wk == null) { s.wk = wk; s.since = wk; s.pts = 0; s.prev = 0; }
+    if (wk !== s.wk) { s.prev = wk === s.wk + 1 ? num(s.pts) : 0; s.wk = wk; s.pts = 0; }
+  }
+  return s;
+}
+/** 三品以上光坐着不干活：虚职。刚开始记司绩的第一周不算。 */
+export function dutyIdle(x) {
+  if (rankOf(x) > 3) return false;
+  const s = x.craft?.duty;
+  if (!s || s.wk == null || s.wk === s.since) return false;
+  return num(s.prev) < SIJI_KEEP_LAST && num(s.pts) < SIJI_KEEP_NOW;
+}
+/** 悬赏「寻踪」的进度计数（秘境赢一场、下潜、塔爬一层、打赢秘境之主……）。 */
+export function bountyTick(x, k, n = 1) {
+  if (!x.craft) return;
+  const b = x.craft.bounty && typeof x.craft.bounty === 'object' ? x.craft.bounty : (x.craft.bounty = {});
+  b.prog = b.prog && typeof b.prog === 'object' ? b.prog : {};
+  b.prog[k] = num(b.prog[k]) + n;
+}
+/** 做了某件事：是本司的司务就记司绩。 */
+export function sijiAdd(x, act, now) {
+  const want = DUTIES[x.office]?.act;
+  if (!want || !(Array.isArray(want) ? want.includes(act) : want === act)) return 0;
+  const s = dutyState(x, now);
+  if (!s) return 0;
+  const d = dayState(x, now);
+  if (d.locked || num(d.sj) >= SIJI_DAY_MAX) return 0;
+  d.sj = num(d.sj) + 1;
+  s.pts = num(s.pts) + 1;
+  return 1;
+}
+export function dutyStatus(x, now) {
+  const s = dutyState(x, now) || {};
+  const d = dayState(x, now);
+  return {
+    office: x.office, duty: DUTIES[x.office] || null, today: num(d.sj), todayMax: SIJI_DAY_MAX, week: num(s.pts), last: num(s.prev),
+    idle: dutyIdle(x), keepNeed: rankOf(x) <= 3 ? { last: SIJI_KEEP_LAST, now: SIJI_KEEP_NOW } : null,
+    canClaim: num(s.prev) >= SIJI_REWARD_NEED && s.claimed !== s.wk, reward: DUTY_REWARD[x.office] || null,
+  };
+}
+export function claimDutyReward(x, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const st = dutyStatus(x, now);
+  if (!st.canClaim) return { ok: false, reason: `上周司绩满 ${SIJI_REWARD_NEED} 点才能领，每周一次` };
+  x.craft.duty.claimed = x.craft.duty.wk;
+  const g = {};
+  for (const [k, v] of Object.entries(st.reward)) g[k] = k === 'xianjing' ? Math.round(v * (1 + 0.15 * x.realm)) : v;
+  return { ok: true, got: addRes(x, g) };
+}
 
 export function fullLawCount(x) { return Object.values(x.laws || {}).filter((v) => v >= LAW_FULL).length; }
 export function ruLawCount(x) { return Object.values(x.laws || {}).filter((v) => v >= LAW_RU).length; }
@@ -912,6 +998,7 @@ export function challenge(x, key, now) {
   const [rk] = String(key).split(':').map(Number);
   if (rk !== tg.rank) return { ok: false, reason: tg.reason || '只能挑战高你一品的位置' };
   if (x.realm < COURT_RANKS[rk].minRealm) return { ok: false, reason: `坐${COURT_RANKS[rk].name}要${XIAN_REALMS[COURT_RANKS[rk].minRealm].name}境` };
+  sijiAdd(x, 'challenge', now);
   const idx = Number(String(key).split(':')[1]);
   if (!(idx >= 0 && idx < COURT_RANKS[rk].seats)) return { ok: false, reason: '没有这个座位' };
   const d = dayState(x, now);
@@ -1007,6 +1094,7 @@ export function dailyTrial(x, now) {
   const du = duel(playerSpec(x, 'trial', useFightBuff(x)), foe.spec, seedStr);
   const win = du.win;
   const mult = x.office === 'siming' ? 1.5 : 1;
+  sijiAdd(x, 'trial', now);
   const r = addDx(x, Math.round((win ? 2 : 0.5) * FEN * mult));
   const law = addLawExp(x, Math.round((win ? 60 : 20) * mult));
   x.stats.trials = num(x.stats.trials) + 1;

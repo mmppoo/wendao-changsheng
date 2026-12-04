@@ -9,7 +9,7 @@
 import {
   HOUR, DAY, FEN, XIAN_REALMS, touch, dayState, addDx, addLawExp, addRes, playerPower, levelPower,
   craftRamp, winChance, LAW_FULL, LAW_HE, normalizeCraft, slotBonus, useFightBuff,
-  playerSpec, levelSpec, duel, duelChance, bagTake, lawBlocked, openLawGate,
+  playerSpec, levelSpec, duel, duelChance, bagTake, lawBlocked, openLawGate, sijiAdd, bountyTick,
 } from './xian.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import { buildFighter, fight as fightRaw } from './xianFight.js';
@@ -210,8 +210,10 @@ export function collectJob(x, jobId, now) {
   if (num(now) < j.end) return { ok: false, reason: `还要 ${Math.ceil((j.end - num(now)) / 60000)} 分钟` };
   c.jobs.splice(i, 1);
   c.collected = [...(c.collected || []), j.id].slice(-60);
-  if (j.kind === 'pill') return collectPill(x, j);
-  return collectGear(x, j);
+  if (j.kind === 'pill') { const r = collectPill(x, j); if (r.ok && j.ok) { sijiAdd(x, 'pill', now); bountyTick(x, 'pill'); } return r; }
+  const r = collectGear(x, j);
+  if (r.ok) sijiAdd(x, 'forge', now);
+  return r;
 }
 
 function collectPill(x, j) {
@@ -438,6 +440,7 @@ export function refineGear(x, slotId, now, mode = 'steady') {
   const rate = Math.min(1, refineRate(g.r) + num(g.bless));
   const ok = rand01(`${x.seed}|job|${id}|ok`) < rate;
   let dropped = false;
+  sijiAdd(x, 'forge', now);
   if (ok) { g.r += 1; g.bless = 0; } else if (steady) g.bless = Math.min(0.5, num(g.bless) + 0.1);
   else { g.r = Math.max(0, g.r - 1); g.bless = Math.min(0.6, num(g.bless) + 0.15); dropped = true; }
   return { ok: true, success: ok, level: g.r, rate, dropped, mode: steady ? 'steady' : 'risky' };
@@ -696,8 +699,9 @@ function runFightIn(x, run, fs, seedStr) {
   return { du, chance, used };
 }
 /** 收手 / 打完：这趟的收获入账。 */
-function finishRun(x, run, rate = 1) {
+function finishRun(x, run, rate = 1, now = null) {
   const c = C(x);
+  if (now != null) sijiAdd(x, 'mijing', now);
   const give = rate === 1 ? run.gains : Object.fromEntries(Object.entries(run.gains).map(([k, v]) => [k, Math.floor(v * rate)]));
   const got = addRes(x, give);
   c.mijing.run = null;
@@ -724,7 +728,7 @@ export function mijingChoose(x, choice0, now) {
   // 收手
   if (choice0 === 'leave') {
     const total = { ...run.gains };
-    const got = finishRun(x, run);
+    const got = finishRun(x, run, 1, now);
     return { ok: true, done: true, left: true, got, total };
   }
   // 打完首领：下潜
@@ -732,6 +736,7 @@ export function mijingChoose(x, choice0, now) {
     if (choice0 !== 'dive') return { ok: false, reason: '选下潜或收手' };
     if (!st.canDive) return { ok: false, reason: '已经潜到最深了' };
     run.depth = num(run.depth) + 1;
+    bountyTick(x, 'dive');
     run.level += MIJING_DIVE_LEVEL;
     run.events = pickEvents(x, run.id, run.floor, MIJING_DIVE_NODES, `d${run.depth}`);
     run.step = 0;
@@ -751,6 +756,7 @@ export function mijingChoose(x, choice0, now) {
       const { du, chance, used } = runFightIn(x, run, fs, seedStr);
       fight = { foe: opt.foe, power: du.foe.power, me: du.me.power, win: du.win, chance, log: du.log, pills: used };
       got = pend(du.win ? opt.gain : (opt.lose || {}));
+      if (du.win) bountyTick(x, 'mjWin');
       if (!du.win) { run.hp = MIJING_FLEE_HP; run.mp = Math.min(num(run.mp), 0.3); run.lost = true; }
     } else if (opt.kind === 'law') {
       pass = num(x.laws?.[lawOf(x, opt)]) >= opt.need;
@@ -787,6 +793,7 @@ export function mijingChoose(x, choice0, now) {
   fight = { foe: st.name, power: du.foe.power, me: du.me.power, win, chance, log: du.log, pills: used };
   if (win) {
     got = pend(MIJING_BOSS_GAIN);
+    bountyTick(x, 'mjWin'); bountyTick(x, 'boss');
     const rare = {};
     for (const [k, p] of Object.entries(MIJING_BOSS_RARE)) if (rand01(`${seedStr}|rare|${k}`) < p * Math.pow(MIJING_DIVE_GAIN, num(run.depth))) rare[k] = 1;
     merge(run.gains, rare); merge(got, rare);
@@ -798,12 +805,12 @@ export function mijingChoose(x, choice0, now) {
     c.mijing.deepest = Math.max(num(c.mijing.deepest), num(run.depth));
     if (num(run.depth) < MIJING_DIVE_MAX) { run.phase = 'after'; return { ok: true, got, fight, done: false, after: true, hp: run.hp }; }
     const total = { ...run.gains };
-    return { ok: true, got: finishRun(x, run), fight, done: true, total };
+    return { ok: true, got: finishRun(x, run, 1, now), fight, done: true, total };
   }
   // 输给首领：没下潜就带走路上的收获；下潜了丢一半
   const rate = num(run.depth) > 0 ? MIJING_DIVE_LOSE : 1;
   const total = Object.fromEntries(Object.entries(run.gains).map(([k, v]) => [k, Math.floor(v * rate)]));
-  return { ok: true, got: finishRun(x, run, rate), fight, done: true, total, lostHalf: rate < 1 };
+  return { ok: true, got: finishRun(x, run, rate, now), fight, done: true, total, lostHalf: rate < 1 };
 }
 
 /** 扫荡：同一重完美通关三次后，花一次秘境次数直接拿 85%。 */
@@ -919,6 +926,7 @@ export function towerFight(x, now) {
     c.tower.best = foe.floor;
     if (foe.big) { c.tower.pow[foe.floor] = p; c.tower.yamo = null; }
     d.twClimb = num(d.twClimb) + 1;
+    sijiAdd(x, 'tower', now); bountyTick(x, 'tower');
     got = addRes(x, towerFirstGain(foe.floor), Math.min(9, Math.floor(towerLevel(foe.floor))));
   } else {
     d.twLoss = num(d.twLoss) + 1;
@@ -938,10 +946,11 @@ export function towerPractice(x, now, lawId = null) {
     foe = branchFoe(x, lawId, f); me = branchMeSpec(x, lawId);
   } else {
     const st = towerStatus(x, now);
-    if (!st.next) return { ok: false, reason: '镇魔天塔已经登顶' };
-    foe = st.next; me = towerMeSpec(x, foe);
+    foe = st.next || towerFoe(x, TOWER_FLOORS); // 登顶了就重打塔顶
+    me = towerMeSpec(x, foe);
   }
   d.twPrac = num(d.twPrac) + 1;
+  sijiAdd(x, 'practice', now);
   const du = duel(me, foe.spec, `${x.seed}|prac|${d.date}|${d.twPrac}`);
   return { ok: true, win: du.win, foe, log: du.log, stats: du.stats, left: TOWER_PRACTICE_PER_DAY - d.twPrac };
 }
@@ -954,6 +963,7 @@ export function towerSweep(x, now) {
   const best = C(x).tower.best;
   if (best < 1) return { ok: false, reason: '先爬过第一层' };
   d.twSweep = true;
+  sijiAdd(x, 'tower', now);
   return { ok: true, got: addRes(x, towerSweepGain(best), Math.min(9, Math.floor(towerLevel(best)))) };
 }
 
@@ -1060,6 +1070,7 @@ export function examTake(x, lawId, now) {
   const seedStr = `${x.seed}|ex|${d.date}|${lawId}`;
   const du = duel(examSpec(x, lawId), examFoeSpec(x, lawId), seedStr);
   const win = du.win;
+  sijiAdd(x, 'exam', now);
   const r = win ? EXAM_WIN : EXAM_LOSE;
   const law = addLawExp(x, r.law, lawId);
   const got = addRes(x, { daoyun: r.daoyun });
@@ -1164,6 +1175,7 @@ export function gateAnswer(x, lawId, answers, now) {
     if (Number(answers?.[i]) === q.ans) right++;
   }
   e.tries[lawId] = n + 1;
+  sijiAdd(x, 'exam', now);
   const pass = GATE_QUESTIONS - right < 2;
   if (pass) e.wen[lawId] = t; else e.cdWen[lawId] = num(now) + GATE_WEN_CD_H * HOUR;
   const done = finishGate(x, lawId, t);

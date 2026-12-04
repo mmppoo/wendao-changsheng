@@ -383,3 +383,36 @@ export const SPIRIT_SKILLS = {
 };
 /** 道谱：最多存 5 套。 */
 export const DAOPU_MAX = 5;
+
+// ---------- 天庭悬赏 ----------
+/** 每天 6 张，挑 3 张接；混元境开放。 */
+export const BOUNTY_PER_DAY = 6;
+export const BOUNTY_TAKE = 3;
+export const BOUNTY_MIN_REALM = 1;
+/** 缉拿可以自己加码，赏金最多 ×1.65。 */
+export const BOUNTY_RAISES = [
+  { id: 'nospirit', name: '不带器灵技', mul: 0.2 },
+  { id: 'fastfoe', name: '逃犯遁速 +25%', mul: 0.2 },
+  { id: 'nopill', name: '不准服护命丹', mul: 0.15 },
+  { id: 'strong', name: '逃犯强一成', mul: 0.25 },
+];
+export const BOUNTY_RAISE_CAP = 1.65;
+/** 缉拿失败赏金降一档（×0.6），还能再追一次。 */
+export const BOUNTY_FAIL_MUL = 0.6;
+export const BOUNTY_TRIES = 2;
+export const BOUNTY_TRAILS = [
+  { k: 'mjWin', n: 3, text: '在秘境里打赢 3 场' },
+  { k: 'boss', n: 1, text: '打赢一位秘境之主' },
+  { k: 'dive', n: 1, text: '秘境带伤下潜一次' },
+  { k: 'tower', n: 2, text: '镇魔塔再爬 2 层' },
+  { k: 'pill', n: 2, text: '再收 2 炉成丹' },
+];
+/** 急征能征哪些丹（要本境能炼的）。 */
+export const BOUNTY_PILLS = ['humin', 'juling', 'qingdu', 'zixiao', 'jingang', 'fengxing', 'ningshen'];
+export const BOUNTY_BASE = {
+  hunt: { xianjing: 160, daoyun: 4, xingsha: 4, fu_chiyan: 1 },
+  deliver: { xianjing: 220, xingsha: 6, danfang: 1 },
+  trail: { xianjing: 140, daoyun: 3, qihun: 1 },
+};
+/** 悬赏声望：每交一张 +10（加码一条再 +5）；3000 点得「巡天御史」（天天交大约三个月）。 */
+export const BOUNTY_TITLE = { need: 3000, name: '巡天御史' };
