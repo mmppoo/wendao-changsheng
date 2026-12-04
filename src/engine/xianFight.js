@@ -155,7 +155,8 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
   const B = unit(specB.maxHp ? specB : buildFighter(specB), 'B');
   const log = [];
   let actions = 0;
-  const round = () => Math.floor(actions / 2) + 1;
+  // 双方各出一手算一回合：第 1、2 手是第 1 回合……第 39、40 手是第 20 回合（以前第 1 回合只有一手，打满 20 回合会报「第 21 回合」）
+  const round = () => Math.max(1, Math.ceil(actions / 2));
   const say = (u, text) => { if (keepLog) log.push({ r: round(), who: u ? u.side : '', text, a: Math.max(0, Math.round(A.hp)), b: Math.max(0, Math.round(B.hp)), as: Math.round(A.shield), bs: Math.round(B.shield) }); };
   // 回放：每一手一帧（谁出手、用了什么、跳出来的数字、出手后双方气血 / 护盾 / 法力的百分比）。只记录，不动随机数。
   const frames = keepLog ? [] : null;

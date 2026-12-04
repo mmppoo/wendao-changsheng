@@ -8,8 +8,17 @@
  * - 防改时间：往回拨什么都不给；天时最多攒 24 小时；每天的次数按日期记，日期往回拨按「已用完」算。
  */
 // 不引 ads.js（服务器也要用这份规则，ads.js 会带进一堆游戏代码）
-function todayKey(now = new Date()) {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+// 仙界的「一天」「一周」一律按北京时间算（和服务器、联网玩法同一个日子），不跟手机时区走：
+// 手机切到东边时区再切回来，不能把明天的次数提前用掉、再回到今天重领。
+const BJ_OFFSET = 8 * 3600 * 1000;
+/** 北京时间的日期（YYYY-MM-DD）。 */
+export function cnDateKey(now) {
+  const t = Number(now);
+  return Number.isFinite(t) ? new Date(t + BJ_OFFSET).toISOString().slice(0, 10) : '';
+}
+/** 北京时间的第几周（周一换周）。 */
+export function cnWeekNo(now) {
+  return Math.floor((Math.floor((Number(now) + BJ_OFFSET) / (24 * 3600 * 1000)) + 3) / 7);
 }
 import { LAWS, LAW_BY_ID, LAW_STAGES } from '../data/realms.js';
 import { buildFighter, fight as runFight, ringCounter } from './xianFight.js';
@@ -158,7 +167,7 @@ function hash(str) {
 }
 function rand01(str) { return (hash(str) % 1000003) / 1000003; }
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
-function dateOf(now) { return todayKey(new Date(now)); }
+function dateOf(now) { return cnDateKey(now); }
 
 export function realmName(xian) {
   const r = XIAN_REALMS[xian?.realm || 0];
@@ -408,7 +417,7 @@ export function gearStats(x) {
 /** 这场带哪两个器灵技（道谱里选的；没选就挑器灵阶最高的两个）。 */
 export function spiritsOf(x) {
   const has = (id) => num(x.craft?.gear?.[id]?.s) > 0;
-  const chosen = (x.dao?.spirits || []).filter(has);
+  const chosen = (Array.isArray(x.dao?.spirits) ? x.dao.spirits : []).filter(has);
   const rest = GEAR_SLOTS.map((s) => s.id).filter((id) => has(id) && !chosen.includes(id)).sort((a, b) => num(x.craft.gear[b].s) - num(x.craft.gear[a].s));
   return [...chosen, ...rest].slice(0, 2).map((id) => ({ id: SPIRIT_SKILLS[id].id, lv: num(x.craft.gear[id].s) }));
 }
@@ -533,29 +542,31 @@ export function rankOf(x) {
   if (!mine) return 8;
   return Math.max(1, Math.min(8, Number(String(mine).split(':')[0]) || 8));
 }
-export function rankInfo(x) {
+export function rankInfo(x, now = x?.lastSeen) {
   const r = COURT_RANKS[rankOf(x)];
-  if (!dutyIdle(x)) return r;
+  if (!dutyIdle(x, now)) return r;
   return { ...r, speed: 1 + (r.speed - 1) * 0.5, salary: r.salary * 0.5, idle: true };
 }
-function weekOf(now) {
-  const d = new Date(num(now));
-  const day0 = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
-  return Math.floor((day0 + 3) / 7);
-}
+function weekOf(now) { return cnWeekNo(num(now)); }
 function dutyState(x, now = null) {
   if (!x.craft) return null;
   const s = x.craft.duty && typeof x.craft.duty === 'object' ? x.craft.duty : (x.craft.duty = {});
   if (now != null) {
     const wk = weekOf(now);
     if (s.wk == null) { s.wk = wk; s.since = wk; s.pts = 0; s.prev = 0; }
-    if (wk !== s.wk) { s.prev = wk === s.wk + 1 ? num(s.pts) : 0; s.wk = wk; s.pts = 0; }
+    // 只往后换周：手机时间往回拨（哪怕只是打开面板看一眼）不能把本周、上周的司绩清零
+    if (wk > s.wk) { s.prev = wk === s.wk + 1 ? num(s.pts) : 0; s.wk = wk; s.pts = 0; }
   }
   return s;
 }
-/** 三品以上光坐着不干活：虚职。刚开始记司绩的第一周不算。 */
-export function dutyIdle(x) {
+/**
+ * 三品以上光坐着不干活：虚职。刚开始记司绩的第一周不算。
+ * 先按 now（默认最后一次操作的时间）翻到本周再判断：离开几周回来，第一次领天时、俸禄就按虚职算，
+ * 不会因为存档里还停在几周前、要等别的操作把周数翻过来才变虚职。
+ */
+export function dutyIdle(x, now = x?.lastSeen) {
   if (rankOf(x) > 3) return false;
+  if (now != null && Number.isFinite(Number(now))) dutyState(x, now);
   const s = x.craft?.duty;
   if (!s || s.wk == null || s.wk === s.since) return false;
   return num(s.prev) < SIJI_KEEP_LAST && num(s.pts) < SIJI_KEEP_NOW;
@@ -579,6 +590,7 @@ export function sijiAdd(x, act, now) {
   s.pts = num(s.pts) + 1;
   return 1;
 }
+/** 司务面板。注意：会按 now 把司绩翻到本周（只往后翻，往回拨时间不动），这是结算不是丢东西。 */
 export function dutyStatus(x, now) {
   const s = dutyState(x, now) || {};
   const d = dayState(x, now);
@@ -660,8 +672,9 @@ export function catchupInfo(x, now = x?.lastSeen) {
   const mul = gap >= 4 ? CATCHUP_MUL[4] : CATCHUP_MUL[gap] || 0;
   return { ref, gap, mul, extraMijing: gap >= 2 ? 1 : 0, on: mul > 0 };
 }
-export function addDx(x, amount) {
-  const n = Math.max(0, Math.round(num(amount) * (1 + catchupInfo(x).mul)));
+export function addDx(x, amount, { raw = false } = {}) {
+  // raw：已经算过加成的道行（破境后多出的那截），不再吃一遍追赶加速
+  const n = Math.max(0, Math.round(num(amount) * (raw ? 1 : 1 + catchupInfo(x).mul)));
   if (!n) return { gained: 0, layers: 0 };
   x.dx += n;
   x.dxTotal += n;
@@ -695,7 +708,7 @@ export function breakthrough(x, now) {
   const carry = x.dx;
   x.dx = 0;
   x.dxTotal -= carry;
-  addDx(x, carry);
+  addDx(x, carry, { raw: true });
   return { ok: true, from, to: XIAN_REALMS[x.realm].name };
 }
 
@@ -723,10 +736,18 @@ export function addLawExp(x, amount, lawId = null) {
   if (blocked) x.lawExp[lid] = lawNeed(x.laws[lid] || 0);
   return { gained: n, ups, lid, blocked };
 }
-/** 法则瓶颈：这道法则领悟攒满了、但要过秘考才能破。 */
+/**
+ * 法则瓶颈：这道法则的「下一重」要先过秘考（文考 + 武考）才能破。
+ * 注意：只看下一重有没有开关，不看领悟攒没攒满——想知道「领悟已经攒满、卡在这里」用 lawStuck。
+ */
 export function lawBlocked(x, lid) {
   const lv = num(x.laws?.[lid]);
   return lv < LAW_HE && lv + 1 > 4 && num(x.lawGate?.[lid], 4) < lv + 1;
+}
+/** 领悟已经攒满、但下一重要考还没过：真卡住了（再攒领悟也白攒）。 */
+export function lawStuck(x, lid) {
+  const lv = num(x.laws?.[lid]);
+  return lawBlocked(x, lid) && num(x.lawExp?.[lid]) >= lawNeed(lv);
 }
 /** 过了某道法则某一重的秘考：解开瓶颈，领悟够了立刻破。 */
 export function openLawGate(x, lid, target) {
@@ -773,7 +794,7 @@ export function claimTianshi(x, now) {
   if (hours < 1) return { ok: false, reason: '不满一个时辰（一小时），再等等' };
   // 攒满 24 小时后多出的不算；没满时零头留着下次
   x.tianshiAt = raw >= TIANSHI_MAX_HOURS ? num(now) : num(x.tianshiAt) + hours * HOUR;
-  const speed = rankInfo(x).speed;
+  const speed = rankInfo(x, now).speed;
   const dx = Math.round(hours * FEN * speed);
   const r = addDx(x, dx);
   const law = addLawExp(x, hours * TIANSHI_LAW_PER_HOUR * (1 + wonderBonus(x.wonders).lawTianshi));
@@ -1022,11 +1043,12 @@ export function challenge(x, key, now) {
   const [rk] = String(key).split(':').map(Number);
   if (rk !== tg.rank) return { ok: false, reason: tg.reason || '只能挑战高你一品的位置' };
   if (x.realm < COURT_RANKS[rk].minRealm) return { ok: false, reason: `坐${COURT_RANKS[rk].name}要${XIAN_REALMS[COURT_RANKS[rk].minRealm].name}境` };
-  sijiAdd(x, 'challenge', now);
   const idx = Number(String(key).split(':')[1]);
-  if (!(idx >= 0 && idx < COURT_RANKS[rk].seats)) return { ok: false, reason: '没有这个座位' };
+  if (!(Number.isInteger(idx) && idx >= 0 && idx < COURT_RANKS[rk].seats)) return { ok: false, reason: '没有这个座位' };
   const d = dayState(x, now);
   d.challenges = num(d.challenges) + 1;
+  // 真打了才记司绩（报一个不存在的座位不能白拿）
+  sijiAdd(x, 'challenge', now);
   const npc = npcOf(x, occupantOf(x, key));
   const mine = playerSpec(x, 'challenge', useFightBuff(x));
   const chance = duelChance(mine, npc.spec);
@@ -1167,6 +1189,7 @@ export function realmTrial(x, now) {
   if (info.pills < 1) return { ok: false, reason: '没有渡劫丹，先去丹房炼一颗' };
   const d = dayState(x, now);
   if (d.locked) return { ok: false, reason: '手机日期不对' };
+  if (num(d.rtrials) >= REALM_TRIALS_PER_DAY) return { ok: false, reason: `今天已经渡了 ${REALM_TRIALS_PER_DAY} 次劫，明天再来` };
   bagTake(x, 'dujie', 1);
   d.rtrials = num(d.rtrials) + 1;
   // 破障金丹、劫韵：打这一场才算
@@ -1296,6 +1319,32 @@ function mergeCraft(ca, cb, hiKey) {
   out.since = Math.min(num(ca.since, Infinity), num(cb.since, Infinity));
   out.used = { ...(out.used || {}) };
   for (const k of new Set([...Object.keys(ca.used || {}), ...Object.keys(cb.used || {})])) out.used[k] = Math.max(num(ca.used?.[k]), num(cb.used?.[k]));
+  // 每周服丹次数：同一周取大的，不同周取更晚那周的（不能靠合并把本周的次数清零）
+  const wa = ca.week && typeof ca.week === 'object' ? ca.week : {};
+  const wb = cb.week && typeof cb.week === 'object' ? cb.week : {};
+  if (wa.key != null && wa.key === wb.key) {
+    out.week = { key: wa.key };
+    for (const k of new Set([...Object.keys(wa), ...Object.keys(wb)])) if (k !== 'key') out.week[k] = Math.max(num(wa[k]), num(wb[k]));
+  } else out.week = { ...(num(wa.key, -1) >= num(wb.key, -1) ? wa : wb) };
+  // 另一台手机服掉的永久丹、悟道丹（效果已经按「取大」合进来了），这边丹囊里同样那几颗要扣掉，不然一颗丹吃两次
+  const lo = hi === ca ? cb : ca;
+  const lw = lo === ca ? wa : wb;
+  const hw = hi === ca ? wa : wb;
+  out.bag = { ...(out.bag || {}) };
+  for (const r of Object.values(RECIPE_BY_ID)) {
+    let extra = 0;
+    if (r.kind === 'perm') extra = num(lo.used?.[r.id]) - num(hi.used?.[r.id]);
+    else if (r.kind === 'law' && lw.key != null) extra = lw.key === hw.key ? num(lw[r.id]) - num(hw[r.id]) : num(lw.key, -1) > num(hw.key, -1) ? num(lw[r.id]) : 0;
+    if (extra <= 0) continue;
+    const keys = Object.keys(out.bag).filter((k) => k.startsWith(`${r.id}:`) && num(out.bag[k]) > 0).sort((p, q) => num(q.split(':')[1]) - num(p.split(':')[1])); // 服丹先用成色高的，这里也先扣高的
+    for (const k of keys) {
+      const t = Math.min(extra, num(out.bag[k]));
+      out.bag[k] = num(out.bag[k]) - t;
+      extra -= t;
+      if (out.bag[k] <= 0) delete out.bag[k];
+      if (extra <= 0) break;
+    }
+  }
   const brKeys = new Set([...Object.keys(ca.tower?.br || {}), ...Object.keys(cb.tower?.br || {})]);
   out.tower = {
     best: Math.max(num(ca.tower?.best), num(cb.tower?.best)),

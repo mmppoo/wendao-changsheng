@@ -53,7 +53,7 @@ export const TYPICAL_RAMP_DAYS = 45;
 export const RECIPES = [
   { id: 'juling', name: '聚灵仙丹', kind: 'dx', hours: 0.5, rate: 0.9, minRealm: 0, tox: 10, cost: { 'cao@': 2, xingsha: 2, xianjing: 30 }, fen: 1.5, dailyUse: 2, desc: '服下得道行 1.5 份，每天最多服 2 颗' },
   { id: 'guyuan', name: '固元玄丹', kind: 'perm', hours: 1, rate: 0.85, minRealm: 0, tox: 25, cost: { 'cao@': 3, xingsha: 4, xianjing: 60 }, bonus: 0.0025, life: 20, weeklyUse: 3, desc: '永久战力 +0.25%，一生最多 20 颗，每周最多 3 颗' },
-  { id: 'humin', name: '护命丹', kind: 'humin', hours: 2, rate: 0.8, minRealm: 0, tox: 0, cost: { 'cao@': 3, xingsha: 4, xianjing: 80 }, desc: '斗法中气血见底自动服一颗（回一成二气血、解一个负面）；身上最多带两颗，天劫和秘境首领战里真扣' },
+  { id: 'humin', name: '护命丹', kind: 'humin', hours: 2, rate: 0.8, minRealm: 0, tox: 0, cost: { 'cao@': 3, xingsha: 4, xianjing: 80 }, desc: '斗法中气血见底自动服一颗（回一成二气血、解一个负面）；身上最多带两颗；天劫和秘境里（岔口斗法、首领战都算，一趟连着打）服了就真扣，别的斗法不扣' },
   { id: 'dujie', name: '渡劫丹', kind: 'dujie', hours: 4, rate: 0.7, minRealm: 0, tox: 0, cost: { 'cao@': 5, xingsha: 8, daoyun: 6, xianjing: 200 }, desc: '渡破境天劫时用掉一颗；没有它渡不了劫' },
   { id: 'qingdu', name: '清毒散', kind: 'detox', hours: 1, rate: 0.9, minRealm: 0, tox: 0, pages: 3, cost: { 'cao@': 2, fu_hanshui: 1, xianjing: 40 }, detox: 60, desc: '丹毒 -60' },
   { id: 'qingxin', name: '清心悟道丹', kind: 'law', hours: 2, rate: 0.8, minRealm: 1, tox: 20, pages: 4, cost: { 'cao@': 3, daoyun: 6, xingsha: 3, xianjing: 50 }, law: 140, weeklyUse: 5, desc: '主修法则领悟 +140，每周最多服 5 颗' },
@@ -76,7 +76,7 @@ for (const [law, nm] of Object.entries(LAW_NAMES)) {
 export const BASE_RECIPES = ['juling', 'guyuan', 'humin', 'dujie'];
 /** 三档火候：文火稳、武火快（易炸）、真火险（更易炸、更易出丹纹）。 */
 export const FIRES = {
-  wen: { name: '文火', time: 1, risk: 0, upChance: 0, twin: 1, desc: '稳炼，不炸炉' },
+  wen: { name: '文火', time: 1, risk: 0, upChance: 0, twin: 1, desc: '稳炼，不额外加炸炉几率（成丹率照丹方算）' },
   wu: { name: '武火', time: 0.65, risk: 0.12, upChance: 0.25, twin: 1.5, desc: '耗时 65%，炸炉 +12%，成色有机会高一档' },
   zhen: { name: '真火', time: 0.45, risk: 0.28, upChance: 0.4, twin: 3, desc: '耗时 45%，炸炉 +28%，出丹纹的几率 ×3' },
 };
@@ -491,5 +491,7 @@ export function wonderBonus(levels) {
   const L = (id) => (Number.isFinite(Number(levels?.[id])) ? Number(levels[id]) : 0);
   return { pill: 0.02 * L('danlu'), forge: 0.02 * L('qige'), mijing: 0.03 * L('mijing'), jie: 0.05 * L('yujie'), tower: 0.01 * L('tiance'), lawTianshi: 0.03 * L('lingquan'), star: Math.floor(2 * L('tianshi')), cao: 0.04 * L('baicao') };
 }
+/** 联网玩法开放境界（设计稿「本境开放」表）：混元 1v1 擂台；圣人 3v3 擂台、八司工程、道统争锋；天尊十道圣位、纪元天劫。 */
+export const WORLD_MIN_REALM = { arena: 1, team: 2, proj: 2, war: 2, throne: 3, jie: 3 };
 /** 引路：落后两境以上的新人每天可以请一位引路人助战（接下来 3 场斗法 +12%）；引路人记一点功德，每点换 3 道韵精粹，满 50 点得「引路真人」。 */
 export const MENTOR = { fights: 3, pct: 0.12, meritDaoyun: 3, title: { need: 50, name: '引路真人' }, minGap: 2 };

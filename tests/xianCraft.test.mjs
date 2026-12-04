@@ -636,3 +636,329 @@ test('新人追赶：落后两境道行 +35%、多一趟秘境，三境 +65%，�
   y.lastSeen = X.CATCHUP_RELEASE + 10 * X.DAY;
   assert.equal(L.mentorAsk(y, y.lastSeen).ok, false, '不落后不能请');
 });
+
+// ---------- v10.1 规则漏洞修补 ----------
+test('修补：瓶颈武考读档重来结果一样（种子按第几次考，不按毫秒）', () => {
+  const x = fresh(9, 3);
+  x.laws.karma = 4;
+  const s = JSON.stringify(x);
+  const res = new Set();
+  for (let i = 0; i < 8; i++) res.add(K.gateWu(JSON.parse(s), 'karma', T0 + i * 7, 'hp').pass);
+  assert.equal(res.size, 1, '同一份存档换个时刻再考，结果不能变');
+  // 考过一次之后再考是新的一次（冷却后）
+  const y = JSON.parse(s);
+  K.gateWu(y, 'karma', T0, 'hp');
+  assert.equal(y.craft.exam.wuTries.karma, 1);
+});
+
+test('修补：悬赏单在日期锁住（往回拨或另一台手机日期更晚）时不清空，回到当天不能把同一批再接一遍', async () => {
+  const D = await import('../src/engine/xianDuty.js');
+  const x = fresh(10, 2);
+  const t1 = Date.UTC(2026, 11, 9, 4, 0, 0); // 北京 12-09
+  let b = D.bountyBoard(x, t1);
+  for (const q of b.slice(0, 3)) assert.ok(D.bountyTake(x, q.i, t1).ok);
+  // 合并进来一份日期更晚的当天记录（锁住），看一眼悬赏
+  const day = x.day;
+  x.day = { date: '2026-12-10' };
+  D.bountyStatus(x, t1);
+  x.craft.bounty.date = '2026-12-10'; // 另一台手机那边已经是 12-10 的单子
+  x.craft.bounty.taken = { 0: { type: 'trail', done: true }, 1: { type: 'trail', done: true }, 2: { type: 'trail', done: true } };
+  D.bountyStatus(x, t1); // 12-09 打开面板，不能把 12-10 的单子清掉
+  x.day = day;
+  assert.equal(Object.keys(x.craft.bounty.taken).length, 3);
+  const t2 = Date.UTC(2026, 11, 9, 17, 0, 0); // 北京 12-10
+  b = D.bountyBoard(x, t2);
+  assert.equal(D.bountyTake(x, b[3].i, t2).ok, false, '12-10 的三张已经接过');
+});
+
+test('修补：单机联网玩法时间往回拨（只打开面板）不能把今天的次数、奇观等级、季末奖励刷出来', async () => {
+  const L = await import('../src/engine/xianWorldLocal.js');
+  const W = await import('../src/engine/xianWorld.js');
+  const x = fresh(140, 4);
+  for (const k of Object.keys(x.laws)) x.laws[k] = 6;
+  const t = Date.UTC(2026, 11, 10, 4, 0, 0);
+  let n = 0;
+  for (let i = 0; i < 8; i++) if (L.arenaFight(x, L.arenaFoes(x, t + i)[0].id, t + i).ok) n++;
+  assert.equal(n, 5);
+  L.arenaStatus(x, t - X.DAY); // 拨回昨天看一眼
+  L.throneStatus(x, t - X.DAY);
+  L.warStatus(x, t - X.DAY);
+  let m = 0;
+  for (let i = 0; i < 8; i++) if (L.arenaFight(x, L.arenaFoes(x, t + 100 + i)[0].id, t + 100 + i).ok) m++;
+  assert.equal(m, 0, '回到今天，次数还是用完的');
+  // 八司工程：拨回上一轮再回来，不能再结算一次
+  const y = fresh(141, 3);
+  const tp = W.WORLD_EPOCH + 20 * X.DAY;
+  L.projStatus(y, tp);
+  for (let k = 0; k < 5; k++) { L.projStatus(y, tp - 14 * X.DAY); L.projStatus(y, tp); }
+  assert.deepEqual(y.wonders, {}, '奇观不白涨');
+  // 擂台换季：拨回上一季再回来，季末奖励不重发
+  const z = fresh(142, 4);
+  const ts = W.WORLD_EPOCH + 30 * X.DAY;
+  L.arenaStatus(z, ts - 28 * X.DAY);
+  L.arenaStatus(z, ts);
+  assert.ok(L.arenaSeasonClaim(z, ts).ok);
+  L.arenaStatus(z, ts - 28 * X.DAY);
+  L.arenaStatus(z, ts);
+  assert.equal(L.arenaSeasonClaim(z, ts).ok, false);
+});
+
+test('修补：论道擂台只能打给你配的三个对手，不能自己编傀儡、挑自己、挑全服最弱的', async () => {
+  const L = await import('../src/engine/xianWorldLocal.js');
+  const W = await import('../src/engine/xianWorld.js');
+  const x = fresh(143, 4);
+  const t = Date.UTC(2026, 11, 10, 4, 0, 0);
+  const offered = L.arenaFoes(x, t);
+  const me = L.meOf(x);
+  const date = new Date(t + 8 * 3600e3).toISOString().slice(0, 10);
+  assert.equal(W.arenaFight(x.world, me, `pp:${date}|me|0|99`, t, 's').ok, false, '编出来的傀儡不认');
+  assert.equal(W.arenaFight(x.world, me, `pp:${date}|me|whatever`, t, 's').ok, false);
+  assert.equal(W.arenaFight(x.world, me, 'me', t, 's').ok, false, '不能挑自己');
+  x.world.arena.p.weak = { pts: 5000, lineup: me.lineup, spec: me.spec, name: '远处的人', seen: t };
+  assert.equal(W.arenaFight(x.world, me, 'weak', t, 's').ok, false, '积分差太远的不在名单里');
+  assert.equal(W.arenaFight(x.world, me, offered[1].id, t, 's').ok, true, '名单上的照常能打');
+});
+
+test('修补：八司工程改票按当初投的票数退，升降官位来回改票刷不出票', async () => {
+  const W = await import('../src/engine/xianWorld.js');
+  const w = W.normalizeWorld({});
+  const t = W.WORLD_EPOCH + 14 * X.DAY + 3600e3;
+  W.projStatus(w, { id: 'p' }, t);
+  const [a, b] = w.proj.options;
+  W.projVote(w, { id: 'p', realm: 3, rank: 3 }, a, t);
+  W.projVote(w, { id: 'p', realm: 3, rank: 8 }, b, t);
+  W.projVote(w, { id: 'p', realm: 3, rank: 8 }, a, t);
+  W.projVote(w, { id: 'p', realm: 3, rank: 8 }, b, t);
+  const total = Object.values(w.proj.votes).reduce((s, v) => s + v, 0);
+  assert.equal(total, 1, '一个人只算一份票');
+  assert.equal(w.proj.votes[b], 1);
+});
+
+test('修补：单机联网玩法读档重来同一场结果一样，打不了的操作不空转种子', async () => {
+  const L = await import('../src/engine/xianWorldLocal.js');
+  const x = fresh(144, 4);
+  const t = Date.UTC(2026, 11, 10, 4, 0, 0);
+  L.arenaStatus(x, t);
+  const s = JSON.stringify(x);
+  const res = new Set();
+  for (let i = 0; i < 6; i++) { const y = JSON.parse(s); res.add(JSON.stringify(L.arenaFight(y, L.arenaFoes(y, t)[0].id, t + i * 13).bouts.map((q) => q.win))); }
+  assert.equal(res.size, 1);
+  const y = JSON.parse(s);
+  const n0 = y.world.n || 0;
+  assert.equal(L.throneChallenge(y, 'sword', 0, t).ok, false);
+  assert.equal(L.arenaFight(y, 'pp:nope', t).ok, false);
+  assert.equal(y.world.n || 0, n0, '没打成的不往后数');
+});
+
+test('修补：存档里联网世界的格子坏了也读得出来', async () => {
+  const W = await import('../src/engine/xianWorld.js');
+  const w = W.normalizeWorld({ thrones: { seats: { sword: [null, 5, 'x'], array: 'bad' } }, arena: { p: { a: 5, b: null, c: { pts: 3 } } }, war: { forts: [null] }, proj: { options: 'x', levels: 3 } });
+  const me = { id: 'c', name: 'c', level: 3, realm: 3, laws: {}, main: 'sword', spec: X.levelSpec(3), lineup: [X.levelSpec(3), X.levelSpec(3), X.levelSpec(3)] };
+  const t = W.WORLD_EPOCH + 3 * X.DAY;
+  assert.doesNotThrow(() => { W.throneStatus(w, me, t); W.arenaStatus(w, me, t); W.warStatus(w, me, t); W.projStatus(w, me, t); });
+  assert.equal(W.warStatus(w, me, t).forts.length, 12);
+});
+
+test('修补（历练页）：渡劫每天 3 次上限真拦；日期锁住时爬塔提示「手机日期不对」', () => {
+  const x = fresh(150, 0);
+  x.layer = 3; for (const k of Object.keys(x.laws)) x.laws[k] = 5;
+  x.craft.tower.best = 25; x.craft.bag = { 'dujie:1': 9 };
+  X.dayState(x, T0).rtrials = 3;
+  assert.match(X.realmTrial(x, T0).reason, /3 次/);
+  const y = fresh(151, 0);
+  y.day = { date: '2099-01-01' };
+  assert.equal(K.towerFight(y, T0).reason, '手机日期不对');
+});
+
+test('修补（历练页）：分塔演武要鸿蒙境、法则要存在（乱报法则不再报错）', () => {
+  const x = fresh(152, 0);
+  assert.equal(K.towerPractice(x, T0, 'sword').ok, false);
+  assert.equal(K.towerPractice(x, T0, 'nope').ok, false);
+  const y = fresh(153, 5);
+  assert.equal(K.towerPractice(y, T0, 'sword').ok, true);
+});
+
+test('修补（历练页）：秘境每天趟数含新人追赶那一趟；岔口预览算上百草园；扫荡记司绩、吃奇观加成', () => {
+  const x = fresh(154, 0);
+  x.lastSeen = X.CATCHUP_RELEASE + 300 * X.DAY;
+  const st = K.mijingStatus(x, x.lastSeen);
+  assert.equal(st.max, 3);
+  assert.equal(st.left, 3);
+  // 预览 = 实得
+  const y = fresh(155, 0);
+  y.wonders = { baicao: 10 };
+  K.mijingStart(y, T0);
+  const run = y.craft.mijing.run;
+  run.events = ['herb', ...run.events.slice(1)];
+  const pv = K.optionPreview(y, run, K.mijingStep(run).a);
+  const r = K.mijingChoose(y, 'a', T0);
+  assert.deepEqual(r.got, pv.gain);
+  const big = K.optionPreview(y, run, { kind: 'take', gain: { 'cao@': 20 } }).gain.cao0;
+  const plain = K.optionPreview({ ...y, wonders: {} }, run, { kind: 'take', gain: { 'cao@': 20 } }).gain.cao0;
+  assert.equal(big, Math.floor(plain * 1.4 + 0.5), '预览里算上了百草园 +40%');
+  // 扫荡
+  const z = fresh(156, 0);
+  z.office = 'danfang';
+  z.craft.mijing.perfect = { 0: 3 };
+  const base = K.mijingSweep(clone(z), T0).got;
+  z.wonders = { mijing: 10 };
+  const more = K.mijingSweep(z, T0).got;
+  assert.ok(more.xianjing > base.xianjing, '秘境天门加成');
+  assert.equal(X.dutyStatus(z, T0).today, 1, '扫荡记一点司绩');
+});
+
+test('修补（历练页）：本周秘境词缀的斗法场地规则有只读查询，和一趟里实际用的一样', () => {
+  const x = fresh(157, 0);
+  K.mijingStart(x, T0);
+  const run = x.craft.mijing.run;
+  assert.deepEqual(K.mijingWeekRules(T0), K.mijingRunRules(run));
+  assert.equal(K.mijingWeekRules(T0).list.length, 2);
+});
+
+test('修补（丹器页）：没配过道谱也能存成整套、读回来不报错；有待选词条不能再洗；永久丹够数不让再炼', () => {
+  const x = fresh(160, 3);
+  x.craft.gear.bing = { g: 3, q: 2, r: 0, s: 2, ly: 'none', af: [{ k: 'atk', v: 0.02 }, { k: 'crit', v: 0.01 }] };
+  assert.equal(x.dao, undefined);
+  assert.ok(K.saveDaopu(x, 0).ok);
+  const r = K.loadDaopu(x, 0);
+  assert.ok(r.ok, r.reason);
+  assert.equal(r.dao.main, X.daoOf({ ...x, dao: undefined }).main);
+  assert.deepEqual(r.dao.spirits, ['bing']);
+  // 洗练
+  assert.ok(K.rerollAffix(x, 'bing', 0, T0).ok);
+  const xj = x.craft.res.xianjing;
+  assert.equal(K.rerollAffix(x, 'bing', 0, T0 + 1).ok, false);
+  assert.equal(x.craft.res.xianjing, xj, '没再扣钱');
+  assert.ok(K.acceptAffix(x, 'bing', false, T0 + 2).ok);
+  assert.ok(K.rerollAffix(x, 'bing', 1, T0 + 3).ok, '选完了照常能洗');
+  // 永久丹
+  x.craft.used.guyuan = 18;
+  x.craft.bag['guyuan:1'] = 2;
+  assert.match(K.startPill(x, 'guyuan', T0 + 10).reason, /一生最多/);
+  x.craft.bag['guyuan:1'] = 1;
+  assert.ok(K.startPill(x, 'guyuan', T0 + 11).ok, '还差一颗时能炼');
+});
+
+test('修补（丹器页）：收新器时告诉界面套装件数怎么变、灵引有没有白放', () => {
+  const x = fresh(161, 3);
+  for (const sl of ['bing', 'yi', 'pei']) x.craft.gear[sl] = { g: 1, q: 2, r: 0, s: 0, ly: 'gong', af: [] };
+  // 直接塞一炉必成的新仙兵（更高品阶、不放灵引）
+  x.craft.jobs.push({ id: 'j1', kind: 'gear', slot: 'bing', g: 3, q: 2, ok: true, ly: 'none', af: [], start: T0, end: T0, cost: {} });
+  const r = K.collectJob(x, 'j1', T0 + 1);
+  assert.ok(r.kept);
+  assert.equal(r.setBefore.gong, 3);
+  assert.equal(r.setAfter.gong || 0, 2);
+  assert.deepEqual(r.setLost, ['gong']);
+  // 没换上的新器放了灵引：器图白花
+  x.craft.jobs.push({ id: 'j2', kind: 'gear', slot: 'yi', g: 0, q: 0, ok: true, ly: 'shou', af: [], start: T0, end: T0, cost: {} });
+  const r2 = K.collectJob(x, 'j2', T0 + 2);
+  assert.equal(r2.kept, false);
+  assert.equal(r2.lingyinWasted, true);
+});
+
+test('修补（神庭/法则页）：离开几周回来，第一次领天时就按虚职算', () => {
+  const x = fresh(162, 6);
+  x.court.mine = '3:4';
+  x.office = 'doubu';
+  X.dutyStatus(x, T0); // 开始记司绩
+  x.craft.duty.since = -1; // 不算第一周
+  x.craft.duty.prev = 10; x.craft.duty.pts = 5; // 走之前很勤快
+  assert.equal(X.rankInfo(x, T0).idle, undefined);
+  const back = T0 + 21 * X.DAY;
+  x.tianshiAt = back - 10 * H;
+  const r = X.claimTianshi(x, back);
+  assert.ok(r.ok);
+  assert.equal(r.speed, 1 + (2.2 - 1) * 0.5, '三周没干活：虚职，天时打对折');
+});
+
+test('修补（神庭/法则页）：文考一套题不重样；武考直接带逐手回放和对手气血', () => {
+  let dup = 0;
+  for (let s = 1; s <= 60; s++) {
+    const x = fresh(s, 3);
+    x.laws.karma = 4;
+    const q = K.gateQuiz(x, 'karma', T0);
+    if (new Set(q.questions.map((it) => it.q)).size < q.questions.length) dup++;
+    assert.equal(K.gateAnswer(x, 'karma', K.gateKey(x, 'karma'), T0).right, 3, '判卷和出题一致');
+  }
+  assert.equal(dup, 0);
+  const y = fresh(170, 3);
+  y.laws.karma = 4;
+  const w = K.gateWu(y, 'karma', T0, 'hp');
+  assert.ok(w.play && w.play.frames.length > 2, '有回放');
+  assert.ok(w.log.every((l) => Number.isFinite(l.b)), '战报带对手气血');
+  assert.equal(X.lawStuck(y, 'karma'), false, '领悟没攒满不算卡住');
+  assert.equal(X.lawBlocked(y, 'karma'), true, '但下一重要考');
+});
+
+test('修补（天下页）：天劫「下一届还有几天」按本届剩余天数算', async () => {
+  const W = await import('../src/engine/xianWorld.js');
+  const w = W.normalizeWorld({});
+  const me = { id: 'a', realm: 3, main: 'sword', laws: {} };
+  for (const era of [0, 1, 5]) {
+    const t = W.WORLD_EPOCH + (era * 28 + 9) * X.DAY + 3600e3; // 每一届的第 10 天（天劫已关）
+    const st = W.jieStatus(w, me, t);
+    assert.equal(st.open, false);
+    assert.equal(st.nextOpen, 19, `第 ${era + 1} 届`);
+  }
+});
+
+test('修补（天下页）：讲道、要塞俸禄、请引路人在状态里带「今天做过没有」；单机圣位守位战记战报和回放', async () => {
+  const L = await import('../src/engine/xianWorldLocal.js');
+  const x = fresh(180, 4);
+  for (const k of Object.keys(x.laws)) x.laws[k] = 6;
+  const t = X.CATCHUP_RELEASE + 300 * X.DAY;
+  x.lastSeen = t;
+  assert.equal(L.throneStatus(x, t).lectured, false);
+  assert.ok(L.throneLecture(x, t).ok);
+  assert.equal(L.throneStatus(x, t).lectured, true);
+  assert.ok(L.warJoin(x, 'xuan', t).ok);
+  assert.equal(L.warStatus(x, t).claimedToday, false);
+  assert.ok(L.warDaily(x, t).ok);
+  assert.equal(L.warStatus(x, t).claimedToday, true);
+  const y = fresh(181, 0);
+  y.lastSeen = t;
+  assert.equal(L.mentorStatus(y, t).askedToday, false);
+  assert.ok(L.mentorAsk(y, t).ok);
+  assert.equal(L.mentorStatus(y, t).askedToday, true);
+  // 圣位守位：坐上去，过 8 小时再打开面板
+  const main = X.daoOf(x).main;
+  let seated = false;
+  for (let k = 0; k < 30 && !seated; k++) { const r = L.throneChallenge(x, main, 9, t + k * X.DAY); seated = Boolean(r.win); }
+  assert.ok(seated, '三十天坐不上第九席');
+  const later = t + 40 * X.DAY;
+  const st = L.throneStatus(x, later);
+  assert.ok(st.defense && typeof st.defense.win === 'boolean' && st.defense.play?.frames?.length > 1, '守位战带胜负和回放');
+  assert.equal(st.reports.length, 1);
+  assert.ok(st.reports[0].log.length > 0);
+});
+
+test('修补（天下页）：联网玩法按设计稿境界开放；争圣位要以这道为主修；捐料回的道韵由规则算', async () => {
+  const W = await import('../src/engine/xianWorld.js');
+  const w = W.normalizeWorld({});
+  const t = W.WORLD_EPOCH + 3 * X.DAY + 3600e3; // 天劫开着、工程在捐料
+  const sp = X.levelSpec(3, { seed: 'k', main: 'sword' });
+  const me = (realm) => ({ id: `r${realm}`, name: '甲', level: realm, realm, laws: Object.fromEntries(Object.keys(sp.laws).map((k) => [k, 6])), main: 'sword', spec: sp, lineup: [sp, sp, sp], rank: 8 });
+  assert.equal(W.arenaFight(w, me(0), 'x', t, 's').ok, false, '准圣不开擂台');
+  assert.match(W.arenaFight(w, me(0), 'x', t, 's').reason, /混元/);
+  assert.match(W.warJoin(w, me(1), 'xuan', t).reason, /圣人/);
+  assert.ok(W.warJoin(w, me(2), 'xuan', t).ok);
+  assert.match(W.jieAttack(w, me(2), t, 's').reason, /天尊/);
+  assert.ok(W.jieAttack(w, me(3), t, 's').ok);
+  assert.match(W.throneChallenge(w, me(2), 'sword', 9, t, 's').reason, /天尊/);
+  assert.match(W.throneChallenge(w, me(3), 'array', 9, t, 's').reason, /主修/);
+  assert.ok(W.throneChallenge(w, me(3), 'sword', 9, t, 's').ok);
+  // 3v3 要凌霄段位 + 圣人境
+  const r1 = me(1);
+  W.arenaStatus(w, r1, t);
+  w.arena.p[r1.id].pts = 700;
+  assert.equal(W.arenaStatus(w, r1, t).team, false);
+  const r2 = me(2);
+  W.arenaStatus(w, r2, t);
+  w.arena.p[r2.id].pts = 700;
+  assert.equal(W.arenaStatus(w, r2, t).team, true);
+  // 捐料
+  const d = W.projDonate(w, me(2), { xingsha: 600 }, t);
+  assert.ok(d.ok, d.reason);
+  assert.deepEqual(d.got, { daoyun: Math.floor(300 / W.DONATE_DAOYUN_PER) });
+  assert.match(W.projDonate(w, me(1), { xingsha: 600 }, t).reason, /圣人/);
+});

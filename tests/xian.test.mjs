@@ -4,6 +4,7 @@ import * as X from '../src/engine/xian.js';
 import { simulate } from './xian-sim.mjs';
 import { mergeMeta } from '../src/engine/save.js';
 import { cloudAhead } from '../src/engine/cloud.js';
+import * as C from '../src/engine/xianCraft.js';
 
 const T0 = new Date(2026, 11, 5, 9, 0, 0).getTime();
 
@@ -218,4 +219,71 @@ test('v10.3 神庭众仙够强（真打斗法）：刚入圣人打天将末位�
   x.realm = 9; x.layer = 3; setAt(9.75);
   const p = wr(X.npcOf(x, '1:0').spec);
   assert.ok(p < 0.3 && p > 0.02, `神庭之主胜率 ${p}`);
+});
+
+// ---------- v10.1 规则漏洞修补 ----------
+test('修补：破境后多出的道行不再吃第二遍追赶加速', () => {
+  const x = X.createXian({ now: T0, name: '追', laws: { sword: 5, thunder: 5, time: 5, space: 5, chaos: 5, star: 5 } });
+  const now = X.CATCHUP_RELEASE + 300 * X.DAY; // 前两成已到鸿蒙，落后五境，追赶 +100%
+  x.lastSeen = now;
+  assert.equal(X.catchupInfo(x, now).mul, 1);
+  x.layer = 3; x.trials.jie0 = 1; x.craft.tower.best = 25;
+  x.dx = X.layerNeed(x) + 1000;
+  x.dxTotal = 50000;
+  assert.equal(X.breakthrough(x, now).ok, true);
+  assert.equal(x.dx, 1000, '多出的 1000 原样带过去');
+  assert.equal(x.dxTotal, 50000, '累计道行不凭空变多');
+});
+
+test('修补：挑战报一个不存在的座位不记司绩', () => {
+  const x = X.createXian({ now: T0, name: '斗', laws: {} });
+  x.office = 'doubu'; x.realm = 2;
+  for (let i = 0; i < 3; i++) assert.equal(X.challenge(x, '7:99999', T0 + i * 1000).ok, false);
+  assert.equal(X.challenge(x, '7:1.5', T0 + 5000).ok, false, '小数座位也不认');
+  assert.equal(X.dutyStatus(x, T0).today, 0);
+  assert.equal(X.challengeStatus(x, T0).used, 0);
+});
+
+test('修补：手机时间往回拨一周只看一眼司务，本周司绩不清零', () => {
+  const x = X.createXian({ now: T0, name: '司', laws: {} });
+  x.office = 'doubu';
+  for (let i = 0; i < 3; i++) X.sijiAdd(x, 'challenge', T0);
+  assert.equal(X.dutyStatus(x, T0).week, 3);
+  X.dutyStatus(x, T0 - 8 * X.DAY);
+  assert.equal(X.dutyStatus(x, T0).week, 3);
+  assert.equal(X.dutyStatus(x, T0 + 7 * X.DAY).last, 3, '真到下一周照常结转');
+});
+
+test('修补：两台手机合并，另一台服掉的永久丹、悟道丹这边丹囊里要扣掉，每周次数也取大', () => {
+  const a = X.createXian({ now: T0, name: '合', laws: {}, seed: 42 });
+  a.realm = 1;
+  a.craft.bag = { 'guyuan:1': 3, 'qingxin:2': 2 };
+  a.dx = 1000; a.dxTotal = 1000; // a 进度多，做底
+  const b = JSON.parse(JSON.stringify(a));
+  b.dx = 10; b.dxTotal = 10;
+  for (let i = 0; i < 3; i++) assert.equal(C.usePill(b, 'guyuan', T0 + 1000 + i).ok, true);
+  assert.equal(C.usePill(b, 'qingxin', T0 + 2000).ok, true);
+  for (const m of [X.mergeXian(a, b), X.mergeXian(b, a)]) {
+    assert.equal(m.craft.used.guyuan, 3, '服过的颗数不丢');
+    assert.equal(X.bagCount(m, 'guyuan'), 0, '那三颗已经服掉了，不能再服一遍');
+    assert.equal(X.bagCount(m, 'qingxin'), 1, '悟道丹这周服掉的一颗也扣掉');
+    assert.equal(m.craft.week.guyuan, 3, '本周已服 3 颗');
+    m.craft.bag['guyuan:1'] = 5;
+    assert.equal(C.usePill(m, 'guyuan', T0 + 9000).ok, false, '本周上限照样卡住');
+  }
+});
+
+test('修补：仙界的一天按北京时间算，手机切时区不能把明天的次数提前用掉再回来重领', () => {
+  const old = process.env.TZ;
+  try {
+    const t = Date.UTC(2026, 11, 5, 12, 0, 0); // 北京 12-05 20:00
+    const keys = ['Asia/Shanghai', 'Pacific/Kiritimati', 'America/Los_Angeles'].map((tz) => {
+      process.env.TZ = tz;
+      return X.dayState(X.createXian({ now: t, laws: {} }), t).date;
+    });
+    assert.deepEqual(keys, ['2026-12-05', '2026-12-05', '2026-12-05']);
+    assert.equal(X.cnDateKey(Date.UTC(2026, 11, 5, 16, 0, 0)), '2026-12-06', '北京零点换日');
+  } finally {
+    if (old === undefined) delete process.env.TZ; else process.env.TZ = old;
+  }
 });

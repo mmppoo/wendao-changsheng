@@ -9,7 +9,7 @@
 import * as W from '../src/engine/xianWorld.js';
 import { XIAN_REALMS } from '../src/engine/xian.js';
 import { LAWS } from '../src/data/realms.js';
-import { FORTS } from '../src/data/xianCraft.js';
+import { FORTS, wonderBonus } from '../src/data/xianCraft.js';
 
 const DAY = 86400000;
 
@@ -26,7 +26,18 @@ export function installWorld(db, routes, { auth, now, httpErr, limiter, randomFn
   };
   const readLimit = limiter(90, now);
   const writeLimit = limiter(40, now);
-  const load = () => W.normalizeWorld(JSON.parse(st.get.get('world')?.json || '{}'));
+  /** 读全服世界。那一行 JSON 坏了（手改、写一半断电）就先原样备份到 world_bad_时间，再从空世界接着跑，不让所有联网玩法一起报错。 */
+  const load = () => {
+    const raw = st.get.get('world')?.json || '{}';
+    try {
+      return W.normalizeWorld(JSON.parse(raw));
+    } catch (e) {
+      const t = now();
+      st.put.run(`world_bad_${t}`, raw, t);
+      console.error(new Date(t).toISOString(), '全服世界 JSON 读不出来，已备份并重建', e.message);
+      return W.normalizeWorld({});
+    }
+  };
   const save = (w, t) => st.put.run('world', JSON.stringify(w), t);
   const active = (t) => Math.max(1, st.active.get(t - 7 * DAY).n);
   /** 残影的参照境界：最近七天最高的真人。 */
@@ -60,7 +71,7 @@ export function installWorld(db, routes, { auth, now, httpErr, limiter, randomFn
     const out = {
       thrones: W.throneStatus(w, me, t, ref(t)), throneDefense: def,
       arena: W.arenaStatus(w, me, t), arenaFoes: W.arenaFoes(w, me, t),
-      jie: W.jieStatus(w, me, t, n), proj: W.projStatus(w, me, t, n), war: W.warStatus(w, me, t, ref(t)), mentor: W.mentorStatus(w, me), catchRef: { realm: catchRef(t), at: t }, active: n, serverTime: t,
+      jie: W.jieStatus(w, me, t, n), proj: W.projStatus(w, me, t, n), war: W.warStatus(w, me, t, ref(t)), mentor: W.mentorStatus(w, me, t), catchRef: { realm: catchRef(t), at: t }, active: n, serverTime: t,
     };
     save(w, t);
     return out;
@@ -87,7 +98,8 @@ export function installWorld(db, routes, { auth, now, httpErr, limiter, randomFn
       case 'arena.buy': r = W.arenaBuy(w, me, String(a.item), t); break;
       case 'arena.season': r = W.arenaSeasonClaim(w, me, t); break;
       case 'jie.attack': {
-        r = W.jieAttack(w, me, t, seed(), n, Number(a.bonus) > 0 ? Math.min(0.5, Number(a.bonus)) : 0);
+        // 御劫大阵的加成按服务器自己的奇观等级算，不信客户端报的
+        r = W.jieAttack(w, me, t, seed(), n, wonderBonus(w.proj?.levels).jie);
         if (r.ok && r.killed) horn('jie', p.no, me.name, '斩下最后一刀，', `${W.eraOf(t).boss.name}伏诛`, t);
         break;
       }

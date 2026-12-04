@@ -343,6 +343,8 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now(),
         }
         const text = Buffer.concat(chunks).toString('utf8');
         try { body = text ? JSON.parse(text) : {}; } catch { throw httpErr(400, '请求格式不对'); }
+        // 传上来 null、数字、数组的，一律当空对象（各接口按缺参数回 400，不在读 body.xxx 时崩成 500）
+        if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
       }
       const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.socket.remoteAddress || '');
       send(200, await fn(req, body, ip, url));
