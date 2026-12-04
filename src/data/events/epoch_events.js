@@ -192,7 +192,7 @@ export const EPOCH_EVENTS = [
       },
       {
         label: '召集观星台与旧廷清流，封护城阵枢并抢救百年图籍',
-        hint: '儒臣官属专属',
+        hint: '书生与朝廷官属专属',
         require: 'char.originId == "scholar" || sect() == "wanxiang" || sect() == "qingyun"',
         requireHint: '需落榜书生出身，或任职宁京客卿、观星台',
         outcome: {

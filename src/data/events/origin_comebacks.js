@@ -405,7 +405,7 @@ export const ORIGIN_COMEBACK_EVENTS = [
             flag: { 流派归来_scholar: true },
             counter: { flex_wins: 1, origin_comeback: 1 },
           },
-          log: '以德报怨赠字驱邪，尽显儒修气度',
+          log: '以德报怨赠字驱邪，尽显读书人气度',
         },
       },
       {
