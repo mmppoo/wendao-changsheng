@@ -33,13 +33,24 @@ const cnDate = (t) => new Date(num(t) + 8 * 3600000).toISOString().slice(0, 10);
 const lawName = (id) => LAW_BY_ID[id]?.name || id;
 function mainAs(spec, lawId) { return { ...spec, main: lawId, subs: (spec.subs || []).filter((q) => q !== lawId), order: [] }; }
 function scaleXj(v, realm) { return Math.round(v * (1 + 0.15 * num(realm))); }
-function daily(rec, t) { const d = cnDate(t); if (rec.day !== d) { rec.day = d; rec.used = 0; rec.defLoss = 0; rec.ap = WAR_AP; } return rec; }
+// 每日次数只往后换日子：时间往回拨（单机改手机时间、哪怕只是打开面板）不能把今天用掉的次数清零
+function daily(rec, t) { const d = cnDate(t); if (!rec.day || d > rec.day) { rec.day = d; rec.used = 0; rec.defLoss = 0; rec.ap = WAR_AP; } return rec; }
 
 export function emptyWorld() { return { v: 1, thrones: {}, arena: {}, jie: {}, proj: {}, war: {}, mentor: {} }; }
 export function normalizeWorld(w) {
   const o = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   const out = o(w);
   for (const k of ['thrones', 'arena', 'jie', 'proj', 'war', 'mentor']) out[k] = o(out[k]);
+  // 里层坏掉的格子（存档或服务器那行 JSON 被改坏）丢掉，不让整个世界读不出来
+  const th = out.thrones;
+  if (th.seats != null) th.seats = Object.fromEntries(Object.entries(o(th.seats)).filter(([, arr]) => Array.isArray(arr)).map(([law, arr]) => [law, Array.from({ length: THRONE_SEATS }, (_, i) => (arr[i] && typeof arr[i] === 'object' && arr[i].spec ? arr[i] : null))]));
+  for (const k of ['tenure', 'daily']) if (th[k] != null) th[k] = o(th[k]);
+  if (out.arena.p != null) out.arena.p = Object.fromEntries(Object.entries(o(out.arena.p)).filter(([, r]) => r && typeof r === 'object' && !Array.isArray(r)));
+  if (out.war.forts != null && (!Array.isArray(out.war.forts) || out.war.forts.length !== FORTS.length || out.war.forts.some((f) => !f || typeof f !== 'object' || !Array.isArray(f.garrison)))) delete out.war.forts;
+  for (const k of ['members', 'daily', 'score', 'changed']) if (out.war[k] != null) out.war[k] = o(out.war[k]);
+  for (const k of ['dmg', 'claimed', 'daily']) if (out.jie[k] != null) out.jie[k] = o(out.jie[k]);
+  for (const k of ['levels', 'votes', 'voters', 'vw', 'donors']) if (out.proj[k] != null) out.proj[k] = o(out.proj[k]);
+  if (out.proj.options != null && !Array.isArray(out.proj.options)) out.proj.options = [];
   out.v = 1;
   return out;
 }
@@ -171,7 +182,8 @@ export function throneLecture(w, me, t) {
 function A(w, t) {
   const a = w.arena;
   const season = Math.max(0, Math.floor(cnDay(t) / ERA_DAYS));
-  if (a.season !== season) {
+  // 只往后换季（往回拨时间不能再发一遍季末奖励、再减半一次积分）
+  if (a.season == null || season > a.season) {
     // 换季：按段位发季末奖励（玩家下次来时领），积分减半
     const prev = a.season;
     a.p = a.p || {};
@@ -204,8 +216,8 @@ function puppet(me, k, pts) {
   const lineup = [0, 3, 6].map((o, j) => mirror(me.lineup?.[j] || me.spec, mains[(m0 + o) % mains.length], '论道傀儡', m, arch));
   return { id: `pp:${k}`, name: '论道傀儡', pts, level: me.level, spec: lineup[0], lineup, puppet: true };
 }
-/** 今天能打的三个对手：积分接近的真人，不够用傀儡补。 */
-export function arenaFoes(w, me, t) {
+/** 眼下给这个人配的三个对手（完整面板）。打的时候只认这三个，不能自己报一个傀儡编号或者挑全服最弱的人。 */
+function offeredFoes(w, me, t) {
   const r = arec(w, me, t);
   const a = A(w, t);
   const real = Object.entries(a.p).filter(([id, o]) => id !== String(me.id) && o.lineup && Math.abs(num(o.pts) - num(r.pts)) <= 150 && num(t) - num(o.seen) < 14 * DAY)
@@ -213,6 +225,12 @@ export function arenaFoes(w, me, t) {
     .map(([id, o]) => ({ id, name: o.name, pts: num(o.pts), level: num(o.level), spec: o.spec, lineup: o.lineup }));
   let k = 0;
   while (real.length < 3) { const key = `${cnDate(t)}|${me.id}|${num(r.used)}|${k++}`; real.push(puppet(me, key, Math.max(0, num(r.pts) + (hash(`pq|${key}`) % 81) - 40))); }
+  return real;
+}
+/** 今天能打的三个对手：积分接近的真人，不够用傀儡补。 */
+export function arenaFoes(w, me, t) {
+  const r = arec(w, me, t);
+  const real = offeredFoes(w, me, t);
   const team = tierOf(num(r.pts)).team;
   return real.map((f) => ({
     id: f.id, name: f.name, pts: f.pts, tier: tierOf(f.pts).name, puppet: Boolean(f.puppet),
@@ -230,16 +248,8 @@ export function arenaFight(w, me, foeId, t, seed, order = [0, 1, 2]) {
   const r = arec(w, me, t);
   if (num(r.used) >= ARENA_DAILY) return { ok: false, reason: '今天的论道次数用完了' };
   const a = A(w, t);
-  let foe;
-  if (String(foeId).startsWith('pp:')) {
-    const k = String(foeId).slice(3);
-    if (!k.startsWith(`${cnDate(t)}|${me.id}|`)) return { ok: false, reason: '这个傀儡已经散了，换一个' };
-    foe = puppet(me, k, Math.max(0, num(r.pts) + (hash(`pq|${k}`) % 81) - 40));
-  } else {
-    const o = a.p[foeId];
-    if (!o || !o.lineup) return { ok: false, reason: '没有这个对手' };
-    foe = { id: foeId, name: o.name, pts: num(o.pts), spec: o.spec, lineup: o.lineup };
-  }
+  const foe = offeredFoes(w, me, t).find((f) => f.id === String(foeId));
+  if (!foe) return { ok: false, reason: String(foeId).startsWith('pp:') ? '这个傀儡已经散了，换一个' : '没有这个对手' };
   r.used = num(r.used) + 1;
   const rules = arenaRule(t).rules;
   const team = tierOf(num(r.pts)).team;
@@ -299,7 +309,7 @@ export function eraOf(t) {
 function J(w, t, active = 1) {
   const e = eraOf(t);
   const j = w.jie;
-  if (j.era !== e.era) {
+  if (j.era == null || e.era > j.era) {
     j.era = e.era; j.max = JIE_HP_PER_PLAYER * Math.max(1, active); j.hp = j.max; j.dmg = {}; j.killedAt = null; j.claimed = {}; j.daily = {};
   }
   // 人多了血量跟着涨（只涨不降）
@@ -367,16 +377,17 @@ function P(w, t, active = 1) {
   const cycle = Math.floor(d / PROJ_DAYS);
   const p = w.proj;
   p.levels = p.levels || {};
-  if (p.cycle !== cycle) {
+  // 只往后换轮：往回拨时间不能把上一轮再结算一次（奇观白涨等级）
+  if (p.cycle == null || cycle > p.cycle) {
     // 上一轮结算：完工 +1 级，没完工 +0.5 级
     if (p.cycle != null && p.chosen) p.levels[p.chosen] = Math.min(10, num(p.levels[p.chosen]) + (num(p.have) >= num(p.need) ? 1 : 0.5));
     const pool = WONDERS.filter((q) => num(p.levels[q.id]) < 10).map((q) => q.id);
     const opts = [];
     for (let k = 0; k < 3 && pool.length; k++) opts.push(pool.splice(hash(`proj|${cycle}|${k}`) % pool.length, 1)[0]);
-    Object.assign(p, { cycle, options: opts, votes: {}, voters: {}, chosen: null, need: 0, have: 0, donors: {} });
+    Object.assign(p, { cycle, options: opts, votes: {}, voters: {}, vw: {}, chosen: null, need: 0, have: 0, donors: {} });
   }
   const day = d % PROJ_DAYS;
-  if (day >= PROJ_VOTE_DAYS && !p.chosen) {
+  if (cycle === p.cycle && day >= PROJ_VOTE_DAYS && !p.chosen) {
     p.chosen = p.options.slice().sort((a, b) => num(p.votes[b]) - num(p.votes[a]) || hash(`pt|${p.cycle}|${a}`) - hash(`pt|${p.cycle}|${b}`))[0] || null;
     p.need = PROJ_NEED_PER_PLAYER * Math.max(1, active);
   }
@@ -395,9 +406,13 @@ export function projVote(w, me, id, t, active = 1) {
   const { p, day } = P(w, t, active);
   if (day >= PROJ_VOTE_DAYS) return { ok: false, reason: '投票已经结束' };
   if (!p.options.includes(id)) return { ok: false, reason: '这一轮没有这项工程' };
-  if (p.voters[me.id]) p.votes[p.voters[me.id]] = num(p.votes[p.voters[me.id]]) - (num(me.rank, 8) <= 3 ? 3 : 1);
+  // 改票时退回当初投下的票数（官位中途变了也按当初的算），不能靠升降官位来回改票刷票
+  p.vw = p.vw && typeof p.vw === 'object' ? p.vw : {};
+  if (p.voters[me.id]) p.votes[p.voters[me.id]] = Math.max(0, num(p.votes[p.voters[me.id]]) - num(p.vw[me.id], 1));
+  const wgt = num(me.rank, 8) <= 3 ? 3 : 1;
   p.voters[me.id] = id;
-  p.votes[id] = num(p.votes[id]) + (num(me.rank, 8) <= 3 ? 3 : 1);
+  p.vw[me.id] = wgt;
+  p.votes[id] = num(p.votes[id]) + wgt;
   return { ok: true };
 }
 /** 一份材料值多少功勋。 */
@@ -430,7 +445,7 @@ export { wonderBonus };
 function Wr(w, t) {
   const war = w.war;
   const season = Math.max(0, Math.floor(cnDay(t) / ERA_DAYS));
-  if (war.season !== season || !Array.isArray(war.forts)) {
+  if (war.season == null || season > war.season || !Array.isArray(war.forts)) {
     war.season = season;
     war.forts = FORTS.map((f, i) => ({ id: f.id, owner: f.cap || FACTIONS[Math.floor(i / 4)].id, hp: 100, garrison: [] }));
     war.members = war.members || {};
@@ -442,7 +457,7 @@ function Wr(w, t) {
   war.daily = war.daily || {}; war.score = war.score || {}; war.members = war.members || {}; war.changed = war.changed || {};
   // 每天：要塞回 10 点、疲惫消两成
   const d = cnDate(t);
-  if (war.tickDay !== d) {
+  if (!war.tickDay || d > war.tickDay) {
     war.tickDay = d;
     for (const f of war.forts) { f.hp = Math.min(100, num(f.hp) + 10); for (const g of f.garrison) g.fatigue = Math.max(0, num(g.fatigue) - FATIGUE_STEP); }
   }

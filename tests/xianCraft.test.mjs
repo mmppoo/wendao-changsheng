@@ -670,3 +670,91 @@ test('修补：悬赏单在日期锁住（往回拨或另一台手机日期更�
   b = D.bountyBoard(x, t2);
   assert.equal(D.bountyTake(x, b[3].i, t2).ok, false, '12-10 的三张已经接过');
 });
+
+test('修补：单机联网玩法时间往回拨（只打开面板）不能把今天的次数、奇观等级、季末奖励刷出来', async () => {
+  const L = await import('../src/engine/xianWorldLocal.js');
+  const W = await import('../src/engine/xianWorld.js');
+  const x = fresh(140, 4);
+  for (const k of Object.keys(x.laws)) x.laws[k] = 6;
+  const t = Date.UTC(2026, 11, 10, 4, 0, 0);
+  let n = 0;
+  for (let i = 0; i < 8; i++) if (L.arenaFight(x, L.arenaFoes(x, t + i)[0].id, t + i).ok) n++;
+  assert.equal(n, 5);
+  L.arenaStatus(x, t - X.DAY); // 拨回昨天看一眼
+  L.throneStatus(x, t - X.DAY);
+  L.warStatus(x, t - X.DAY);
+  let m = 0;
+  for (let i = 0; i < 8; i++) if (L.arenaFight(x, L.arenaFoes(x, t + 100 + i)[0].id, t + 100 + i).ok) m++;
+  assert.equal(m, 0, '回到今天，次数还是用完的');
+  // 八司工程：拨回上一轮再回来，不能再结算一次
+  const y = fresh(141, 3);
+  const tp = W.WORLD_EPOCH + 20 * X.DAY;
+  L.projStatus(y, tp);
+  for (let k = 0; k < 5; k++) { L.projStatus(y, tp - 14 * X.DAY); L.projStatus(y, tp); }
+  assert.deepEqual(y.wonders, {}, '奇观不白涨');
+  // 擂台换季：拨回上一季再回来，季末奖励不重发
+  const z = fresh(142, 4);
+  const ts = W.WORLD_EPOCH + 30 * X.DAY;
+  L.arenaStatus(z, ts - 28 * X.DAY);
+  L.arenaStatus(z, ts);
+  assert.ok(L.arenaSeasonClaim(z, ts).ok);
+  L.arenaStatus(z, ts - 28 * X.DAY);
+  L.arenaStatus(z, ts);
+  assert.equal(L.arenaSeasonClaim(z, ts).ok, false);
+});
+
+test('修补：论道擂台只能打给你配的三个对手，不能自己编傀儡、挑自己、挑全服最弱的', async () => {
+  const L = await import('../src/engine/xianWorldLocal.js');
+  const W = await import('../src/engine/xianWorld.js');
+  const x = fresh(143, 4);
+  const t = Date.UTC(2026, 11, 10, 4, 0, 0);
+  const offered = L.arenaFoes(x, t);
+  const me = L.meOf(x);
+  const date = new Date(t + 8 * 3600e3).toISOString().slice(0, 10);
+  assert.equal(W.arenaFight(x.world, me, `pp:${date}|me|0|99`, t, 's').ok, false, '编出来的傀儡不认');
+  assert.equal(W.arenaFight(x.world, me, `pp:${date}|me|whatever`, t, 's').ok, false);
+  assert.equal(W.arenaFight(x.world, me, 'me', t, 's').ok, false, '不能挑自己');
+  x.world.arena.p.weak = { pts: 5000, lineup: me.lineup, spec: me.spec, name: '远处的人', seen: t };
+  assert.equal(W.arenaFight(x.world, me, 'weak', t, 's').ok, false, '积分差太远的不在名单里');
+  assert.equal(W.arenaFight(x.world, me, offered[1].id, t, 's').ok, true, '名单上的照常能打');
+});
+
+test('修补：八司工程改票按当初投的票数退，升降官位来回改票刷不出票', async () => {
+  const W = await import('../src/engine/xianWorld.js');
+  const w = W.normalizeWorld({});
+  const t = W.WORLD_EPOCH + 14 * X.DAY + 3600e3;
+  W.projStatus(w, { id: 'p' }, t);
+  const [a, b] = w.proj.options;
+  W.projVote(w, { id: 'p', rank: 3 }, a, t);
+  W.projVote(w, { id: 'p', rank: 8 }, b, t);
+  W.projVote(w, { id: 'p', rank: 8 }, a, t);
+  W.projVote(w, { id: 'p', rank: 8 }, b, t);
+  const total = Object.values(w.proj.votes).reduce((s, v) => s + v, 0);
+  assert.equal(total, 1, '一个人只算一份票');
+  assert.equal(w.proj.votes[b], 1);
+});
+
+test('修补：单机联网玩法读档重来同一场结果一样，打不了的操作不空转种子', async () => {
+  const L = await import('../src/engine/xianWorldLocal.js');
+  const x = fresh(144, 4);
+  const t = Date.UTC(2026, 11, 10, 4, 0, 0);
+  L.arenaStatus(x, t);
+  const s = JSON.stringify(x);
+  const res = new Set();
+  for (let i = 0; i < 6; i++) { const y = JSON.parse(s); res.add(JSON.stringify(L.arenaFight(y, L.arenaFoes(y, t)[0].id, t + i * 13).bouts.map((q) => q.win))); }
+  assert.equal(res.size, 1);
+  const y = JSON.parse(s);
+  const n0 = y.world.n || 0;
+  assert.equal(L.throneChallenge(y, 'sword', 0, t).ok, false);
+  assert.equal(L.arenaFight(y, 'pp:nope', t).ok, false);
+  assert.equal(y.world.n || 0, n0, '没打成的不往后数');
+});
+
+test('修补：存档里联网世界的格子坏了也读得出来', async () => {
+  const W = await import('../src/engine/xianWorld.js');
+  const w = W.normalizeWorld({ thrones: { seats: { sword: [null, 5, 'x'], array: 'bad' } }, arena: { p: { a: 5, b: null, c: { pts: 3 } } }, war: { forts: [null] }, proj: { options: 'x', levels: 3 } });
+  const me = { id: 'c', name: 'c', level: 3, realm: 3, laws: {}, main: 'sword', spec: X.levelSpec(3), lineup: [X.levelSpec(3), X.levelSpec(3), X.levelSpec(3)] };
+  const t = W.WORLD_EPOCH + 3 * X.DAY;
+  assert.doesNotThrow(() => { W.throneStatus(w, me, t); W.arenaStatus(w, me, t); W.warStatus(w, me, t); W.projStatus(w, me, t); });
+  assert.equal(W.warStatus(w, me, t).forts.length, 12);
+});
