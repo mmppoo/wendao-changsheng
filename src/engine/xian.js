@@ -716,11 +716,12 @@ export function breakthrough(x, now) {
 export function addLawExp(x, amount, lawId = null) {
   let lid = lawId && LAW_BY_ID[lawId] ? lawId : x.mainLaw;
   if (!LAW_BY_ID[lid]) lid = firstUnfinishedLaw(x.laws);
+  // 参悟方向自动换道不写进 ups（界面比较前后的 mainLaw 自己提示，免得重复）
   const pre = [];
   // 参悟方向那道已经合道：领悟改进下一道没合道的（不白白浪费），参悟方向跟着换过去
   if (!lawId && (x.laws[lid] || 0) >= LAW_HE) {
     const nx = firstUnfinishedLaw(x.laws);
-    if ((x.laws[nx] || 0) < LAW_HE) { lid = nx; x.mainLaw = nx; pre.push(`参悟方向改为${LAW_BY_ID[nx].name}`); }
+    if ((x.laws[nx] || 0) < LAW_HE) { lid = nx; x.mainLaw = nx; }
   }
   let n = Math.max(0, Math.round(num(amount)));
   if (x.office === 'yaochi') n = Math.round(n * 1.5);
@@ -741,7 +742,7 @@ export function addLawExp(x, amount, lawId = null) {
     // 这一道刚合道：参悟方向自动换到下一道没合道的
     if (!lawId && x.mainLaw === lid) {
       const nx = firstUnfinishedLaw(x.laws);
-      if ((x.laws[nx] || 0) < LAW_HE) { x.mainLaw = nx; ups.push(`参悟方向改为${LAW_BY_ID[nx].name}`); }
+      if ((x.laws[nx] || 0) < LAW_HE) x.mainLaw = nx;
     }
   }
   // 卡在瓶颈：领悟攒满就不再涨（过了秘考立刻破）

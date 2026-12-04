@@ -294,7 +294,6 @@ test('参悟方向那道合道后，领悟自动改进下一道，不白白浪�
   const r = X.addLawExp(x, 500);
   assert.ok(r.gained > 0, '领悟白白浪费了');
   assert.notEqual(x.mainLaw, 'sword');
-  assert.ok(r.ups.some((u) => u.includes('参悟方向改为')));
   // 明确指定某道时不改参悟方向
   const y = X.createXian({ now: Date.UTC(2026, 11, 6), name: '测', laws: { sword: 5, thunder: 5 }, mainLaw: 'thunder' });
   y.mainLaw = 'thunder';
