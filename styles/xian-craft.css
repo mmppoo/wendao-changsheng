@@ -1,1 +1,129 @@
-/* 仙界「craft」页专有样式 */
+/* 仙界「craft」页专有样式（丹房配方台、器阁词条 / 套装、道谱）。前缀 xq-，基础的 xd- / xg- 在 main.css。 */
+
+/* ---------- 通用：按钮 + 不能点的原因 ---------- */
+.xq-act { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
+.xq-why { max-width: 9.5em; font-size: 0.56rem; line-height: 1.35; color: var(--cinnabar-bright); text-align: right; word-break: break-all; }
+.xq-btns { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: flex-start; }
+.xq-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.xq-foot .xd-cost { flex: 1 1 auto; min-width: 0; }
+.xq-small { font-size: 0.6rem; color: var(--paper-faint); }
+.xq-line { margin: 0; font-size: 0.66rem; line-height: 1.55; color: var(--paper-dim); }
+.xq-warn { display: block; margin-top: 2px; font-weight: 400; color: var(--cinnabar-bright); }
+.xq-auto { max-width: 8em; font-size: 0.58rem; line-height: 1.35; color: var(--paper-faint); text-align: right; }
+.xq-auto.is-on { color: var(--jade); }
+.xg-opt > .xq-btns, .xg-opt > .xq-act { justify-self: end; }
+
+/* ---------- 选择小块（火候、辅药、灵引、页内模式） ---------- */
+.xq-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.xq-chips.is-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.xq-chip {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0;
+  padding: 0.28rem 0.2rem; border: 1px solid var(--line); background: var(--ink-1); color: var(--paper-dim);
+  font: inherit; cursor: pointer; text-align: center;
+}
+.xq-chip b { font-family: var(--font-kai); font-weight: 400; font-size: 0.78rem; letter-spacing: 0.06em; white-space: nowrap; }
+.xq-chip small { font-family: var(--font-mono); font-size: 0.54rem; color: var(--paper-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.xq-chip.is-on { border-color: var(--gold); background: var(--ink-2); color: var(--gold-bright); box-shadow: inset 0 -2px 0 var(--gold-dim); }
+.xq-chip:disabled { opacity: 0.4; cursor: default; }
+.xq-chip.is-aux { flex-direction: row; flex-wrap: wrap; gap: 2px 4px; }
+.xq-chip.is-aux .px-ico { width: 13px; height: 13px; }
+.xq-chip.is-aux b { font-size: 0.7rem; letter-spacing: 0; }
+.xq-chip.is-aux small { flex-basis: 100%; }
+
+/* ---------- 丹方：整行可点，展开配方台 ---------- */
+.xq-recipe { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.xq-recipe.is-open { border-color: var(--gold-dim); background: var(--ink-2); }
+.xq-rdesc { font-size: 0.64rem; line-height: 1.5; color: var(--paper-dim); }
+.xq-open { font-family: var(--font-kai) !important; font-size: 0.68rem !important; color: var(--gold) !important; letter-spacing: 0.1em; }
+.xq-recipe.is-open .xq-open { color: var(--paper-faint) !important; }
+.xq-learn { opacity: 1 !important; border-left-style: dashed; }
+.xq-learn .xd-rmain { opacity: 0.85; }
+.xq-bench { margin-top: -5px; gap: 5px; }
+.xq-preview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.xq-preview > div { display: flex; flex-direction: column; align-items: center; padding: 0.25rem 0; border: 1px solid var(--line-strong); background: var(--ink-1); }
+.xq-preview span { font-size: 0.56rem; color: var(--paper-faint); }
+.xq-preview b { font-family: var(--font-mono); font-size: 0.92rem; font-weight: 500; color: var(--paper); }
+.xq-preview b.is-good { color: var(--jade); }
+
+/* ---------- 丹毒 ---------- */
+.xq-tox { display: flex; flex-direction: column; gap: 3px; padding: 0.35rem 0.45rem; border: 1px solid var(--line); background: var(--ink-0); }
+.xq-toxtop { display: flex; justify-content: space-between; align-items: baseline; }
+.xq-toxtop span { font-family: var(--font-kai); font-size: 0.8rem; color: var(--paper-dim); letter-spacing: 0.12em; }
+.xq-toxtop b { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 500; color: var(--violet); }
+.xq-tox small { font-size: 0.6rem; line-height: 1.5; color: var(--paper-faint); }
+.xian-bar.xq-toxbar i { background: repeating-linear-gradient(90deg, var(--violet) 0 5px, #6c3cc0 5px 7px); }
+.xq-tox.is-full { border-color: var(--cinnabar-bright); }
+.xq-tox.is-full .xq-toxtop b { color: var(--cinnabar-bright); }
+
+/* ---------- 器阁：词条、洗练对比、套装 ---------- */
+.xq-ly { color: var(--paper-dim) !important; }
+.xq-ly.is-warn { color: var(--cinnabar-bright) !important; }
+.xg-grade.xq-af { color: var(--jade); font-family: var(--font-mono); font-size: 0.6rem; }
+.xq-cand { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; padding: 0.35rem; border: 1px solid var(--gold); background: rgba(230, 185, 92, 0.08); }
+.xq-cand .xq-btns { grid-column: 1 / -1; justify-content: center; }
+.xq-cmp { display: flex; flex-direction: column; align-items: center; padding: 0.25rem 0; border: 1px dashed var(--line-strong); background: var(--ink-1); min-width: 0; }
+.xq-cmp span { font-size: 0.56rem; color: var(--paper-faint); }
+.xq-cmp b { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 500; color: var(--paper-dim); }
+.xq-cmp.is-new { border-color: var(--gold-dim); }
+.xq-cmp.is-new b { color: var(--gold-bright); }
+
+.xq-sets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.xq-set { display: flex; flex-direction: column; gap: 2px; padding: 0.35rem 0.4rem; border: 1px solid var(--line); background: var(--ink-1); min-width: 0; }
+.xq-set.is-on { border-color: var(--gold-dim); background: var(--ink-2); }
+.xq-settop { display: flex; justify-content: space-between; align-items: baseline; }
+.xq-settop b { font-family: var(--font-kai); font-weight: 400; font-size: 0.84rem; color: var(--paper); letter-spacing: 0.08em; }
+.xq-settop span { font-family: var(--font-mono); font-size: 0.6rem; color: var(--paper-faint); }
+.xq-set small { font-size: 0.58rem; line-height: 1.45; color: var(--paper-faint); }
+.xq-set small.is-ok { color: var(--jade); }
+.xq-pips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+.xq-pips i { height: 5px; background: var(--ink-0); border: 1px solid var(--line); }
+.xq-pips i.is-on { background: var(--gold); border-color: var(--gold); }
+
+/* ---------- 道谱 ---------- */
+.xq-dao { display: flex; flex-direction: column; gap: 3px; }
+.xq-dao > div { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); column-gap: 6px; align-items: baseline; padding: 0.22rem 0.35rem; border: 1px solid var(--line); background: var(--ink-1); }
+.xq-dao span { grid-row: 1 / 3; font-size: 0.62rem; color: var(--paper-faint); }
+.xq-dao b { font-family: var(--font-kai); font-weight: 400; font-size: 0.86rem; color: var(--gold-bright); letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.xq-dao small { font-size: 0.58rem; color: var(--paper-faint); }
+
+.xq-laws { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.xq-law {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 0.3rem 0.1rem;
+  border: 1px solid var(--line); background: var(--ink-1); color: var(--paper); font: inherit; cursor: pointer;
+}
+.xq-law b { font-family: var(--font-kai); font-weight: 400; font-size: 0.84rem; letter-spacing: 0.06em; }
+.xq-law small { font-size: 0.52rem; line-height: 1.3; color: var(--paper-faint); text-align: center; }
+.xq-law i { font-style: normal; font-size: 0.5rem; color: var(--cinnabar-bright); }
+.xq-law.is-on { border-color: var(--gold); background: var(--ink-2); color: var(--gold-bright); box-shadow: inset 0 -2px 0 var(--gold-dim); opacity: 1; cursor: default; }
+.xq-law:disabled:not(.is-on) { opacity: 0.45; cursor: default; }
+
+.xq-skills { display: flex; flex-direction: column; gap: 4px; }
+.xq-skill { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 0.45rem; align-items: center; padding: 0.32rem 0.4rem; border: 1px solid var(--line); background: var(--ink-1); }
+.xq-skill.is-in { border-color: var(--gold-dim); }
+.xq-skill.is-pass { border-style: dashed; }
+.xq-no { display: grid; place-items: center; width: 22px; height: 22px; font-family: var(--font-kai); font-size: 0.78rem; color: #06080e; background: var(--gold); box-shadow: inset -2px -2px 0 var(--gold-dim); }
+.xq-no.is-off { background: var(--ink-0); color: var(--paper-faint); box-shadow: inset 0 0 0 1px var(--line); }
+.xq-no.is-pass { background: var(--violet); box-shadow: inset -2px -2px 0 #6c3cc0; }
+.xq-smain { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.xq-smain b { font-size: 0.8rem; font-weight: 500; color: var(--paper); }
+.xq-smain small { font-family: var(--font-mono); font-size: 0.56rem; color: var(--paper-faint); }
+.xq-smain p { margin: 0; font-size: 0.64rem; line-height: 1.5; color: var(--paper-dim); }
+
+.xq-pus { display: flex; flex-direction: column; gap: 4px; }
+.xq-pu { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.45rem; align-items: center; padding: 0.32rem 0.4rem; border: 1px solid var(--line); background: var(--ink-1); }
+.xq-pu.is-on { border-color: var(--gold); background: var(--ink-2); }
+.xq-pumain { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.xq-pumain b { font-family: var(--font-kai); font-weight: 400; font-size: 0.86rem; color: var(--paper); letter-spacing: 0.06em; }
+.xq-pumain b em { margin-left: 0.4rem; font-style: normal; font-family: var(--font-mono); font-size: 0.56rem; padding: 0 4px; border: 1px solid currentColor; color: var(--jade); letter-spacing: 0; }
+.xq-pumain small { font-size: 0.6rem; color: var(--paper-faint); overflow-wrap: anywhere; }
+
+@media (max-width: 360px) {
+  .xq-laws { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+  .xq-law small { display: none; }
+  .xq-chips.is-5 .xq-chip b { font-size: 0.68rem; }
+}
+
+/* 境界还不够的丹方：一境一行 */
+.xq-locked { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.xq-locked li { font-size: 0.62rem; line-height: 1.5; color: var(--paper-faint); padding: 2px 6px; border: 1px dashed var(--line); }
+.xq-locked b { font-weight: 400; color: var(--gold-dim); margin-right: 0.3em; }
