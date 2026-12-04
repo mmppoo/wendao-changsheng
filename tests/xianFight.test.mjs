@@ -107,3 +107,16 @@ test('战报回放：只记录不改结果，最后一帧气血和结算一致�
   assert.equal(t.play.reason, 'time');
   assert.ok(t.log.some((l) => l.who && l.text.startsWith('2 回合未分胜负')));
 });
+
+test('修补：回合数不再多报一回合（双方各一手算一回合，打满 N 回合就报 N）', () => {
+  const laws = Object.fromEntries(IDS.map((k) => [k, 5]));
+  const a = { name: '甲', level: 5, laws, main: 'array', subs: ['pill'], mech: { regen: 0.05 } };
+  const b = { ...a, name: '乙' };
+  for (const n of [2, 10, 20]) {
+    const r = fight(buildFighter(a), buildFighter(b), `rd|${n}`, { maxRounds: n });
+    assert.equal(r.reason, 'time');
+    assert.equal(r.rounds, n, `打满 ${n} 回合报成了 ${r.rounds}`);
+    assert.ok(r.log.every((l) => l.r <= n) && r.play.frames.every((f) => f.r <= n), '战报和回放里也没有第 N+1 回合');
+    assert.equal(r.play.frames.filter((f) => f.who && f.r === 1).length, 2, '第 1 回合双方各出一手');
+  }
+});
