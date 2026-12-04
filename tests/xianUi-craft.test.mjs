@@ -253,12 +253,15 @@ test('器阁：开锻 → 到点红点亮 → 出炉；换上、拆掉、没锻�
           page.after('craft.collect', res, xc, c2, b.arg);
           for (const s of c2.toasts) checkText(s, `第${days}天 出炉提示`);
           seen.add(res.success === false ? '没成' : res.kept ? '换上' : '拆掉');
+          const msg = c2.toasts.join('');
+          if (res.lingyinWasted) { assert.ok(msg.includes('器图残卷白花了'), msg); seen.add('灵引白放'); }
+          if (res.setLost?.length) { assert.ok(/套 \d→\d 件，\d 件效果没了/.test(msg), msg); seen.add('套装掉档'); }
           checkText(textOf(page.view('gear', xc, {}, c2)), '出炉后');
         }
       }
     }
   }
-  assert.deepEqual([...seen].sort(), ['拆掉', '换上', '没成'].sort());
+  assert.deepEqual([...seen].sort(), ['套装掉档', '拆掉', '换上', '没成', '灵引白放'].sort());
 });
 
 test('红点：丹出炉、可参悟、待选洗练会亮；什么都没有时不亮', () => {
@@ -284,4 +287,29 @@ test('红点：丹出炉、可参悟、待选洗练会亮；什么都没有时�
   const cand = withCand(structuredClone(quiet), now);
   cand.craft.res.danfang = 0;
   assert.equal(dotOf(cand, now, 'gear'), true);
+});
+
+test('丹房：永久丹服过的 + 丹囊 + 炉里够一生上限，配方台开炉置灰并写原因，和引擎一致', () => {
+  const { x, now } = xianSeed(40);
+  idle(x);
+  const r = RECIPES.find((q) => q.id === 'guyuan');
+  const ctx = makeCtx(now);
+  page.acts['dan.sel'](null, 'guyuan', now, ctx);
+  for (const [used, bag] of [[r.life, 0], [r.life - 2, 2], [r.life - 1, 0], [0, 0]]) {
+    const xc = structuredClone(x);
+    xc.craft.used.guyuan = used;
+    xc.craft.bag = bag ? { 'guyuan:1': bag } : {};
+    const html = page.view('dan', xc, {}, ctx);
+    const b = buttons(html).find((q) => q.act === 'dan.start');
+    const res = K.startPill(structuredClone(xc), 'guyuan', now);
+    assert.equal(b.disabled, res.ok === false, `服过 ${used}、丹囊 ${bag}：按钮置灰要和引擎一致（${res.reason || '能开'}）`);
+    if (res.ok === false) assert.ok(html.includes('已够数'), '要写原因');
+  }
+  // 炉里正在炼的也算：一生只差一颗时开一炉，第二炉就不让开（等有空炉时）
+  const xc = structuredClone(x);
+  xc.realm = Math.max(xc.realm, 3); // 两口炉
+  xc.craft.used.guyuan = r.life - 1;
+  assert.equal(K.startPill(xc, 'guyuan', now).ok, true);
+  const b2 = buttons(page.view('dan', xc, {}, ctx)).find((q) => q.act === 'dan.start');
+  assert.equal(b2.disabled, true);
 });

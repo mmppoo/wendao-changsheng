@@ -124,6 +124,17 @@ function useWhy(x, id, t) {
   if (tox > 0 && ti.tox + tox > ti.cap) return `丹毒会超上限（${ti.tox}+${Math.round(tox)}>${ti.cap}）`;
   return '';
 }
+/**
+ * 永久丹一生上限（和 startPill 同一条规则）：服过的 + 丹囊里的 + 炉里正在炼的（按会成算）够数了就不让开炉。
+ * 返回 { full, used, bag, furnace, life }。
+ */
+function permLife(x, r) {
+  if (r.kind !== 'perm') return { full: false };
+  const used = num(x.craft.used?.[r.id]);
+  const bag = X.bagCount(x, r.id);
+  const furnace = K.jobsOf(x, 'pill').filter((j) => j.what === r.id).length;
+  return { full: used + bag + furnace >= r.life, used, bag, furnace, life: r.life };
+}
 function limitText(st) {
   if (!st || !Number.isFinite(st.max) || !st.max) return '';
   return `${st.per}已服 ${st.used}/${st.max}`;
@@ -160,8 +171,8 @@ function benchHtml(x, r, t, S, free) {
   const aux = (S.aux || []).filter((k) => RES[k]?.aux).slice(0, 2);
   const pv = K.pillPreview(x, r.id, { fire, aux });
   const res = x.craft.res;
-  const fires = Object.entries(FIRES).map(([k, f]) => `<button type="button" class="xq-chip${k === fire ? ' is-on' : ''}" data-act="dan.fire" data-arg="${k}"><b>${f.name}</b><small>${k === 'wen' ? '不加炸炉' : `快 ${pc(1 - f.time, 0)} · 炸 +${pc(f.risk, 0)}`}</small></button>`).join('');
-  const fireDesc = { wen: '文火：时间照常，不额外加炸炉的几率。', wu: `武火：时间只要 ${pc(FIRES.wu.time, 0)}，成丹率 -${pc(FIRES.wu.risk, 0)}，有 ${pc(FIRES.wu.upChance, 0)} 几率成色高一档。`, zhen: `真火：时间只要 ${pc(FIRES.zhen.time, 0)}，成丹率 -${pc(FIRES.zhen.risk, 0)}，${pc(FIRES.zhen.upChance, 0)} 几率成色高一档，出丹纹（一炉两颗）的几率 ×${FIRES.zhen.twin}。` }[fire];
+  const fires = Object.entries(FIRES).map(([k, f]) => `<button type="button" class="xq-chip${k === fire ? ' is-on' : ''}" data-act="dan.fire" data-arg="${k}"><b>${f.name}</b><small>${k === 'wen' ? '不额外加炸炉' : `快 ${pc(1 - f.time, 0)} · 炸 +${pc(f.risk, 0)}`}</small></button>`).join('');
+  const fireDesc = { wen: `文火：时间照常，${FIRES.wen.desc.replace(/^稳炼，/, '')}。`, wu: `武火：时间只要 ${pc(FIRES.wu.time, 0)}，成丹率 -${pc(FIRES.wu.risk, 0)}，有 ${pc(FIRES.wu.upChance, 0)} 几率成色高一档。`, zhen: `真火：时间只要 ${pc(FIRES.zhen.time, 0)}，成丹率 -${pc(FIRES.zhen.risk, 0)}，${pc(FIRES.zhen.upChance, 0)} 几率成色高一档，出丹纹（一炉两颗）的几率 ×${FIRES.zhen.twin}。` }[fire];
   const auxKeys = Object.keys(RES).filter((k) => RES[k].aux);
   const auxBtns = auxKeys.map((k) => {
     const on = aux.includes(k);
@@ -172,7 +183,7 @@ function benchHtml(x, r, t, S, free) {
   const auxDesc = aux.length ? aux.map((k) => RES[k].desc.replace(/^辅药：/, '')).join('；') : '没放辅药。每味辅药耗一份，最多放两味；没有的辅药点不了（秘境、悬赏里得）。';
   const tox = num(r.tox) * (aux.includes('fu_hanshui') ? 0.6 : 1);
   const ti = K.toxInfo(x, t);
-  const lifeFull = r.kind === 'perm' && num(x.craft.used?.[r.id]) >= r.life;
+  const pl = permLife(x, r);
   const mastery = num(x.craft.mastery?.[r.id]);
   const mb = K.masteryBonus(x, r.id);
   const masteryText = mb >= 0.1
@@ -181,11 +192,12 @@ function benchHtml(x, r, t, S, free) {
   let why = '';
   if (x.realm < r.minRealm) why = `${X.XIAN_REALMS[r.minRealm].name}境才炼得了`;
   else if (free < 1) why = '丹炉都在烧，等出炉';
+  else if (pl.full) why = `一生 ${r.life} 颗已够数`;
   else if (!K.canPay(x, pv.cost)) why = K.lackText(x, pv.cost);
   const arg = `${r.id}|${fire}|${aux.join(',')}`;
   const lackHint = why && !K.canPay(x, pv.cost) ? gotoBtn('去秘境', 'trial', 'mj') : '';
   return `<div class="xg-detail xq-bench">
-    <p class="xq-line">${kindUse(x, r)}${lifeFull ? `<b class="xq-warn">一生 ${r.life} 颗已服满，再炼也服不了。</b>` : ''}</p>
+    <p class="xq-line">${kindUse(x, r)}${pl.full ? `<b class="xq-warn">${r.name}一生最多服 ${r.life} 颗，服过的、丹囊里和炉里的已经够数了（服过 ${pl.used}、丹囊 ${pl.bag}、炉里 ${pl.furnace}），不能再炼。</b>` : ''}</p>
     ${sectionHead('火候')}
     <div class="xq-chips is-3">${fires}</div>
     <p class="xq-line">${fireDesc}</p>
@@ -205,7 +217,8 @@ function benchHtml(x, r, t, S, free) {
 function recipeRow(x, r, t, S, free) {
   const open = S.rsel === r.id;
   const st = K.pillUseStatus(x, r.id, t);
-  const lim = limitText(st);
+  const pl = permLife(x, r);
+  const lim = pl.full ? `一生 ${r.life} 颗已够数` : limitText(st);
   const rate = K.pillRate(x, r);
   return `<button type="button" class="xd-recipe xq-recipe k-${r.kind}${open ? ' is-open' : ''}" data-act="dan.sel" data-arg="${r.id}">
       <span class="xd-ricon">${pillIcon(r.kind)}</span>
@@ -413,7 +426,7 @@ function slotDetail(x, s, g, maxG, busy, S, t) {
     const rc = rerollCost(g.g);
     const afRows = (g.af || []).map((a, i) => {
       let why = '';
-      if (g.cand) why = '先定下待选的那条';
+      if (g.cand) why = '上一次洗练还没选，先选留新的还是留旧的';
       else if (!K.canPay(x, rc)) why = K.lackText(x, rc);
       return optRow(`第${CN[i]}条 · ${statText(a.k, a.v)}`, '', '', actBtn('洗练', 'gear.reroll', `${s.id}:${i}`, why, 'outline'));
     }).join('');
@@ -780,7 +793,8 @@ function daoSpirit(x, slot) {
 function daoSave(x, idx) {
   const i = Math.floor(num(idx, -1));
   if (!(i >= 0 && i < DAOPU_MAX)) return { ok: false, reason: '只能存五套' };
-  // 先把「实际生效」的整套写进 x.dao，免得存进去一份空的（x.dao 没配过时是空的）
+  // saveDaopu 现在自己存「实际生效」的整套；这里先 setDao 一次只是为了把出手顺序写死成眼下这三门、顺便起名「第几套」。
+  // setDao、saveDaopu 都不花任何材料。
   const d = curDao(x);
   d.name = `第${CN[i]}套`;
   const s = K.setDao(x, d);
@@ -799,10 +813,32 @@ const danDot = (x, t) => ready(x, t, 'pill') || canLearn(x);
 const gearDot = (x, t) => ready(x, t, 'gear') || candPending(x);
 
 /** 收炉的提示。 */
+const setTierOf = (n) => (num(n) >= 5 ? 5 : num(n) >= 3 ? 3 : 0);
+/** 出炉后套装件数的变化（引擎给 setBefore / setAfter / setLost）。 */
+function setChangeText(res) {
+  const before = res.setBefore || {};
+  const after = res.setAfter || {};
+  const out = [];
+  for (const ly of Object.keys(SET_BONUS)) {
+    const a = num(before[ly]);
+    const b = num(after[ly]);
+    if (a === b) continue;
+    const ta = setTierOf(a);
+    const tb = setTierOf(b);
+    if ((res.setLost || []).includes(ly) || tb < ta) out.push(`${LY_SHORT[ly]}套 ${a}→${b} 件，${ta} 件效果没了${tb ? `（剩 ${tb} 件效果）` : ''}`);
+    else if (tb > ta) out.push(`${LY_SHORT[ly]}套 ${a}→${b} 件，${tb} 件效果生效`);
+    else out.push(`${LY_SHORT[ly]}套 ${a}→${b} 件`);
+  }
+  return out.join('；');
+}
 function collectText(res) {
   if (res.slot) {
     if (res.success === false) return `${res.slot}没锻成，退回${res.refundName} ${res.refund}。下一炉成功率更高`;
-    return res.kept ? `${res.slot}锻成：${res.name}，已换上${res.refund ? `，旧的拆了退回${res.refundName} ${res.refund}` : ''}` : `锻成${res.name}，不如身上那件，拆了退回${res.refundName} ${res.refund}`;
+    if (res.kept) {
+      const sc = setChangeText(res);
+      return `${res.slot}锻成：${res.name}，已换上${res.refund ? `，旧的拆了退回${res.refundName} ${res.refund}` : ''}${sc ? `。${sc}` : ''}`;
+    }
+    return `锻成${res.name}，不如身上那件，拆了退回${res.refundName} ${res.refund}${res.lingyinWasted ? '。新器没换上，器图残卷白花了' : ''}`;
   }
   if (res.success === false) return `炸炉了，${res.name}没成。退回星砂 ${res.refund}，下次这张丹方成丹率 +10%`;
   return `出炉：${res.grade}${res.name}${res.count > 1 ? ' ×2（丹纹双丹）' : ''}`;
