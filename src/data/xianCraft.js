@@ -416,3 +416,78 @@ export const BOUNTY_BASE = {
 };
 /** 悬赏声望：每交一张 +10（加码一条再 +5）；3000 点得「巡天御史」（天天交大约三个月）。 */
 export const BOUNTY_TITLE = { need: 3000, name: '巡天御史' };
+
+// ---------- 联网玩法（服务器判；单机用残影兜底） ----------
+/** 十道圣位：每道 1 位道尊 + 9 位护道圣使。 */
+export const THRONE_SEATS = 10;
+export const THRONE_DAILY = 3;
+export const THRONE_DEF_MS = 8 * 3600000;
+export const THRONE_DECAY = { after: 3, step: 0.03, max: 0.09 };
+export const THRONE_TITLES = [{ weeks: 4, name: '守道者' }, { weeks: 12, name: '护道真君' }, { weeks: 24, name: '万古道主' }];
+export const THRONE_LECTURE = { real: 60, npc: 30 };
+/** 论道擂台：七个段位，凌霄起 3v3 田忌赛马；28 天一季，每周一条环境规则。 */
+export const ARENA_TIERS = [
+  { name: '凡尘', min: 0 }, { name: '筑台', min: 200 }, { name: '登云', min: 400 }, { name: '凌霄', min: 650 },
+  { name: '九天', min: 900 }, { name: '太虚', min: 1200 }, { name: '大罗', min: 1500 },
+];
+export const ARENA_TEAM_TIER = 3;
+export const ARENA_DAILY = 5;
+export const ARENA_DEF_LOSS_MAX = 3;
+export const ARENA_RULES = [
+  { id: 'dun', name: '护盾式微', desc: '护盾 -30%', rules: { shieldMul: 0.7 } },
+  { id: 'ling', name: '灵力充盈', desc: '神通耗法力 -25%', rules: { mpMul: 0.75 } },
+  { id: 'xue', name: '血战', desc: '回复 -40%', rules: { healMul: 0.6 } },
+  { id: 'feng', name: '锋芒毕露', desc: '伤害 +20%', rules: { dmgMul: 1.2 } },
+  { id: 'jin', name: '吸血禁绝', desc: '没有吸血', rules: { lsMul: 0 } },
+];
+export const ARENA_SHOP = [
+  { id: 'qihun', name: '器魂', cost: 8, give: { qihun: 1 } },
+  { id: 'danfang', name: '丹方残页', cost: 10, give: { danfang: 1 } },
+  { id: 'qitu', name: '器图残卷', cost: 12, give: { qitu: 1 } },
+  { id: 'longxue', name: '龙血藤', cost: 6, give: { fu_longxue: 1 } },
+];
+/** 纪元天劫：每 28 天一届、开 7 天；三个阶段；每天换一个弱点。 */
+export const ERA_DAYS = 28;
+export const JIE_OPEN_DAYS = 7;
+export const JIE_DAILY = 3;
+export const JIE_HP_PER_PLAYER = 5000;
+export const JIE_BOSSES = [
+  { name: '九幽劫主', law: 'blood' }, { name: '灭世雷劫主', law: 'thunder' }, { name: '虚空劫主', law: 'space' },
+  { name: '星陨劫主', law: 'star' }, { name: '万剑劫主', law: 'sword' }, { name: '因果劫主', law: 'karma' },
+];
+export const JIE_PHASES = [
+  { id: 'po', name: '破壳', desc: '劫主一身劫壳，要破盾', mech: { shield0: 0.25, shieldEvery: [2, 0.12] } },
+  { id: 'zhen', name: '镇煞', desc: '劫主吸煞回血，要禁疗、驱散', mech: { regen: 0.03 } },
+  { id: 'zhan', name: '斩劫', desc: '劫主降灭世劫雷，要撑满回合', mech: { nukeEvery: [3, 0.14] }, surviveMul: 1.3 },
+];
+/** 八司工程：14 天一轮，前 3 天投票，之后捐材料；八座奇观各 10 级。 */
+export const PROJ_DAYS = 14;
+export const PROJ_VOTE_DAYS = 3;
+export const PROJ_NEED_PER_PLAYER = 400;
+export const WONDERS = [
+  { id: 'danlu', name: '万丹炉', desc: '成丹率 +2%/级' },
+  { id: 'qige', name: '百器阁', desc: '炼器成功率 +2%/级' },
+  { id: 'mijing', name: '秘境天门', desc: '秘境收获 +3%/级' },
+  { id: 'yujie', name: '御劫大阵', desc: '纪元天劫伤害 +5%/级' },
+  { id: 'tiance', name: '天策府', desc: '镇魔塔斗法战力 +1%/级' },
+  { id: 'lingquan', name: '聚灵泉', desc: '天时领悟 +3%/级' },
+  { id: 'tianshi', name: '天市', desc: '每天多换 2 次星砂/级' },
+  { id: 'baicao', name: '百草园', desc: '秘境仙草 +4%/级' },
+];
+export const DONATE_WEIGHT = { xianjing: 0.01, xingsha: 0.5, daoyun: 0.5, qihun: 5, danfang: 3, qitu: 4 };
+/** 道统争锋：三大道统、十二座要塞（三座大本营打不破）；每天 4 点战意。 */
+export const FACTIONS = [{ id: 'xuan', name: '玄门' }, { id: 'you', name: '幽冥' }, { id: 'san', name: '散修' }];
+export const FORTS = [
+  { id: 'xuanjing', name: '玄门大本营', cap: 'xuan', law: 'array' }, { id: 'jianbi', name: '剑意绝壁', law: 'sword' }, { id: 'leichi', name: '九霄雷池', law: 'thunder' }, { id: 'danxia', name: '丹霞谷', law: 'pill' },
+  { id: 'youdu', name: '幽冥大本营', cap: 'you', law: 'blood' }, { id: 'xuehai', name: '血海渡', law: 'blood' }, { id: 'yinguo', name: '因果台', law: 'karma' }, { id: 'xukong', name: '虚空裂谷', law: 'space' },
+  { id: 'sanxiu', name: '散修大本营', cap: 'san', law: 'chaos' }, { id: 'xinghe', name: '星河渡口', law: 'star' }, { id: 'guangyin', name: '光阴古道', law: 'time' }, { id: 'hundun', name: '混沌海眼', law: 'chaos' },
+];
+export const WAR_AP = 4;
+export const FORT_ENV = 0.15;
+export const FORT_HIT = 25;
+export const FATIGUE_STEP = 0.2;
+/** 奇观给的加成（按级数换算好），游戏各处读。levels 来自服务器或单机世界。 */
+export function wonderBonus(levels) {
+  const L = (id) => (Number.isFinite(Number(levels?.[id])) ? Number(levels[id]) : 0);
+  return { pill: 0.02 * L('danlu'), forge: 0.02 * L('qige'), mijing: 0.03 * L('mijing'), jie: 0.05 * L('yujie'), tower: 0.01 * L('tiance'), lawTianshi: 0.03 * L('lingquan'), star: Math.floor(2 * L('tianshi')), cao: 0.04 * L('baicao') };
+}

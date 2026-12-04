@@ -24,7 +24,7 @@ import {
   LINGYIN, AFFIXES, AFFIX_IDS, affixCount, affixValue, rerollCost, REFINE_SAFE_FROM, DAOPU_MAX, SPIRIT_SKILLS,
   TOWER_FLOORS, TOWER_LOSSES_PER_DAY, TOWER_CLIMB_PER_DAY, towerLevel, TOWER_BOSS_MULT, TOWER_DEMONS,
   GATE_LEVELS, GATE_QUESTIONS, GATE_WEN_CD_H, GATE_WU_CD_H, GATE_WU, GATE_FOE_MULT,
-  TOWER_MECHS, TOWER_YAMO, BRANCH_FLOORS, BRANCH_MIN_REALM, branchLevel, BRANCH_LOSSES_PER_DAY, BRANCH_CLIMB_PER_DAY, TOWER_PRACTICE_PER_DAY,
+  wonderBonus, TOWER_MECHS, TOWER_YAMO, BRANCH_FLOORS, BRANCH_MIN_REALM, branchLevel, BRANCH_LOSSES_PER_DAY, BRANCH_CLIMB_PER_DAY, TOWER_PRACTICE_PER_DAY,
 } from '../data/xianCraft.js';
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -88,7 +88,7 @@ export const STAR_PRICE = 60;
 export const STAR_BUY_MAX = 20;
 export function starBuyStatus(x, now) {
   const d = dayState(x, now);
-  return { bought: num(d.starBuy), left: d.locked ? 0 : STAR_BUY_MAX - num(d.starBuy), price: STAR_PRICE };
+  return { bought: num(d.starBuy), left: d.locked ? 0 : STAR_BUY_MAX + WB(x).star - num(d.starBuy), price: STAR_PRICE };
 }
 export function buyStar(x, n, now) {
   if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
@@ -111,7 +111,8 @@ function newJobId(x) { const c = C(x); c.seq = num(c.seq) + 1; return `${x.seed}
 export function recipeCost(x, r) { return resolveCost(r.cost, tierOfRealm(x.realm)); }
 export function furnaceLevel(x) { return Math.max(1, Math.min(FURNACE_MAX, Math.floor(num(C(x).furnace, 1)))); }
 export function masteryBonus(x, id) { return Math.min(0.1, 0.01 * Math.floor(num(C(x).mastery?.[id]) / MASTERY_STEP)); }
-export function pillRate(x, r) { return Math.min(0.98, r.rate + num(C(x).pity[r.id]) + lawBoostPill(x) + FURNACE_RATE_STEP * (furnaceLevel(x) - 1) + masteryBonus(x, r.id)); }
+const WB = (x) => wonderBonus(x.wonders);
+export function pillRate(x, r) { return Math.min(0.98, r.rate + num(C(x).pity[r.id]) + lawBoostPill(x) + FURNACE_RATE_STEP * (furnaceLevel(x) - 1) + masteryBonus(x, r.id) + WB(x).pill); }
 /** 会不会这张丹方：基础四张天生就会，其余要丹方残页参悟。 */
 export function knowsRecipe(x, id) { return BASE_RECIPES.includes(id) || Boolean(C(x).known?.[id]); }
 export function learnRecipe(x, id, now) {
@@ -351,7 +352,7 @@ export function forgeCost(g) {
   const gr = GEAR_GRADES[g];
   return resolveCost({ [`jin${gr.jin}`]: gr.cost.jin, xingsha: gr.cost.xingsha, xianjing: gr.cost.xianjing }, gr.jin);
 }
-export function forgeRate(x, g) { return num(C(x).pity.forge) >= FORGE_PITY ? 1 : Math.min(0.98, GEAR_GRADES[g].rate + 0.06 * num(C(x).pity.forge)); }
+export function forgeRate(x, g) { return num(C(x).pity.forge) >= FORGE_PITY ? 1 : Math.min(0.98, GEAR_GRADES[g].rate + 0.06 * num(C(x).pity.forge) + WB(x).forge); }
 export function gearOf(x, slotId) { return C(x).gear[slotId] || null; }
 export function gearName(x, slotId) {
   const g = gearOf(x, slotId);
@@ -593,7 +594,7 @@ function scaleGain(gain, realm, mul = 1) {
 /** 界面预览：这一步能拿到什么（材料换成具体那一阶、仙晶按境界放大）。 */
 export function gainPreview(gain, realm, mul = 1) { return resolveCost(scaleGain(gain, realm, mul), tierOfRealm(realm)); }
 export function safeHalf(gain) { return Object.fromEntries(Object.entries(gain).map(([k, v]) => [k, Math.floor(v / 2)])); }
-function runMul(run) { return Math.pow(MIJING_DIVE_GAIN, num(run.depth)) * affixOf(run).gain * MIJING_GAIN_SCALE; }
+function runMul(run) { return Math.pow(MIJING_DIVE_GAIN, num(run.depth)) * affixOf(run).gain * MIJING_GAIN_SCALE * (1 + num(run.wb)); }
 
 /** 按这一重抽 n 个不重样的岔口：本重偏爱的事件多出，别重偏爱的少出。 */
 function pickEvents(x, id, floor, n = MIJING_NODES, salt = '') {
@@ -621,7 +622,7 @@ export function mijingStart(x, now) {
   const floor = mijingFloor(x);
   c.mijing.run = {
     id, floor, realm: x.realm, level: x.realm + 0.5, events: pickEvents(x, id, floor), step: 0, buff: 0, gains: {}, log: [],
-    hp: 1, mp: 1, depth: 0, phase: 'walk', lost: false, aff: mijingAffixes(now).map((a) => a.id),
+    hp: 1, mp: 1, depth: 0, phase: 'walk', lost: false, aff: mijingAffixes(now).map((a) => a.id), wb: WB(x).mijing,
   };
   return { ok: true, run: c.mijing.run, name: MIJING_FLOORS[floor] };
 }
@@ -724,7 +725,13 @@ export function mijingChoose(x, choice0, now) {
   const seedStr = `${x.seed}|mj|${run.id}|${num(run.depth)}|${run.step}`;
   const tier = tierOfRealm(run.realm);
   const mul = runMul(run);
-  const pend = (gain) => { const g = resolveCost(scaleGain(gain, run.realm, mul), tier); merge(run.gains, g); return g; };
+  const caoMul = 1 + WB(x).cao;
+  const pend = (gain) => {
+    const g = resolveCost(scaleGain(gain, run.realm, mul), tier);
+    if (caoMul > 1) for (const k of Object.keys(g)) if (k.startsWith('cao')) g[k] = Math.floor(g[k] * caoMul + 0.5);
+    merge(run.gains, g);
+    return g;
+  };
   // 收手
   if (choice0 === 'leave') {
     const total = { ...run.gains };
@@ -870,7 +877,7 @@ export function towerMod(x, foe) {
 }
 function towerMeSpec(x, foe, use = false) {
   const extra = use ? fightExtra(x) : { pct: fightBuffPreview(x), gear: null };
-  const s = playerSpec(x, 'challenge', plus(extra, towerMod(x, foe)));
+  const s = playerSpec(x, 'challenge', plus(extra, towerMod(x, foe) + WB(x).tower));
   const ym = foe.yamo?.picked ? TOWER_YAMO.find((q) => q.id === foe.yamo.picked) : null;
   return ym ? { ...s, adj: { ...ym.me } } : s;
 }

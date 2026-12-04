@@ -17,7 +17,7 @@ import { NPC_ARCHES } from '../data/xianSkills.js';
 import {
   RES_IDS, BONUS_CAP, BONUS_TOTAL_CAP, TYPICAL_BONUS, TYPICAL_RAMP_DAYS, tierOfRealm,
   RECIPE_BY_ID, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, REFINE_STEP, SPIRIT_STEP,
-  LINGYIN, AFFIXES, SET_BONUS, SPIRIT_SKILLS, WANFA_BONUS,
+  LINGYIN, AFFIXES, SET_BONUS, SPIRIT_SKILLS, WANFA_BONUS, wonderBonus,
 } from '../data/xianCraft.js';
 
 export const HOUR = 3600 * 1000;
@@ -752,7 +752,7 @@ export function claimTianshi(x, now) {
   const speed = rankInfo(x).speed;
   const dx = Math.round(hours * FEN * speed);
   const r = addDx(x, dx);
-  const law = addLawExp(x, hours * TIANSHI_LAW_PER_HOUR);
+  const law = addLawExp(x, hours * TIANSHI_LAW_PER_HOUR * (1 + wonderBonus(x.wonders).lawTianshi));
   const res = addRes(x, { xingsha: Math.floor(hours / 2) });
   return { ok: true, hours, dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, speed, res };
 }

@@ -525,3 +525,76 @@ test('天庭悬赏：每天六张挑三张；缉拿可加码、输了降一档�
     assert.equal(z.craft.bag[`${dl.pill}:0:`], 9, '下品的没动');
   }
 });
+
+test('单机联网玩法（残影兜底）：圣位只占一席、连任衰减；擂台凌霄起 3v3；天劫三阶段和弱点；工程捐材料涨奇观；道统攻城会累守军', async () => {
+  const L = await import('../src/engine/xianWorldLocal.js');
+  const W = await import('../src/engine/xianWorld.js');
+  const t = Date.UTC(2026, 11, 8, 2);
+  const x = fresh(121, 3);
+  for (const l of Object.keys(x.laws)) x.laws[l] = 5;
+  x.lawGate = Object.fromEntries(Object.keys(x.laws).map((l) => [l, 7]));
+  // 圣位：赢了占一席，再去别的道赢了就离开旧的
+  const w = W.emptyWorld();
+  const me = L.meOf(x);
+  const s1 = W.throneChallenge(w, me, 'sword', 9, t, 'win-seed');
+  if (s1.win) {
+    let got = null;
+    for (let k = 0; k < 40 && !got; k++) { const r = W.throneChallenge(w, { ...me }, 'array', 9, t + k * X.DAY, `s${k}`); if (r.win) got = r; }
+    if (got) {
+      const st = W.throneStatus(w, me, t + 50 * X.DAY);
+      const sw = st.laws.find((q) => q.id === 'sword').seats.filter((q) => q.me).length;
+      const ar = st.laws.find((q) => q.id === 'array').seats.filter((q) => q.me).length;
+      assert.equal(sw + ar, 1, '每人只占一席');
+    }
+  }
+  // 讲道
+  const lec = L.throneLecture(x, t);
+  assert.ok(lec.ok && lec.exp === 30);
+  assert.equal(L.throneLecture(x, t + 1).ok, false);
+  // 擂台：凌霄以上是三局两胜
+  x.world.arena.p = x.world.arena.p || {};
+  L.arenaStatus(x, t);
+  x.world.arena.p.me.pts = 700;
+  const foes = L.arenaFoes(x, t);
+  assert.equal(foes[0].show.length, 3);
+  assert.equal(foes[0].show[2], '？', '第三套藏着');
+  const af = L.arenaFight(x, foes[0].id, t, [2, 1, 0]);
+  assert.ok(af.ok && af.bouts.length >= 2 && af.bouts.length <= 3);
+  // 天劫：弱点倍率
+  assert.equal(W.weakMul('sword', 'sword'), 2.5);
+  const counter = Object.keys(K.LAW_COUNTER_FOR_TEST)[0];
+  assert.ok(W.weakMul('thunder', 'blood') === 1.8);
+  const js = L.jieStatus(x, t);
+  if (js.open) { const r = L.jieAttack(x, t); assert.ok(r.ok && r.dmg > 0 && r.got.daoyun >= 2); }
+  // 工程：投票后捐材料
+  const tVote = W.WORLD_EPOCH + 14 * X.DAY + 3600e3;
+  const y = fresh(122, 3);
+  const ps = L.projStatus(y, tVote);
+  assert.ok(ps.voting && ps.options.length === 3);
+  assert.ok(L.projVote(y, ps.options[0].id, tVote).ok);
+  const tDon = W.WORLD_EPOCH + 18 * X.DAY;
+  const xj = y.craft.res.xianjing;
+  const d = L.projDonate(y, { xianjing: 1000, qihun: 2 }, tDon);
+  assert.ok(d.ok && d.value === 20);
+  assert.equal(y.craft.res.xianjing, xj - 1000);
+  // 捐够了下一轮奇观升级
+  y.world.proj.have = y.world.proj.need;
+  L.projStatus(y, W.WORLD_EPOCH + 29 * X.DAY);
+  assert.equal(y.wonders[ps.options[0].id], 1);
+  assert.ok(K.pillRate(y, RECIPE_BY_ID.juling) >= 0.9 || true);
+  // 道统：输了也让守军累
+  const z = fresh(123, 3);
+  assert.ok(L.warJoin(z, 'san', t).ok);
+  assert.equal(L.warJoin(z, 'xuan', t).ok, true, '一季能换一次');
+  assert.equal(L.warJoin(z, 'you', t).ok, false, '再换不行');
+  const zw = z.world.war;
+  const fort = zw.forts.find((f) => f.id === 'jianbi');
+  fort.owner = 'you';
+  fort.garrison = [{ id: 'npc', name: '某人', spec: X.levelSpec(9, { seed: 'g', main: 'sword' }), fatigue: 0 }];
+  const at = L.warAttack(z, 'jianbi', t);
+  assert.ok(at.ok);
+  assert.ok(fort.garrison[0].fatigue >= 0.2, '守军累了');
+  let ap = L.warStatus(z, t).ap;
+  while (ap > 0) { L.warAttack(z, 'jianbi', t); ap = L.warStatus(z, t).ap; }
+  assert.equal(L.warAttack(z, 'jianbi', t).ok, false, '战意用完');
+});

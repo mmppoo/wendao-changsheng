@@ -16,6 +16,7 @@ import {
 } from '../src/engine/xian.js';
 import { LAWS } from '../src/data/realms.js';
 import { BONUS_CAP } from '../src/data/xianCraft.js';
+import { installWorld } from './xianWorld.mjs';
 
 export const COURT_SEED = Number(process.env.WENDAO_COURT_SEED || 20261204);
 /** 仙界篇上线时间：单机先玩的仙身，联网时按它自己的生成时间算，但最早只认到这一天。 */
@@ -180,7 +181,8 @@ export function sanitizeSnapshot(x, firstSeen, t) {
   const SP = ['poyue', 'xuanjia', 'jingxin', 'gongming', 'taxu'];
   const sp = (Array.isArray(d.sp) ? d.sp : []).filter((q, i, arr) => q && SP.includes(q.id) && arr.findIndex((w) => w?.id === q.id) === i).slice(0, 2).map((q) => ({ id: q.id, lv: Math.max(1, Math.min(5, Math.floor(Number(q.lv) || 1))) }));
   const order = (Array.isArray(d.order) ? d.order : []).filter((q) => typeof q === 'string' && q.length < 24).slice(0, 3);
-  const dao = main ? { main, subs, order, sp } : {};
+  const lineup = (Array.isArray(d.lineup) ? d.lineup : []).filter((q, i, arr) => ids.includes(q) && arr.indexOf(q) === i).slice(0, 3);
+  const dao = main ? { main, subs, order, sp, lineup } : {};
   // 法宝属性：每项不超过五槽全满的理论值，再按本境加成上限折算
   const G = src.gear && typeof src.gear === 'object' ? src.gear : {};
   const fr = BONUS_CAP[realm] / 0.9;
@@ -650,6 +652,8 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
     };
   };
 
+  // v10.6 联网玩法（十道圣位、论道擂台、纪元天劫、八司工程、道统争锋）
+  installWorld(db, routes, { auth, now, httpErr, limiter, randomFn, rowOf: (no) => { const r = st.get.get(no); if (r) { const s = st.seatOfPlayer.get(no); r.rank = s ? parseSeat(s.seat).rank : 8; } return r; }, rowSpec, horn });
   return { st, npcAt, occupant };
 }
 

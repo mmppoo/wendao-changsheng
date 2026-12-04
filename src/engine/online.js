@@ -110,7 +110,7 @@ export async function apiPublic(path) {
 /** 上传给服务器的仙身快照（只要算战力和排名用的几样）。 */
 export function xianSnapshot(x) {
   // seat：单机里坐着的官位，第一次联网时服务器照样给一个同品的位置
-  return { name: x.name, realm: x.realm, layer: x.layer, laws: x.laws, office: x.office, bornAt: x.bornAt, bonus: permBonus(x), dao: (() => { const d = daoOf(x); return { main: d.main, subs: d.subs, order: d.order, sp: x.craft ? spiritsOf(x) : [] }; })(), gear: gearStats(x), pills: Math.min(2, bagCount(x, 'humin')), seat: x.court?.online ? null : (x.court?.mine || null) };
+  return { name: x.name, realm: x.realm, layer: x.layer, laws: x.laws, office: x.office, bornAt: x.bornAt, bonus: permBonus(x), dao: (() => { const d = daoOf(x); return { main: d.main, subs: d.subs, order: d.order, sp: x.craft ? spiritsOf(x) : [], lineup: Array.isArray(x.lineup) ? x.lineup.slice(0, 3) : [] }; })(), gear: gearStats(x), pills: Math.min(2, bagCount(x, 'humin')), seat: x.court?.online ? null : (x.court?.mine || null) };
 }
 
 /** 把服务器的官位状态写回本机仙身（官位以服务器为准）。 */

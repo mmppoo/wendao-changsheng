@@ -223,3 +223,48 @@ test('v10.2 仙器加成：上传的加成按境界封顶，只升不降，算�
   assert.equal(b2.json.list.find((r) => r.name === '甲').power, row.power, '旧手机传上来的低加成不会把战力拉低');
   srv.close();
 });
+
+test('联网玩法：同一套规则在服务器上跑，全服共享一个世界；圣位、擂台、天劫、工程、道统都能走通', async (tc) => {
+  const { srv, call, login, tick } = await start();
+  tc.after(() => srv.close());
+  tick(200 * DAY);
+  const a = await login('WA', '甲');
+  const b = await login('WB', '乙');
+  await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 3, layer: 2, laws: allLaws(5), bornAt: T0, dao: { main: 'sword', lineup: ['sword', 'array', 'star'] } } }, a);
+  await call('PUT', '/v1/xian', { xian: { name: '乙', realm: 3, layer: 2, laws: allLaws(5), bornAt: T0 } }, b);
+  const s = await call('GET', '/v1/xian/world', null, a);
+  assert.equal(s.status, 200);
+  assert.ok(s.json.thrones.laws.length === 10 && s.json.arenaFoes.length === 3 && s.json.war.forts.length === 12);
+  // 圣位
+  const th = await call('POST', '/v1/xian/world', { feature: 'throne', action: 'challenge', args: { law: 'sword', i: 9 } }, a);
+  assert.equal(th.status, 200);
+  assert.ok(th.json.ok);
+  if (th.json.win) {
+    const sb = await call('GET', '/v1/xian/world', null, b);
+    assert.ok(sb.json.thrones.laws.find((l) => l.id === 'sword').seats[9].real, '别人看得到真人坐的圣位');
+  }
+  // 擂台：两个真人积分接近，能匹配到对方
+  const foes = s.json.arenaFoes;
+  const f = await call('POST', '/v1/xian/world', { feature: 'arena', action: 'fight', args: { foe: foes[0].id } }, a);
+  assert.ok(f.json.ok && typeof f.json.win === 'boolean');
+  const sb2 = await call('GET', '/v1/xian/world', null, b);
+  assert.ok(sb2.json.arenaFoes.some((q) => q.name === '甲'), '擂台能匹配到真人');
+  // 天劫：两个人打同一个劫主血池
+  const st0 = (await call('GET', '/v1/xian/world', null, a)).json.jie;
+  if (st0.open) {
+    const j1 = await call('POST', '/v1/xian/world', { feature: 'jie', action: 'attack' }, a);
+    const j2 = await call('POST', '/v1/xian/world', { feature: 'jie', action: 'attack' }, b);
+    assert.ok(j1.json.ok && j2.json.ok);
+    assert.equal(j2.json.hp, Math.max(0, st0.hp - j1.json.dmg - j2.json.dmg), '共用血池');
+  }
+  // 道统
+  assert.ok((await call('POST', '/v1/xian/world', { feature: 'war', action: 'join', args: { fac: 'xuan' } }, a)).json.ok);
+  const atk = await call('POST', '/v1/xian/world', { feature: 'war', action: 'attack', args: { fort: 'xuehai' } }, a);
+  assert.ok(atk.json.ok);
+  assert.equal((await call('POST', '/v1/xian/world', { feature: 'war', action: 'attack', args: { fort: 'youdu' } }, a)).json.ok, false, '大本营打不破');
+  // 工程投票
+  const pj = (await call('GET', '/v1/xian/world', null, a)).json.proj;
+  if (pj.voting) assert.ok((await call('POST', '/v1/xian/world', { feature: 'proj', action: 'vote', args: { id: pj.options[0].id } }, a)).json.ok);
+  assert.equal((await call('POST', '/v1/xian/world', { feature: 'nope', action: 'x' }, a)).status, 400);
+  srv.close();
+});
