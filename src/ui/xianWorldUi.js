@@ -15,7 +15,7 @@ import {
   ARENA_TIERS, ARENA_TEAM_TIER, ARENA_DAILY, ERA_DAYS, JIE_OPEN_DAYS, JIE_DAILY, JIE_PHASES,
   PROJ_DAYS, PROJ_VOTE_DAYS, WONDERS, FACTIONS, FORTS, WAR_AP, FORT_ENV, FORT_HIT, MENTOR, WORLD_MIN_REALM, wonderBonus,
 } from '../data/xianCraft.js';
-import { R, px, fmt, pct, leftText, card, foot, btn, foeRow, empty, tip, list, bar, gainRow, gainText, gotoBtn } from './xianKit.js';
+import { R, px, fmt, pct, leftText, card, foot, btn, foeRow, empty, tip, list, bar, gainRow, gainText, gotoBtn, effRealm } from './xianKit.js';
 
 const TAB = 'world';
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -142,11 +142,14 @@ function netWait(x, ctx) {
 
 /** 没到开放境界：整页只放一张说明。 */
 const realmText = (r) => `${X.XIAN_REALMS[Math.max(0, Math.min(X.XIAN_REALMS.length - 1, num(r)))]?.name || ''}境`;
+let viewOnline = false; // view() 每次画之前设好：联网时开放条件按服务器核定的境界说
 function lockedCard(x, title, key, intro, gets) {
   const need = WORLD_MIN_REALM[key];
+  const mine = effRealm(x, viewOnline);
+  const note = viewOnline && mine < num(x.realm) ? `神庭按你的上线时长核定为${realmText(mine)}（本机是${realmText(x.realm)}），` : `你现在是${realmText(mine)}，`;
   return card(title, `${realmText(need)}开放`, `
     <p>${intro}</p>
-    ${list([`能得：${gets}`, `你现在是${realmText(x.realm)}，修到${realmText(need)}就开放。`])}`, 'is-locked');
+    ${list([`能得：${gets}`, `${note}修到${realmText(need)}就开放。`])}`, 'is-locked');
 }
 const timeText = (at) => new Date(num(at) + 8 * X.HOUR).toISOString().slice(5, 16).replace('-', '月').replace('T', '日 ');
 function reportText(r) {
@@ -613,6 +616,7 @@ export default {
   subs: (x, ctx) => { const dt = dots(x, safeSnap(x, ctx)); return SUBS.map(([k, n]) => [k, n, Boolean(dt[k])]); },
   dot(x, t, ctx) { const dt = dots(x, safeSnap(x, ctx)); return Object.values(dt).some(Boolean); },
   view(sub, x, meta, ctx) {
+    viewOnline = ctx.isOnline(x);
     const d = snap(x, ctx);
     if (!d) return netWait(x, ctx);
     const fn = VIEWS[sub] || throneView;

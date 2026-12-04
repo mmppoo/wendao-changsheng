@@ -190,7 +190,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     if (!el || !x) return;
     const cal = X.xianCalendar(x, now());
     const net = !onlineEnabled() ? '' : isOnline(x) && !ui.net.error
-      ? `<span class="xc-net is-on">全服神庭 · 玩家号 ${escapeHtml(String(ctx.myNo(x) || ''))}</span>`
+      ? `<span class="xc-net is-on">全服神庭 · 玩家号 ${escapeHtml(String(ctx.myNo(x) || ''))}${x.court?.clamped && Number.isFinite(Number(x.court.serverRealm)) ? ` · 神庭按上线时长核定为${escapeHtml(X.XIAN_REALMS[x.court.serverRealm]?.name || '')}境` : ''}</span>`
       : `<span class="xc-net">${ui.net.loading ? '正在连接神庭…' : '单机（连不上神庭）'}</span>`;
     el.innerHTML = `<div class="xc-main"><span>仙历</span><b>第 ${cal.year.toLocaleString()} 年 · ${cal.month} 月</b></div><div class="xc-sub">凡界已过 ${X.mortalYearsText(cal.mortalYears)}${net}</div>`;
   }

@@ -345,3 +345,21 @@ test('修补（天下页）：服务器状态带「今天做过没有」和开�
   assert.match(wj.reason, /圣人/);
   srv.close();
 });
+
+test('修补：同境同层时「你第几」和榜上标出来的那一行一致（境界榜、法则榜）', async () => {
+  const { srv, call, login, tick } = await start();
+  const a = await login('A', '甲');
+  const b = await login('B', '乙');
+  tick(30 * DAY);
+  await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 1, layer: 1, laws: allLaws(5), bornAt: T0 } }, a);
+  tick(60000);
+  await call('PUT', '/v1/xian', { xian: { name: '乙', realm: 1, layer: 1, laws: allLaws(5), bornAt: T0 } }, b);
+  for (const type of ['realm', 'law', 'power']) {
+    for (const [tok, no] of [[a, null], [b, null]]) {
+      const bd = (await call('GET', `/v1/xian/board?type=${type}`, null, tok)).json;
+      const at = bd.list.findIndex((r) => r.no === bd.mine.no);
+      assert.equal(bd.mine.pos, at + 1, `${type} 榜：mine.pos=${bd.mine.pos} 实际第 ${at + 1} 行`);
+    }
+  }
+  srv.close();
+});

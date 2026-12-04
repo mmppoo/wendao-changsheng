@@ -94,6 +94,11 @@ export function gotoBtn(label, tab, sub = '', { style = 'ghost' } = {}) {
   return `<button type="button" class="btn ${cls} btn-sm xk-goto" data-goto="${tab}${sub ? `:${sub}` : ''}">${label}</button>`;
 }
 
+/** 联网时用服务器核定的境界（按上线时长封顶），单机用本机境界。 */
+export function effRealm(x, online) {
+  return online && Number.isFinite(Number(x?.court?.serverRealm)) ? Number(x.court.serverRealm) : Number(x?.realm) || 0;
+}
+
 /** 页内小页签。items: [[key, 名字, 有红点?]]。 */
 export function subtabs(tab, items, cur) {
   return `<div class="xian-subtabs${items.length > 3 ? ' is-many' : ''}">${items.map(([k, name, dot]) => `<button type="button" data-sub="${tab}:${k}" class="${cur === k ? 'is-on' : ''}">${name}${dot ? '<i class="xian-dot"></i>' : ''}</button>`).join('')}</div>`;

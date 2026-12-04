@@ -156,9 +156,9 @@ function furnaceSlotsHtml(x, t) {
       const fire = FIRES[j.fire]?.name || '文火';
       out.push(`<div class="xd-furnace ${j.ready ? 'is-ready' : 'is-burning'}">
         <div class="xd-stove">${FURNACE}</div>
-        <div class="xd-fmain"><b>${r ? r.name : '丹药'}</b><span>${fire} · ${j.ready ? '丹成与否，开炉方知' : `还要 ${leftText(j.left)}`}</span>
+        <div class="xd-fmain"><b>${r ? r.name : '丹药'}</b><span>${fire} · ${j.ready ? '丹成与否，取丹方知' : `还要 ${leftText(j.left)}`}</span>
           <div class="xd-heat"><i style="width:${(done * 100).toFixed(1)}%"></i></div></div>
-        ${j.ready ? btn('开炉', 'craft.collect', j.id) : ''}
+        ${j.ready ? btn('取丹', 'craft.collect', j.id) : ''}
       </div>`);
     }
   }

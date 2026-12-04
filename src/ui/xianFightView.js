@@ -181,8 +181,8 @@ export function createFightView({ sfx = null } = {}) {
       n.className = `xfv-pop is-${p.k}${p.crit ? ' is-crit' : ''}`;
       const text = p.k === 'miss' ? '闪' : p.k === 'break' ? '破盾' : p.k === 'heal' ? `+${fmt(p.v)}` : p.k === 'shield' ? `盾 ${fmt(p.v)}` : p.crit ? `会心 ${fmt(p.v)}` : fmt(p.v);
       n.textContent = text;
-      n.style.left = `${((x + (k % 2 ? 7 : -7)) / W) * 100}%`;
-      n.style.top = `${((GROUND - 30 - (k % 3) * 6) / H) * 100}%`;
+      n.style.left = `${((x + (k % 2 ? 6 : -6)) / W) * 100}%`;
+      n.style.top = `${((GROUND - 30 - (k % 4) * 7) / H) * 100}%`;
       n.style.animationDuration = `${900 / st.speed}ms`;
       popsEl.appendChild(n);
       setTimeout(() => n.remove(), 950 / st.speed);
@@ -220,8 +220,12 @@ export function createFightView({ sfx = null } = {}) {
       addLines(fr);
       let k = 0;
       let hurt = false;
+      const perTarget = {};
       for (const p of fr.pops || []) {
-        setTimeout(() => { if (st && el) popUp(p, k); }, (k * 110) / st.speed);
+        // 每个数字记住自己是第几个（延时回调里不能读循环变量，否则全叠在一处）；同一人身上的数字往上错开
+        const order = k;
+        const slot = perTarget[p.to] = (perTarget[p.to] ?? -1) + 1;
+        setTimeout(() => { if (st && el) popUp(p, slot); }, (order * 110) / st.speed);
         k++;
         if (p.k === 'dmg' || p.k === 'dot') { st.shake[p.to] = 1; st.flash[p.to] = 1; hurt = true; if (p.crit) st.fx.push({ k: 'crit', s: p.to, age: 0 }); }
         if (p.k === 'break') st.fx.push({ k: 'shatter', s: p.to, age: 0 });

@@ -246,7 +246,10 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
     topRealm: db.prepare(`SELECT x.* FROM xian x JOIN players p ON p.no = x.player_no WHERE p.banned = 0 ORDER BY x.realm DESC, x.layer DESC, x.power DESC, x.realm_at ASC LIMIT ?`),
     topPower: db.prepare(`SELECT x.* FROM xian x JOIN players p ON p.no = x.player_no WHERE p.banned = 0 ORDER BY x.power DESC LIMIT ?`),
     topLaw: db.prepare(`SELECT x.* FROM xian x JOIN players p ON p.no = x.player_no WHERE p.banned = 0 ORDER BY x.law_pts DESC, x.power DESC LIMIT ?`),
-    myRealmPos: db.prepare('SELECT COUNT(*) AS n FROM xian WHERE realm > ? OR (realm = ? AND layer > ?) OR (realm = ? AND layer = ? AND power > ?)'),
+    // 我的名次：和榜单同一套排序（境界、小层、战力、先到者在前；不算封禁的号）
+    myRealmPos: db.prepare(`SELECT COUNT(*) AS n FROM xian x JOIN players p ON p.no = x.player_no WHERE p.banned = 0 AND x.player_no <> ? AND (x.realm > ? OR (x.realm = ? AND x.layer > ?) OR (x.realm = ? AND x.layer = ? AND x.power > ?) OR (x.realm = ? AND x.layer = ? AND x.power = ? AND x.realm_at < ?))`),
+    myLawPos: db.prepare(`SELECT COUNT(*) AS n FROM xian x JOIN players p ON p.no = x.player_no WHERE p.banned = 0 AND x.player_no <> ? AND (x.law_pts > ? OR (x.law_pts = ? AND x.power > ?))`),
+    myPowerPos: db.prepare(`SELECT COUNT(*) AS n FROM xian x JOIN players p ON p.no = x.player_no WHERE p.banned = 0 AND x.player_no <> ? AND x.power > ?`),
     count: db.prepare('SELECT COUNT(*) AS n FROM xian'),
     histPut: db.prepare('INSERT INTO xian_history(at, year, kind, player_no, text) VALUES (?, ?, ?, ?, ?)'),
     histList: db.prepare('SELECT * FROM xian_history WHERE id < ? ORDER BY id DESC LIMIT ?'),
@@ -637,7 +640,14 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
     try {
       const p = auth(req);
       const x = st.get.get(p.no);
-      if (x) mine = { no: p.no, pos: st.myRealmPos.get(x.realm, x.realm, x.layer, x.realm, x.layer, x.power).n + 1 };
+      if (x) {
+        // 在榜上就直接用榜上的位置（保证「你第几」和标出来的那一行一致），不在榜上再按同一排序数
+        const at = rows.findIndex((r) => r.player_no === p.no);
+        const n = at >= 0 ? at : type === 'law' ? st.myLawPos.get(p.no, x.law_pts, x.law_pts, x.power).n
+          : type === 'power' ? st.myPowerPos.get(p.no, x.power).n
+            : st.myRealmPos.get(p.no, x.realm, x.realm, x.layer, x.realm, x.layer, x.power, x.realm, x.layer, x.power, x.realm_at).n;
+        mine = { no: p.no, pos: n + 1 };
+      }
     } catch { /* 不登录也能看 */ }
     return {
       type,

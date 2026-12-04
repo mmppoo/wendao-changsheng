@@ -125,6 +125,9 @@ export function applyCourtState(x, s) {
   x.court.cooldownUntil = Number(s.cooldownUntil) || 0;
   x.court.serverToday = s.today || null;
   x.court.playerNo = s.no || null;
+  // 服务器核定的境界（按上线时长封顶）：联网玩法的开放条件、对手都按它算
+  if (Number.isFinite(Number(s.realm))) { x.court.serverRealm = Number(s.realm); x.court.serverLayer = Number(s.layer) || 0; }
+  x.court.clamped = Boolean(s.clamped);
   if (Array.isArray(s.reports) && s.reports.length) {
     x.court.reports = [...(x.court.reports || []), ...s.reports.map((r) => ({ at: r.at, win: r.win, text: r.text }))].slice(-12);
   }

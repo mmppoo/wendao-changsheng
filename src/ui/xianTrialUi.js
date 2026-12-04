@@ -468,7 +468,7 @@ function towerHtml(x, ctx) {
 
   const legend = `<details class="tw-legend"><summary>六种机制怎么破</summary>${TOWER_MECHS.map((m) => mechBox({ id: m.id, name: m.name, desc: m.desc, hint: m.hint })).join('')}</details>`;
   const rules = card('天塔规矩', '', list([
-    `塔层是破境门槛：破混元要 25 层，往后每破一境多要 50 层，破无极要 425 层。`,
+    towerGateText(),
     `每天最多爬 ${TOWER_CLIMB_PER_DAY} 层，输 ${TOWER_LOSSES_PER_DAY} 次就收手；输了不耗任何东西。`,
     '首通一层给精金、仙晶；镇守魔将另给器魂精魄，每十层给器图，每二十五层给丹方残页。',
   ]) + legend, 'tw-rules');
@@ -594,6 +594,17 @@ const gainLine = (r) => [
   r.lawUps?.length ? r.lawUps.join('，') : '',
 ].filter(Boolean).join('，');
 const withGot = (got, pre = '得') => (gainText(got) ? `${pre}${gainText(got)}` : '');
+
+/** 塔层门槛说明：从境界表算，门槛一改这里跟着变。 */
+function towerGateText() {
+  const R = X.XIAN_REALMS;
+  const g = R.map((r, i) => ({ to: R[i + 1]?.name, n: r.gate?.tower })).filter((o) => o.to && o.n);
+  if (!g.length) return '';
+  const steps = g.slice(2).map((o, i) => o.n - g[i + 1].n);
+  const even = steps.length && steps.every((d) => d === steps[0]);
+  const head = g.slice(0, 2).map((o) => `破${o.to}要 ${o.n} 层`).join('、');
+  return `塔层是破境门槛：${head}${even ? `，往后每破一境多要 ${steps[0]} 层` : ''}，破${g[g.length - 1].to}要 ${g[g.length - 1].n} 层。`;
+}
 
 export default {
   tab: 'trial',
