@@ -7,6 +7,7 @@ import * as K from '../engine/xianCraft.js';
 import {
   RES, RECIPES, PILL_GRADES, tierOfRealm,
   GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, BONUS_CAP, refineCap, refineCost, refineRate,
+  MIJING_FLOORS, MIJING_BOSS_GAIN,
 } from '../data/xianCraft.js';
 
 const px = (rects, size = 12, cls = '') => `<svg class="px-ico ${cls}" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
@@ -276,4 +277,123 @@ function slotDetail(x, s, g, maxG, busy) {
     </div>`;
   }
   return `<div class="xg-detail">${refine}${recast}<div class="xg-sub">${g ? '锻一件新的（好的才换上）' : '锻造'}${busy ? '<em>器炉正忙</em>' : ''}</div>${forges.join('')}</div>`;
+}
+
+// ---------- 九重秘境 ----------
+
+/** 九重秘境各自的配色：[天色上, 天色下, 远山, 近山, 门光]。 */
+const MJ_PAL = [
+  ['#16303a', '#2f6a5a', '#244a40', '#13261f', '#9ff0c0'], // 青冥药谷
+  ['#3a1a16', '#8a3a24', '#5a2a1c', '#2a120c', '#ffcf5c'], // 赤霞矿脉
+  ['#142236', '#3a6a8a', '#2a4a66', '#13233a', '#cfeaff'], // 玄冰古洞
+  ['#120f24', '#3a2a5a', '#2a2244', '#16122a', '#ffe699'], // 星陨荒原
+  ['#22080c', '#5a1018', '#3a0c12', '#1a0508', '#f07660'], // 幽冥血海
+  ['#1a1430', '#5a4a8a', '#3a3066', '#1c1636', '#e9d5ff'], // 太虚幻境
+  ['#1a1c22', '#4a505a', '#33373f', '#16181c', '#e8fbff'], // 混元剑冢
+  ['#0e1420', '#2a3a5a', '#1e2a44', '#0c1220', '#d8b4ff'], // 鸿蒙道墟
+  ['#06070c', '#1c1c2c', '#14141f', '#08080e', '#fff4c4'], // 无极天渊
+];
+function mjScene(floor, active) {
+  const [s1, s2, m1, m2, glow] = MJ_PAL[floor] || MJ_PAL[0];
+  const id = `mjg${floor}`;
+  const mtn = (pts, c) => pts.map(([x, y, w]) => R(x, y, w, 48 - y, c)).join('');
+  return `<svg class="mj-scene${active ? ' is-active' : ''}" viewBox="0 0 120 48" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s1}"/><stop offset="1" stop-color="${s2}"/></linearGradient></defs>
+    <rect width="120" height="48" fill="url(#${id})"/>
+    ${R(14, 6, 1, 1, glow)}${R(40, 3, 1, 1, glow)}${R(88, 7, 1, 1, glow)}${R(104, 4, 1, 1, glow)}${R(70, 10, 1, 1, glow)}
+    ${mtn([[0, 28, 10], [10, 24, 8], [18, 20, 6], [24, 23, 8], [32, 27, 10], [76, 26, 8], [84, 21, 6], [90, 17, 6], [96, 22, 8], [104, 26, 16]], m1)}
+    ${mtn([[0, 36, 14], [14, 33, 10], [24, 38, 18], [78, 37, 14], [92, 32, 10], [102, 35, 18]], m2)}
+    <g class="mj-gate">
+      ${R(50, 18, 20, 3, '#06080e')}${R(48, 16, 24, 2, '#06080e')}${R(49, 17, 22, 1, '#9c7c3c')}
+      ${R(52, 21, 3, 21, '#06080e')}${R(65, 21, 3, 21, '#06080e')}${R(53, 21, 1, 21, '#5a4a40')}${R(66, 21, 1, 21, '#5a4a40')}
+      <rect class="mj-portal" x="55" y="21" width="10" height="21" fill="${glow}"/>
+      ${R(57, 24, 6, 15, s2)}${R(58, 26, 4, 11, glow)}
+    </g>
+    ${R(0, 42, 120, 6, m2)}${R(40, 42, 40, 1, glow)}
+  </svg>`;
+}
+
+function gainChips(gain, realm) {
+  const g = K.gainPreview(gain, realm);
+  return Object.entries(g).filter(([, v]) => v > 0).map(([k, v]) => `<span>${matIcon(k)}${v}</span>`).join('');
+}
+const chanceWord = (p) => (p >= 0.75 ? '稳胜' : p >= 0.55 ? '占优' : p >= 0.4 ? '五五开' : p >= 0.2 ? '吃力' : '难敌');
+const chanceCls = (p) => (p >= 0.55 ? 'is-good' : p >= 0.4 ? 'is-even' : 'is-bad');
+
+/** last：上一趟走完时的结算（界面留着给玩家看）。 */
+export function mijingHtml(x, t, escapeHtml, last, note = null) {
+  const st = K.mijingStatus(x, t);
+  const run = st.run;
+  const floor = run ? run.floor : st.floor;
+  const buff = K.fightBuffLeft(x);
+  const p = X.playerPower(x, 'challenge', buff.fights ? buff.pct : 0);
+  const floors = MIJING_FLOORS.map((n, i) => `<i class="${i < floor ? 'is-past' : i === floor ? 'is-now' : ''}" title="${n}"></i>`).join('');
+  const head = `
+    <div class="shop-card xian-card mj-head">
+      <div class="mj-sky">${mjScene(floor, Boolean(run))}
+        <div class="mj-title"><small>九重秘境 · 第 ${'一二三四五六七八九'[floor]} 重</small><b>${MIJING_FLOORS[floor]}</b></div>
+      </div>
+      <div class="mj-floors">${floors}</div>
+      <div class="mj-meta"><span>今日 ${st.used}/${st.max} 趟</span><span>你的战力 ${Math.round(p).toLocaleString()}${buff.fights ? `（紫霄药力 ${buff.fights} 场）` : ''}</span></div>
+    </div>`;
+  if (!run) {
+    const boss = K.mijingFoe(x, { level: x.realm + 0.5 }, 1);
+    const ch = X.winChance(p, boss);
+    const lastBox = last ? `
+      <div class="shop-card xian-card mj-result ${last.win ? 'is-win' : ''}">
+        <div class="shop-card-top"><b>上一趟所得</b><span class="shop-tag">${last.win ? '斩了秘境之主' : last.left ? '没打秘境之主就出来了' : '秘境之主没打过'}</span></div>
+        <div class="mj-gains">${Object.entries(last.total || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${matIcon(k)}<b>${v}</b></span>`).join('') || '<em>两手空空</em>'}</div>
+      </div>` : '';
+    return `${head}${lastBox}
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>入秘境</b><span class="shop-tag">一趟五步</span></div>
+        <p>每趟四个岔口，每个二选一：稳妥的少拿，冒险的要斗一场，赢了多拿、输了只拿一半。走到底是秘境之主，打赢了有大份材料。秘境跟着你的境界往深处开。</p>
+        <div class="xian-foe"><div class="xian-foe-seat"><span>守关</span><b>主</b></div><div class="xian-foe-main"><b>${MIJING_FLOORS[floor]}之主</b><span>战力 ${boss.toLocaleString()}</span></div><em class="${chanceCls(ch)}">${chanceWord(ch)}</em>
+        <button type="button" class="btn btn-primary btn-sm" data-act="mjstart" ${st.left > 0 ? '' : 'disabled'}>${st.left > 0 ? '进入' : '明日再来'}</button></div>
+      </div>`;
+  }
+  const step = K.mijingStep(run);
+  const path = Array.from({ length: 5 }, (_, i) => {
+    const lg = run.log.find((l) => l.step === i);
+    const cls = i < run.step ? (lg?.win === false ? 'is-lost' : 'is-done') : i === run.step ? 'is-now' : '';
+    return `<li class="${cls}${i === 4 ? ' is-boss' : ''}"><i></i><span>${i === 4 ? '主' : i + 1}</span></li>`;
+  }).join('');
+  let body;
+  if (!step.boss) {
+    const foe = K.mijingFoe(x, run, step.risk.mult);
+    const ch = X.winChance(p, foe);
+    body = `
+      <p class="mj-text">${escapeHtml(step.text)}。</p>
+      <div class="mj-choices">
+        <button type="button" class="mj-choice is-safe" data-act="mjpick" data-arg="safe">
+          <b>${escapeHtml(step.safe.label)}</b><em>稳拿</em>
+          <span class="xd-cost">${gainChips(step.safe.gain, run.realm)}</span>
+        </button>
+        <button type="button" class="mj-choice is-risk" data-act="mjpick" data-arg="risk">
+          <b>${escapeHtml(step.risk.label)}</b><em class="${chanceCls(ch)}">${escapeHtml(step.risk.foe)} · ${chanceWord(ch)}</em>
+          <span class="xd-cost">${gainChips(step.risk.gain, run.realm)}</span>
+          <small>输了只拿：${gainChips(K.safeHalf(step.safe.gain), run.realm) || '什么都没有'}</small>
+        </button>
+      </div>`;
+  } else {
+    const foe = K.mijingFoe(x, run, 1);
+    const ch = X.winChance(p, foe);
+    body = `
+      <p class="mj-text">${escapeHtml(step.text)}。战力 ${foe.toLocaleString()}，${chanceWord(ch)}。</p>
+      <div class="mj-choices">
+        <button type="button" class="mj-choice is-risk is-boss" data-act="mjpick" data-arg="fight">
+          <b>斩秘境之主</b><em class="${chanceCls(ch)}">${chanceWord(ch)}</em>
+          <span class="xd-cost">${gainChips(MIJING_BOSS_GAIN, run.realm)}</span>
+        </button>
+        <button type="button" class="mj-choice is-safe" data-act="mjpick" data-arg="leave"><b>见好就收</b><em>带着已得的出秘境</em></button>
+      </div>`;
+  }
+  const got = Object.entries(run.gains || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${matIcon(k)}<b>${v}</b></span>`).join('');
+  return `${head}
+    <div class="shop-card xian-card mj-run">
+      <ol class="mj-path">${path}</ol>
+      ${note ? `<div class="mj-note ${note.win ? 'is-win' : 'is-lose'}"><b>${note.win ? '胜' : '负'}</b><span>${note.win ? '斩了' : '没打过'}${escapeHtml(note.foe)}${note.win ? '' : '，只捡到一半'}</span><div class="mj-gains">${Object.entries(note.got || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${matIcon(k)}<b>+${v}</b></span>`).join('') || '<em>一无所获</em>'}</div></div>` : ''}
+      ${body}
+      <div class="mj-bag"><span>本趟已得</span><div class="mj-gains">${got || '<em>还没有</em>'}</div></div>
+    </div>`;
 }

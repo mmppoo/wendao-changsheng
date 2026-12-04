@@ -113,7 +113,7 @@ export const MIJING_PER_DAY = 2;
 export const MIJING_FLOORS = ['青冥药谷', '赤霞矿脉', '玄冰古洞', '星陨荒原', '幽冥血海', '太虚幻境', '混元剑冢', '鸿蒙道墟', '无极天渊'];
 /** 每一步的两个选项：safe 稳拿少量，risk 要斗一场（赢了多拿，输了少拿）。 */
 export const MIJING_STEPS = [
-  { text: '谷口一片灵草，旁边盘着一条看守的妖蛟', safe: { label: '只采外围的', gain: { 'cao@': 2 } }, risk: { label: '斩蛟采王草', gain: { 'cao@': 5 }, foe: '看守妖蛟', mult: 0.85 } },
+  { text: '前方一片灵草，旁边盘着一条看守的妖蛟', safe: { label: '只采外围的', gain: { 'cao@': 2 } }, risk: { label: '斩蛟采王草', gain: { 'cao@': 5 }, foe: '看守妖蛟', mult: 0.85 } },
   { text: '岩壁里透出精金的光，矿脉深处有地煞', safe: { label: '敲些碎矿', gain: { 'jin@': 2 } }, risk: { label: '下矿脉深处', gain: { 'jin@': 5 }, foe: '矿脉地煞', mult: 0.9 } },
   { text: '一座残破古阵，阵眼里压着一袋星砂', safe: { label: '绕阵捡零散星砂', gain: { xingsha: 4 } }, risk: { label: '强破古阵', gain: { xingsha: 10, daoyun: 3 }, foe: '古阵残灵', mult: 0.92 } },
   { text: '前面有位落难的散仙，被一群阴兵围住', safe: { label: '远远绕开', gain: { xianjing: 60 } }, risk: { label: '出手相救', gain: { xianjing: 160, daoyun: 4 }, foe: '阴兵统领', mult: 0.95 } },

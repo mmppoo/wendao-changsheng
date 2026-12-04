@@ -4,13 +4,14 @@
  */
 import * as X from '../engine/xian.js';
 import * as K from '../engine/xianCraft.js';
-import { danHtml, gearHtml } from './xianCraftUi.js';
+import { danHtml, gearHtml, mijingHtml } from './xianCraftUi.js';
+import { RES } from '../data/xianCraft.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import { onlineEnabled, onlineState, api, apiPublic, xianSnapshot, applyCourtState } from '../engine/online.js';
 import { breadcrumb } from '../engine/report.js';
 
 export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtml, getRunState, getAutoChar, now = () => Date.now() }) {
-  const ui = { tab: 'body', sub: { board: 'board', craft: 'dan' }, gsel: null, fight: null, timer: null, net: { targets: null, court: null, boards: null, loading: false, error: '' } };
+  const ui = { tab: 'body', sub: { board: 'board', craft: 'dan', trial: 'trial' }, gsel: null, mjLast: null, mjNote: null, fight: null, timer: null, net: { targets: null, court: null, boards: null, loading: false, error: '' } };
 
   // ---------- 生成仙身 ----------
   /**
@@ -193,7 +194,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     document.querySelectorAll('#xian-tabs [data-xtab]').forEach((b) => b.classList.toggle('is-on', b.dataset.xtab === ui.tab));
     const box = $('xian-body');
     const fight = ui.fight ? fightHtml(ui.fight) : '';
-    const views = { body: bodyHtml, craft: craftTabHtml, court: courtHtml, trial: trialHtml, law: lawHtml, board: boardTabHtml };
+    const views = { body: bodyHtml, craft: craftTabHtml, court: courtHtml, trial: trialTabHtml, law: lawHtml, board: boardTabHtml };
     box.innerHTML = fight + (views[ui.tab] || bodyHtml)(x, meta);
   }
 
@@ -421,6 +422,16 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       <p class="xian-foot-note">${onlineEnabled() ? (ui.net.error ? `连不上神庭：${escapeHtml(ui.net.error)}，先看本机的榜` : '正在取全服榜单…') : '眼下神庭由仙界众仙坐镇；联网之后，这些位置和榜单换成全服真人。'}</p>`;
   }
 
+  /** 试炼页：仙道试炼 / 九重秘境 两个小页签。 */
+  function trialTabHtml(x) {
+    const sub = ui.sub.trial === 'mj' ? 'mj' : 'trial';
+    const t = now();
+    const mj = K.mijingStatus(x, t);
+    const nav = `<div class="xian-subtabs"><button type="button" data-sub="trial:trial" class="${sub === 'trial' ? 'is-on' : ''}">仙道试炼</button><button type="button" data-sub="trial:mj" class="${sub === 'mj' ? 'is-on' : ''}">九重秘境${mj.run || mj.left > 0 ? '<i class="xian-dot"></i>' : ''}</button></div>`;
+    return nav + (sub === 'mj' ? mijingHtml(x, t, escapeHtml, ui.mjLast, ui.mjNote) : trialHtml(x));
+  }
+  const resText = (g) => Object.entries(g || {}).filter(([, v]) => v > 0).map(([k, v]) => `${RES[k]?.name || k} ${v}`).join('，');
+
   /** 丹器页：丹房 / 器阁 两个小页签。 */
   function craftTabHtml(x) {
     const sub = ui.sub.craft === 'gear' ? 'gear' : 'dan';
@@ -496,6 +507,8 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
         case 'fstart': { const [sl, g] = String(arg).split(':'); return K.startForge(x, sl, Number(g), t); }
         case 'refine': return K.refineGear(x, arg, t);
         case 'recast': return K.recastGear(x, arg, t);
+        case 'mjstart': return K.mijingStart(x, t);
+        case 'mjpick': return K.mijingChoose(x, arg, t);
         default: return null;
       }
     });
@@ -519,6 +532,16 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       case 'fstart': sfx?.play?.('click'); toast(`${res.name}入炉开锻，${Math.round((res.job.end - res.job.start) / 3600000)} 个时辰后出炉`); break;
       case 'refine': if (res.success) { sfx?.play?.('chime'); toast(`祭炼成功：第 ${res.level} 重`, 'gold'); } else toast('祭炼没成，重数不掉，祝福 +10%'); break;
       case 'recast': if (res.success) { sfx?.play?.('chime'); toast(`重铸成色：${res.quality}`, 'gold'); } else toast(`没洗出更好的，仍是${res.quality}`); break;
+      case 'mjstart': ui.mjLast = null; ui.mjNote = null; sfx?.play?.('chime'); toast(`踏入${res.name}`); break;
+      case 'mjpick':
+        ui.mjNote = null;
+        // 岔口上的小斗法直接在秘境里显示结果，秘境之主才弹完整战报
+        if (res.fight && !res.done) { ui.mjNote = { win: res.fight.win, foe: res.fight.foe, got: res.got }; if (res.fight.win) sfx?.play?.('chime'); }
+        else if (res.fight) {
+          ui.fight = { title: `九重秘境 · ${res.fight.foe}`, me: x.name, foe: res.fight.foe, win: res.fight.win, log: res.fight.log, result: res.fight.win ? `赢了。${resText(res.got) ? `得${resText(res.got)}。` : ''}` : `没打过。${resText(res.got) ? `只捡到${resText(res.got)}。` : ''}` };
+        } else if (resText(res.got)) toast(`得${resText(res.got)}`, 'gold');
+        if (res.done) { ui.mjLast = { total: res.total, win: Boolean(res.fight?.win), left: arg === 'leave' }; if (arg === 'leave') toast('见好就收，出了秘境'); }
+        break;
       case 'puse': {
         const parts = [];
         if (res.dx) parts.push(`道行 +${fmt(res.dx)}`);

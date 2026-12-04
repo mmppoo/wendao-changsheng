@@ -336,6 +336,9 @@ function scaleGain(gain, realm) {
   for (const [k, v] of Object.entries(gain)) out[k] = k === 'xianjing' ? Math.round(v * (1 + 0.25 * realm)) : v;
   return out;
 }
+/** 界面预览：这一步能拿到什么（材料换成具体那一阶、仙晶按境界放大）。 */
+export function gainPreview(gain, realm) { return resolveCost(scaleGain(gain, realm), tierOfRealm(realm)); }
+export function safeHalf(gain) { return Object.fromEntries(Object.entries(gain).map(([k, v]) => [k, Math.floor(v / 2)])); }
 
 export function mijingStart(x, now) {
   if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
