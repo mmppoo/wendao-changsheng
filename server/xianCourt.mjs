@@ -186,12 +186,14 @@ export function sanitizeSnapshot(x, firstSeen, t) {
   // 法宝属性：每项不超过五槽全满的理论值，再按本境加成上限折算
   const G = src.gear && typeof src.gear === 'object' ? src.gear : {};
   const fr = BONUS_CAP[realm] / 0.9;
-  const lim = { atk: 0.85, hp: 0.75, def: 0.6, spi: 0.95, mp: 650, spd: 50, eva: 0.16, crit: 0.2, res: 0.16, cdmg: 0.4, pen: 0.13, blk: 0.12 };
   const gear = {};
-  for (const [k, m] of Object.entries(lim)) gear[k] = Math.max(0, Math.min(m * fr, Number(G[k]) || 0));
+  for (const [k, m] of Object.entries(GEAR_LIM)) gear[k] = Math.max(0, Math.min(m * fr, Number(G[k]) || 0));
   const pills = Math.max(0, Math.min(2, Math.floor(Number(src.pills) || 0)));
   return { realm, layer, laws, office, name, clamped, permBonus, dao, gear, pills };
 }
+
+/** 法宝属性每项的上限：五槽全满（含词条）的理论值，再乘本境加成上限折算系数。 */
+const GEAR_LIM = { atk: 0.85, hp: 0.75, def: 0.6, spi: 0.95, mp: 650, spd: 50, eva: 0.16, crit: 0.2, res: 0.16, cdmg: 0.4, pen: 0.13, blk: 0.12 };
 
 /** 服务器这边的仙身斗法面板（用上传、洗过的数据）。 */
 function rowSpec(row, kind = 'base') {
@@ -466,9 +468,8 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
       const g = {};
       for (const k of Object.keys(s.gear)) g[k] = Math.max(s.gear[k], Number(oldG[k]) || 0);
       const fr = BONUS_CAP[row.realm] / 0.9;
-      const lim = { atk: 0.585, hp: 0.52, def: 0.325, spi: 0.52, mp: 130, spd: 19.5, eva: 0.065, crit: 0.04, res: 0.04 };
-      // 这张表只管列出的几项；会伤、穿透、御守（v10.4 词条）表里没有，按上面洗快照时的上限，不能算成 NaN 被存成 null 丢掉
-      for (const k of Object.keys(g)) if (lim[k] != null) g[k] = Math.min(g[k], lim[k] * fr);
+      // 和洗快照用同一张上限表（以前这里是一张加词条之前的旧表，会把暴击、韧性、遁速、闪避压得比正常玩家还低）
+      for (const k of Object.keys(g)) if (GEAR_LIM[k] != null) g[k] = Math.min(g[k], GEAR_LIM[k] * fr);
       g.pills = s.pills;
       const dao = s.dao.main ? s.dao : JSON.parse(old?.dao || '{}');
       const pw = snapPower({ ...row, dao: JSON.stringify(dao), gear: JSON.stringify(g) });
