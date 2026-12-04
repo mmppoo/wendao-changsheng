@@ -360,29 +360,35 @@ export function mijingHtml(x, t, escapeHtml, last, note = null) {
   }).join('');
   let body;
   if (!step.boss) {
-    const foe = K.mijingFoe(x, run, step.risk.mult);
-    const ch = X.winChance(p, foe);
+    const optHtml = (key) => {
+      const o = step[key];
+      const pv = K.optionPreview(x, run, o);
+      const chips = (g) => Object.entries(g || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${matIcon(k)}${v}</span>`).join('');
+      let tag = '';
+      let extra = '';
+      let cls = 'is-safe';
+      if (pv.kind === 'take') tag = '稳拿';
+      if (pv.kind === 'fight') { cls = 'is-risk'; tag = `<em class="${chanceCls(pv.chance)}">${escapeHtml(pv.foe)} · ${chanceWord(pv.chance)}</em>`; extra = `<small>输了只拿：${chips(pv.lose) || '什么都没有'}</small>`; }
+      if (pv.kind === 'law') { cls = pv.pass ? 'is-law is-pass' : 'is-law'; tag = `<em class="${pv.pass ? 'is-good' : 'is-bad'}">${pv.lawName}要 ${pv.need} 重 · 你 ${pv.have} 重</em>`; extra = pv.pass ? '' : `<small>不够只拿：${chips(pv.fail) || '什么都没有'}</small>`; }
+      if (pv.kind === 'pay') { cls = 'is-pay'; tag = `<em class="${pv.can ? '' : 'is-bad'}">付出 ${chips(pv.cost)}</em>`; }
+      if (pv.kind === 'bless') { cls = 'is-bless'; tag = `<em class="is-good">本趟后面斗法战力 +${Math.round(pv.buff * 100)}%</em>`; }
+      return `<button type="button" class="mj-choice ${cls}" data-act="mjpick" data-arg="${key}" ${pv.can ? '' : 'disabled'}>
+        <b>${escapeHtml(o.label)}</b>${tag.startsWith('<') ? tag : `<em>${tag}</em>`}
+        <span class="xd-cost">${chips(pv.gain)}</span>${extra}
+      </button>`;
+    };
     body = `
-      <p class="mj-text">${escapeHtml(step.text)}。</p>
-      <div class="mj-choices">
-        <button type="button" class="mj-choice is-safe" data-act="mjpick" data-arg="safe">
-          <b>${escapeHtml(step.safe.label)}</b><em>稳拿</em>
-          <span class="xd-cost">${gainChips(step.safe.gain, run.realm)}</span>
-        </button>
-        <button type="button" class="mj-choice is-risk" data-act="mjpick" data-arg="risk">
-          <b>${escapeHtml(step.risk.label)}</b><em class="${chanceCls(ch)}">${escapeHtml(step.risk.foe)} · ${chanceWord(ch)}</em>
-          <span class="xd-cost">${gainChips(step.risk.gain, run.realm)}</span>
-          <small>输了只拿：${gainChips(K.safeHalf(step.safe.gain), run.realm) || '什么都没有'}</small>
-        </button>
-      </div>`;
+      <p class="mj-text">${escapeHtml(step.text)}。${run.buff ? `<span class="mj-buff">灵泉药力：斗法 +${Math.round(run.buff * 100)}%</span>` : ''}</p>
+      <div class="mj-choices">${optHtml('a')}${optHtml('b')}</div>`;
   } else {
     const foe = K.mijingFoe(x, run, 1);
-    const ch = X.winChance(p, foe);
+    const ch = X.winChance(X.playerPower(x, 'challenge', (buff.fights ? buff.pct : 0) + (run.buff || 0) + K.counterPct(x, step.law)), foe);
+    const ct = K.counterText(x, step.law);
     body = `
-      <p class="mj-text">${escapeHtml(step.text)}。战力 ${foe.toLocaleString()}，${chanceWord(ch)}。</p>
+      <p class="mj-text">${escapeHtml(step.text)}。战力 ${foe.toLocaleString()}，${chanceWord(ch)}。${ct ? `<span class="mj-buff">${ct}</span>` : ''}</p>
       <div class="mj-choices">
         <button type="button" class="mj-choice is-risk is-boss" data-act="mjpick" data-arg="fight">
-          <b>斩秘境之主</b><em class="${chanceCls(ch)}">${chanceWord(ch)}</em>
+          <b>斩${escapeHtml(step.name)}</b><em class="${chanceCls(ch)}">${chanceWord(ch)}</em>
           <span class="xd-cost">${gainChips(MIJING_BOSS_GAIN, run.realm)}</span>
         </button>
         <button type="button" class="mj-choice is-safe" data-act="mjpick" data-arg="leave"><b>见好就收</b><em>带着已得的出秘境</em></button>

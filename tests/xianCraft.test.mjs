@@ -58,11 +58,14 @@ test('服丹：聚灵每天 2 颗、永久丹一生 20 颗、悟道丹每周 5 �
   assert.ok(K.usePill(x, 'juling', T0).ok);
   assert.equal(K.usePill(x, 'juling', T0).ok, false);
   assert.ok(K.usePill(x, 'juling', T0 + X.DAY).ok, '第二天又能服');
-  for (let i = 0; i < 20; i++) assert.ok(K.usePill(x, 'guyuan', T0 + X.DAY).ok);
-  assert.equal(K.usePill(x, 'guyuan', T0 + X.DAY).ok, false);
+  for (let i = 0; i < 3; i++) assert.ok(K.usePill(x, 'guyuan', T0 + X.DAY).ok);
+  assert.equal(K.usePill(x, 'guyuan', T0 + X.DAY).ok, false, '永久丹每周 3 颗');
+  for (let w = 1; w <= 7; w++) for (let i = 0; i < 3; i++) K.usePill(x, 'guyuan', T0 + X.DAY + w * 7 * X.DAY);
+  assert.equal(x.craft.used.guyuan, 20, '一生 20 颗');
+  assert.equal(K.usePill(x, 'guyuan', T0 + 80 * X.DAY).ok, false);
   assert.ok(Math.abs(X.pillBonus(x) - 0.05) < 1e-9);
-  for (let i = 0; i < 5; i++) assert.ok(K.usePill(x, 'qingxin', T0 + X.DAY).ok);
-  assert.equal(K.usePill(x, 'qingxin', T0 + X.DAY).ok, false);
+  for (let i = 0; i < 5; i++) assert.ok(K.usePill(x, 'qingxin', T0 + 90 * X.DAY).ok);
+  assert.equal(K.usePill(x, 'qingxin', T0 + 90 * X.DAY).ok, false);
 });
 
 test('器炉：好的留下、差的拆掉；祭炼重数换新器继承；连败三次第四炉必成', () => {
@@ -105,10 +108,10 @@ test('九重秘境：每天 2 趟，5 步走完；日期往回拨不给进', () 
   assert.ok(s.ok);
   assert.equal(K.mijingStart(x, T0 + 1000).ok, false, '一趟没走完不能再进');
   let done = false;
-  for (let i = 0; i < 5; i++) { const r = K.mijingChoose(x, i < 4 ? 'safe' : 'fight', T0 + 2000); assert.ok(r.ok); done = r.done; }
+  for (let i = 0; i < 5; i++) { const st = K.mijingStep(x.craft.mijing.run); const pick = st.boss ? 'fight' : (st.a.kind === 'pay' ? 'b' : 'a'); const r = K.mijingChoose(x, pick, T0 + 2000); assert.ok(r.ok, r.reason); done = r.done; }
   assert.ok(done);
   assert.ok(K.mijingStart(x, T0 + 3000).ok);
-  for (let i = 0; i < 5; i++) K.mijingChoose(x, 'risk', T0 + 4000);
+  for (let i = 0; i < 5; i++) { const st = K.mijingStep(x.craft.mijing.run); K.mijingChoose(x, st.boss ? 'fight' : 'b', T0 + 4000); }
   assert.equal(K.mijingStart(x, T0 + 5000).ok, false, '一天两趟');
   const y = fresh(22, 2);
   y.day = { date: '2099-01-01' };
@@ -151,4 +154,70 @@ test('机器人试玩：节奏、加成、刷凡界不占便宜', () => {
   assert.ok(lives.level < office.level || (lives.days || 9e9) > office.days, '只刷凡界不能比做仙界日常快');
   assert.ok(max.bonus > 0.6 && max.bonus <= BONUS_CAP[9]);
   assert.ok(max.tower > 200 && max.tower < 300, `满勤一年爬到 ${max.tower} 层，塔顶留给第二年`);
+});
+
+test('秘境事件：法则考校按重数过、换物要材料够、灵泉加本趟战力；四个岔口不重样', () => {
+  const x = fresh(51, 4);
+  K.mijingStart(x, T0 + 1000);
+  const run = x.craft.mijing.run;
+  assert.equal(new Set(run.events).size, 4);
+  const law = { kind: 'law', label: '试', law: 'array', need: 5, gain: { xingsha: 10 }, fail: { xingsha: 2 } };
+  x.laws.array = 5;
+  assert.equal(K.optionPreview(x, run, law).pass, true);
+  x.laws.array = 4;
+  assert.equal(K.optionPreview(x, run, law).pass, false);
+  const pay = { kind: 'pay', label: '换', cost: { xianjing: 150 }, gain: { 'jin@': 4 } };
+  x.craft.res.xianjing = 10;
+  assert.equal(K.optionPreview(x, run, pay).can, false);
+});
+
+test('镇魔塔压制与法则克制：缺这道法则吃亏，主修克它占便宜', () => {
+  const x = fresh(61, 5);
+  let f = 5;
+  while (!K.towerFoe(x, f).seal || K.towerFoe(x, f).law === K.towerFoe(x, f).seal) f += 5;
+  const foe = K.towerFoe(x, f);
+  x.mainLaw = 'chaos';
+  x.laws[foe.seal] = 1;
+  assert.ok(K.towerMod(x, foe) <= -0.16);
+  x.laws[foe.seal] = 7;
+  assert.ok(K.towerMod(x, foe) > 0);
+  const me = Object.keys(K.LAW_COUNTER_FOR_TEST).find((k) => K.LAW_COUNTER_FOR_TEST[k] === 'array');
+  x.mainLaw = me;
+  assert.ok(K.counterPct(x, 'array') > 0);
+  x.mainLaw = 'array';
+  assert.ok(K.counterPct(x, me) < 0);
+});
+
+test('上古法则秘考：每天两道、每道一次，赢了加那道法则的领悟', () => {
+  const x = fresh(71, 3);
+  const st = K.examStatus(x, T0);
+  assert.equal(st.list.length, 2);
+  const id = st.list[0].id;
+  x.laws[id] = 3;
+  x.lawExp[id] = 0;
+  const r = K.examTake(x, id, T0);
+  assert.ok(r.ok);
+  assert.ok(x.lawExp[id] > 0 || x.laws[id] > 3);
+  assert.equal(K.examTake(x, id, T0).ok, false);
+  assert.equal(K.examTake(x, 'nope', T0).ok, false);
+  const y = fresh(72, 1);
+  assert.equal(K.examTake(y, K.examStatus(y, T0).list[0].id, T0).ok, false, '圣人境才开');
+});
+
+test('器灵与丹炉：先天灵宝以上才有器灵；丹炉升级提成丹率、缩时间，要境界', () => {
+  const x = fresh(81, 4);
+  for (const k of Object.keys(x.craft.res)) x.craft.res[k] = 99999;
+  x.craft.gear.bing = { g: 1, q: 2, r: 0, bless: 0, s: 0 };
+  assert.equal(K.awakenSpirit(x, 'bing', T0).ok, false);
+  x.craft.gear.bing.g = 2;
+  const b0 = X.slotBonus(x.craft.gear.bing);
+  assert.ok(K.awakenSpirit(x, 'bing', T0).ok);
+  assert.ok(X.slotBonus(x.craft.gear.bing) > b0);
+  const r = RECIPE_BY_ID.guyuan;
+  const rate0 = K.pillRate(x, r);
+  const h0 = K.pillHours(x, r);
+  assert.ok(K.upgradeFurnace(x, T0).ok);
+  assert.ok(K.pillRate(x, r) > rate0 && K.pillHours(x, r) < h0);
+  for (let i = 0; i < 10; i++) K.upgradeFurnace(x, T0);
+  assert.equal(K.furnaceLevel(x), 6, '道祖境最多升到 6 级');
 });

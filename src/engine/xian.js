@@ -14,7 +14,7 @@ function todayKey(now = new Date()) {
 import { LAWS, LAW_BY_ID, LAW_STAGES } from '../data/realms.js';
 import {
   RES_IDS, BONUS_CAP, BONUS_TOTAL_CAP, TYPICAL_BONUS, TYPICAL_RAMP_DAYS, tierOfRealm,
-  RECIPE_BY_ID, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, REFINE_STEP,
+  RECIPE_BY_ID, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, REFINE_STEP, SPIRIT_STEP,
 } from '../data/xianCraft.js';
 
 export const HOUR = 3600 * 1000;
@@ -232,7 +232,7 @@ export function normalizeCraft(c, now) {
   for (const sl of GEAR_SLOTS) {
     const g = src.gear?.[sl.id];
     if (g && typeof g === 'object' && GEAR_GRADES[g.g]) {
-      gear[sl.id] = { g: Math.floor(num(g.g)), q: Math.max(0, Math.min(GEAR_QUALITIES.length - 1, Math.floor(num(g.q)))), r: Math.max(0, Math.min(15, Math.floor(num(g.r)))), bless: Math.max(0, num(g.bless)) };
+      gear[sl.id] = { g: Math.floor(num(g.g)), q: Math.max(0, Math.min(GEAR_QUALITIES.length - 1, Math.floor(num(g.q)))), r: Math.max(0, Math.min(15, Math.floor(num(g.r)))), bless: Math.max(0, num(g.bless)), s: Math.max(0, Math.min(5, Math.floor(num(g.s)))) };
     }
   }
   const obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
@@ -249,6 +249,7 @@ export function normalizeCraft(c, now) {
     buff: obj(src.buff),
     gear,
     tower: { best: Math.max(0, Math.min(300, Math.floor(num(src.tower?.best)))) },
+    furnace: Math.max(1, Math.min(9, Math.floor(num(src.furnace, 1)))),
     mijing: obj(src.mijing),
   };
 }
@@ -272,7 +273,7 @@ export function addRes(x, gain, realmForTier = null) {
 /** 一个仙器槽的加成：品阶底子 × 成色 + 祭炼，每槽最多 13%。 */
 export function slotBonus(g) {
   if (!g || !GEAR_GRADES[g.g]) return 0;
-  return Math.min(SLOT_CAP, GEAR_GRADES[g.g].base * GEAR_QUALITIES[g.q || 0].mult + REFINE_STEP * num(g.r));
+  return Math.min(SLOT_CAP, GEAR_GRADES[g.g].base * GEAR_QUALITIES[g.q || 0].mult + REFINE_STEP * num(g.r) + SPIRIT_STEP * num(g.s));
 }
 export function gearBonus(x) {
   let b = 0;
@@ -475,7 +476,7 @@ export function claimTianshi(x, now) {
   const dx = Math.round(hours * FEN * speed);
   const r = addDx(x, dx);
   const law = addLawExp(x, hours * TIANSHI_LAW_PER_HOUR);
-  const res = addRes(x, { xingsha: Math.floor(hours / 3) });
+  const res = addRes(x, { xingsha: Math.floor(hours / 2) });
   return { ok: true, hours, dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, speed, res };
 }
 
@@ -525,7 +526,7 @@ export function doChore(x, now) {
   x.stats.chores = num(x.stats.chores) + 1;
   // 各司差事顺手带回的材料
   const extra = { pantao: { 'cao@': 2 }, danfang: { 'cao@': 1, xingsha: 1 }, tianhe: { xingsha: 2 }, leibu: { 'jin@': 1 }, doubu: { 'jin@': 1 } }[x.office] || {};
-  const res = addRes(x, { xianjing: 30 + 10 * x.realm, 'cao@': 1, ...extra });
+  const res = addRes(x, { xianjing: 20 + 6 * x.realm, 'cao@': 1, ...extra });
   return { ok: true, text: choreText(x, done + num(x.stats.chores)), dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: CHORES_PER_DAY - d.chores, res };
 }
 
@@ -814,7 +815,7 @@ export function checkinBonus(x, now) {
   if (d.checkin || d.locked) return 0;
   d.checkin = true;
   const fen = CHECKIN_FEN * (x.office === 'siming' ? 2 : 1);
-  addRes(x, { xianjing: 50, xingsha: 2 });
+  addRes(x, { xianjing: 50, xingsha: 4 });
   return addDx(x, fen * FEN).gained;
 }
 
@@ -915,6 +916,7 @@ function mergeCraft(ca, cb, hiKey) {
   out.used = { ...(out.used || {}) };
   for (const k of new Set([...Object.keys(ca.used || {}), ...Object.keys(cb.used || {})])) out.used[k] = Math.max(num(ca.used?.[k]), num(cb.used?.[k]));
   out.tower = { best: Math.max(num(ca.tower?.best), num(cb.tower?.best)) };
+  out.furnace = Math.max(num(ca.furnace, 1), num(cb.furnace, 1));
   return out;
 }
 

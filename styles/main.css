@@ -3630,3 +3630,11 @@ body.is-ad-loading #ad-loading-overlay {
 .mj-note.is-lose { border-color: rgba(240, 118, 96, 0.6); }
 .mj-note.is-lose > b { background: var(--cinnabar); color: #fff4e8; }
 .xian-body > * { flex-shrink: 0; }
+.mj-buff { display: block; margin-top: 3px; font-family: var(--font-mono); font-size: 0.62rem; color: var(--jade); }
+.mj-choice.is-law { border-color: rgba(182, 133, 240, 0.55); }
+.mj-choice.is-law.is-pass { border-color: var(--violet); background: linear-gradient(180deg, rgba(182, 133, 240, 0.12), var(--ink-1)); }
+.mj-choice.is-pay { border-color: rgba(230, 185, 92, 0.55); }
+.mj-choice.is-bless { border-color: rgba(108, 180, 219, 0.6); }
+.mj-choice:disabled { opacity: 0.45; cursor: not-allowed; }
+.mj-choice em span { display: inline-flex; align-items: center; gap: 2px; }
+.mj-choice em .px-ico { width: 11px; height: 11px; }

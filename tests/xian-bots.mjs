@@ -29,6 +29,8 @@ export function pickMainLaw(x) {
 export function craftSession(x, now, { style = 'normal' } = {}) {
   // 收炉
   for (const j of [...x.craft.jobs]) if (now >= j.end) K.collectJob(x, j.id, now);
+  // 天市换星砂（仙晶宽裕时）
+  if (x.craft.res.xingsha < 80 && x.craft.res.xianjing > 2500) K.buyStar(x, Math.floor((x.craft.res.xianjing - 2000) / K.STAR_PRICE), now);
   // 合材料：低阶攒着没用的往上合
   for (const kind of ['cao', 'jin']) for (let t = 0; t < 3; t++) K.convertRes(x, kind, t, now);
   // 服丹
@@ -60,6 +62,9 @@ export function craftSession(x, now, { style = 'normal' } = {}) {
     if (!s || x.craft.res.xianjing < 400) break;
     if (!K.refineGear(x, s.id, now).ok) break;
   }
+  // 丹炉升级、器灵：材料宽裕时
+  for (let i = 0; i < 2; i++) { const fu = K.furnaceUpgradeInfo(x); if (fu.top || x.craft.res.xianjing < fu.cost.xianjing + 600) break; if (!K.upgradeFurnace(x, now).ok) break; }
+  for (const s of GEAR_SLOTS) { const si = K.spiritInfo(x, s.id); if (si.ok && x.craft.res.xianjing > si.cost.xianjing + 800) K.awakenSpirit(x, s.id, now); }
   // 重铸：成色最差的、仙晶宽裕时
   const worst = GEAR_SLOTS.map((q) => ({ id: q.id, g: x.craft.gear[q.id] })).filter((q) => q.g && q.g.q < 2).sort((a, b) => a.g.q - b.g.q)[0];
   if (worst && x.craft.res.xianjing > 1500) K.recastGear(x, worst.id, now);
@@ -76,7 +81,23 @@ function prio(x, r, now, style) {
   return 0;
 }
 
-/** 秘境、镇魔塔。 */
+/** 机器人怎么挑岔口：按「期望能拿多少」打分（仙晶按 1/40 折算，器魂按 3 份算）。 */
+const W = (g) => Object.entries(g || {}).reduce((a, [k, v]) => a + v * (k === 'xianjing' ? 1 / 40 : k === 'qihun' ? 3 : 1), 0);
+export function pickOption(x, run, st) {
+  const score = (opt) => {
+    const pv = K.optionPreview(x, run, opt);
+    if (!pv.can) return -1;
+    if (pv.kind === 'take') return W(pv.gain);
+    if (pv.kind === 'fight') return pv.chance * W(pv.gain) + (1 - pv.chance) * W(pv.lose);
+    if (pv.kind === 'law') return pv.pass ? W(pv.gain) : W(pv.fail);
+    if (pv.kind === 'pay') return W(pv.gain) - W(pv.cost) + 1;
+    if (pv.kind === 'bless') return 3 - run.step * 0.5;
+    return 0;
+  };
+  return score(st.a) >= score(st.b) ? 'a' : 'b';
+}
+
+/** 秘境、镇魔塔、法则秘考。 */
 export function adventureSession(x, now, { style = 'normal' } = {}) {
   const fightPill = () => { if (style === 'pvp' && !K.fightBuffLeft(x).fights) K.usePill(x, 'zixiao', now); };
   while (K.mijingStatus(x, now).left > 0) {
@@ -87,14 +108,15 @@ export function adventureSession(x, now, { style = 'normal' } = {}) {
       fightPill();
       const p = X.playerPower(x, 'challenge', K.fightBuffLeft(x).fights ? K.fightBuffLeft(x).pct : 0);
       if (!st.boss) {
-        const ch = X.winChance(p, K.mijingFoe(x, run, st.risk.mult));
-        K.mijingChoose(x, ch > 0.55 ? 'risk' : 'safe', now);
+        K.mijingChoose(x, pickOption(x, run, st), now);
       } else {
         const ch = X.winChance(p, K.mijingFoe(x, run, 1));
         K.mijingChoose(x, ch > 0.3 ? 'fight' : 'leave', now);
       }
     }
   }
+  const ex = K.examStatus(x, now);
+  if (ex.open) for (const it of ex.list) if (!it.done && !it.maxed) K.examTake(x, it.id, now);
   for (let i = 0; i < 20; i++) {
     const st = K.towerStatus(x, now);
     if (!st.canFight) break;
