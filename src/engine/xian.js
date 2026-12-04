@@ -22,16 +22,16 @@ export const XIAN_LAYERS = ['初期', '中期', '后期', '圆满'];
  * 数值按「每天上线、做满差事」约 355 天修满来定（tests/xian.test.mjs 里有三种玩家的模拟）。
  */
 export const XIAN_REALMS = [
-  { id: 'zhunsheng', name: '准圣', need: 1450, gate: { fullLaws: 6 }, desc: '大罗之上，半步圣境。先把第六道法则修到圆满。' },
-  { id: 'hunyuan', name: '混元', need: 2050, gate: { trial: 'hunyuan' }, desc: '混元一气，万法归一。要过混元试炼。' },
-  { id: 'shengren', name: '圣人', need: 2700, gate: { rank: 7 }, desc: '圣人不死。要在神庭当过天将以上的官。' },
-  { id: 'tianzun', name: '天尊', need: 3850, gate: { fullLaws: 7, trial: 'tianzun' }, desc: '天尊临世。七道法则圆满，再过天尊试炼。' },
-  { id: 'daozu', name: '道祖', need: 5000, gate: { ruLaws: 1 }, desc: '一道开宗。要有一道法则修到「入道」。' },
-  { id: 'hongmeng', name: '鸿蒙', need: 7000, gate: { rank: 4 }, desc: '鸿蒙未判。要在神庭当过二十八星宿以上。' },
-  { id: 'taichu', name: '太初', need: 9100, gate: { fullLaws: 8, trial: 'taichu' }, desc: '太初有道。八道法则圆满，再过太初试炼。' },
-  { id: 'taishi', name: '太始', need: 10800, gate: { ruLaws: 2 }, desc: '太始成形。要有两道法则修到「入道」。' },
-  { id: 'taiji', name: '太极', need: 14600, gate: { rank: 3, trial: 'taiji' }, desc: '太极生两仪。要当过五方帝君以上，再过太极试炼。' },
-  { id: 'wuji', name: '无极', need: 26000, gate: null, desc: '无极而太极。仙道顶点，可以去争神庭之主。' },
+  { id: 'zhunsheng', name: '准圣', need: 1550, gate: { fullLaws: 6 }, desc: '大罗之上，半步圣境。先把第六道法则修到圆满。' },
+  { id: 'hunyuan', name: '混元', need: 2200, gate: { trial: 'hunyuan' }, desc: '混元一气，万法归一。要过混元试炼。' },
+  { id: 'shengren', name: '圣人', need: 2900, gate: { rank: 7 }, desc: '圣人不死。要在神庭当过天将以上的官。' },
+  { id: 'tianzun', name: '天尊', need: 4150, gate: { fullLaws: 7, trial: 'tianzun' }, desc: '天尊临世。七道法则圆满，再过天尊试炼。' },
+  { id: 'daozu', name: '道祖', need: 5400, gate: { ruLaws: 1 }, desc: '一道开宗。要有一道法则修到「入道」。' },
+  { id: 'hongmeng', name: '鸿蒙', need: 7500, gate: { rank: 4 }, desc: '鸿蒙未判。要在神庭当过二十八星宿以上。' },
+  { id: 'taichu', name: '太初', need: 9800, gate: { fullLaws: 8, trial: 'taichu' }, desc: '太初有道。八道法则圆满，再过太初试炼。' },
+  { id: 'taishi', name: '太始', need: 11600, gate: { ruLaws: 2 }, desc: '太始成形。要有两道法则修到「入道」。' },
+  { id: 'taiji', name: '太极', need: 15700, gate: { rank: 3, trial: 'taiji' }, desc: '太极生两仪。要当过五方帝君以上，再过太极试炼。' },
+  { id: 'wuji', name: '无极', need: 27950, gate: null, desc: '无极而太极。仙道顶点，可以去争神庭之主。' },
 ];
 
 export const XIAN_TRIALS = {
@@ -624,7 +624,8 @@ export function resolveDefenses(x, now) {
       break;
     }
   }
-  x.court.defendedAt = Math.max(num(x.court.defendedAt), start + windows * DEFENSE_WINDOW_MS);
+  // 一次最多结算两场，之前积下的不再补算（反复打开面板不会一场场追着打）
+  x.court.defendedAt = Math.max(num(x.court.defendedAt), num(now));
   if (out.length) x.court.reports = [...(x.court.reports || []), ...out].slice(-12);
   return out;
 }
@@ -711,12 +712,19 @@ export function tick(x, now) {
 
 // ---------- 合并两份存档 ----------
 function progressKey(x) { return (num(x?.realm) * 4 + num(x?.layer)) * 1e9 + num(x?.dxTotal); }
+/** 进度一样时（比如只赢了一场挑战），最后操作更晚的那份为准。 */
+function newerFirst(a, b) {
+  const pa = progressKey(a);
+  const pb = progressKey(b);
+  if (pa !== pb) return pa > pb;
+  return num(a?.lastSeen) >= num(b?.lastSeen);
+}
 
 /** 两份仙身取进度多的那份做底，次数、时间、法则都取「更多 / 更晚」，读旧档不会倒退也不能重复领。 */
 export function mergeXian(a, b) {
   if (!a || typeof a !== 'object') return b && typeof b === 'object' ? b : undefined;
   if (!b || typeof b !== 'object') return a;
-  const [hi, lo] = progressKey(a) >= progressKey(b) ? [a, b] : [b, a];
+  const [hi, lo] = newerFirst(a, b) ? [a, b] : [b, a];
   const out = JSON.parse(JSON.stringify(hi));
   out.bornAt = Math.min(num(a.bornAt, Infinity), num(b.bornAt, Infinity));
   out.lastSeen = Math.max(num(a.lastSeen), num(b.lastSeen));

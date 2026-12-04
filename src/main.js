@@ -336,6 +336,7 @@ async function doCloudRestore() {
     }
     if (game.state) game.state.meta = mergeMeta(store.meta(), game.state.meta);
     seedTitleMeta();
+    xianPanel.ensure(); // 找回的存档里修成过大罗、但还没有仙身：现在补上
     if (!$('save-overlay').hidden) renderSlots();
     sfx.play('chime');
     const got = res.filled.length + res.replaced.length;

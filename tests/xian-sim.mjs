@@ -23,9 +23,9 @@ function pickMainLaw(x) {
   return r || ids.find((id) => L[id] < X.LAW_HE) || ids[0];
 }
 
-export function simulate({ every = 1, label = '', maxDays = 900, office = 'pantao', lifeScore = 80, startLaws = { sword: 5, thunder: 5, time: 5, space: 5, chaos: 5, star: 2, array: 1 } } = {}) {
+export function simulate({ every = 1, label = '', maxDays = 900, office = 'pantao', lifeScore = 80, seed = 12345, idle = false, startLaws = { sword: 5, thunder: 5, time: 5, space: 5, chaos: 5, star: 2, array: 1 } } = {}) {
   const t0 = new Date(2026, 11, 5, 20, 0, 0).getTime();
-  const x = X.createXian({ now: t0, name: '测试', laws: startLaws, seed: 12345 });
+  const x = X.createXian({ now: t0, name: '测试', laws: startLaws, seed });
   x.office = office;
   const reach = {};
   let day = 0;
@@ -35,6 +35,7 @@ export function simulate({ every = 1, label = '', maxDays = 900, office = 'panta
     X.tick(x, now);
     x.mainLaw = pickMainLaw(x);
     X.claimTianshi(x, now);
+    if (idle) { while (X.canBreak(x)) { if (!X.breakthrough(x, now).ok) break; } const n = X.XIAN_REALMS[x.realm].name; if (reach[n] == null) reach[n] = day; if (x.realm * 4 + x.layer >= MAX_LAYER) { reach['无极圆满'] = day; break; } continue; }
     X.claimSalary(x, now);
     while (x.pills > 0) X.takePill(x, now);
     X.checkinBonus(x, now);

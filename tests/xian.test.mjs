@@ -141,12 +141,39 @@ test('v10 仙界：只在仙界有进度时，云端也算「进度更多」', (
 
 test('v10 仙界：节奏——每天上线做满约一年修满，隔天约两倍，不会卡死', () => {
   const a = simulate({ every: 1 });
-  assert.ok(a.days >= 330 && a.days <= 380, `每天上线 ${a.days} 天`);
-  const b = simulate({ every: 2, maxDays: 1200 });
+  assert.ok(a.days >= 365 && a.days <= 400, `每天上线 ${a.days} 天`);
+  const b = simulate({ every: 2, maxDays: 1400 });
   assert.ok(b.days >= a.days * 1.7, `隔天上线 ${b.days} 天`);
   // 各司都能修满
   for (const o of X.OFFICES) {
-    const r = simulate({ every: 1, office: o.id, maxDays: 600 });
-    assert.ok(r.days && r.days >= 300 && r.days <= 420, `${o.name} ${r.days} 天`);
+    for (const seed of [1, 42, 31337]) {
+      const r = simulate({ every: 1, office: o.id, seed, maxDays: 700 });
+      assert.ok(r.days && r.days >= 360 && r.days <= 420, `${o.name} 种子 ${seed}：${r.days} 天（最快也要一年左右）`);
+    }
+  }
+});
+
+test('v10 仙界：守位一次最多两场，反复打开面板不会追着补算', () => {
+  const x = X.createXian({ now: T0, name: '我', laws: {} });
+  x.realm = 3; x.court.mine = '7:300'; x.court.best = 7; x.court.protectUntil = 0; x.court.defendedAt = T0;
+  const later = T0 + 10 * X.DAY;
+  const first = X.resolveDefenses(x, later);
+  assert.ok(first.length <= 2);
+  assert.equal(X.resolveDefenses(x, later + 1000).length, 0, '同一时刻再打开不再结算');
+  assert.equal(X.resolveDefenses(x, later + 2 * X.HOUR).length, 0, '不到 8 小时不来人');
+});
+
+test('v10 仙界：只赢了一场挑战（道行没变）时，合并也不会把官位退回去', () => {
+  const pre = X.createXian({ now: T0, name: '我', laws: {} });
+  pre.realm = 2; pre.layer = 3;
+  pre.laws = Object.fromEntries(Object.keys(pre.laws).map((k) => [k, 7]));
+  const post = JSON.parse(JSON.stringify(pre));
+  const tg = X.challengeTargets(post, T0 + 5000);
+  const r = X.challenge(post, tg.list[tg.list.length - 1].key, T0 + 5000);
+  assert.equal(r.win, true);
+  assert.equal(pre.dxTotal, post.dxTotal);
+  for (const m of [X.mergeXian(pre, post), X.mergeXian(post, pre), mergeMeta({ xian: pre }, { xian: post }).xian]) {
+    assert.equal(m.court.mine, post.court.mine);
+    assert.equal(m.day.challenges, 1);
   }
 });
