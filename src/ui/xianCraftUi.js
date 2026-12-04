@@ -3,30 +3,12 @@
  * 全部像素小图用内联 SVG（crispEdges），和游戏的像素风一致；规则在 engine/xianCraft.js。
  */
 import * as X from '../engine/xian.js';
+import { px, R, matIcon } from './xianKit.js';
 import * as K from '../engine/xianCraft.js';
 import {
   RES, RECIPES, PILL_GRADES, tierOfRealm,
   GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, BONUS_CAP, refineCap, refineCost, refineRate,
-  MIJING_FLOORS, MIJING_BOSS_GAIN,
 } from '../data/xianCraft.js';
-
-const px = (rects, size = 12, cls = '') => `<svg class="px-ico ${cls}" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
-const R = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
-
-/** 材料小图标（12×12 像素）。 */
-export const MAT_ICON = {
-  xianjing: px(R(5, 1, 2, 1, '#e8fbff') + R(4, 2, 4, 1, '#9fe8ff') + R(3, 3, 6, 1, '#6cd0f0') + R(2, 4, 8, 3, '#3fb3e0') + R(3, 7, 6, 1, '#2a8fc0') + R(4, 8, 4, 1, '#1f6f9a') + R(5, 9, 2, 1, '#164f70') + R(4, 4, 1, 2, '#e8fbff') + R(5, 3, 1, 1, '#e8fbff')),
-  xingsha: px(R(2, 3, 1, 1, '#ffe699') + R(5, 1, 2, 2, '#e6b95c') + R(9, 3, 1, 1, '#ffe699') + R(3, 6, 2, 2, '#6cb4db') + R(7, 5, 2, 2, '#ffe699') + R(5, 9, 2, 1, '#e6b95c') + R(1, 9, 1, 1, '#6cb4db') + R(10, 8, 1, 1, '#6cb4db') + R(8, 9, 1, 1, '#ffe699')),
-  daoyun: px(R(4, 1, 4, 1, '#d8b4ff') + R(2, 2, 2, 1, '#b685f0') + R(8, 2, 2, 1, '#b685f0') + R(1, 3, 1, 3, '#8a5cc8') + R(10, 3, 1, 3, '#b685f0') + R(5, 4, 3, 1, '#e9d5ff') + R(4, 5, 1, 2, '#d8b4ff') + R(7, 5, 1, 1, '#b685f0') + R(2, 6, 2, 1, '#8a5cc8') + R(5, 7, 3, 1, '#b685f0') + R(8, 6, 2, 2, '#d8b4ff') + R(3, 8, 2, 1, '#8a5cc8') + R(4, 9, 4, 1, '#b685f0')),
-  qihun: px(R(5, 1, 2, 2, '#f0d6ff') + R(4, 3, 4, 2, '#c08cff') + R(3, 5, 6, 3, '#9a5cf0') + R(4, 8, 4, 2, '#6c3cc0') + R(5, 4, 1, 2, '#f0d6ff') + R(4, 6, 1, 1, '#06080e') + R(7, 6, 1, 1, '#06080e')),
-  cao: px(R(5, 6, 1, 5, '#3f8a4a') + R(2, 3, 3, 1, '#7fe0a0') + R(1, 4, 4, 2, '#58b98a') + R(3, 6, 2, 1, '#2f7a58') + R(7, 2, 3, 1, '#9ff0c0') + R(6, 3, 5, 2, '#58b98a') + R(7, 5, 2, 1, '#2f7a58') + R(4, 0, 2, 2, '#f07660') + R(4, 10, 4, 1, '#5a3a1a')),
-  jin: px(R(3, 4, 6, 1, '#ffe699') + R(2, 5, 8, 1, '#e6b95c') + R(1, 6, 10, 3, '#c99a45') + R(1, 9, 10, 1, '#7a5a24') + R(3, 6, 3, 1, '#ffe699') + R(2, 3, 8, 1, '#06080e')),
-};
-export function matIcon(key) {
-  if (key.startsWith('cao')) return MAT_ICON.cao;
-  if (key.startsWith('jin')) return MAT_ICON.jin;
-  return MAT_ICON[key] || '';
-}
 
 /** 丹丸小图（按用途配色）。 */
 const PILL_COLOR = { dx: ['#ffe699', '#e6b95c', '#9c7c3c'], perm: ['#ffd0c8', '#f07660', '#a8382a'], law: ['#d8f8e8', '#58b98a', '#2f7a58'], rtrial: ['#fff4c4', '#ffcf5c', '#b8862a'], fight: ['#e9d5ff', '#b685f0', '#6c3cc0'] };
@@ -90,7 +72,7 @@ export function danHtml(x, t, escapeHtml) {
         <div class="xd-stove">${FURNACE}</div>
         <div class="xd-fmain"><b>${r.name}</b><span>${j.ready ? '丹成与否，开炉方知' : `还要 ${leftText(j.left)}`}</span>
           <div class="xd-heat"><i style="width:${(done * 100).toFixed(1)}%"></i></div></div>
-        ${j.ready ? `<button type="button" class="btn btn-primary btn-sm" data-act="collect" data-arg="${j.id}">开炉</button>` : ''}
+        ${j.ready ? `<button type="button" class="btn btn-primary btn-sm" data-act="craft.collect" data-arg="${j.id}">开炉</button>` : ''}
       </div>`);
     }
   }
@@ -113,7 +95,7 @@ export function danHtml(x, t, escapeHtml) {
       </div>
       <div class="xd-rside">
         <span>${timeTxt}</span><span class="xd-rate">${locked ? '—' : `成丹 ${pct(rate)}`}</span>
-        <button type="button" class="btn btn-primary-outline btn-sm" data-act="pstart" data-arg="${r.id}" ${can ? '' : 'disabled'}>开炉</button>
+        <button type="button" class="btn btn-primary-outline btn-sm" data-act="dan.start" data-arg="${r.id}" ${can ? '' : 'disabled'}>开炉</button>
       </div>
     </div>`;
   }).join('');
@@ -126,7 +108,7 @@ export function danHtml(x, t, escapeHtml) {
     return `<div class="xd-bagitem k-${r.kind}">
       <div class="xd-ricon">${pillIcon(r.kind)}</div>
       <div class="xd-bmain"><b>${r.name}<i>×${b.count}</i></b><span>最好 ${PILL_GRADES[b.best].name}${st.max !== Infinity ? ` · ${st.per}还能服 ${Math.max(0, st.left)}` : ''}</span></div>
-      <button type="button" class="btn btn-primary btn-sm" data-act="puse" data-arg="${b.id}" ${can ? '' : 'disabled'}>服用</button>
+      <button type="button" class="btn btn-primary btn-sm" data-act="dan.use" data-arg="${b.id}" ${can ? '' : 'disabled'}>服用</button>
     </div>`;
   }).join('') : '<p class="xian-empty">丹囊还空着。炉里出的丹会放在这里，成色高的先服。</p>';
   const buffs = [
@@ -203,7 +185,7 @@ export function gearHtml(x, t, escapeHtml, sel) {
       return `<div class="xg-forge ${j.ready ? 'is-ready' : 'is-burning'}">
         <div class="xg-forge-art">${FORGE}</div>
         <div class="xd-fmain"><b>${sl.name} · ${GEAR_GRADES[j.g].name}</b><span>${j.ready ? '器成与否，出炉方知' : `还要 ${leftText(j.left)}`}</span><div class="xd-heat"><i style="width:${(done * 100).toFixed(1)}%"></i></div></div>
-        ${j.ready ? `<button type="button" class="btn btn-primary btn-sm" data-act="collect" data-arg="${j.id}">出炉</button>` : ''}
+        ${j.ready ? `<button type="button" class="btn btn-primary btn-sm" data-act="craft.collect" data-arg="${j.id}">出炉</button>` : ''}
       </div>`;
     })()
     : `<div class="xg-forge is-empty"><div class="xg-forge-art">${FORGE}</div><div class="xd-fmain"><b>器炉空着</b><span>点下面一个槽，挑品阶开锻；一次锻一件</span></div></div>`;
@@ -214,7 +196,7 @@ export function gearHtml(x, t, escapeHtml, sel) {
     const b = X.slotBonus(g);
     const on = sel === s.id;
     const pips = g ? Array.from({ length: 15 }, (_, i) => `<i class="${i < g.r ? 'is-on' : i < refineCap(x.realm) ? '' : 'is-lock'}"></i>`).join('') : '';
-    return `<button type="button" class="xg-slot${on ? ' is-sel' : ''}${g ? ` q${g.q}` : ' is-none'}" data-act="gsel" data-arg="${s.id}">
+    return `<button type="button" class="xg-slot${on ? ' is-sel' : ''}${g ? ` q${g.q}` : ' is-none'}" data-act="gear.sel" data-arg="${s.id}">
       <span class="xg-icon">${slotIcon(s.id, g ? g.q : -1)}</span>
       <span class="xg-smain">
         <span class="xg-sname"><b>${s.name}</b>${g ? `<em>${GEAR_QUALITIES[g.q].name}</em>` : ''}</span>
@@ -256,7 +238,7 @@ function slotDetail(x, s, g, maxG, busy) {
     const preview = X.slotBonus({ g: gi, q: 2, r: g ? g.r : 0 });
     forges.push(`<div class="xg-opt">
       <div class="xg-omain"><b>${gr.name}</b><span>${gr.hours} 时 · 成 ${Math.round(K.forgeRate(x, gi) * 100)}% · 宝光成色约 +${(preview * 100).toFixed(1)}%</span><div class="xd-cost">${costRow(x, cost)}</div></div>
-      <button type="button" class="btn btn-primary-outline btn-sm" data-act="fstart" data-arg="${s.id}:${gi}" ${can ? '' : 'disabled'}>开锻</button>
+      <button type="button" class="btn btn-primary-outline btn-sm" data-act="gear.forge" data-arg="${s.id}:${gi}" ${can ? '' : 'disabled'}>开锻</button>
     </div>`);
   }
   let refine = '';
@@ -267,139 +249,66 @@ function slotDetail(x, s, g, maxG, busy) {
     const canR = g.r < capR && K.canPay(x, rc);
     refine = `<div class="xg-opt">
       <div class="xg-omain"><b>祭炼 · 第 ${g.r + 1} 重</b><span>${g.r >= capR ? `本境最多 ${capR} 重` : `成 ${Math.round(Math.min(1, refineRate(g.r) + (g.bless || 0)) * 100)}%${g.bless ? `（含祝福 +${Math.round(g.bless * 100)}%）` : ''} · 每重 +0.2%`}</span><div class="xd-cost">${g.r >= capR ? '' : costRow(x, rc)}</div></div>
-      <button type="button" class="btn btn-primary btn-sm" data-act="refine" data-arg="${s.id}" ${canR ? '' : 'disabled'}>祭炼</button>
+      <button type="button" class="btn btn-primary btn-sm" data-act="gear.refine" data-arg="${s.id}" ${canR ? '' : 'disabled'}>祭炼</button>
     </div>`;
     const top = g.q >= GEAR_QUALITIES.length - 1;
     const cc = K.recastCost(g);
     recast = `<div class="xg-opt">
       <div class="xg-omain"><b>重铸成色</b><span>${top ? '已是造化，到顶了' : `现在${GEAR_QUALITIES[g.q].name}，重铸只会变好不会变差`}</span><div class="xd-cost">${top ? '' : costRow(x, cc)}</div></div>
-      <button type="button" class="btn btn-primary-outline btn-sm" data-act="recast" data-arg="${s.id}" ${!top && K.canPay(x, cc) ? '' : 'disabled'}>重铸</button>
+      <button type="button" class="btn btn-primary-outline btn-sm" data-act="gear.recast" data-arg="${s.id}" ${!top && K.canPay(x, cc) ? '' : 'disabled'}>重铸</button>
     </div>`;
   }
   return `<div class="xg-detail">${refine}${recast}<div class="xg-sub">${g ? '锻一件新的（好的才换上）' : '锻造'}${busy ? '<em>器炉正忙</em>' : ''}</div>${forges.join('')}</div>`;
 }
 
-// ---------- 九重秘境 ----------
 
-/** 九重秘境各自的配色：[天色上, 天色下, 远山, 近山, 门光]。 */
-const MJ_PAL = [
-  ['#16303a', '#2f6a5a', '#244a40', '#13261f', '#9ff0c0'], // 青冥药谷
-  ['#3a1a16', '#8a3a24', '#5a2a1c', '#2a120c', '#ffcf5c'], // 赤霞矿脉
-  ['#142236', '#3a6a8a', '#2a4a66', '#13233a', '#cfeaff'], // 玄冰古洞
-  ['#120f24', '#3a2a5a', '#2a2244', '#16122a', '#ffe699'], // 星陨荒原
-  ['#22080c', '#5a1018', '#3a0c12', '#1a0508', '#f07660'], // 幽冥血海
-  ['#1a1430', '#5a4a8a', '#3a3066', '#1c1636', '#e9d5ff'], // 太虚幻境
-  ['#1a1c22', '#4a505a', '#33373f', '#16181c', '#e8fbff'], // 混元剑冢
-  ['#0e1420', '#2a3a5a', '#1e2a44', '#0c1220', '#d8b4ff'], // 鸿蒙道墟
-  ['#06070c', '#1c1c2c', '#14141f', '#08080e', '#fff4c4'], // 无极天渊
-];
-function mjScene(floor, active) {
-  const [s1, s2, m1, m2, glow] = MJ_PAL[floor] || MJ_PAL[0];
-  const id = `mjg${floor}`;
-  const mtn = (pts, c) => pts.map(([x, y, w]) => R(x, y, w, 48 - y, c)).join('');
-  return `<svg class="mj-scene${active ? ' is-active' : ''}" viewBox="0 0 120 48" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true">
-    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s1}"/><stop offset="1" stop-color="${s2}"/></linearGradient></defs>
-    <rect width="120" height="48" fill="url(#${id})"/>
-    ${R(14, 6, 1, 1, glow)}${R(40, 3, 1, 1, glow)}${R(88, 7, 1, 1, glow)}${R(104, 4, 1, 1, glow)}${R(70, 10, 1, 1, glow)}
-    ${mtn([[0, 28, 10], [10, 24, 8], [18, 20, 6], [24, 23, 8], [32, 27, 10], [76, 26, 8], [84, 21, 6], [90, 17, 6], [96, 22, 8], [104, 26, 16]], m1)}
-    ${mtn([[0, 36, 14], [14, 33, 10], [24, 38, 18], [78, 37, 14], [92, 32, 10], [102, 35, 18]], m2)}
-    <g class="mj-gate">
-      ${R(50, 18, 20, 3, '#06080e')}${R(48, 16, 24, 2, '#06080e')}${R(49, 17, 22, 1, '#9c7c3c')}
-      ${R(52, 21, 3, 21, '#06080e')}${R(65, 21, 3, 21, '#06080e')}${R(53, 21, 1, 21, '#5a4a40')}${R(66, 21, 1, 21, '#5a4a40')}
-      <rect class="mj-portal" x="55" y="21" width="10" height="21" fill="${glow}"/>
-      ${R(57, 24, 6, 15, s2)}${R(58, 26, 4, 11, glow)}
-    </g>
-    ${R(0, 42, 120, 6, m2)}${R(40, 42, 40, 1, glow)}
-  </svg>`;
-}
+// ---------- 页面 ----------
+const ready = (x, t, kind) => K.jobsOf(x, kind).some((j) => t >= j.end);
 
-function gainChips(gain, realm) {
-  const g = K.gainPreview(gain, realm);
-  return Object.entries(g).filter(([, v]) => v > 0).map(([k, v]) => `<span>${matIcon(k)}${v}</span>`).join('');
-}
-const chanceWord = (p) => (p >= 0.75 ? '稳胜' : p >= 0.55 ? '占优' : p >= 0.4 ? '五五开' : p >= 0.2 ? '吃力' : '难敌');
-const chanceCls = (p) => (p >= 0.55 ? 'is-good' : p >= 0.4 ? 'is-even' : 'is-bad');
-
-/** last：上一趟走完时的结算（界面留着给玩家看）。 */
-export function mijingHtml(x, t, escapeHtml, last, note = null) {
-  const st = K.mijingStatus(x, t);
-  const run = st.run;
-  const floor = run ? run.floor : st.floor;
-  const buff = K.fightBuffLeft(x);
-  const p = X.playerPower(x, 'challenge', buff.fights ? buff.pct : 0);
-  const floors = MIJING_FLOORS.map((n, i) => `<i class="${i < floor ? 'is-past' : i === floor ? 'is-now' : ''}" title="${n}"></i>`).join('');
-  const head = `
-    <div class="shop-card xian-card mj-head">
-      <div class="mj-sky">${mjScene(floor, Boolean(run))}
-        <div class="mj-title"><small>九重秘境 · 第 ${'一二三四五六七八九'[floor]} 重</small><b>${MIJING_FLOORS[floor]}</b></div>
-      </div>
-      <div class="mj-floors">${floors}</div>
-      <div class="mj-meta"><span>今日 ${st.used}/${st.max} 趟</span><span>你的战力 ${Math.round(p).toLocaleString()}${buff.fights ? `（紫霄药力 ${buff.fights} 场）` : ''}</span></div>
-    </div>`;
-  if (!run) {
-    const boss = K.mijingFoe(x, { level: x.realm + 0.5 }, 1);
-    const ch = X.winChance(p, boss);
-    const lastBox = last ? `
-      <div class="shop-card xian-card mj-result ${last.win ? 'is-win' : ''}">
-        <div class="shop-card-top"><b>上一趟所得</b><span class="shop-tag">${last.win ? '斩了秘境之主' : last.left ? '没打秘境之主就出来了' : '秘境之主没打过'}</span></div>
-        <div class="mj-gains">${Object.entries(last.total || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${matIcon(k)}<b>${v}</b></span>`).join('') || '<em>两手空空</em>'}</div>
-      </div>` : '';
-    return `${head}${lastBox}
-      <div class="shop-card xian-card">
-        <div class="shop-card-top"><b>入秘境</b><span class="shop-tag">一趟五步</span></div>
-        <p>每趟四个岔口，每个二选一：稳妥的少拿，冒险的要斗一场，赢了多拿、输了只拿一半。走到底是秘境之主，打赢了有大份材料。秘境跟着你的境界往深处开。</p>
-        <div class="xian-foe"><div class="xian-foe-seat"><span>守关</span><b>主</b></div><div class="xian-foe-main"><b>${MIJING_FLOORS[floor]}之主</b><span>战力 ${boss.toLocaleString()}</span></div><em class="${chanceCls(ch)}">${chanceWord(ch)}</em>
-        <button type="button" class="btn btn-primary btn-sm" data-act="mjstart" ${st.left > 0 ? '' : 'disabled'}>${st.left > 0 ? '进入' : '明日再来'}</button></div>
-      </div>`;
-  }
-  const step = K.mijingStep(run);
-  const path = Array.from({ length: 5 }, (_, i) => {
-    const lg = run.log.find((l) => l.step === i);
-    const cls = i < run.step ? (lg?.win === false ? 'is-lost' : 'is-done') : i === run.step ? 'is-now' : '';
-    return `<li class="${cls}${i === 4 ? ' is-boss' : ''}"><i></i><span>${i === 4 ? '主' : i + 1}</span></li>`;
-  }).join('');
-  let body;
-  if (!step.boss) {
-    const optHtml = (key) => {
-      const o = step[key];
-      const pv = K.optionPreview(x, run, o);
-      const chips = (g) => Object.entries(g || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${matIcon(k)}${v}</span>`).join('');
-      let tag = '';
-      let extra = '';
-      let cls = 'is-safe';
-      if (pv.kind === 'take') tag = '稳拿';
-      if (pv.kind === 'fight') { cls = 'is-risk'; tag = `<em class="${chanceCls(pv.chance)}">${escapeHtml(pv.foe)} · ${chanceWord(pv.chance)}</em>`; extra = `<small>输了只拿：${chips(pv.lose) || '什么都没有'}</small>`; }
-      if (pv.kind === 'law') { cls = pv.pass ? 'is-law is-pass' : 'is-law'; tag = `<em class="${pv.pass ? 'is-good' : 'is-bad'}">${pv.lawName}要 ${pv.need} 重 · 你 ${pv.have} 重</em>`; extra = pv.pass ? '' : `<small>不够只拿：${chips(pv.fail) || '什么都没有'}</small>`; }
-      if (pv.kind === 'pay') { cls = 'is-pay'; tag = `<em class="${pv.can ? '' : 'is-bad'}">付出 ${chips(pv.cost)}</em>`; }
-      if (pv.kind === 'bless') { cls = 'is-bless'; tag = `<em class="is-good">本趟后面斗法战力 +${Math.round(pv.buff * 100)}%</em>`; }
-      return `<button type="button" class="mj-choice ${cls}" data-act="mjpick" data-arg="${key}" ${pv.can ? '' : 'disabled'}>
-        <b>${escapeHtml(o.label)}</b>${tag.startsWith('<') ? tag : `<em>${tag}</em>`}
-        <span class="xd-cost">${chips(pv.gain)}</span>${extra}
-      </button>`;
-    };
-    body = `
-      <p class="mj-text">${escapeHtml(step.text)}。${run.buff ? `<span class="mj-buff">灵泉药力：斗法 +${Math.round(run.buff * 100)}%</span>` : ''}</p>
-      <div class="mj-choices">${optHtml('a')}${optHtml('b')}</div>`;
-  } else {
-    const foe = K.mijingFoe(x, run, 1);
-    const ch = X.winChance(X.playerPower(x, 'challenge', (buff.fights ? buff.pct : 0) + (run.buff || 0) + K.counterPct(x, step.law)), foe);
-    const ct = K.counterText(x, step.law);
-    body = `
-      <p class="mj-text">${escapeHtml(step.text)}。战力 ${foe.toLocaleString()}，${chanceWord(ch)}。${ct ? `<span class="mj-buff">${ct}</span>` : ''}</p>
-      <div class="mj-choices">
-        <button type="button" class="mj-choice is-risk is-boss" data-act="mjpick" data-arg="fight">
-          <b>斩${escapeHtml(step.name)}</b><em class="${chanceCls(ch)}">${chanceWord(ch)}</em>
-          <span class="xd-cost">${gainChips(MIJING_BOSS_GAIN, run.realm)}</span>
-        </button>
-        <button type="button" class="mj-choice is-safe" data-act="mjpick" data-arg="leave"><b>见好就收</b><em>带着已得的出秘境</em></button>
-      </div>`;
-  }
-  const got = Object.entries(run.gains || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${matIcon(k)}<b>${v}</b></span>`).join('');
-  return `${head}
-    <div class="shop-card xian-card mj-run">
-      <ol class="mj-path">${path}</ol>
-      ${note ? `<div class="mj-note ${note.win ? 'is-win' : 'is-lose'}"><b>${note.win ? '胜' : '负'}</b><span>${note.win ? '斩了' : '没打过'}${escapeHtml(note.foe)}${note.win ? '' : '，只捡到一半'}</span><div class="mj-gains">${Object.entries(note.got || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${matIcon(k)}<b>+${v}</b></span>`).join('') || '<em>一无所获</em>'}</div></div>` : ''}
-      ${body}
-      <div class="mj-bag"><span>本趟已得</span><div class="mj-gains">${got || '<em>还没有</em>'}</div></div>
-    </div>`;
-}
+export default {
+  tab: 'craft',
+  subs: (x, ctx) => {
+    const t = ctx.now();
+    return [['dan', '太上丹房', ready(x, t, 'pill')], ['gear', '天工器阁', ready(x, t, 'gear')]];
+  },
+  dot(x, t) { return ready(x, t, 'pill') || ready(x, t, 'gear'); },
+  view(sub, x, meta, ctx) {
+    const t = ctx.now();
+    return sub === 'gear' ? gearHtml(x, t, ctx.escapeHtml, ctx.state('craft').gsel) : danHtml(x, t, ctx.escapeHtml);
+  },
+  uiActs: ['gear.sel'],
+  acts: {
+    'gear.sel': (x, arg, t, ctx) => { const S = ctx.state('craft'); S.gsel = S.gsel === arg ? null : arg; return null; },
+    'dan.start': (x, arg, t) => K.startPill(x, arg, t),
+    'craft.collect': (x, arg, t) => K.collectJob(x, arg, t),
+    'dan.use': (x, arg, t) => K.usePill(x, arg, t),
+    'gear.forge': (x, arg, t) => { const [sl, g] = String(arg).split(':'); return K.startForge(x, sl, Number(g), t); },
+    'gear.refine': (x, arg, t) => K.refineGear(x, arg, t),
+    'gear.recast': (x, arg, t) => K.recastGear(x, arg, t),
+  },
+  after(kind, res, x, ctx) {
+    const { toast, sfx } = ctx;
+    switch (kind) {
+      case 'dan.start': sfx?.play?.('click'); toast(`${res.name}入炉，${Math.round((res.job.end - res.job.start) / 60000)} 分钟后出炉`); break;
+      case 'craft.collect':
+        if (res.success === false) toast(res.refund != null && res.refundName ? `${res.slot}没锻成，退回${res.refundName} ${res.refund}` : `炸炉了，${res.name}没成。退回星砂 ${res.refund}，下次成丹率 +10%`);
+        else if (res.slot) { sfx?.play?.('chime'); toast(res.kept ? `${res.slot}锻成：${res.name}` : `锻成${res.name}，不如现在这件，拆了退回${res.refundName} ${res.refund}`, 'gold'); }
+        else { sfx?.play?.('chime'); toast(`出炉：${res.grade}${res.name}${res.count > 1 ? ' ×2（丹纹双丹）' : ''}`, 'gold'); }
+        break;
+      case 'gear.forge': sfx?.play?.('click'); toast(`${res.name}入炉开锻，${Math.round((res.job.end - res.job.start) / 3600000)} 个时辰后出炉`); break;
+      case 'gear.refine': if (res.success) { sfx?.play?.('chime'); toast(`祭炼成功：第 ${res.level} 重`, 'gold'); } else toast('祭炼没成，重数不掉，祝福 +10%'); break;
+      case 'gear.recast': if (res.success) { sfx?.play?.('chime'); toast(`重铸成色：${res.quality}`, 'gold'); } else toast(`没洗出更好的，仍是${res.quality}`); break;
+      case 'dan.use': {
+        const parts = [];
+        if (res.dx) parts.push(`道行 +${fmt(res.dx)}`);
+        if (res.bonus) parts.push(`战力永久 +${(res.bonus * 100).toFixed(2)}%`);
+        if (res.law) parts.push(`法则领悟 +${fmt(res.law)}`);
+        if (res.lawUps?.length) parts.push(res.lawUps.join('，'));
+        if (res.buff) parts.push(`药力 +${Math.round(res.buff * 100)}%`);
+        toast(`服下${res.grade}${res.name}：${parts.join('，')}`, 'gold');
+        break;
+      }
+      default: break;
+    }
+  },
+};

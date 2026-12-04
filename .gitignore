@@ -5,3 +5,4 @@ tests/artifacts/
 playwright-report/
 dist/taptap-h5/
 dist/qr/
+.seeds/

@@ -1,0 +1,33 @@
+/*
+ * 仙界面板公用样式（七页共用的零件）。各页专有的样式写在各自的 xian-<页>.css 里。
+ * 颜色一律用游戏原有变量（--gold、--ink-*、--paper-*、--jade、--cinnabar-*），像素主题下自动跟着变。
+ */
+
+/* 七个页签：手机上一排放下，字号收一点 */
+.xian-tabs { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; padding: 0.5rem 0.8rem 0; }
+.xian-tabs button { position: relative; letter-spacing: 0.04em; font-size: 0.86rem; padding: 0.2rem 0; }
+.xian-tabs button.has-dot::after {
+  content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px;
+  background: var(--cinnabar-bright, #f07660); box-shadow: 0 0 0 1px #06080e;
+}
+
+/* 小页签：多于三个时改成可横向滑动的一排 */
+.xian-subtabs.is-many { display: flex; overflow-x: auto; scrollbar-width: none; gap: 4px; }
+.xian-subtabs.is-many::-webkit-scrollbar { display: none; }
+.xian-subtabs.is-many button { flex: 1 0 auto; min-width: 4.6em; padding-left: 0.5em; padding-right: 0.5em; white-space: nowrap; }
+.xian-subtabs button { position: relative; }
+
+/* 底部一行的多个按钮 */
+.xk-btns { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.shop-foot { gap: 8px; }
+.shop-foot .shop-mile { flex: 1 1 auto; min-width: 0; }
+
+/* 小清单 */
+.xk-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 0.76rem; color: var(--paper-dim, #c9c1a8); }
+.xk-list li { position: relative; padding-left: 0.9em; line-height: 1.5; }
+.xk-list li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 4px; height: 4px; background: var(--gold-dim, #8a6a2c); }
+.xk-list li.is-ok::before { background: var(--jade, #58b98a); }
+.xk-list li.is-bad::before { background: var(--cinnabar-bright, #f07660); }
+
+/* 没专门图标的材料用卷轴图，小图统一大小 */
+.xd-cost .px-ico, .xd-mat .px-ico { width: 14px; height: 14px; }
