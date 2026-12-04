@@ -1,0 +1,412 @@
+/**
+ * v10 仙界篇界面：证道飞升过场 + 仙界面板（仙身 / 神庭 / 试炼 / 法则 / 榜单）。
+ * 规则都在 engine/xian.js；这里只负责画和点。存档读写走 main.js 传进来的 readMeta / commitMeta。
+ */
+import * as X from '../engine/xian.js';
+import { LAWS, LAW_BY_ID } from '../data/realms.js';
+
+export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtml, getRunState, getAutoChar, now = () => Date.now() }) {
+  const ui = { tab: 'body', fight: null, timer: null };
+
+  // ---------- 生成仙身 ----------
+  /**
+   * 本世修成大罗（或老玩家修成过大罗）而还没有仙身时，生成一个并弹出证道飞升。
+   * 返回 true 表示刚生成。
+   */
+  function ensure() {
+    const st = getRunState();
+    const c = st?.char;
+    const inRun = Boolean(c && (c.realm || 0) >= 12 && !st.tribulation && !st.flags?.['渡劫失败']);
+    if (inRun && st.meta?.xian) return false;
+    const meta = readMeta();
+    if (meta.xian) return false;
+    if (!inRun && (Number(meta.maxRealm) || 0) < 12) return false;
+    const src = inRun ? c : getAutoChar();
+    const laws = src?.laws || {};
+    meta.xian = X.createXian({ now: now(), name: src?.name || '无名', laws, mainLaw: src?.mainLawId || null, from: inRun ? 'ascend' : 'legacy' });
+    commitMeta(meta);
+    showAscend(meta.xian, inRun);
+    return true;
+  }
+
+  function showAscend(x, inRun) {
+    const box = $('ascend-body');
+    if (!box) return;
+    const fullNames = LAWS.filter((l) => x.laws[l.id] >= X.LAW_FULL).map((l) => l.name).join('、');
+    box.innerHTML = `
+      <div class="ascend-seal" aria-hidden="true">证<br>道</div>
+      <p class="ascend-kicker">${inRun ? '大罗一证 · 永证' : '昔年证道 · 今日飞升'}</p>
+      <h3 class="ascend-title">${escapeHtml(x.name)} 飞升仙界</h3>
+      <p class="ascend-text">${inRun
+        ? '九重大罗无量劫散尽，你的名字从凡界命簿上抹去。此身已是仙身，从此不再轮回，跟着你的账号永远留着。'
+        : '你曾在某一世修成大罗。那一缕大罗真灵一直留在轮回之外，今日终于凝成仙身。从此不再轮回，跟着你的账号永远留着。'}</p>
+      <div class="ascend-facts">
+        <div><span>仙界一日</span><b>凡界千年</b></div>
+        <div><span>起步境界</span><b>准圣初期</b></div>
+        <div><span>带入法则</span><b>${escapeHtml(fullNames)}</b></div>
+      </div>
+      <p class="ascend-note">仙界没有闭关。修行只能靠现实时间一天天攒，再加上神庭的官职、差事和试炼；往上还有十境，最快也要一年左右。凡界还能接着轮回，只是凡界千年，在仙界不过一年。</p>
+      <div class="ascend-actions">
+        <button type="button" class="btn btn-ghost btn-sm" data-ascend="later">稍后再去</button>
+        <button type="button" class="btn btn-primary btn-sm" data-ascend="go">飞升仙界</button>
+      </div>`;
+    $('ascend-overlay').hidden = false;
+    sfx?.play?.('chime');
+  }
+
+  // ---------- 入口按钮 ----------
+  function refreshEntry(meta = null) {
+    const m = meta || readMeta();
+    const x = m?.xian;
+    const btn = $('btn-xian');
+    const menu = $('menu-xian');
+    if (!x) { if (btn) btn.hidden = true; if (menu) menu.hidden = true; return; }
+    const pend = Math.floor(X.tianshiPending(x, now()));
+    const label = `仙界 · ${X.realmName(x)}${pend >= 1 ? ` · 天时 ${pend}` : ''}`;
+    if (btn) { btn.hidden = false; btn.textContent = label; }
+    if (menu) { menu.hidden = false; menu.textContent = label; }
+  }
+
+  // ---------- 存取 ----------
+  function withXian(fn) {
+    const meta = readMeta();
+    if (!meta.xian) { toast('还没有仙身'); return null; }
+    X.normalizeXian(meta.xian);
+    const r = fn(meta.xian, meta);
+    commitMeta(meta);
+    return r;
+  }
+
+  function open(tab = null) {
+    const meta = readMeta();
+    if (!meta.xian) { toast('修成大罗才能飞升仙界'); return; }
+    const t = X.tick(meta.xian, now());
+    commitMeta(meta);
+    if (tab) ui.tab = tab;
+    ui.fight = null;
+    render();
+    $('xian-overlay').hidden = false;
+    if (t.reports.length) {
+      const lost = t.reports.find((r) => !r.win);
+      toast(lost ? lost.text : t.reports[t.reports.length - 1].text, lost ? '' : 'gold');
+    }
+    clearInterval(ui.timer);
+    ui.timer = setInterval(() => {
+      if ($('xian-overlay').hidden) { clearInterval(ui.timer); return; }
+      renderCalendar(readMeta().xian);
+      if (ui.tab === 'body') render();
+    }, 60000);
+  }
+
+  // ---------- 画 ----------
+  const fmt = (n) => Math.round(Number(n) || 0).toLocaleString();
+  const chanceWord = (p) => (p >= 0.75 ? '稳胜' : p >= 0.55 ? '占优' : p >= 0.4 ? '五五开' : p >= 0.2 ? '吃力' : '难敌');
+  const chanceCls = (p) => (p >= 0.55 ? 'is-good' : p >= 0.4 ? 'is-even' : 'is-bad');
+
+  function renderCalendar(x) {
+    const el = $('xian-calendar');
+    if (!el || !x) return;
+    const cal = X.xianCalendar(x, now());
+    el.innerHTML = `<div class="xc-main"><span>仙历</span><b>第 ${cal.year.toLocaleString()} 年 · ${cal.month} 月</b></div><div class="xc-sub">凡界已过 ${X.mortalYearsText(cal.mortalYears)}</div>`;
+  }
+
+  function render() {
+    const meta = readMeta();
+    const x = meta.xian;
+    if (!x) return;
+    X.normalizeXian(x);
+    renderCalendar(x);
+    document.querySelectorAll('#xian-tabs [data-xtab]').forEach((b) => b.classList.toggle('is-on', b.dataset.xtab === ui.tab));
+    const box = $('xian-body');
+    const fight = ui.fight ? fightHtml(ui.fight) : '';
+    const views = { body: bodyHtml, court: courtHtml, trial: trialHtml, law: lawHtml, board: boardHtml };
+    box.innerHTML = fight + (views[ui.tab] || bodyHtml)(x, meta);
+  }
+
+  function bar(cur, max, cls = '') {
+    const pct = max > 0 ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
+    return `<div class="xian-bar ${cls}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+  }
+
+  function bodyHtml(x) {
+    const t = now();
+    const r = X.XIAN_REALMS[x.realm];
+    const need = X.layerNeed(x);
+    const layers = X.XIAN_LAYERS.map((n, i) => `<div class="xian-layer${i < x.layer ? ' is-done' : ''}${i === x.layer ? ' is-now' : ''}"><span>${n}</span></div>`).join('');
+    const pend = X.tianshiPending(x, t);
+    const pendH = Math.floor(pend);
+    const speed = X.rankInfo(x).speed;
+    const pips = Array.from({ length: X.TIANSHI_MAX_HOURS }, (_, i) => `<i class="${i < pendH ? 'is-on' : ''}"></i>`).join('');
+    const g = X.gateStatus(x);
+    const gateRows = g.top
+      ? '<p>你已站在仙道顶点。剩下的，是坐上神庭之主，把法则修到合道。</p>'
+      : `<ul class="xian-gate">${g.items.map((it) => `<li class="${it.ok ? 'is-ok' : ''}"><span>${it.ok ? '✓' : '·'}</span>${escapeHtml(it.text)}<em>${escapeHtml(it.have)}</em></li>`).join('')}</ul>`;
+    const full = x.layer === 3;
+    const canBreak = X.canBreak(x);
+    const next = X.XIAN_REALMS[x.realm + 1];
+    const d = X.dayState(x, t);
+    const office = X.OFFICE_BY_ID[x.office];
+    const ch = X.challengeStatus(x, t);
+    return `
+      <div class="shop-card xian-card xian-hero">
+        <div class="xian-hero-top">
+          <div class="xian-portrait" aria-hidden="true"><span>${escapeHtml((x.name || '仙')[0])}</span></div>
+          <div class="xian-hero-main">
+            <div class="xian-name">${escapeHtml(x.name)}</div>
+            <div class="xian-realm">${r.name}<small>${X.XIAN_LAYERS[x.layer]}</small></div>
+            <div class="xian-sub">${X.rankInfo(x).name}${office ? ` · ${office.name}` : ''} · 战力 ${fmt(X.playerPower(x))}</div>
+          </div>
+        </div>
+        <div class="xian-layers">${layers}</div>
+        <div class="xian-dx"><span>道行</span><b>${fmt(Math.min(x.dx, need))} / ${fmt(need)}</b></div>
+        ${bar(x.dx, need, full && x.dx >= need ? 'is-full' : '')}
+        <p>${escapeHtml(r.desc)}</p>
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>天时</b><span class="shop-tag">${pendH} / ${X.TIANSHI_MAX_HOURS} 时辰</span></div>
+        <p>仙界不闭关。现实每过一小时攒一个时辰，离线也算，最多攒一天，要上线来领。官职越高，一个时辰得的道行越多（现在 ×${speed}）。</p>
+        <div class="xian-pips">${pips}</div>
+        <div class="shop-foot">
+          <span class="shop-mile">${pendH >= X.TIANSHI_MAX_HOURS ? '已攒满，再不领就白白流走' : `再过 ${Math.max(1, Math.ceil((1 - (pend % 1)) * 60))} 分钟多一个时辰`}</span>
+          <button type="button" class="btn btn-primary btn-sm" data-x="tianshi" ${pendH < 1 ? 'disabled' : ''}>${pendH < 1 ? '不满一个时辰' : `领取 · 道行 +${fmt(pendH * X.FEN * speed)}`}</button>
+        </div>
+      </div>
+      <div class="shop-card xian-card${full ? ' is-open' : ''}">
+        <div class="shop-card-top"><b>${next ? `破入${next.name}` : '仙道顶点'}</b><span class="shop-tag">${full ? (x.dx >= need ? '道行已足' : '圆满 · 攒道行') : `先修到${r.name}圆满`}</span></div>
+        ${gateRows}
+        ${next ? `<div class="shop-foot"><span class="shop-mile">${g.ok ? '条件都齐了' : `还差 ${g.missing.length} 项`}</span><button type="button" class="btn btn-primary btn-sm" data-x="break" ${canBreak && g.ok ? '' : 'disabled'}>破境</button></div>` : ''}
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>今日</b><span class="shop-tag">${escapeHtml(d.date || '')}</span></div>
+        <div class="xian-today">
+          <div class="${d.salary ? 'is-done' : ''}"><span>俸禄</span><b>${d.salary ? '已领' : '可领'}</b></div>
+          <div class="${(d.chores || 0) >= X.CHORES_PER_DAY ? 'is-done' : ''}"><span>差事</span><b>${d.chores || 0}/${X.CHORES_PER_DAY}</b></div>
+          <div class="${(d.trials || 0) >= X.TRIALS_PER_DAY ? 'is-done' : ''}"><span>试炼</span><b>${d.trials || 0}/${X.TRIALS_PER_DAY}</b></div>
+          <div class="${ch.left <= 0 ? 'is-done' : ''}"><span>挑战</span><b>${ch.used}/${ch.max}</b></div>
+          <div class="${d.checkin ? 'is-done' : ''}"><span>机缘</span><b>${d.checkin ? '已得' : '去签到'}</b></div>
+          <div class="${(d.lives || 0) >= X.LIVES_PER_DAY ? 'is-done' : ''}"><span>余泽</span><b>${d.lives || 0}/${X.LIVES_PER_DAY}</b></div>
+        </div>
+        ${x.pills > 0 ? `<div class="shop-foot"><span class="shop-mile">九转仙丹 ×${x.pills}</span><button type="button" class="btn btn-primary-outline btn-sm" data-x="pill">服一枚 · 道行 +${5 * X.FEN}</button></div>` : ''}
+      </div>`;
+  }
+
+  function courtHtml(x) {
+    const t = now();
+    const info = X.rankInfo(x);
+    const rk = X.rankOf(x);
+    const seat = x.court.mine ? Number(x.court.mine.split(':')[1]) + 1 : null;
+    const prot = Math.max(0, x.court.protectUntil - t);
+    const d = X.dayState(x, t);
+    const offices = X.OFFICES.map((o) => `<button type="button" class="xian-office${x.office === o.id ? ' is-on' : ''}" data-office="${o.id}"><b>${o.name}</b><span>${escapeHtml(o.desc)}</span></button>`).join('');
+    const ch = X.challengeStatus(x, t);
+    const tg = X.challengeTargets(x, t);
+    const rows = tg.list.map((it) => `
+      <div class="xian-foe">
+        <div class="xian-foe-seat">${RANK_SEAT(tg.rank, it.seat)}</div>
+        <div class="xian-foe-main"><b>${escapeHtml(it.npc.name)}</b><span>${escapeHtml(it.npc.realmText)} · 战力 ${fmt(it.npc.power)}</span></div>
+        <em class="${chanceCls(it.chance)}">${chanceWord(it.chance)}</em>
+        <button type="button" class="btn btn-primary-outline btn-sm" data-challenge="${it.key}" ${ch.left <= 0 || ch.cooldown > 0 ? 'disabled' : ''}>挑战</button>
+      </div>`).join('');
+    const reports = (x.court.reports || []).slice(-4).reverse().map((r) => `<li class="${r.win ? 'is-ok' : 'is-bad'}">${escapeHtml(r.text)}</li>`).join('');
+    const choresLeft = X.CHORES_PER_DAY - (d.chores || 0);
+    return `
+      <div class="shop-card xian-card xian-rankcard">
+        <div class="xian-rank-badge"><span>${X.RANK_NUM[rk]}品</span></div>
+        <div class="xian-rank-main">
+          <b>${info.name}${seat ? ` · 第 ${seat} 席` : ''}</b>
+          <span>天时 ×${info.speed} · 俸禄每日 ${fmt(X.salaryAmount(x))} 道行${prot > 0 ? ` · 上任保护还剩 ${Math.ceil(prot / 3600000)} 小时` : ''}</span>
+        </div>
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>俸禄与差事</b><span class="shop-tag">差事 ${d.chores || 0}/${X.CHORES_PER_DAY}</span></div>
+        <p>${x.office ? `你在${X.OFFICE_BY_ID[x.office].name}当差。` : '先选一个司任职，不同的司管不同的东西。'}每天领一次俸禄，做三趟差事。</p>
+        <div class="shop-foot">
+          <button type="button" class="btn btn-primary-outline btn-sm" data-x="salary" ${d.salary ? 'disabled' : ''}>${d.salary ? '俸禄已领' : `领俸禄 +${fmt(X.salaryAmount(x))}`}</button>
+          <button type="button" class="btn btn-primary btn-sm" data-x="chore" ${choresLeft <= 0 ? 'disabled' : ''}>${choresLeft <= 0 ? '差事做完了' : `当差 · ${escapeHtml(X.choreText(x, (d.chores || 0) + (x.stats.chores || 0)))}`}</button>
+        </div>
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>八司</b><span class="shop-tag">每天可调一次</span></div>
+        <div class="xian-offices">${offices}</div>
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>挑战${tg.rank ? ` · ${X.COURT_RANKS[tg.rank].name}` : ''}</b><span class="shop-tag">今日 ${ch.used}/${ch.max}${ch.cooldown > 0 ? ` · 冷却 ${Math.ceil(ch.cooldown / 60000)} 分` : ''}</span></div>
+        <p>只能挑战高你一品的在任者，打的是对方的仙身快照。赢了两人换位置；输了不掉境界，只用掉一次机会，要歇半个时辰。</p>
+        ${rows || `<p class="xian-empty">${escapeHtml(tg.reason || '眼下没有可挑战的位置')}</p>`}
+      </div>
+      ${reports ? `<div class="shop-card xian-card"><div class="shop-card-top"><b>守位战报</b><span class="shop-tag">别人随时会来挑战</span></div><ul class="xian-reports">${reports}</ul></div>` : ''}`;
+  }
+
+  function RANK_SEAT(rk, seat) { return `<span>${X.RANK_NUM[rk]}品</span><b>${seat}</b>`; }
+
+  function trialHtml(x) {
+    const t = now();
+    const d = X.dayState(x, t);
+    const used = d.trials || 0;
+    const cells = Array.from({ length: X.TRIALS_PER_DAY }, (_, i) => `<div class="xian-tcell${i < used ? ' is-done' : ''}${i === used ? ' is-now' : ''}"><span>第${i + 1}场</span><b>${i < used ? '已战' : i === used ? '待战' : ''}</b></div>`).join('');
+    const foe = used < X.TRIALS_PER_DAY ? X.trialFoe(x, t, used) : null;
+    const p = X.playerPower(x, 'trial');
+    const rt = X.realmTrialInfo(x);
+    const rtUsed = d.rtrials || 0;
+    return `
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>仙道试炼</b><span class="shop-tag">今日 ${used}/${X.TRIALS_PER_DAY}</span></div>
+        <p>每天三场，对手随你的战力变化。赢了得道行和法则领悟，输了也有一点。</p>
+        <div class="xian-tcells">${cells}</div>
+        ${foe ? `<div class="xian-foe"><div class="xian-foe-seat"><span>今日</span><b>${used + 1}</b></div><div class="xian-foe-main"><b>${escapeHtml(foe.name)}</b><span>战力 ${fmt(foe.power)}</span></div><em class="${chanceCls(X.winChance(p, foe.power))}">${chanceWord(X.winChance(p, foe.power))}</em><button type="button" class="btn btn-primary btn-sm" data-x="trial">迎战</button></div>` : '<p class="xian-empty">今天的试炼打完了，明天再来。</p>'}
+      </div>
+      ${rt ? `
+      <div class="shop-card xian-card${rt.open ? ' is-open' : ' is-locked'}">
+        <div class="shop-card-top"><b>${rt.name}</b><span class="shop-tag">${rt.open ? `今日 ${rtUsed}/${X.REALM_TRIALS_PER_DAY}` : `修到${X.XIAN_REALMS[x.realm].name}圆满开放`}</span></div>
+        <p>破境前的一关。对手是${escapeHtml(rt.foe)}，比同境圆满的你强一截；赢一次就算过。</p>
+        <div class="xian-foe"><div class="xian-foe-seat"><span>破境</span><b>关</b></div><div class="xian-foe-main"><b>${escapeHtml(rt.foe)}</b><span>战力 ${fmt(rt.power)}</span></div><em class="${chanceCls(X.winChance(p, rt.power))}">${chanceWord(X.winChance(p, rt.power))}</em><button type="button" class="btn btn-primary btn-sm" data-x="rtrial" ${rt.open && rtUsed < X.REALM_TRIALS_PER_DAY ? '' : 'disabled'}>挑战</button></div>
+      </div>` : ''}`;
+  }
+
+  function lawHtml(x) {
+    const rows = LAWS.map((l) => {
+      const lv = x.laws[l.id] || 0;
+      const need = X.lawNeed(lv);
+      const exp = x.lawExp[l.id] || 0;
+      const main = x.mainLaw === l.id;
+      const cls = lv >= X.LAW_HE ? 'is-he' : lv >= X.LAW_RU ? 'is-ru' : lv >= X.LAW_FULL ? 'is-full' : '';
+      return `<button type="button" class="xian-law ${cls}${main ? ' is-main' : ''}" data-law="${l.id}" ${lv >= X.LAW_HE ? 'disabled' : ''}>
+        <span class="xl-el">${escapeHtml(l.element)}</span>
+        <span class="xl-main"><b>${escapeHtml(l.name)}</b><em>${X.XIAN_LAW_STAGES[lv]}${main ? ' · 主修' : ''}</em>${lv < X.LAW_HE ? bar(exp, need) : ''}</span>
+        <span class="xl-num">${lv >= X.LAW_HE ? '合道' : `${fmt(exp)}/${fmt(need)}`}</span>
+      </button>`;
+    }).join('');
+    return `
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>十道法则</b><span class="shop-tag">圆满 ${X.fullLawCount(x)} · 入道 ${X.ruLawCount(x)} · 合道 ${X.heLawCount(x)}</span></div>
+        <p>仙界的法则在圆满之上还有「入道」「合道」两段。天时、差事、试炼得的领悟都进主修那一道；点一道法则改主修。每道法则的进境都会加战力。</p>
+        <div class="xian-laws">${rows}</div>
+      </div>`;
+  }
+
+  function boardHtml(x, meta) {
+    const rb = X.realmBoard(x, 10);
+    const realmRows = rb.rows.map((r, i) => `<li class="${r.me ? 'is-me' : ''}"><span>${i + 1}</span><b>${escapeHtml(r.name)}</b><em>${escapeHtml(r.realmText)}</em></li>`).join('');
+    const court = X.courtBoard(x).slice(0, 4).map((g) => `<div class="xian-court-row"><span>${escapeHtml(g.name)}</span><b>${g.list.map((p) => `<i class="${p.me ? 'is-me' : ''}">${escapeHtml(p.name)}</i>`).join('')}</b></div>`).join('');
+    const laws = LAWS.map((l) => ({ l, lv: x.laws[l.id] || 0, exp: x.lawExp[l.id] || 0 })).sort((a, b) => b.lv - a.lv || b.exp - a.exp).slice(0, 5)
+      .map((o) => `<li><span>${escapeHtml(o.l.element)}</span><b>${escapeHtml(o.l.name)}</b><em>${X.XIAN_LAW_STAGES[o.lv]}</em></li>`).join('');
+    const best = meta.bestLifeScore?.total;
+    return `
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>境界榜</b><span class="shop-tag">你排第 ${rb.myPos}</span></div>
+        <ol class="xian-board">${realmRows}${rb.myPos > 10 ? `<li class="is-me"><span>${rb.myPos}</span><b>${escapeHtml(x.name)}</b><em>${escapeHtml(X.realmName(x))}</em></li>` : ''}</ol>
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>神庭榜</b><span class="shop-tag">现任官位</span></div>
+        <div class="xian-court">${court}</div>
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>法则榜</b><span class="shop-tag">你的前五道</span></div>
+        <ol class="xian-board">${laws}</ol>
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>一世榜</b><span class="shop-tag">轮回篇最高评定</span></div>
+        <p>${best ? `历世最高一世评定 <b class="xian-hl">${best}</b> 分。` : '还没有走完的一世。'}</p>
+      </div>
+      <p class="xian-foot-note">眼下神庭由仙界众仙坐镇；联网之后，这些位置和榜单换成全服真人。</p>`;
+  }
+
+  function fightHtml(f) {
+    const rounds = f.log.map((r, i) => `<li><span>第${i + 1}合</span>${escapeHtml(r.text)}<div class="xf-hp">${bar(r.a, 100, 'is-me')}${bar(r.b, 100, 'is-foe')}</div></li>`).join('');
+    return `
+      <div class="shop-card xian-card xian-fight ${f.win ? 'is-win' : 'is-lose'}">
+        <div class="shop-card-top"><b>${escapeHtml(f.title)}</b><span class="shop-tag">${f.win ? '胜' : '负'}</span></div>
+        <div class="xf-names"><span>${escapeHtml(f.me)}</span><em>对</em><span>${escapeHtml(f.foe)}</span></div>
+        <ol class="xf-rounds">${rounds}</ol>
+        <p class="xf-result">${escapeHtml(f.result)}</p>
+        <div class="shop-foot"><span></span><button type="button" class="btn btn-ghost btn-sm" data-x="closefight">收起</button></div>
+      </div>`;
+  }
+
+  // ---------- 点 ----------
+  function gainText(r) {
+    const parts = [];
+    if (r.dx) parts.push(`道行 +${fmt(r.dx)}`);
+    if (r.law) parts.push(`法则领悟 +${fmt(r.law)}`);
+    if (r.layers) parts.push(`境界上涨 ${r.layers} 层`);
+    if (r.lawUps?.length) parts.push(r.lawUps.join('，'));
+    return parts.join('，');
+  }
+
+  function act(kind, arg) {
+    const t = now();
+    if (kind === 'closefight') { ui.fight = null; render(); return; }
+    const res = withXian((x) => {
+      switch (kind) {
+        case 'tianshi': return X.claimTianshi(x, t);
+        case 'break': return X.breakthrough(x, t);
+        case 'pill': return X.takePill(x, t);
+        case 'salary': return X.claimSalary(x, t);
+        case 'chore': return X.doChore(x, t);
+        case 'trial': return X.dailyTrial(x, t);
+        case 'rtrial': return X.realmTrial(x, t);
+        case 'office': return X.setOffice(x, arg, t);
+        case 'law': return X.setMainLaw(x, arg);
+        case 'challenge': return X.challenge(x, arg, t);
+        default: return null;
+      }
+    });
+    if (!res) return;
+    if (!res.ok) { toast(res.reason); return; }
+    const x = readMeta().xian;
+    switch (kind) {
+      case 'tianshi': sfx?.play?.('chime'); toast(`领了 ${res.hours} 个时辰的天时：${gainText(res)}`, 'gold'); break;
+      case 'break': sfx?.play?.('chime'); toast(`破境成功：${res.from} → ${res.to}`, 'gold'); break;
+      case 'pill': toast(`服下九转仙丹：${gainText(res)}`, 'gold'); break;
+      case 'salary': toast(`领了${res.rank}的俸禄：${gainText(res)}${res.pill ? '，另得九转仙丹一枚' : ''}`, 'gold'); break;
+      case 'chore': toast(`${res.text}：${gainText(res)}`, 'gold'); break;
+      case 'office': toast(`调任${X.OFFICE_BY_ID[arg].name}`, 'gold'); break;
+      case 'law': toast(`主修改为${LAW_BY_ID[arg].name}`); break;
+      case 'trial':
+        ui.fight = { title: `仙道试炼 · ${res.foe.name}`, me: x.name, foe: res.foe.name, win: res.win, log: res.log, result: `${res.win ? '胜了' : '败了'}，${gainText(res)}` };
+        break;
+      case 'rtrial':
+        ui.fight = { title: res.name, me: x.name, foe: res.foe.name, win: res.win, log: res.log, result: res.win ? `${res.name}已过，可以破境了。` : `没打过，今天还能再试 ${res.left} 次。` };
+        break;
+      case 'challenge':
+        ui.fight = { title: `挑战 · ${res.rank}第 ${res.seat} 席`, me: x.name, foe: res.npc.name, win: res.win, log: res.log, result: res.win ? `你坐上了${res.rank}第 ${res.seat} 席，${res.npc.name}降到你原来的位置。上任后有 6 小时保护。` : '没打过，境界不掉，歇半个时辰再来。' };
+        break;
+      default: break;
+    }
+    if (res.win === true) sfx?.play?.('chime');
+    render();
+    refreshEntry();
+    if (ui.fight) $('xian-body').scrollTop = 0;
+  }
+
+  function wire() {
+    $('btn-xian')?.addEventListener('click', () => { sfx?.play?.('click'); open(); });
+    $('menu-xian')?.addEventListener('click', () => { $('menu-overlay').hidden = true; open(); });
+    $('xian-tabs')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-xtab]');
+      if (!b) return;
+      ui.tab = b.dataset.xtab;
+      ui.fight = null;
+      sfx?.play?.('click');
+      render();
+      $('xian-body').scrollTop = 0;
+    });
+    $('xian-body')?.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      if (b.dataset.x) act(b.dataset.x);
+      else if (b.dataset.office) act('office', b.dataset.office);
+      else if (b.dataset.law) act('law', b.dataset.law);
+      else if (b.dataset.challenge) act('challenge', b.dataset.challenge);
+    });
+    $('ascend-body')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ascend]');
+      if (!b) return;
+      $('ascend-overlay').hidden = true;
+      if (b.dataset.ascend === 'go') open('body');
+      refreshEntry();
+    });
+  }
+
+  return { ensure, open, render, refreshEntry, wire, isOpen: () => !$('xian-overlay').hidden };
+}

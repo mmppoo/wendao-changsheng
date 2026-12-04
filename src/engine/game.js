@@ -1129,6 +1129,8 @@ export class Game {
         reason: conflict.conflict ? '正邪功法相冲，须先调整功法' : '余寿不足十五年，不宜十载长悟',
       }] : []),
       { id: 'law_focus', label: `切换参悟法则（已圆满 ${fullLawCount(c)} 道）`, hint: `当前主修「${law?.name || '剑道'}·${LAW_STAGES[lawLvl]}」，可自由切换十道天地法则冲击多法圆满`, action: 'openLawFocus' },
+      // v10 仙身已成：大罗洞府里直接去仙界
+      ...(c.realm >= 12 && s.meta?.xian ? [{ id: 'open_xian', label: '前往仙界', hint: '仙身已成。仙界一日，凡界千年；那边没有闭关，靠天时、官职和差事一天天修', action: 'openXian', effect: 'primary' }] : []),
       ...(c.realm >= 9 ? [{
         id: 'immortal_trials',
         label: '仙道试炼 · 问道真极',

@@ -1,6 +1,7 @@
 import { Game } from './engine/game.js';
 import { SaveStore, mergeMeta, describeSave } from './engine/save.js';
 import { createCloudSync } from './engine/cloud.js';
+import { createXianPanel } from './ui/xianPanel.js';
 import {
   recomputeDerived, maxTechSlots, activeTechniques,
   techAlignmentConflict, lifespanAlert, titleBonuses, monthlyExp,
@@ -74,6 +75,17 @@ const store = new SaveStore();
 const cloud = createCloudSync({ store, onStatus: () => { if (!$('save-overlay')?.hidden) renderCloudBox(); } });
 store.onChange = (kind) => cloud.markDirty(kind !== 'auto');
 const game = new Game({ meta: store.meta() || {} });
+// v10 仙界篇
+const xianPanel = createXianPanel({
+  $: (id) => document.getElementById(id),
+  readMeta: () => readCurrentMeta(),
+  commitMeta: (m) => commitMeta(m),
+  toast: (t, k) => toast(t, k),
+  sfx: { play: (n) => sfx.play(n) },
+  escapeHtml: (v) => escapeHtml(v),
+  getRunState: () => game.state,
+  getAutoChar: () => store.load(0)?.state?.char || null,
+});
 const fxCanvas = new SpiritCanvas($('fx-canvas'));
 const sfx = new SoundFX();
 const pixelStage = new PixelStage($('title-pixel-canvas'), $('scene-pixel-canvas'));
@@ -198,6 +210,8 @@ function boot() {
   wireOverlays();
   wireLadderBoard();
   wireDaily();
+  xianPanel.wire();
+  xianPanel.ensure();
   wireCloudBox();
   wireKeyboard();
   exposeDebug();
@@ -543,6 +557,7 @@ function seedTitleMeta() {
       ? `第 ${meta.cycle || 1} 世 · 轮回点 ${meta.karmaPoints || 0} · 出身 ${openO}/${ORIGINS.length} · 机缘 ${openG}/${GOLDEN_FINGERS.length} · 结局 ${(meta.unlockedEndings || []).length}/${ENDINGS.length}`
       : `初入此世：初始开放 ${openO} 出身与 ${openG} 机缘；每终一世皆获轮回积分，可于轮回宝阁解锁更多流派与先天加点。`;
     $('title-meta').textContent = counts;
+    xianPanel.refreshEntry(meta || {});
   } catch (err) {
     console.warn('读取卷首存档摘要异常', err);
     $('btn-continue').hidden = true;
@@ -1418,6 +1433,8 @@ function computeDeltas(prev, curr) {
 
 function renderAll(deltas = []) {
   if (!game.state) return;
+  // v10 本世修成大罗：生成仙身，弹出证道飞升
+  if ((game.state.char?.realm || 0) >= 12 && !game.state.meta?.xian) xianPanel.ensure();
   renderMobileHud();
   renderCharPanel();
   renderSceneBanner();
@@ -2221,7 +2238,7 @@ function renderLifeReview(node) {
 function choiceIconFor(ch) {
   const map = {
     breakthrough: 'breakthrough', revisitGate: 'breakthrough',
-    openCave: 'cave', cultivate: 'cave', seclusion: 'cave', smartCultivate: 'cave', longSeclusion: 'cave', comprehend: 'book', openLawFocus: 'book', setMainLaw: 'book', openImmortalTrials: 'breakthrough', startImmortalTrial: 'sword', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', brewStep: 'pill', brewRepeat: 'pill', alchemy: 'pill', refine: 'sword', openForge: 'sword', openGarden: 'pill', gardenPlant: 'pill', gardenHarvest: 'pill', openVeinCare: 'vein', veinInfuse: 'vein', openCalamityPrep: 'breakthrough', calamityPrep: 'breakthrough', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art', foundSect: 'sect', bingjie: 'fate', leaveEvent: 'flee',
+    openCave: 'cave', cultivate: 'cave', seclusion: 'cave', smartCultivate: 'cave', longSeclusion: 'cave', comprehend: 'book', openLawFocus: 'book', setMainLaw: 'book', openImmortalTrials: 'breakthrough', openXian: 'breakthrough', startImmortalTrial: 'sword', settle: 'pill', openAlchemy: 'pill', brewRecipe: 'pill', brewStep: 'pill', brewRepeat: 'pill', alchemy: 'pill', refine: 'sword', openForge: 'sword', openGarden: 'pill', gardenPlant: 'pill', gardenHarvest: 'pill', openVeinCare: 'vein', veinInfuse: 'vein', openCalamityPrep: 'breakthrough', calamityPrep: 'breakthrough', upgradeCave: 'vein', feedPet: 'npc', preach: 'fate', recruitDisciple: 'sect', openTechEquip: 'book', toggleTechEquip: 'book', autoEquipTech: 'book', bottleRipen: 'pill', bloodCultivate: 'art', foundSect: 'sect', bingjie: 'fate', leaveEvent: 'flee',
     openRegion: 'region', regionExplore: 'region', regionHunt: 'sword', regionVein: 'vein', secretRealm: 'region', openRegionMap: 'region', gotoRegion: 'region', openExpedition: 'sword', expeditionAction: 'sword', expeditionReset: 'fate', expeditionBuy: 'treasury', startDelve: 'region', delveStep: 'sword', delveExtract: 'flee',
     openSectHall: 'sect', sectRecruit: 'sect', joinSect: 'sect', upgradePlayerSect: 'vein', collectTribute: 'treasury',
     openSectMissions: 'mission', runSectMission: 'mission', sectTask: 'mission',
@@ -2330,6 +2347,7 @@ function pick(index) {
   if (ui.adBusy) return;
   const prev = snapshotChar();
   const ch = game.choices().find((c) => c.index === index);
+  if (ch?.action === 'openXian') { sfx.play('click'); xianPanel.open(); return; }
   const res = game.choose(index);
   if (ch && WALK_ACTIONS.has(ch.action)) pixelStage.triggerAction('walk');
   handleResult(res, prev);
@@ -2574,7 +2592,7 @@ function wireDaily() {
       if (!r.ok) { toast(r.reason); return; }
       commitMeta(m);
       sfx.play('chime');
-      toast(`每日机缘：轮回点 +${r.amount}（连签 ${r.streak} 天）`, 'gold');
+      toast(`每日机缘：轮回点 +${r.amount}（连签 ${r.streak} 天）${r.xianDx ? `，仙身道行 +${r.xianDx}` : ''}`, 'gold');
       renderDaily();
       return;
     }
@@ -3015,6 +3033,8 @@ function wireOverlays() {
       <b>灵气与境界</b>：天地灵气随年代起落，顶栏能看到现在的多少。灵气不足时可借高阶聚灵阵、洞府参悟重大顿悟或高阶法则逆天破局。此世不离五域，真仙之上更有金仙、太乙、大罗三仙境，须过仙道试炼、多道法则圆满与仙品道引方可证道。<br>
       <b>门户与故人</b>：加入一个门户（宗门、军伍、商会等），可以领差事、学功法、换资源；也可以结交各地人物，交情深了能请教、切磋、学独门功法。<br>
       <b>修炼</b>：「修炼半年」攒修为并回两成气血灵力；「闭关到修为满」一直修到满，遇到大事、心魔过重或寿元不多会自动出关。<br><b>重来</b>：洞府里随时可以结束这一世，带着轮回手札回到第一年。</p>
+      <h4>仙界篇</h4>
+      <p>第一次修成大罗，就会证道飞升，得到一个永久的仙身，跟着账号走、不再轮回（以前修成过大罗的，更新后直接补上）。仙界跟现实时间走：现实一天是仙界一年、凡界一千年。仙界没有闭关，靠这几样一天天修：<br><b>天时</b>：每小时攒一个时辰，最多攒一天，上线来领。<br><b>神庭</b>：八品官位名额固定，挑战高你一品的在任者，赢了换位；官越大，天时越快、俸禄越多。选一个司当差，每天三趟差事。<br><b>试炼</b>：每天三场；有的大境界破境前还要过一场破境试炼。<br><b>法则</b>：圆满之上还有「入道」「合道」。<br>往上十境（准圣到无极），天天上线最快一年左右修满。凡界照样可以轮回，每天走完的前两世会给仙身一点道行。</p>
       <h4>斗法要诀</h4>
       <p>对手每回合会露出下一招要做什么：看到他蓄力重击，就选「防守」挡下，下一回合可以反击；战符能破甲、打断蓄力；法则领域三回合内攻守大增。打赢比自己高一个大境界的对手很难，前期几乎不可能，中后期根基扎实才有机会；高两个大境界打不过。</p>
       <h4>键位与触控</h4>

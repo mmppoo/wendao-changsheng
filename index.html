@@ -73,6 +73,7 @@
         <button id="btn-new" class="btn btn-primary-outline">踏入仙途</button>
         <button id="btn-shop" class="btn btn-ghost">轮回宝阁</button>
         <button id="btn-daily" class="btn btn-ghost">每日机缘</button>
+        <button id="btn-xian" class="btn btn-primary-outline btn-xian" hidden>仙界</button>
         <button id="btn-gallery" class="btn btn-ghost">命途图鉴</button>
       </div>
       <div class="title-sub-links">
@@ -353,6 +354,7 @@
         <button class="menu-item menu-mobile-only" id="menu-save">存档</button>
         <button class="menu-item menu-mobile-only" id="menu-load">读档</button>
         <button class="menu-item menu-mobile-only" id="menu-sound">音效开关</button>
+        <button class="menu-item" id="menu-xian" hidden>仙界</button>
         <button class="menu-item" id="menu-music">背景音乐：开</button>
         <button class="menu-item" id="menu-ui">界面风格</button>
         <button class="menu-item" id="menu-restart">重入轮回</button>
@@ -366,6 +368,29 @@
   </div>
 
   <!-- 隐私政策（TapTap 合规内置声明） -->
+  <!-- v10 仙界篇 -->
+  <div class="overlay" id="xian-overlay" hidden>
+    <div class="modal px-frame xian-modal">
+      <header class="modal-head">
+        <h3>仙界</h3>
+        <button class="icon-btn" data-close="xian-overlay" aria-label="关闭">×</button>
+      </header>
+      <div class="xian-calendar" id="xian-calendar"></div>
+      <nav class="xian-tabs" id="xian-tabs" role="tablist">
+        <button type="button" data-xtab="body" class="is-on">仙身</button>
+        <button type="button" data-xtab="court">神庭</button>
+        <button type="button" data-xtab="trial">试炼</button>
+        <button type="button" data-xtab="law">法则</button>
+        <button type="button" data-xtab="board">榜单</button>
+      </nav>
+      <div class="codex-body xian-body" id="xian-body"></div>
+    </div>
+  </div>
+  <div class="overlay" id="ascend-overlay" hidden>
+    <div class="modal px-frame ascend-modal">
+      <div class="ascend-body" id="ascend-body"></div>
+    </div>
+  </div>
   <div class="overlay" id="daily-overlay" hidden>
     <div class="modal px-frame">
       <header class="modal-head">

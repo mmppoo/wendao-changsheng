@@ -465,7 +465,9 @@ const FIGHT_LINES = [
 
 // ---------- 神庭 NPC（按种子生成，不存档） ----------
 const NPC_SURNAME = ['玄', '青', '紫', '太', '元', '昊', '清', '灵', '赤', '白', '金', '玉', '云', '星', '幽', '明', '苍', '离', '坤', '乾'];
-const NPC_GIVEN = ['冥', '霄', '微', '华', '虚', '阳', '璇', '衡', '渊', '曜', '尘', '玑', '澜', '寂', '穹', '鸿', '昙', '烛', '阙', '岳'];
+const NPC_GIVEN = ['冥', '霄', '微', '华', '虚', '阳', '璇', '衡', '渊', '曜', '尘', '玑', '澜', '寂', '穹', '鸿', '昙', '烛', '阙', '岳', '溟', '珩', '昭', '桓', '徵', '羲', '蘅', '琅', '岚', '朔'];
+// 一到七品座位按顺序编号，用一个和 600 互质的步长打散，保证各座位初始仙家不重名
+const SEAT_OFFSET = (() => { const o = [0, 0]; for (let k = 1; k <= 7; k++) o.push(o[k] + [0, 1, 4, 5, 28, 36, 72, 360][k]); return o; })();
 const NPC_TITLE = ['真君', '道君', '天君', '元君', '星君', '神君', '帝君', '天尊'];
 
 /** NPC 的样子：id 形如「品:座次」，按它最初坐的位置决定强弱。 */
@@ -484,8 +486,10 @@ export function npcOf(x, id) {
   const layer = Math.min(3, Math.floor((level - realm) * 4));
   const lawPts = Math.round(25 + 3.2 * level + rand01(`${x.seed}|npc|${id}|l`) * 6);
   const h = hash(`${x.seed}|npc|${id}|n`);
-  const title = k <= 3 ? (k === 1 ? '天尊' : k === 2 ? '帝君' : '帝君') : NPC_TITLE[h % 6];
-  const name = `${NPC_SURNAME[h % NPC_SURNAME.length]}${NPC_GIVEN[(h >>> 5) % NPC_GIVEN.length]}${title}`;
+  const title = k === 1 ? '天尊' : k <= 3 ? '帝君' : NPC_TITLE[h % 6];
+  const combos = NPC_SURNAME.length * NPC_GIVEN.length; // 600
+  const ni = k <= 7 ? ((SEAT_OFFSET[k] + i) * 377 + (num(x.seed) % combos)) % combos : h % combos;
+  const name = `${NPC_SURNAME[ni % NPC_SURNAME.length]}${NPC_GIVEN[Math.floor(ni / NPC_SURNAME.length)]}${title}`;
   return { id, name, realm, layer, lawPts, power: powerOf({ realm, layer, lawPts }), realmText: `${XIAN_REALMS[realm].name}${XIAN_LAYERS[layer]}` };
 }
 
