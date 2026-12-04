@@ -147,6 +147,75 @@ export class SoundFX {
     } catch { /* ignore */ }
     this.ac = null;
     this.muteReasons = new Set();
+    // v9.13.1 背景音乐：和音效分开，默认开；浏览器要求先点一下屏幕才能出声
+    this.music = true;
+    try { this.music = localStorage.getItem('wendao.v3.music') !== '0'; } catch { /* ignore */ }
+    // 四首轮流放，一首放完接下一首：长生（主题）→ 青石晨光 → 静坐 → 轮回
+    this.musicList = ['audio/changsheng.mp3', 'audio/qingshi.mp3', 'audio/jingzuo.mp3', 'audio/lunhui.mp3'];
+    this.musicIndex = 0;
+    this.musicVolume = 0.42;
+    this.bgm = null;
+    this.fadeTimer = null;
+  }
+
+  musicMuted() {
+    return !this.music || this.muteReasons.size > 0 || (typeof document !== 'undefined' && document.hidden);
+  }
+
+  /** 开始或继续放背景音乐（循环）。被拦（还没点过屏幕）就等下一次点击再试。 */
+  startMusic() {
+    if (typeof Audio === 'undefined' || this.musicMuted()) return;
+    if (!this.bgm) {
+      try {
+        this.bgm = new Audio(this.musicList[this.musicIndex]);
+        this.bgm.loop = this.musicList.length === 1;
+        this.bgm.preload = 'auto';
+        this.bgm.volume = 0;
+        this.bgm.addEventListener('ended', () => this.nextTrack());
+        // 某一首加载失败就跳过，别卡住
+        this.bgm.addEventListener('error', () => { if (this.musicList.length > 1) setTimeout(() => this.nextTrack(), 3000); });
+      } catch { this.bgm = null; return; }
+    }
+    if (!this.bgm.paused) return;
+    const p = this.bgm.play();
+    if (p && typeof p.then === 'function') p.then(() => this.fadeTo(this.musicVolume, 2500), () => {});
+    else this.fadeTo(this.musicVolume, 2500);
+  }
+
+  nextTrack() {
+    if (!this.bgm) return;
+    this.musicIndex = (this.musicIndex + 1) % this.musicList.length;
+    this.bgm.src = this.musicList[this.musicIndex];
+    if (this.musicMuted()) return;
+    const p = this.bgm.play();
+    if (p && typeof p.then === 'function') p.catch(() => {});
+  }
+
+  pauseMusic() {
+    if (!this.bgm || this.bgm.paused) return;
+    clearInterval(this.fadeTimer);
+    this.bgm.volume = 0;
+    this.bgm.pause();
+  }
+
+  fadeTo(target, ms) {
+    if (!this.bgm) return;
+    clearInterval(this.fadeTimer);
+    const from = this.bgm.volume;
+    const t0 = Date.now();
+    this.fadeTimer = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / ms);
+      try { this.bgm.volume = Math.max(0, Math.min(1, from + (target - from) * k)); } catch { /* ignore */ }
+      if (k >= 1) clearInterval(this.fadeTimer);
+    }, 50);
+  }
+
+  toggleMusic() {
+    this.music = !this.music;
+    try { localStorage.setItem('wendao.v3.music', this.music ? '1' : '0'); } catch { /* ignore */ }
+    if (this.music) this.startMusic();
+    else this.pauseMusic();
+    return this.music;
   }
 
   toggle() {
@@ -162,6 +231,7 @@ export class SoundFX {
 
   suspend(reason = 'bg') {
     this.muteReasons.add(reason || 'bg');
+    this.pauseMusic();
     if (this.ac && (this.ac.state === 'running' || this.ac.state === 'interrupted')) {
       this.ac.suspend?.().catch(() => {});
     }
@@ -169,6 +239,7 @@ export class SoundFX {
 
   resume(reason = 'bg') {
     this.muteReasons.delete(reason || 'bg');
+    if (!this.musicMuted()) this.startMusic();
     if (
       this.enabled
       && this.muteReasons.size === 0

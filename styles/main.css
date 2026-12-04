@@ -2377,7 +2377,8 @@ button { cursor: pointer; }
   gap: 1.15rem;
   flex-wrap: wrap;
 }
-.title-sub-links .ui-switch { margin-top: 0.85rem; }
+.title-sub-links { margin-top: 0.85rem; row-gap: 0.1rem; }
+.title-sub-links .ui-switch { margin-top: 0; }
 
 .pick-lock-btns {
   display: flex;

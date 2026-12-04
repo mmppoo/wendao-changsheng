@@ -134,6 +134,8 @@ fs.writeFileSync(path.join(gameDir, 'index.html'), html, 'utf8');
 // 2. 复制样式与 ES 模块源码（全 Canvas 像素实时点绘，零大体积外部媒体）
 copyTree(path.join(root, 'styles'), path.join(gameDir, 'styles'));
 copyTree(path.join(root, 'src'), path.join(gameDir, 'src'));
+// v9.13.1 背景音乐
+if (fs.existsSync(path.join(root, 'audio'))) copyTree(path.join(root, 'audio'), path.join(gameDir, 'audio'));
 
 // 3. 使用 Python zipfile 产出洁净 POSIX ZIP（零 __MACOSX / .DS_Store，根目录唯一文件夹）
 fs.rmSync(zipPath, { force: true });

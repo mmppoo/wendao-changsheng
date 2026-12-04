@@ -250,6 +250,8 @@ function boot() {
   });
   document.addEventListener('pointerdown', () => {
     if (!document.hidden) sfx.resume('blur');
+    // 背景音乐：浏览器要先点一下才放得出声，第一次点屏幕时开始
+    if (!document.hidden) sfx.startMusic();
   }, { passive: true });
   window.addEventListener('beforeunload', () => {
     if (game.state) store.save(0, game);
@@ -507,6 +509,9 @@ function syncPreferenceButtons() {
     btnSound.title = sfx.enabled ? '音效：已开启（点此静音）' : '音效：已静音（点此开启）';
     btnSound.classList.toggle('is-on', sfx.enabled);
   }
+  const musicLabel = `背景音乐：${sfx.music ? '开' : '关'}`;
+  if ($('menu-music')) $('menu-music').textContent = musicLabel;
+  if ($('btn-music-title')) $('btn-music-title').textContent = musicLabel;
 }
 
 function seedTitleMeta() {
@@ -2772,6 +2777,13 @@ function wireTopbar() {
   $('menu-save').addEventListener('click', () => { $('menu-overlay').hidden = true; openSave('save'); });
   $('menu-load').addEventListener('click', () => { $('menu-overlay').hidden = true; openSave('load'); });
   $('menu-sound').addEventListener('click', () => $('btn-sound').click());
+  const toggleMusic = () => {
+    const on = sfx.toggleMusic();
+    syncPreferenceButtons();
+    toast(on ? '背景音乐已开' : '背景音乐已关');
+  };
+  $('menu-music')?.addEventListener('click', toggleMusic);
+  $('btn-music-title')?.addEventListener('click', toggleMusic);
   // 界面风格：玄金 / 宣纸 / 青铜，当场切换并记住
   $('menu-ui').addEventListener('click', () => cycleUiStyle());
   $('btn-ui-title')?.addEventListener('click', () => cycleUiStyle());
