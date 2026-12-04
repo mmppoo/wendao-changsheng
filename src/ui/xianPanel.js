@@ -4,9 +4,10 @@
  */
 import * as X from '../engine/xian.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
+import { onlineEnabled, onlineState, api, apiPublic, xianSnapshot, applyCourtState } from '../engine/online.js';
 
 export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtml, getRunState, getAutoChar, now = () => Date.now() }) {
-  const ui = { tab: 'body', fight: null, timer: null };
+  const ui = { tab: 'body', fight: null, timer: null, net: { targets: null, court: null, boards: null, loading: false, error: '' } };
 
   // ---------- 生成仙身 ----------
   /**
@@ -90,12 +91,74 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       const lost = t.reports.find((r) => !r.win);
       toast(lost ? lost.text : t.reports[t.reports.length - 1].text, lost ? '' : 'gold');
     }
+    syncOnline();
     clearInterval(ui.timer);
     ui.timer = setInterval(() => {
       if ($('xian-overlay').hidden) { clearInterval(ui.timer); return; }
       renderCalendar(readMeta().xian);
       if (ui.tab === 'body') render();
     }, 60000);
+  }
+
+  // ---------- 联网（v10.1） ----------
+  const isOnline = (x) => Boolean(onlineEnabled() && x?.court?.online);
+
+  /** 上传仙身快照，拿回服务器上的官位、今日次数和战报；连不上就留在单机。 */
+  async function syncOnline() {
+    if (!onlineEnabled() || ui.net.loading) return;
+    const x0 = readMeta().xian;
+    if (!x0) return;
+    ui.net.loading = true;
+    try {
+      const s = await api('PUT', '/v1/xian', { xian: xianSnapshot(x0) }, { name: x0.name });
+      withXian((x) => applyCourtState(x, s));
+      ui.net.error = '';
+      const lost = (s.reports || []).find((r) => !r.win);
+      if (lost) toast(lost.text);
+      else if (s.reports?.length) toast(s.reports[s.reports.length - 1].text, 'gold');
+      if (s.clamped) toast('仙身进度超出了从上线到现在能修到的上限，神庭按上限计算');
+      ui.net.loading = false;
+      await loadTabData();
+    } catch (e) {
+      ui.net.error = e.message || '连不上神庭';
+      ui.net.loading = false;
+    }
+    if (!$('xian-overlay').hidden) render();
+  }
+
+  async function loadTabData() {
+    if (!onlineEnabled()) return;
+    try {
+      if (ui.tab === 'court') ui.net.targets = await api('GET', '/v1/xian/targets');
+      if (ui.tab === 'board') {
+        const [realm, law, court] = await Promise.all([apiPublic('/v1/xian/board?type=realm&limit=20'), apiPublic('/v1/xian/board?type=law&limit=10'), apiPublic('/v1/xian/court')]);
+        ui.net.boards = { realm, law, court };
+      }
+      ui.net.error = '';
+    } catch (e) {
+      ui.net.error = e.message || '连不上神庭';
+    }
+    if (!$('xian-overlay').hidden) render();
+  }
+
+  async function challengeOnline(seat) {
+    try {
+      const r = await api('POST', '/v1/xian/challenge', { seat });
+      withXian((x) => applyCourtState(x, r.state));
+      const x = readMeta().xian;
+      const foe = r.foe.kind === 'player' ? `${r.foe.name}（玩家号 ${r.foe.no}）` : r.foe.name;
+      ui.fight = {
+        title: `挑战 · ${r.rank}第 ${r.seat} 席`, me: x.name, foe: r.foe.name, win: r.win, log: r.log,
+        result: r.win ? `你坐上了${r.rank}第 ${r.seat} 席，${foe}降到你原来的位置。上任后有 6 小时保护，全服都看得到。` : '没打过，境界不掉，歇半个时辰再来。',
+      };
+      if (r.win) sfx?.play?.('chime');
+      ui.net.targets = await api('GET', '/v1/xian/targets').catch(() => ui.net.targets);
+    } catch (e) {
+      toast(e.message || '挑战没发出去');
+    }
+    render();
+    refreshEntry();
+    $('xian-body').scrollTop = 0;
   }
 
   // ---------- 画 ----------
@@ -107,7 +170,10 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     const el = $('xian-calendar');
     if (!el || !x) return;
     const cal = X.xianCalendar(x, now());
-    el.innerHTML = `<div class="xc-main"><span>仙历</span><b>第 ${cal.year.toLocaleString()} 年 · ${cal.month} 月</b></div><div class="xc-sub">凡界已过 ${X.mortalYearsText(cal.mortalYears)}</div>`;
+    const net = !onlineEnabled() ? '' : isOnline(x) && !ui.net.error
+      ? `<span class="xc-net is-on">全服神庭 · 玩家号 ${escapeHtml(String(x.court.playerNo || onlineState.player?.no || ''))}</span>`
+      : `<span class="xc-net">${ui.net.loading ? '正在连接神庭…' : '单机（连不上神庭）'}</span>`;
+    el.innerHTML = `<div class="xc-main"><span>仙历</span><b>第 ${cal.year.toLocaleString()} 年 · ${cal.month} 月</b></div><div class="xc-sub">凡界已过 ${X.mortalYearsText(cal.mortalYears)}${net}</div>`;
   }
 
   function render() {
@@ -146,7 +212,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     const next = X.XIAN_REALMS[x.realm + 1];
     const d = X.dayState(x, t);
     const office = X.OFFICE_BY_ID[x.office];
-    const ch = X.challengeStatus(x, t);
+    const ch = isOnline(x) && x.court.serverToday ? { used: x.court.serverToday.used, max: x.court.serverToday.max, left: x.court.serverToday.max - x.court.serverToday.used } : X.challengeStatus(x, t);
     return `
       <div class="shop-card xian-card xian-hero">
         <div class="xian-hero-top">
@@ -198,14 +264,21 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     const prot = Math.max(0, x.court.protectUntil - t);
     const d = X.dayState(x, t);
     const offices = X.OFFICES.map((o) => `<button type="button" class="xian-office${x.office === o.id ? ' is-on' : ''}" data-office="${o.id}"><b>${o.name}</b><span>${escapeHtml(o.desc)}</span></button>`).join('');
-    const ch = X.challengeStatus(x, t);
-    const tg = X.challengeTargets(x, t);
+    const online = isOnline(x);
+    const ch = online
+      ? (() => { const td = x.court.serverToday || { used: 0, max: 3 }; return { used: td.used, max: td.max, left: Math.max(0, td.max - td.used), cooldown: Math.max(0, (x.court.cooldownUntil || 0) - t) }; })()
+      : X.challengeStatus(x, t);
+    const tg = online
+      ? (ui.net.targets
+        ? { rank: ui.net.targets.rank, reason: ui.net.targets.reason, list: ui.net.targets.list.map((it) => ({ key: it.seat, seat: it.seatNo, chance: it.chance, protected: it.protected, player: it.kind === 'player' ? it.no : null, npc: { name: it.name, realmText: it.realmText, power: it.power } })) }
+        : { rank: null, list: [], reason: ui.net.error || '正在连接神庭…' })
+      : X.challengeTargets(x, t);
     const rows = tg.list.map((it) => `
       <div class="xian-foe">
         <div class="xian-foe-seat">${RANK_SEAT(tg.rank, it.seat)}</div>
-        <div class="xian-foe-main"><b>${escapeHtml(it.npc.name)}</b><span>${escapeHtml(it.npc.realmText)} · 战力 ${fmt(it.npc.power)}</span></div>
-        <em class="${chanceCls(it.chance)}">${chanceWord(it.chance)}</em>
-        <button type="button" class="btn btn-primary-outline btn-sm" data-challenge="${it.key}" ${ch.left <= 0 || ch.cooldown > 0 ? 'disabled' : ''}>挑战</button>
+        <div class="xian-foe-main"><b>${escapeHtml(it.npc.name)}${it.player ? '<i class="xian-real">真人</i>' : ''}</b><span>${it.player ? `玩家号 ${it.player} · ` : ''}${escapeHtml(it.npc.realmText)} · 战力 ${fmt(it.npc.power)}</span></div>
+        <em class="${chanceCls(it.chance)}">${it.protected ? '保护中' : chanceWord(it.chance)}</em>
+        <button type="button" class="btn btn-primary-outline btn-sm" data-challenge="${it.key}" ${ch.left <= 0 || ch.cooldown > 0 || it.protected ? 'disabled' : ''}>挑战</button>
       </div>`).join('');
     const reports = (x.court.reports || []).slice(-4).reverse().map((r) => `<li class="${r.win ? 'is-ok' : 'is-bad'}">${escapeHtml(r.text)}</li>`).join('');
     const choresLeft = X.CHORES_PER_DAY - (d.chores || 0);
@@ -284,7 +357,36 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       </div>`;
   }
 
+  /** 联网时的全服榜：真人境界榜、法则榜，神庭官位表（真人 + 众仙）。 */
+  function onlineBoardHtml(x, meta, b) {
+    const myNo = x.court.playerNo || onlineState.player?.no;
+    const rows = (b.realm.list || []).map((r) => `<li class="${r.no === myNo ? 'is-me' : ''}"><span>${r.pos}</span><b>${escapeHtml(r.name)}<small>${r.no} · ${escapeHtml(r.post)}</small></b><em>${escapeHtml(r.realmText)}</em></li>`).join('');
+    const mine = b.realm.mine && b.realm.mine.pos > (b.realm.list || []).length ? `<li class="is-me"><span>${b.realm.mine.pos}</span><b>${escapeHtml(x.name)}</b><em>${escapeHtml(X.realmName(x))}</em></li>` : '';
+    const court = (b.court.court || []).filter((g) => g.rank <= 5 || g.players > 0).map((g) => `<div class="xian-court-row"><span>${escapeHtml(g.name)}${g.players ? `<small>真人 ${g.players}</small>` : ''}</span><b>${g.list.slice(0, 8).map((p) => `<i class="${p.kind === 'player' ? (p.no === myNo ? 'is-me' : 'is-real') : ''}">${escapeHtml(p.name)}</i>`).join('')}</b></div>`).join('');
+    const laws = (b.law.list || []).map((r) => `<li class="${r.no === myNo ? 'is-me' : ''}"><span>${r.pos}</span><b>${escapeHtml(r.name)}</b><em>法则 ${r.lawPts} 重</em></li>`).join('');
+    const best = meta.bestLifeScore?.total;
+    return `
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>全服境界榜</b><span class="shop-tag">${b.realm.total || 0} 位仙身${b.realm.mine ? ` · 你第 ${b.realm.mine.pos}` : ''}</span></div>
+        <ol class="xian-board">${rows || '<li><span>·</span><b>还没有人上榜</b><em></em></li>'}${mine}</ol>
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>神庭榜</b><span class="shop-tag">全服共享官位</span></div>
+        <div class="xian-court">${court}</div>
+        <p>绿色是真人道友；其余位置由仙界众仙坐镇，等着你们去夺。</p>
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>全服法则榜</b><span class="shop-tag">十道法则总进境</span></div>
+        <ol class="xian-board">${laws || '<li><span>·</span><b>还没有人上榜</b><em></em></li>'}</ol>
+      </div>
+      <div class="shop-card xian-card">
+        <div class="shop-card-top"><b>一世榜</b><span class="shop-tag">轮回篇最高评定</span></div>
+        <p>${best ? `历世最高一世评定 <b class="xian-hl">${best}</b> 分。` : '还没有走完的一世。'}</p>
+      </div>`;
+  }
+
   function boardHtml(x, meta) {
+    if (isOnline(x) && ui.net.boards) return onlineBoardHtml(x, meta, ui.net.boards);
     const rb = X.realmBoard(x, 10);
     const realmRows = rb.rows.map((r, i) => `<li class="${r.me ? 'is-me' : ''}"><span>${i + 1}</span><b>${escapeHtml(r.name)}</b><em>${escapeHtml(r.realmText)}</em></li>`).join('');
     const court = X.courtBoard(x).slice(0, 4).map((g) => `<div class="xian-court-row"><span>${escapeHtml(g.name)}</span><b>${g.list.map((p) => `<i class="${p.me ? 'is-me' : ''}">${escapeHtml(p.name)}</i>`).join('')}</b></div>`).join('');
@@ -308,7 +410,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
         <div class="shop-card-top"><b>一世榜</b><span class="shop-tag">轮回篇最高评定</span></div>
         <p>${best ? `历世最高一世评定 <b class="xian-hl">${best}</b> 分。` : '还没有走完的一世。'}</p>
       </div>
-      <p class="xian-foot-note">眼下神庭由仙界众仙坐镇；联网之后，这些位置和榜单换成全服真人。</p>`;
+      <p class="xian-foot-note">${onlineEnabled() ? (ui.net.error ? `连不上神庭：${escapeHtml(ui.net.error)}，先看本机的榜` : '正在取全服榜单…') : '眼下神庭由仙界众仙坐镇；联网之后，这些位置和榜单换成全服真人。'}</p>`;
   }
 
   function fightHtml(f) {
@@ -335,6 +437,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
 
   function act(kind, arg) {
     const t = now();
+    if (kind === 'challenge' && isOnline(readMeta().xian)) { challengeOnline(arg); return; }
     if (kind === 'closefight') { ui.fight = null; render(); return; }
     const res = withXian((x) => {
       switch (kind) {
@@ -386,6 +489,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       const b = e.target.closest('[data-xtab]');
       if (!b) return;
       ui.tab = b.dataset.xtab;
+      if (isOnline(readMeta().xian)) loadTabData();
       ui.fight = null;
       sfx?.play?.('click');
       render();

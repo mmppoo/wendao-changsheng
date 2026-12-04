@@ -25,12 +25,16 @@ function parseArgs(argv) {
   const out = {
     rewardedAdUnit: '',
     rewardedAdUnitLandscape: '',
+    apiBase: '',
+    apiDev: false,
     privacyUrl: '',
     outZip: '',
     folderName: 'wendao-h5',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
+    if (a === '--api-base' && argv[i + 1]) { out.apiBase = argv[++i].trim().replace(/\/+$/, ''); continue; }
+    if (a === '--api-dev') { out.apiDev = true; continue; }
     if (a === '--rewarded-ad-unit' && argv[i + 1]) { out.rewardedAdUnit = argv[++i].trim(); }
     else if (a.startsWith('--rewarded-ad-unit=')) { out.rewardedAdUnit = a.slice('--rewarded-ad-unit='.length).trim(); }
     else if (a === '--rewarded-ad-unit-landscape' && argv[i + 1]) { out.rewardedAdUnitLandscape = argv[++i].trim(); }
@@ -119,6 +123,10 @@ html = html.replace(
   `<meta name="wendao-privacy-url" content="${escapeAttr(opts.privacyUrl)}" />\n<meta name="wendao-taptap-disable-sim" content="true" />`,
 );
 
+// v10.1 仙界联网：账号服务地址（不传就是单机，正式提审前要确认过域名白名单）
+html = html.replace(/<meta\s+name="wendao-api-base"\s+content="[^"]*"\s*\/?>/i, `<meta name="wendao-api-base" content="${escapeAttr(opts.apiBase)}" />`);
+html = html.replace(/<meta\s+name="wendao-api-dev"\s+content="[^"]*"\s*\/?>/i, `<meta name="wendao-api-dev" content="${opts.apiDev ? '1' : ''}" />`);
+
 if (/cdn\.jsdelivr\.net|fonts\.googleapis\.com/i.test(html)) {
   throw new Error('Preflight failed: external CDN link still present in TapTap H5 index.html');
 }
@@ -174,4 +182,4 @@ const adParts = [
   opts.rewardedAdUnitLandscape ? `landscape=${opts.rewardedAdUnitLandscape}` : '',
 ].filter(Boolean);
 const adMode = adParts.length ? adParts.join(', ') : 'ad-free (no adUnitId)';
-console.log(`built ${path.relative(root, zipPath)} (${sizeKb} KB, ${countOut} files, root=${opts.folderName}/, ${adMode})`);
+console.log(`built ${path.relative(root, zipPath)} (${sizeKb} KB, ${countOut} files, root=${opts.folderName}/, ${adMode}${opts.apiBase ? `, 联网=${opts.apiBase}${opts.apiDev ? "（测试登录）" : ""}` : ", 单机"})`);

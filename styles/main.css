@@ -3239,3 +3239,11 @@ body.is-ad-loading #ad-loading-overlay {
   .xian-foe .btn-sm { padding: 0.28rem 0.5rem; font-size: 0.74rem; }
   .xian-foe em { padding: 0.05rem 0.2rem; font-size: 0.6rem; }
 }
+
+/* v10.1 仙界联网 */
+.xc-net { margin-left: 0.5rem; padding: 0 0.3rem; border: 1px solid var(--line); color: var(--paper-faint); }
+.xc-net.is-on { border-color: var(--jade); color: #bff0d6; }
+.xian-real { font-style: normal; font-size: 0.56rem; margin-left: 0.3rem; padding: 0 0.22rem; border: 1px solid var(--jade); color: #bff0d6; vertical-align: 1px; }
+.xian-board li b small { margin-left: 0.35rem; font-size: 0.6rem; color: var(--paper-faint); font-family: var(--font-mono); font-weight: 400; }
+.xian-court-row > span small { display: block; font-family: var(--font-mono); font-size: 0.56rem; color: var(--jade); }
+.xian-court-row i.is-real { color: #bff0d6; }

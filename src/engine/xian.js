@@ -206,6 +206,8 @@ export function normalizeXian(x) {
     cooldownUntil: num(c.cooldownUntil),
     defendedAt: num(c.defendedAt, x.bornAt),
     reports: Array.isArray(c.reports) ? c.reports.slice(-12) : [],
+    // v10.1 联网后官位以服务器为准
+    ...(c.online ? { online: true, playerNo: c.playerNo || null, serverToday: c.serverToday || null } : {}),
   };
   x.stats = x.stats && typeof x.stats === 'object' ? x.stats : {};
   x.pills = Math.max(0, Math.floor(num(x.pills)));
@@ -714,7 +716,8 @@ export function lifeBonus(x, score, now) {
 /** 打开仙界时调一次：处理守位战报。 */
 export function tick(x, now) {
   normalizeXian(x);
-  const reports = resolveDefenses(x, now);
+  // 联网后守位由服务器结算
+  const reports = x.court.online ? [] : resolveDefenses(x, now);
   return { reports };
 }
 
