@@ -636,3 +636,37 @@ test('新人追赶：落后两境道行 +35%、多一趟秘境，三境 +65%，�
   y.lastSeen = X.CATCHUP_RELEASE + 10 * X.DAY;
   assert.equal(L.mentorAsk(y, y.lastSeen).ok, false, '不落后不能请');
 });
+
+// ---------- v10.1 规则漏洞修补 ----------
+test('修补：瓶颈武考读档重来结果一样（种子按第几次考，不按毫秒）', () => {
+  const x = fresh(9, 3);
+  x.laws.karma = 4;
+  const s = JSON.stringify(x);
+  const res = new Set();
+  for (let i = 0; i < 8; i++) res.add(K.gateWu(JSON.parse(s), 'karma', T0 + i * 7, 'hp').pass);
+  assert.equal(res.size, 1, '同一份存档换个时刻再考，结果不能变');
+  // 考过一次之后再考是新的一次（冷却后）
+  const y = JSON.parse(s);
+  K.gateWu(y, 'karma', T0, 'hp');
+  assert.equal(y.craft.exam.wuTries.karma, 1);
+});
+
+test('修补：悬赏单在日期锁住（往回拨或另一台手机日期更晚）时不清空，回到当天不能把同一批再接一遍', async () => {
+  const D = await import('../src/engine/xianDuty.js');
+  const x = fresh(10, 2);
+  const t1 = Date.UTC(2026, 11, 9, 4, 0, 0); // 北京 12-09
+  let b = D.bountyBoard(x, t1);
+  for (const q of b.slice(0, 3)) assert.ok(D.bountyTake(x, q.i, t1).ok);
+  // 合并进来一份日期更晚的当天记录（锁住），看一眼悬赏
+  const day = x.day;
+  x.day = { date: '2026-12-10' };
+  D.bountyStatus(x, t1);
+  x.craft.bounty.date = '2026-12-10'; // 另一台手机那边已经是 12-10 的单子
+  x.craft.bounty.taken = { 0: { type: 'trail', done: true }, 1: { type: 'trail', done: true }, 2: { type: 'trail', done: true } };
+  D.bountyStatus(x, t1); // 12-09 打开面板，不能把 12-10 的单子清掉
+  x.day = day;
+  assert.equal(Object.keys(x.craft.bounty.taken).length, 3);
+  const t2 = Date.UTC(2026, 11, 9, 17, 0, 0); // 北京 12-10
+  b = D.bountyBoard(x, t2);
+  assert.equal(D.bountyTake(x, b[3].i, t2).ok, false, '12-10 的三张已经接过');
+});

@@ -9,7 +9,7 @@
 import {
   HOUR, DAY, FEN, XIAN_REALMS, touch, dayState, addDx, addLawExp, addRes, playerPower, levelPower,
   craftRamp, winChance, LAW_FULL, LAW_HE, normalizeCraft, slotBonus, useFightBuff,
-  playerSpec, levelSpec, duel, duelChance, bagTake, lawBlocked, openLawGate, sijiAdd, bountyTick, catchupInfo,
+  playerSpec, levelSpec, duel, duelChance, bagTake, lawBlocked, openLawGate, sijiAdd, bountyTick, catchupInfo, cnDateKey, cnWeekNo,
 } from './xian.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import { buildFighter, fight as fightRaw } from './xianFight.js';
@@ -40,11 +40,8 @@ function pickWeighted(list, r) {
   for (let i = 0; i < list.length; i++) { acc += list[i].w / total; if (r < acc) return i; }
   return list.length - 1;
 }
-function weekKey(now) {
-  const d = new Date(num(now));
-  const day0 = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
-  return String(Math.floor((day0 + 3) / 7));
-}
+/** 第几周（北京时间，周一换周）。 */
+function weekKey(now) { return String(cnWeekNo(num(now))); }
 function C(x) { if (!x.craft) x.craft = normalizeCraft(null, x.lastSeen); return x.craft; }
 
 // ---------- 材料 ----------
@@ -1036,8 +1033,9 @@ export function branchFight(x, lawId, now) {
 // ---------- 上古法则秘考 ----------
 /** 今天开考的两道法则（按日期，人人一样）。 */
 export function examLaws(now) {
-  const d = new Date(num(now));
-  const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  // 按北京时间的日期（键沿用旧格式：月份从 0 起，老存档、旧测试里同一天考的还是同两道）
+  const [yy, mm, dd] = cnDateKey(num(now)).split('-').map(Number);
+  const key = `${yy}-${mm - 1}-${dd}`;
   const ids = LAWS.map((l) => l.id);
   const i = hash(`exam|${key}`) % ids.length;
   let j = hash(`exam2|${key}`) % (ids.length - 1);
@@ -1087,7 +1085,7 @@ export function examTake(x, lawId, now) {
 
 
 // ---------- 瓶颈秘考（文考 + 武考） ----------
-function EX(x) { const c = C(x); if (!c.exam || typeof c.exam !== 'object') c.exam = {}; for (const k of ['wen', 'wu', 'cdWen', 'cdWu', 'tries']) if (!c.exam[k] || typeof c.exam[k] !== 'object') c.exam[k] = {}; return c.exam; }
+function EX(x) { const c = C(x); if (!c.exam || typeof c.exam !== 'object') c.exam = {}; for (const k of ['wen', 'wu', 'cdWen', 'cdWu', 'tries', 'wuTries']) if (!c.exam[k] || typeof c.exam[k] !== 'object') c.exam[k] = {}; return c.exam; }
 const RING_IDS = Object.keys(RING_COUNTER);
 const nm = (id) => LAW_BY_ID[id]?.name || id;
 function shuffleOpts(seed, right, wrong) {
@@ -1238,7 +1236,10 @@ export function gateWu(x, lawId, now, ruleId = 'hp') {
   if (num(e.wu[lawId]) >= t) return { ok: false, reason: '武考已经过了' };
   if (num(e.cdWu[lawId]) > num(now)) return { ok: false, reason: '武考还在冷却' };
   const { me, foe, rule } = gateWuSpecs(x, lawId, t, ruleId);
-  const du = runGateFight(me, foe, rule, `${x.seed}|gw|${lawId}|${t}|${num(now)}`);
+  // 种子按「第几次武考」定，不按时间：读档重来结果一样，不能靠反复读档刷过关
+  const n = num(e.wuTries[lawId]);
+  e.wuTries[lawId] = n + 1;
+  const du = runGateFight(me, foe, rule, `${x.seed}|gw|${lawId}|${t}|${ruleId}|${n}`);
   const pass = wuPassed(du, rule);
   if (pass) e.wu[lawId] = t; else e.cdWu[lawId] = num(now) + GATE_WU_CD_H * HOUR;
   const done = finishGate(x, lawId, t);
