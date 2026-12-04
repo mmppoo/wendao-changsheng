@@ -1,5 +1,6 @@
 import { Game } from './engine/game.js';
-import { SaveStore, mergeMeta } from './engine/save.js';
+import { SaveStore, mergeMeta, describeSave } from './engine/save.js';
+import { createCloudSync } from './engine/cloud.js';
 import {
   recomputeDerived, maxTechSlots, activeTechniques,
   techAlignmentConflict, lifespanAlert, titleBonuses, monthlyExp,
@@ -69,6 +70,9 @@ function formatHudNum(n) {
 
 const $ = (id) => document.getElementById(id);
 const store = new SaveStore();
+// v9.14 TapTap 云存档：跟着 TapTap 账号走；查清云端之前不上传，云端进度更多时停住等玩家找回
+const cloud = createCloudSync({ store, onStatus: () => { if (!$('save-overlay')?.hidden) renderCloudBox(); } });
+store.onChange = (kind) => cloud.markDirty(kind !== 'auto');
 const game = new Game({ meta: store.meta() || {} });
 const fxCanvas = new SpiritCanvas($('fx-canvas'));
 const sfx = new SoundFX();
@@ -194,6 +198,7 @@ function boot() {
   wireOverlays();
   wireLadderBoard();
   wireDaily();
+  wireCloudBox();
   wireKeyboard();
   exposeDebug();
   syncPreferenceButtons();
@@ -202,6 +207,7 @@ function boot() {
     if (document.hidden) {
       sfx.suspend('bg');
       if (game.state) { game.markSeen(Date.now()); store.save(0, game); }
+      cloud.flushSoon();
     } else {
       sfx.resume('bg');
       if (!$('title-screen').hidden) seedTitleMeta(); // 跨天回来，首页的每日机缘按钮跟着刷新
@@ -227,6 +233,7 @@ function boot() {
   window.addEventListener('pagehide', () => {
     sfx.suspend('bg');
     if (game.state) { game.markSeen(Date.now()); store.save(0, game); }
+    cloud.flushSoon();
   });
   window.addEventListener('blur', () => {
     sfx.suspend('blur');
@@ -250,6 +257,131 @@ function boot() {
   if (store.ephemeral) {
     toast('当前处于无痕或受限存储模式，刷新后进度不保留，建议及时导出存档备份');
   }
+  startCloud();
+}
+
+/** v9.14 启动云存档：容器可能稍晚注入 tap，没拿到就过一会儿再试两次。 */
+function startCloud() {
+  let prompted = false;
+  const tryInit = async () => {
+    const st = await cloud.init();
+    if (st.phase === 'ahead' && !prompted) {
+      prompted = true;
+      offerCloudRestore();
+    }
+    return st.phase;
+  };
+  tryInit().then((phase) => {
+    if (phase !== 'off') return;
+    setTimeout(() => { if (cloud.status().phase === 'off') tryInit(); }, 1500);
+    setTimeout(() => { if (cloud.status().phase === 'off') tryInit(); }, 5000);
+  });
+}
+
+function cloudSummaryText(c) {
+  if (!c) return '';
+  const when = c.t ? new Date(c.t).toLocaleString('zh-CN', { hour12: false }) : '';
+  return `第 ${c.cycle || 1} 世 · 轮回点 ${c.karma || 0} · 玉简 ${c.n || 0} 份${when ? ` · ${when}` : ''}`;
+}
+
+async function offerCloudRestore() {
+  if (ui.adBusy || document.getElementById('confirm-overlay')) return;
+  const c = cloud.status().cloud;
+  const ok = await confirmInGame(`TapTap 云端找到你的存档（${cloudSummaryText(c)}），比这台手机上的进度多。要找回吗？找回会和本机合并，已有的不会丢。`, '找回', '暂不');
+  if (ok) await doCloudRestore();
+  else toast('可以随时在「读档」里找回。找回之前不会上传，云端那份不会被覆盖。');
+}
+
+function cloudSlotName(slot) {
+  if (String(slot) === '0') return '自动存档';
+  if (slot === 'park') return '收着的那一世';
+  return `第 ${slot} 号玉简`;
+}
+
+function saveLineText(data) {
+  const d = describeSave(data);
+  if (!d) return '空';
+  const when = data.savedAt ? new Date(data.savedAt).toLocaleString('zh-CN', { hour12: false }) : '';
+  return `${d.name} · ${d.realm} · ${d.age}岁${when ? ` · ${when}` : ''}`;
+}
+
+async function doCloudRestore() {
+  if (ui.adBusy) return;
+  try {
+    toast('正在从 TapTap 云端取回存档……');
+    const res = await cloud.restore(async (slot, local, remote) => {
+      const pick = await confirmInGame(`${cloudSlotName(slot)}两边不一样：\n本机：${saveLineText(local)}\n云端：${saveLineText(remote)}\n留哪一份？`, '用云端的', '留本机的');
+      return pick ? 'cloud' : 'local';
+    });
+    // 正在玩的那一世被换成云端的：回卷首，免得马上被当前这一世的自动存档盖回去
+    if (res.replaced.map(String).includes('0') && game.state && !$('game-screen').hidden) {
+      game.state = null;
+      showScreen('title');
+    }
+    if (game.state) game.state.meta = mergeMeta(store.meta(), game.state.meta);
+    seedTitleMeta();
+    if (!$('save-overlay').hidden) renderSlots();
+    sfx.play('chime');
+    const got = res.filled.length + res.replaced.length;
+    toast(got ? `已找回 ${got} 份玉简，跨世进度已合并` : '跨世进度已合并，玉简都已是最新', 'gold');
+  } catch (err) {
+    console.warn('云存档找回失败', err);
+    toast(`找回失败：${err?.errMsg || err?.message || '请稍后再试'}`);
+  }
+  renderCloudBox();
+}
+
+function renderCloudBox() {
+  const box = $('cloud-box');
+  if (!box) return;
+  const s = cloud.status();
+  let text = '';
+  let btns = '';
+  if (s.phase === 'off') {
+    // 普通网页里不显示；在 TapTap 里却拿不到接口时照实说明，方便排查
+    if (!(globalThis.tap || globalThis.TapTapH5)) { box.innerHTML = ''; return; }
+    text = '当前 TapTap 版本不支持云存档，进度只存在本机';
+  } else if (s.phase === 'checking') {
+    text = '正在连接 TapTap 云端……';
+  } else if (s.phase === 'ready') {
+    const when = s.lastSyncAt ? `上次同步 ${new Date(s.lastSyncAt).toLocaleTimeString('zh-CN', { hour12: false })}` : (s.cloud ? `云端：${cloudSummaryText(s.cloud)}` : '云端还没有存档');
+    text = `已开启，跟着 TapTap 账号走 · ${s.busy ? '正在上传……' : when}${s.error ? ` · ${s.error}` : ''}`;
+    btns = `<button class="mini" data-cloud="sync"${s.busy ? ' disabled' : ''}>立即同步</button>`;
+  } else if (s.phase === 'ahead') {
+    text = `云端进度比本机多：${cloudSummaryText(s.cloud)}`;
+    btns = '<button class="mini" data-cloud="restore">从云端找回</button><button class="mini" data-cloud="local">以本机为准</button>';
+  } else {
+    text = `连不上云端：${s.error || '未知原因'}，稍后自动重试`;
+    btns = '<button class="mini" data-cloud="retry">重试</button>';
+  }
+  box.innerHTML = `
+    <div class="slot cloud-slot">
+      <div class="slot-info"><b>TapTap 云端玉简</b><span>${escapeHtml(text)}</span></div>
+      <div class="slot-actions">${btns}</div>
+    </div>`;
+}
+
+function wireCloudBox() {
+  $('cloud-box')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-cloud]');
+    if (!btn || ui.adBusy) return;
+    const act = btn.dataset.cloud;
+    if (act === 'sync') {
+      if (game.state) store.save(0, game);
+      const r = await cloud.upload();
+      toast(r.ok ? '已同步到 TapTap 云端' : `暂未同步：${r.reason}`, r.ok ? 'gold' : '');
+    } else if (act === 'restore') {
+      await doCloudRestore();
+    } else if (act === 'local') {
+      const ok = await confirmInGame('以本机为准，云端那份会被这台手机上的进度覆盖，覆盖后找不回来。确定吗？', '覆盖云端', '取消');
+      if (ok && cloud.useLocal()) toast('已改为以本机为准，稍后上传');
+    } else if (act === 'retry') {
+      toast('正在重新连接云端……');
+      const st = await cloud.init();
+      if (st.phase === 'ahead') offerCloudRestore();
+    }
+    renderCloudBox();
+  });
 }
 
 function initAdSimulator() {
@@ -1231,9 +1363,10 @@ function continueGame() {
     if (game.state.scene.id === 'hub') toast('旧梦重续，接回前番时辰。');
   } catch (err) {
     console.warn('继续今生读档异常', err);
-    store.remove(0);
+    // v9.14 不再直接删掉：挪到隔离位留着，修好后还能找回
+    store.quarantine(0);
     $('btn-continue').hidden = true;
-    toast('自动存档数据已损坏，已安全隔离，请读取手动玉简或重开一世');
+    toast('自动存档读取出错，已另行收好，请读取手动玉简或重开一世');
   }
 }
 
@@ -2896,6 +3029,7 @@ function openSave(mode) {
   ui.saveMode = mode;
   $('save-title').textContent = mode === 'save' ? '玉简存档' : '光阴读档';
   $('save-overlay').hidden = false;
+  renderCloudBox();
   renderSlots();
 }
 

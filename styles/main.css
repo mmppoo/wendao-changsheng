@@ -1401,6 +1401,13 @@ button { cursor: pointer; }
   box-shadow: 0 2px 0 #05070c;
 }
 .slot .mini:hover { border-color: var(--gold); color: var(--paper); }
+/* v9.14 云端玉简：和玉简同款像素格，金色描边区分 */
+.cloud-box { padding: 0.85rem 1.05rem 0; }
+.cloud-box:empty { display: none; }
+.cloud-slot { border-color: var(--gold-dim); background: linear-gradient(180deg, rgba(230, 185, 92, 0.06), transparent 70%), var(--ink-0); }
+.cloud-slot .slot-info b { color: var(--gold); }
+.slot .mini:disabled { opacity: 0.45; cursor: not-allowed; }
+#confirm-overlay .menu-body p { white-space: pre-line; }
 
 .modal-foot { padding: 0.8rem 1.05rem; border-top: 2px solid var(--line); display: flex; gap: 0.56rem; flex-wrap: wrap; }
 .file-btn { display: inline-flex; align-items: center; }

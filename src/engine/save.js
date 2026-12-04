@@ -284,6 +284,12 @@ export class SaveStore {
       this.ephemeral = true;
     }
     this.slots = [0, 1, 2, 3, 4];
+    /** v9.14 云存档：本机存档有变动时通知（云端按节奏上传）。 */
+    this.onChange = null;
+  }
+
+  changed(kind) {
+    try { this.onChange?.(kind); } catch { /* 通知失败不影响存档 */ }
   }
 
   available() { return Boolean(this.storage) && !this.ephemeral; }
@@ -322,6 +328,7 @@ export class SaveStore {
           throw slotErr;
         }
       }
+      this.changed(slot === 0 ? 'auto' : 'manual');
       return true;
     } catch {
       return false;
@@ -352,6 +359,7 @@ export class SaveStore {
       if (!raw) return false;
       this.storage.setItem(this.key('park'), raw);
       this.storage.removeItem(this.key(0));
+      this.changed('park');
       return true;
     } catch { return false; }
   }
@@ -367,6 +375,7 @@ export class SaveStore {
       if (data.state) data.state.lastSeenAt = now;
       this.storage.setItem(this.key(0), JSON.stringify(data));
       this.storage.removeItem(this.key('park'));
+      this.changed('park');
       return true;
     } catch { return false; }
   }
@@ -374,6 +383,72 @@ export class SaveStore {
   remove(slot) {
     if (!this.storage) return;
     try { this.storage.removeItem(this.key(slot)); } catch { /* ignore */ }
+    this.changed('remove');
+  }
+
+  /** v9.14 读不出来的存档先挪到隔离位（不删），以后修好了还能找回。 */
+  quarantine(slot) {
+    if (!this.storage) return false;
+    try {
+      const raw = this.storage.getItem(this.key(slot));
+      if (raw) this.storage.setItem(this.key(`broken.${slot}`), raw);
+      this.storage.removeItem(this.key(slot));
+      return true;
+    } catch { return false; }
+  }
+
+  /** v9.14 云存档：本机全部进度打成一个包（跨世进度 + 自动存档 + 四个手动玉简 + 收着的那一世）。 */
+  exportBundle(now = Date.now()) {
+    const slots = {};
+    for (const slot of [...this.slots, 'park']) {
+      const data = this.load(slot);
+      if (data) slots[slot] = data;
+    }
+    return { kind: 'wendao-cloud', v: 1, savedAt: now, meta: this.meta() || null, slots };
+  }
+
+  /** 进度摘要：用来比较本机和云端谁的进度多（不用下载整份存档）。 */
+  summary(bundle = null) {
+    const meta = bundle ? bundle.meta : this.meta();
+    const slots = bundle ? Object.keys(bundle.slots || {}).filter((k) => k !== 'park') : this.slots.filter((n) => this.load(n));
+    const m = isPlainObject(meta) ? meta : {};
+    const karma = Math.max(Number(m.karmaEarned) || 0, (Number(m.karmaPoints) || 0) + spentTotalKarma(m));
+    return { runs: Number(m.runs) || 0, karma: Math.round(karma), cycle: Number(m.cycle) || (meta ? 1 : 0), n: slots.length };
+  }
+
+  /**
+   * 把云端的包合并进本机：跨世进度两边取多（mergeMeta），本机空着的位置直接用云端的；
+   * 两边都有的位置交给 decide(slot, local, cloud) 决定（返回 'cloud' 才换成云端的），默认留本机。
+   */
+  async mergeBundle(bundle, decide = null) {
+    if (!this.storage || !isPlainObject(bundle) || bundle.kind !== 'wendao-cloud') throw new Error('云端存档格式不对');
+    const result = { filled: [], replaced: [], kept: [] };
+    const cloudMeta = isPlainObject(bundle.meta) ? bundle.meta : null;
+    if (cloudMeta) {
+      const merged = mergeMeta(this.meta() || {}, cloudMeta);
+      this.storage.setItem(META_KEY, JSON.stringify(merged));
+    }
+    for (const slot of [...this.slots, 'park']) {
+      const cloud = bundle.slots?.[slot];
+      if (!isPlainObject(cloud) || !isValidCharState(cloud.state)) continue;
+      if ((cloud.version || cloud.state.version || 0) < SAVE_VERSION) continue;
+      const local = this.load(slot);
+      if (!local) {
+        this.storage.setItem(this.key(slot), JSON.stringify(cloud));
+        result.filled.push(slot);
+        continue;
+      }
+      if ((local.savedAt || 0) === (cloud.savedAt || 0)) { result.kept.push(slot); continue; }
+      const pick = decide ? await decide(slot, local, cloud) : 'local';
+      if (pick === 'cloud') {
+        this.storage.setItem(this.key(slot), JSON.stringify(cloud));
+        result.replaced.push(slot);
+      } else {
+        result.kept.push(slot);
+      }
+    }
+    this.changed('merge');
+    return result;
   }
 
   list() {
@@ -402,6 +477,7 @@ export class SaveStore {
     if (!this.storage || !isPlainObject(meta)) return false;
     try {
       this.storage.setItem(META_KEY, JSON.stringify(meta));
+      this.changed('meta');
       return true;
     } catch {
       return false;
@@ -452,6 +528,9 @@ export class SaveStore {
     return data;
   }
 }
+
+/** 存档的一行摘要（名字、境界、年龄等），云存档冲突时给玩家看。 */
+export function describeSave(data) { return data?.state ? describe(data.state) : null; }
 
 function describe(state) {
   const c = state.char || {};

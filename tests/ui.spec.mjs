@@ -403,7 +403,7 @@ async function main() {
 
     await click('#btn-save');
     await check('存档面板 5 槽（自动 + 4 手动）与 1 号槽写入', async () => {
-      const n = await client.eval('document.querySelectorAll(".slot").length');
+      const n = await client.eval('document.querySelectorAll("#slot-list .slot").length');
       if (n !== 5) throw new Error('槽位数量 ' + n);
       await click('button[data-act="save"][data-slot="1"]');
       const raw = await client.eval('localStorage.getItem("wendao.v3.slot.1")');
