@@ -3,12 +3,14 @@
  * 规则都在 engine/xian.js；这里只负责画和点。存档读写走 main.js 传进来的 readMeta / commitMeta。
  */
 import * as X from '../engine/xian.js';
+import * as K from '../engine/xianCraft.js';
+import { danHtml } from './xianCraftUi.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import { onlineEnabled, onlineState, api, apiPublic, xianSnapshot, applyCourtState } from '../engine/online.js';
 import { breadcrumb } from '../engine/report.js';
 
 export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtml, getRunState, getAutoChar, now = () => Date.now() }) {
-  const ui = { tab: 'body', fight: null, timer: null, net: { targets: null, court: null, boards: null, loading: false, error: '' } };
+  const ui = { tab: 'body', sub: { board: 'board' }, fight: null, timer: null, net: { targets: null, court: null, boards: null, loading: false, error: '' } };
 
   // ---------- 生成仙身 ----------
   /**
@@ -97,7 +99,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     ui.timer = setInterval(() => {
       if ($('xian-overlay').hidden) { clearInterval(ui.timer); return; }
       renderCalendar(readMeta().xian);
-      if (ui.tab === 'body') render();
+      if (ui.tab === 'body' || ui.tab === 'craft') render();
     }, 60000);
   }
 
@@ -132,11 +134,11 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     if (!onlineEnabled()) return;
     try {
       if (ui.tab === 'court') ui.net.targets = await api('GET', '/v1/xian/targets');
-      if (ui.tab === 'hist') {
+      if (ui.tab === 'board' && ui.sub.board === 'hist') {
         const history = await apiPublic('/v1/xian/history?limit=30');
         ui.net.history = history.list || [];
       }
-      if (ui.tab === 'board') {
+      if (ui.tab === 'board' && ui.sub.board !== 'hist') {
         const [realm, law, court] = await Promise.all([apiPublic('/v1/xian/board?type=realm&limit=20'), apiPublic('/v1/xian/board?type=law&limit=10'), apiPublic('/v1/xian/court')]);
         ui.net.boards = { realm, law, court };
       }
@@ -191,7 +193,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     document.querySelectorAll('#xian-tabs [data-xtab]').forEach((b) => b.classList.toggle('is-on', b.dataset.xtab === ui.tab));
     const box = $('xian-body');
     const fight = ui.fight ? fightHtml(ui.fight) : '';
-    const views = { body: bodyHtml, court: courtHtml, trial: trialHtml, law: lawHtml, board: boardHtml, hist: histHtml };
+    const views = { body: bodyHtml, craft: (xx) => danHtml(xx, now(), escapeHtml), court: courtHtml, trial: trialHtml, law: lawHtml, board: boardTabHtml };
     box.innerHTML = fight + (views[ui.tab] || bodyHtml)(x, meta);
   }
 
@@ -419,6 +421,13 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       <p class="xian-foot-note">${onlineEnabled() ? (ui.net.error ? `连不上神庭：${escapeHtml(ui.net.error)}，先看本机的榜` : '正在取全服榜单…') : '眼下神庭由仙界众仙坐镇；联网之后，这些位置和榜单换成全服真人。'}</p>`;
   }
 
+  /** 天榜页：全服榜单 / 仙史 两个小页签。 */
+  function boardTabHtml(x, meta) {
+    const sub = ui.sub.board === 'hist' ? 'hist' : 'board';
+    const nav = `<div class="xian-subtabs"><button type="button" data-sub="board:board" class="${sub === 'board' ? 'is-on' : ''}">全服榜单</button><button type="button" data-sub="board:hist" class="${sub === 'hist' ? 'is-on' : ''}">仙史</button></div>`;
+    return nav + (sub === 'hist' ? histHtml(x) : boardHtml(x, meta));
+  }
+
   /** 仙史页：全服编年史（谁第一个破某境、谁夺了高位）。有人突破的当下由顶上的小喇叭全服通告。 */
   function histHtml(x) {
     const online = isOnline(x);
@@ -471,6 +480,9 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
         case 'office': return X.setOffice(x, arg, t);
         case 'law': return X.setMainLaw(x, arg);
         case 'challenge': return X.challenge(x, arg, t);
+        case 'pstart': return K.startPill(x, arg, t);
+        case 'collect': return K.collectJob(x, arg, t);
+        case 'puse': return K.usePill(x, arg, t);
         default: return null;
       }
     });
@@ -485,6 +497,22 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       case 'chore': toast(`${res.text}：${gainText(res)}`, 'gold'); break;
       case 'office': toast(`调任${X.OFFICE_BY_ID[arg].name}`, 'gold'); break;
       case 'law': toast(`主修改为${LAW_BY_ID[arg].name}`); break;
+      case 'pstart': sfx?.play?.('click'); toast(`${res.name}入炉，${Math.round((res.job.end - res.job.start) / 60000)} 分钟后出炉`); break;
+      case 'collect':
+        if (res.success === false) toast(res.refund != null && res.refundName ? `${res.slot}没锻成，退回${res.refundName} ${res.refund}` : `炸炉了，${res.name}没成。退回星砂 ${res.refund}，下次成丹率 +10%`);
+        else if (res.slot) { sfx?.play?.('chime'); toast(res.kept ? `${res.slot}锻成：${res.name}` : `锻成${res.name}，不如现在这件，拆了退回${res.refundName} ${res.refund}`, 'gold'); }
+        else { sfx?.play?.('chime'); toast(`出炉：${res.grade}${res.name}${res.count > 1 ? ' ×2（丹纹双丹）' : ''}`, 'gold'); }
+        break;
+      case 'puse': {
+        const parts = [];
+        if (res.dx) parts.push(`道行 +${fmt(res.dx)}`);
+        if (res.bonus) parts.push(`战力永久 +${(res.bonus * 100).toFixed(2)}%`);
+        if (res.law) parts.push(`法则领悟 +${fmt(res.law)}`);
+        if (res.lawUps?.length) parts.push(res.lawUps.join('，'));
+        if (res.buff) parts.push(`药力 +${Math.round(res.buff * 100)}%`);
+        toast(`服下${res.grade}${res.name}：${parts.join('，')}`, 'gold');
+        break;
+      }
       case 'trial':
         ui.fight = { title: `仙道试炼 · ${res.foe.name}`, me: x.name, foe: res.foe.name, win: res.win, log: res.log, result: `${res.win ? '胜了' : '败了'}，${gainText(res)}` };
         break;
@@ -524,6 +552,14 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       else if (b.dataset.office) act('office', b.dataset.office);
       else if (b.dataset.law) act('law', b.dataset.law);
       else if (b.dataset.challenge) act('challenge', b.dataset.challenge);
+      else if (b.dataset.act) act(b.dataset.act, b.dataset.arg);
+      else if (b.dataset.sub) {
+        const [tab, sub] = b.dataset.sub.split(':');
+        ui.sub[tab] = sub;
+        sfx?.play?.('click');
+        if (isOnline(readMeta().xian)) loadTabData();
+        render();
+      }
     });
     $('ascend-body')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ascend]');
