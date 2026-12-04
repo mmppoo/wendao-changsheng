@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import {
   COURT_RANKS, XIAN_REALMS, XIAN_LAYERS, LAW_HE, OFFICE_BY_ID,
   npcOf, powerOf, playerPower, winChance, fightLog, lawPoints,
+  tianliYear, npcBulletin, BULLETIN_FEN, XIAN_LAW_STAGES, LAW_RU,
 } from '../src/engine/xian.js';
 import { LAWS } from '../src/data/realms.js';
 
@@ -86,6 +87,24 @@ export function migrateXian(db) {
       text TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS court_log_def ON court_log(defender_no, id);
+    CREATE TABLE IF NOT EXISTS xian_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at INTEGER NOT NULL,
+      year INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      player_no INTEGER,
+      text TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS xian_firsts (
+      key TEXT PRIMARY KEY,
+      player_no INTEGER NOT NULL,
+      at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS bulletin_claims (
+      player_no INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      PRIMARY KEY (player_no, date)
+    );
   `);
 }
 
@@ -173,7 +192,41 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
     topLaw: db.prepare(`SELECT x.* FROM xian x JOIN players p ON p.no = x.player_no WHERE p.banned = 0 ORDER BY x.law_pts DESC, x.power DESC LIMIT ?`),
     myRealmPos: db.prepare('SELECT COUNT(*) AS n FROM xian WHERE realm > ? OR (realm = ? AND layer > ?) OR (realm = ? AND layer = ? AND power > ?)'),
     count: db.prepare('SELECT COUNT(*) AS n FROM xian'),
+    histPut: db.prepare('INSERT INTO xian_history(at, year, kind, player_no, text) VALUES (?, ?, ?, ?, ?)'),
+    histList: db.prepare('SELECT * FROM xian_history WHERE id < ? ORDER BY id DESC LIMIT ?'),
+    histSince: db.prepare('SELECT * FROM xian_history WHERE at >= ? ORDER BY id DESC LIMIT ?'),
+    firstGet: db.prepare('SELECT * FROM xian_firsts WHERE key = ?'),
+    firstPut: db.prepare('INSERT OR IGNORE INTO xian_firsts(key, player_no, at) VALUES (?, ?, ?)'),
+    claimGet: db.prepare('SELECT 1 FROM bulletin_claims WHERE player_no = ? AND date = ?'),
+    claimPut: db.prepare('INSERT OR IGNORE INTO bulletin_claims(player_no, date) VALUES (?, ?)'),
+    seatHolders: db.prepare('SELECT COUNT(*) AS n FROM court_seats'),
+    activeSince: db.prepare('SELECT COUNT(*) AS n FROM xian WHERE updated_at >= ?'),
   };
+  const who = (no, name) => `${name || `道友${no}`}（玩家号 ${no}）`;
+  /** 记一条仙史。 */
+  function history(kind, playerNo, text, t) {
+    st.histPut.run(t, tianliYear(t), kind, playerNo ?? null, text);
+  }
+  /** 全服第一个做到某件事的，记进仙史（每次上传最多记 3 条，免得老玩家第一次联网刷屏）。 */
+  function firsts(playerNo, name, realm, laws, t) {
+    let n = 0;
+    for (let r = 1; r <= realm && n < 3; r++) {
+      if (st.firstGet.get(`realm:${r}`)) continue;
+      st.firstPut.run(`realm:${r}`, playerNo, t);
+      history('first', playerNo, `${who(playerNo, name)}全服第一个证得${XIAN_REALMS[r].name}之境。`, t);
+      n++;
+    }
+    for (const l of LAWS) {
+      for (const lv of [LAW_RU, LAW_HE]) {
+        if (n >= 3 || (laws[l.id] || 0) < lv) continue;
+        const key = `law:${l.id}:${lv}`;
+        if (st.firstGet.get(key)) continue;
+        st.firstPut.run(key, playerNo, t);
+        history('first', playerNo, `${who(playerNo, name)}全服第一个把${l.name}修到「${XIAN_LAW_STAGES[lv]}」。`, t);
+        n++;
+      }
+    }
+  }
   const writeLimit = limiter(30, now);
   const readLimit = limiter(90, now);
 
@@ -252,6 +305,7 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
         st.npcPut.run(cur.seat, npc.id);
         if (below <= 7) { st.npcDel.run(cseat); st.seatPut.run(cseat, playerNo, t, t + PROTECT_MS); }
         const text = `${npc.name}（${npc.realmText}）夺走了你的${rankName}之位，你降为${COURT_RANKS[below].name}。境界不受影响。`;
+        if (rk <= 5) history('seat', playerNo, `${npc.name}击败${who(playerNo, x.name)}，夺回${rankName}之位。`, t);
         st.logPut.run(t, cur.seat, null, npc.name, playerNo, x.name, 1, text);
         out.push({ win: false, text });
         break;
@@ -336,6 +390,8 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
       const pw = playerPower({ realm, layer, laws, office: s.office });
       st.update.run(name, realm, layer, lp, JSON.stringify(laws), s.office, pw, realmAt, t, s.clamped ? 1 : 0, p.no);
     }
+    const cur = st.get.get(p.no);
+    firsts(p.no, cur.name, cur.realm, JSON.parse(cur.laws || '{}'), t);
     const defense = npcDefense(p.no, t);
     const out = stateFor(p, t);
     out.reports = [...out.reports];
@@ -406,6 +462,8 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
     const rankName = COURT_RANKS[rank].name;
     if (win) {
       swapInto(p.no, seat, t);
+      if (rank <= 5) history('seat', p.no, `${who(p.no, x.name)}击败${o.kind === 'player' ? who(o.no, o.name) : o.name}，夺得${rankName}第 ${idx + 1} 席。`, t);
+      if (rank === 1 && !st.firstGet.get('rank:1')) { st.firstPut.run('rank:1', p.no, t); history('first', p.no, `${who(p.no, x.name)}成为全服第一位真人神庭之主。`, t); }
       if (o.kind === 'player') {
         const nowSeat = st.seatOfPlayer.get(o.no);
         st.logPut.run(t, seat, p.no, x.name, o.no, o.name, 1, `${x.name || `道友${p.no}`}（玩家号 ${p.no}）夺走了你的${rankName}第 ${idx + 1} 席，你${nowSeat ? `换到了${COURT_RANKS[parseSeat(nowSeat.seat).rank].name}第 ${parseSeat(nowSeat.seat).idx + 1} 席` : '降为天兵'}。`);
@@ -415,6 +473,40 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
       if (o.kind === 'player') st.logPut.run(t, seat, p.no, x.name, o.no, o.name, 0, `${x.name || `道友${p.no}`}（玩家号 ${p.no}）来挑战你的${rankName}之位，被你击退。`);
     }
     return { win, chance, log, rank: rankName, seat: idx + 1, foe: { kind: o.kind, name: o.name, no: o.no || null, realmText: o.realmText, power: o.power }, state: stateFor(p, t) };
+  };
+
+  /** 天庭邸报：今天的众仙动态 + 最近两天的真人大事 + 全服人数；登录了还告诉你今天观礼过没有。 */
+  routes['GET /v1/xian/bulletin'] = async (req, body, ip) => {
+    if (!readLimit(ip)) throw httpErr(429, '请求太频繁');
+    const t = now();
+    let claimed = null;
+    try { const p = auth(req); claimed = Boolean(st.claimGet.get(p.no, cnDate(t))); } catch { /* 不登录也能看 */ }
+    const npc = npcBulletin(t, 3);
+    return {
+      year: tianliYear(t),
+      date: cnDate(t),
+      npc: npc.lines,
+      events: st.histSince.all(t - 2 * DAY, 12).map((h) => ({ id: h.id, at: h.at, year: h.year, kind: h.kind, text: h.text })),
+      stats: { xian: st.count.get().n, seats: st.seatHolders.get().n, active: st.activeSince.get(t - DAY).n },
+      claimed,
+      reward: BULLETIN_FEN,
+    };
+  };
+
+  routes['POST /v1/xian/bulletin/claim'] = async (req) => {
+    const p = auth(req);
+    const t = now();
+    if (st.claimGet.get(p.no, cnDate(t))) throw httpErr(400, '今天已经观礼过了');
+    st.claimPut.run(p.no, cnDate(t));
+    return { ok: true, fen: BULLETIN_FEN, date: cnDate(t) };
+  };
+
+  /** 仙史：全服大事，按时间倒序翻页。 */
+  routes['GET /v1/xian/history'] = async (req, body, ip, url) => {
+    if (!readLimit(ip)) throw httpErr(429, '请求太频繁');
+    const before = Number(url.searchParams.get('before')) || 9e15;
+    const limit = Math.max(1, Math.min(50, Number(url.searchParams.get('limit')) || 30));
+    return { list: st.histList.all(before, limit).map((h) => ({ id: h.id, at: h.at, year: h.year, kind: h.kind, text: h.text })) };
   };
 
   /** 神庭官位表：一到三品全列，四到七品列前几席 + 所有真人。 */

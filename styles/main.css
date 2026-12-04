@@ -3053,7 +3053,7 @@ body.is-ad-loading #ad-loading-overlay {
 .xc-main span { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.24em; color: var(--paper-faint); }
 .xc-main b { font-family: var(--font-kai); font-weight: 400; font-size: 1.02rem; color: var(--gold-bright); letter-spacing: 0.08em; }
 .xc-sub { font-family: var(--font-mono); font-size: 0.64rem; color: var(--jade); }
-.xian-tabs { flex-shrink: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 0.5rem 1.05rem 0; }
+.xian-tabs { flex-shrink: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 0.5rem 1.05rem 0; }
 .xian-tabs button {
   min-height: 34px; padding: 0.2rem 0;
   border: 2px solid var(--line); background: var(--ink-1); color: var(--paper-faint);
@@ -3259,3 +3259,23 @@ body.is-ad-loading #ad-loading-overlay {
 #feedback-text:focus { border-color: var(--gold); }
 .feedback-check { display: flex; align-items: center; gap: 0.45rem; font-size: 0.74rem; color: var(--paper-faint); }
 .feedback-check input { width: 16px; height: 16px; accent-color: var(--gold); }
+
+/* v10.1 仙史纪年 */
+.xian-bulletin { border-color: var(--line-strong); background:
+  repeating-linear-gradient(0deg, rgba(230, 185, 92, 0.05) 0 1px, transparent 1px 5px), var(--ink-1); }
+.xb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; border-bottom: 2px solid var(--line); padding-bottom: 0.35rem; }
+.xb-head b { font-family: var(--font-kai); font-weight: 400; font-size: 1.15rem; letter-spacing: 0.2em; color: var(--gold-bright); }
+.xb-head span { font-family: var(--font-mono); font-size: 0.62rem; color: var(--paper-faint); }
+.xb-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.xb-lines li { font-size: 0.78rem; line-height: 1.6; color: var(--paper-dim); padding-left: 0.9rem; position: relative; }
+.xb-lines li::before { content: ''; position: absolute; left: 0.15rem; top: 0.62em; width: 5px; height: 5px; background: var(--gold-dim); }
+.xb-lines li.is-real { color: #bff0d6; }
+.xb-lines li.is-real::before { background: var(--jade); }
+.xb-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.xb-stats div { display: flex; flex-direction: column; align-items: center; padding: 4px 0; border: 1px solid var(--line); background: var(--ink-0); }
+.xb-stats span { font-size: 0.58rem; color: var(--paper-faint); }
+.xb-stats b { font-family: var(--font-mono); font-size: 0.82rem; color: var(--gold-bright); font-weight: 500; }
+.xian-annals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.xian-annals li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0.5rem; padding: 0.38rem 0; border-bottom: 1px dashed var(--line); font-size: 0.76rem; line-height: 1.55; color: var(--paper-dim); }
+.xian-annals li span { font-family: var(--font-mono); font-size: 0.6rem; color: var(--gold); padding-top: 0.15rem; }
+.xian-annals li.is-first { color: var(--gold-bright); }

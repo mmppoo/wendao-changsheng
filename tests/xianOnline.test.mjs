@@ -163,3 +163,25 @@ test('仙界联网：单机里当上的官，第一次联网照样给同品的�
   assert.equal(r3.json.rank, 7);
   srv.close();
 });
+
+test('仙史纪年：全服第一个破境、夺得高品官位记进仙史；邸报每天能观礼一次', async () => {
+  const { srv, call, login, tick, setRnd } = await start();
+  tick(120 * DAY);
+  const a = await login('A', '甲');
+  await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 2, layer: 0, laws: allLaws(5), bornAt: T0 } }, a);
+  const b = await login('B', '乙');
+  await call('PUT', '/v1/xian', { xian: { name: '乙', realm: 2, layer: 1, laws: allLaws(5), bornAt: T0 } }, b);
+  const h = await call('GET', '/v1/xian/history');
+  const firsts = h.json.list.filter((x) => x.kind === 'first');
+  assert.ok(firsts.some((x) => x.text.includes('甲') && x.text.includes('混元')));
+  assert.ok(!firsts.some((x) => x.text.includes('乙') && x.text.includes('混元')), '第二个到的不记');
+  const bl = await call('GET', '/v1/xian/bulletin', null, a);
+  assert.equal(bl.json.npc.length, 3);
+  assert.equal(bl.json.claimed, false);
+  assert.ok(bl.json.stats.xian >= 2);
+  assert.equal((await call('POST', '/v1/xian/bulletin/claim', null, a)).status, 200);
+  assert.equal((await call('POST', '/v1/xian/bulletin/claim', null, a)).status, 400);
+  tick(DAY);
+  assert.equal((await call('POST', '/v1/xian/bulletin/claim', null, a)).status, 200, '第二天又能领');
+  srv.close();
+});
