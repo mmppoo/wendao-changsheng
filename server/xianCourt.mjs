@@ -467,7 +467,8 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
       for (const k of Object.keys(s.gear)) g[k] = Math.max(s.gear[k], Number(oldG[k]) || 0);
       const fr = BONUS_CAP[row.realm] / 0.9;
       const lim = { atk: 0.585, hp: 0.52, def: 0.325, spi: 0.52, mp: 130, spd: 19.5, eva: 0.065, crit: 0.04, res: 0.04 };
-      for (const k of Object.keys(g)) g[k] = Math.min(g[k], lim[k] * fr);
+      // 这张表只管列出的几项；会伤、穿透、御守（v10.4 词条）表里没有，按上面洗快照时的上限，不能算成 NaN 被存成 null 丢掉
+      for (const k of Object.keys(g)) if (lim[k] != null) g[k] = Math.min(g[k], lim[k] * fr);
       g.pills = s.pills;
       const dao = s.dao.main ? s.dao : JSON.parse(old?.dao || '{}');
       const pw = snapPower({ ...row, dao: JSON.stringify(dao), gear: JSON.stringify(g) });

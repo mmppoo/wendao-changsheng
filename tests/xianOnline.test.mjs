@@ -268,3 +268,56 @@ test('联网玩法：同一套规则在服务器上跑，全服共享一个世�
   assert.equal((await call('POST', '/v1/xian/world', { feature: 'nope', action: 'x' }, a)).status, 400);
   srv.close();
 });
+
+// ---------- v10.1 规则漏洞修补 ----------
+test('修补：纪元天劫的御劫加成按服务器的奇观等级算，客户端报 bonus 没用', async (tc) => {
+  const dmg = [];
+  for (const bonus of [0, 0.5]) {
+    const { srv, call, login, tick } = await start();
+    tc.after(() => srv.close());
+    tick(200 * DAY);
+    const a = await login('JA', '甲');
+    await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 3, layer: 2, laws: allLaws(5), bornAt: T0 } }, a);
+    assert.ok((await call('GET', '/v1/xian/world', null, a)).json.jie.open, '这一天天劫开着');
+    const r = await call('POST', '/v1/xian/world', { feature: 'jie', action: 'attack', args: { bonus } }, a);
+    assert.ok(r.json.ok);
+    dmg.push(r.json.dmg);
+    srv.close();
+  }
+  assert.equal(dmg[0], dmg[1]);
+});
+
+test('修补：全服世界那行 JSON 坏了，联网玩法照样能用（坏的原样备份）', async (tc) => {
+  const { srv, db, call, login, tick } = await start();
+  tc.after(() => srv.close());
+  tick(200 * DAY);
+  const a = await login('JB', '乙');
+  await call('PUT', '/v1/xian', { xian: { name: '乙', realm: 3, layer: 2, laws: allLaws(5), bornAt: T0 } }, a);
+  assert.equal((await call('GET', '/v1/xian/world', null, a)).status, 200);
+  db.prepare("UPDATE xian_world SET json = '{\"thrones\":' WHERE key = 'world'").run();
+  const orig = console.error;
+  console.error = () => {};
+  try {
+    const r = await call('GET', '/v1/xian/world', null, a);
+    assert.equal(r.status, 200);
+    assert.ok((await call('POST', '/v1/xian/world', { feature: 'war', action: 'join', args: { fac: 'xuan' } }, a)).json.ok);
+  } finally { console.error = orig; }
+  assert.ok(db.prepare("SELECT COUNT(*) AS n FROM xian_world WHERE key LIKE 'world_bad_%'").get().n >= 1, '坏的那份留了备份');
+  srv.close();
+});
+
+test('修补：仙器词条的会伤、穿透、御守上传后不被存成 null；请求体是 null 不报 500', async (tc) => {
+  const { srv, db, call, login, tick } = await start();
+  tc.after(() => srv.close());
+  tick(200 * DAY);
+  const a = await login('JC', '丙');
+  const r = await call('PUT', '/v1/xian', { xian: { name: '丙', realm: 3, layer: 0, laws: allLaws(5), bornAt: T0, gear: { atk: 0.1, cdmg: 0.2, pen: 0.05, blk: 0.04 } } }, a);
+  assert.equal(r.status, 200);
+  const g = JSON.parse(db.prepare('SELECT gear FROM xian').get().gear);
+  assert.ok(g.cdmg > 0.1 && g.pen > 0.03 && g.blk > 0.03, JSON.stringify(g));
+  for (const [m, p] of [['PUT', '/v1/xian'], ['POST', '/v1/xian/challenge'], ['POST', '/v1/xian/world']]) {
+    const res = await fetch(`http://127.0.0.1:${srv.address().port}/wendao-api${p}`, { method: m, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${a}` }, body: 'null' });
+    assert.ok(res.status < 500, `${m} ${p} 传 null 回了 ${res.status}`);
+  }
+  srv.close();
+});
