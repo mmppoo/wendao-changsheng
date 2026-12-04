@@ -57,6 +57,7 @@ import { toStandard, enemyGrowth, realmSuppression, standardOf, BUILD_WEIGHT } f
 import { computeTheoreticalCeiling } from '../data/multiverse_board.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory, DOMAIN_NAMES } from './history.js';
 import { recordDailyLife, OFFLINE_MIN_HOURS, OFFLINE_MAX_HOURS } from './daily.js';
+import { lifeBonus } from './xian.js';
 import { inviteState, pickInvite, inviteRegion, inviteSender, inviteWhere, inviteStillOpen, inviteReward, hongchenLevel, HONGCHEN_TIERS, INVITE_GAP } from './invites.js';
 import { GC_TYPES, calamityOn, scheduleCalamity, foreshadow, noteDeed, prepStatus, calamityThreat, fortifyCost, threatWord, yearsUntil } from './calamity.js';
 import { VEIN_ITEM, VEIN_HARVEST_MIN, VEIN_HARVEST_COST, VEIN_CRYSTAL_GAIN, VEIN_STONE_GAIN, VEIN_PAUSE_ARM, VEIN_PAUSE_AT, veinsOn, regionVein, setRegionVein, veinEff, veinWord, veinDrainPerYear, veinStoneCost, veinLine } from './veins.js';
@@ -9723,6 +9724,8 @@ export class Game {
     s.endingReport = { firstTime, karma, unlocks, review, jieshuBonus };
     // v9.13 今日一世：记成绩，当天第一次走完给轮回点
     if (s.flags.dailyLife) s.endingReport.daily = recordDailyLife(s.meta, s.flags.dailyLife, review.total, todayKey());
+    // v10 轮回余泽：凡界走完一世，仙身得一点道行（每天最多两世；同一世读档再结算不重复）
+    if (s.meta.xian && !repeatRun) s.endingReport.xianDx = lifeBonus(s.meta.xian, review.total, Date.now());
     // 历世最高分（只作展示）
     const prevBest = s.meta.bestLifeScore || null;
     review.prevBest = prevBest;
@@ -9748,6 +9751,7 @@ export class Game {
       rep.unlocks?.length ? `里程碑免费解锁：${rep.unlocks.join('、')}` : '',
       rep.jieshuBonus ? `【劫数】第一次过了第 ${rep.jieshuBonus.level} 重劫，轮回点 +${rep.jieshuBonus.karma}${rep.jieshuBonus.level < JIESHU_MAX ? `，可以试第 ${rep.jieshuBonus.level + 1} 重了（要修到${REALMS[JIESHU_CLEAR_REALM[rep.jieshuBonus.level + 1]]?.name}才算过）` : ''}` : '',
       !rep.jieshuBonus && (s.char.jieshu || 0) > 0 && (s.meta.jieshuCleared ?? -1) < (s.char.jieshu || 0) ? `【劫数】这一世是第 ${s.char.jieshu} 重劫，要修到${REALMS[JIESHU_CLEAR_REALM[s.char.jieshu]]?.name}才算过关。` : '',
+      rep.xianDx ? `【轮回余泽】凡界一世千年，仙界不过一年：仙身道行 +${rep.xianDx}` : '',
       rep.daily ? `【今日一世 · ${s.flags.dailyLife}】这一局评分 ${rep.review?.total ?? 0}，今日最佳 ${rep.daily.best}${rep.daily.reward ? `，今日首次走完，轮回点 +${rep.daily.reward}` : rep.daily.late ? '（这一局开得太早，已过了领奖的日子，只记成绩）' : '（今日奖励已领过）'}` : '',
       s.flags.dailyLife ? '今日一世不留遗泽；上一世留下的遗泽还在，下一个正常的一世照样带上。' : '',
       `轮回手札已记 ${Object.keys(s.meta.handbook || {}).length} 件大事 · 结局 ${s.meta.unlockedEndings.length}/${ENDINGS.length}`,

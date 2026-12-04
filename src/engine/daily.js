@@ -8,6 +8,7 @@
  */
 import { todayKey } from './ads.js';
 import { spentTotalKarma } from './meta.js';
+import { checkinBonus } from './xian.js';
 
 export const CHECKIN_REWARDS = [1, 1, 2, 2, 2, 3, 4];
 export const OFFLINE_MIN_HOURS = 0.5;
@@ -62,13 +63,15 @@ export function checkinStatus(meta, date = todayKey()) {
   };
 }
 
-export function claimCheckin(meta, date = todayKey()) {
+export function claimCheckin(meta, date = todayKey(), now = Date.now()) {
   if (!meta) return { ok: false, reason: '存档未就绪' };
   const st = checkinStatus(meta, date);
   if (st.claimed) return { ok: false, reason: '今天的机缘已经领过了，明天再来' };
   addKarma(meta, st.reward);
   meta.checkin = { ...(meta.checkin || {}), last: date, streak: st.streak, total: (meta.checkin?.total || 0) + 1 };
-  return { ok: true, amount: st.reward, streak: st.streak, day: st.day };
+  // v10 仙身也领一份道行
+  const xianDx = meta.xian && date === todayKey(new Date(now)) ? checkinBonus(meta.xian, now) : 0;
+  return { ok: true, amount: st.reward, streak: st.streak, day: st.day, xianDx };
 }
 
 /** 签到后看视频再领一份（每天一次）。 */

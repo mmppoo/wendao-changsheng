@@ -1,0 +1,793 @@
+/**
+ * v10 仙界篇（大罗之后的新游戏 · 本机版）。规则全在这里，纯函数，时间一律由调用方传入（now 毫秒），方便测试。
+ *
+ * - 第一次修成大罗，生成一个永久的「仙身」，存在跨世存档 meta.xian 里，跟账号走，不再轮回。
+ * - 仙界跟现实时间走：现实 1 天 = 仙界 1 年 = 凡界 1000 年。仙界没有闭关，修为（道行）只能一天天攒。
+ * - 十境四层；破大境除了道行，还要法则、神庭职位、破境试炼（都是「离开这一境」的条件）。
+ * - 神庭八品职位，名额固定，挑战高一品的在任者，赢了换位；本机版由仙界 NPC 坐满（按种子生成，不存档）。
+ * - 防改时间：往回拨什么都不给；天时最多攒 24 小时；每天的次数按日期记，日期往回拨按「已用完」算。
+ */
+import { todayKey } from './ads.js';
+import { LAWS, LAW_BY_ID, LAW_STAGES } from '../data/realms.js';
+
+export const HOUR = 3600 * 1000;
+export const DAY = 24 * HOUR;
+/** 1 份道行 = 10 点 */
+export const FEN = 10;
+
+export const XIAN_LAYERS = ['初期', '中期', '后期', '圆满'];
+
+/**
+ * 十境。need：每一层要的道行（四层一样）。gate：离开这一境（破入下一境）还要的条件。
+ * 数值按「每天上线、做满差事」约 355 天修满来定（tests/xian.test.mjs 里有三种玩家的模拟）。
+ */
+export const XIAN_REALMS = [
+  { id: 'zhunsheng', name: '准圣', need: 1450, gate: { fullLaws: 6 }, desc: '大罗之上，半步圣境。先把第六道法则修到圆满。' },
+  { id: 'hunyuan', name: '混元', need: 2050, gate: { trial: 'hunyuan' }, desc: '混元一气，万法归一。要过混元试炼。' },
+  { id: 'shengren', name: '圣人', need: 2700, gate: { rank: 7 }, desc: '圣人不死。要在神庭当过天将以上的官。' },
+  { id: 'tianzun', name: '天尊', need: 3850, gate: { fullLaws: 7, trial: 'tianzun' }, desc: '天尊临世。七道法则圆满，再过天尊试炼。' },
+  { id: 'daozu', name: '道祖', need: 5000, gate: { ruLaws: 1 }, desc: '一道开宗。要有一道法则修到「入道」。' },
+  { id: 'hongmeng', name: '鸿蒙', need: 7000, gate: { rank: 4 }, desc: '鸿蒙未判。要在神庭当过二十八星宿以上。' },
+  { id: 'taichu', name: '太初', need: 9100, gate: { fullLaws: 8, trial: 'taichu' }, desc: '太初有道。八道法则圆满，再过太初试炼。' },
+  { id: 'taishi', name: '太始', need: 10800, gate: { ruLaws: 2 }, desc: '太始成形。要有两道法则修到「入道」。' },
+  { id: 'taiji', name: '太极', need: 14600, gate: { rank: 3, trial: 'taiji' }, desc: '太极生两仪。要当过五方帝君以上，再过太极试炼。' },
+  { id: 'wuji', name: '无极', need: 26000, gate: null, desc: '无极而太极。仙道顶点，可以去争神庭之主。' },
+];
+
+export const XIAN_TRIALS = {
+  hunyuan: { name: '混元试炼', foe: '混元劫主', mult: 1.12 },
+  tianzun: { name: '天尊试炼', foe: '天尊心魔', mult: 1.15 },
+  taichu: { name: '太初试炼', foe: '太初古神', mult: 1.18 },
+  taiji: { name: '太极试炼', foe: '两仪道影', mult: 1.2 },
+};
+
+/** 仙界的法则多两段：圆满之上「入道」「合道」。 */
+export const XIAN_LAW_STAGES = [...LAW_STAGES, '入道', '合道'];
+export const LAW_FULL = LAW_STAGES.length - 1; // 5 圆满
+export const LAW_RU = LAW_FULL + 1; // 6 入道
+export const LAW_HE = LAW_FULL + 2; // 7 合道
+export function lawNeed(level) {
+  if (level < LAW_FULL) return 300 * (level + 1);
+  if (level === LAW_FULL) return 8000;
+  if (level === LAW_RU) return 20000;
+  return Infinity;
+}
+
+/**
+ * 神庭八品。rank 1 最高。minRealm：坐这个位置最低要的境界（下标）。
+ * speed：天时道行倍率。salary：每天俸禄（份）。seats：全服名额（天兵不限）。
+ */
+export const COURT_RANKS = [
+  null,
+  { rank: 1, name: '神庭之主', seats: 1, minRealm: 9, speed: 3, salary: 20 },
+  { rank: 2, name: '四御', seats: 4, minRealm: 8, speed: 2.5, salary: 16 },
+  { rank: 3, name: '五方帝君', seats: 5, minRealm: 6, speed: 2.2, salary: 13 },
+  { rank: 4, name: '二十八星宿', seats: 28, minRealm: 5, speed: 1.9, salary: 10 },
+  { rank: 5, name: '三十六天罡', seats: 36, minRealm: 4, speed: 1.7, salary: 8 },
+  { rank: 6, name: '七十二地煞', seats: 72, minRealm: 3, speed: 1.5, salary: 6 },
+  { rank: 7, name: '天将', seats: 360, minRealm: 2, speed: 1.3, salary: 4 },
+  { rank: 8, name: '天兵', seats: Infinity, minRealm: 0, speed: 1.1, salary: 2 },
+];
+export const RANK_NUM = ['', '一', '二', '三', '四', '五', '六', '七', '八'];
+
+/** 八个司：管什么就拿什么。 */
+export const OFFICES = [
+  { id: 'pantao', name: '蟠桃园', short: '仙果', desc: '差事道行多五成', chore: ['看守蟠桃树', '清点九千年仙桃', '驱赶偷桃的灵猴'] },
+  { id: 'danfang', name: '太上丹房', short: '仙丹', desc: '每天领一枚九转仙丹（道行 +5 份）', chore: ['看守八卦炉', '分拣仙草', '试新炼的丹'] },
+  { id: 'yaochi', name: '瑶池', short: '法则', desc: '法则领悟快五成', chore: ['在瑶池边参悟', '整理诸天法则图卷', '迎送赴宴的仙家'] },
+  { id: 'tianhe', name: '天河', short: '仙晶', desc: '俸禄多六成', chore: ['巡视天河水军', '打捞落入天河的星砂', '操练天河水兵'] },
+  { id: 'leibu', name: '雷部', short: '天劫', desc: '试炼与挑战战力 +8%，雷霆法则领悟加倍', chore: ['给下界渡劫者行雷', '校准五雷鼓', '巡查雷池'] },
+  { id: 'doubu', name: '斗部', short: '斗法', desc: '每天多一次挑战，挑战战力 +5%', chore: ['点校周天星斗', '陪新晋天将演武', '巡守南天门'] },
+  { id: 'siming', name: '司命府', short: '气运', desc: '试炼奖励多五成，每日机缘翻倍', chore: ['誊抄下界命簿', '核对因果账', '查访气运异动'] },
+  { id: 'tianshu', name: '天枢院', short: '任免', desc: '挑战冷却减半，守位战力 +10%', chore: ['审核仙官考绩', '起草任免文书', '巡查各司'] },
+];
+export const OFFICE_BY_ID = Object.fromEntries(OFFICES.map((o) => [o.id, o]));
+
+export const CHORES_PER_DAY = 3;
+export const CHORE_FEN = 3;
+export const TRIALS_PER_DAY = 3;
+export const REALM_TRIALS_PER_DAY = 3;
+export const CHALLENGES_PER_DAY = 3;
+export const LIVES_PER_DAY = 2;
+export const CHECKIN_FEN = 4;
+export const TIANSHI_MAX_HOURS = 24;
+export const TIANSHI_LAW_PER_HOUR = 15;
+export const PROTECT_MS = 6 * HOUR;
+export const COOLDOWN_MS = 30 * 60 * 1000;
+export const DEFENSE_WINDOW_MS = 8 * HOUR;
+
+// ---------- 小工具 ----------
+function hash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+function rand01(str) { return (hash(str) % 1000003) / 1000003; }
+const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+function dateOf(now) { return todayKey(new Date(now)); }
+
+export function realmName(xian) {
+  const r = XIAN_REALMS[xian?.realm || 0];
+  return `${r.name}${XIAN_LAYERS[xian?.layer || 0]}`;
+}
+export function layerNeed(xian) { return XIAN_REALMS[xian.realm || 0].need; }
+
+/** 仙历：第几年几月；凡界已过多少年。 */
+export function xianCalendar(xian, now) {
+  const ms = Math.max(0, num(now) - num(xian?.bornAt, now));
+  const days = ms / DAY;
+  const year = Math.floor(days) + 1;
+  const month = Math.min(12, Math.floor((days % 1) * 12) + 1);
+  return { year, month, days, mortalYears: Math.floor(days * 1000) };
+}
+export function mortalYearsText(y) {
+  if (y >= 10000) return `${(Math.floor(y / 1000) / 10).toLocaleString()} 万年`;
+  return `${y.toLocaleString()} 年`;
+}
+
+// ---------- 生成仙身 ----------
+const DEFAULT_LAW_ORDER = ['sword', 'thunder', 'time', 'space', 'chaos', 'star', 'array', 'karma', 'pill', 'blood'];
+
+/** 证道时带进仙界的法则：至少五道圆满（修成大罗本来就要五道圆满；老存档没记录时按默认补齐）。 */
+export function startLaws(src = {}) {
+  const laws = {};
+  for (const l of LAWS) laws[l.id] = Math.max(0, Math.min(LAW_FULL, Math.floor(num(src?.[l.id]))));
+  const order = [...LAWS.map((l) => l.id)].sort((a, b) => (laws[b] - laws[a]) || (DEFAULT_LAW_ORDER.indexOf(a) - DEFAULT_LAW_ORDER.indexOf(b)));
+  let full = order.filter((id) => laws[id] >= LAW_FULL).length;
+  for (const id of order) {
+    if (full >= 5) break;
+    if (laws[id] < LAW_FULL) { laws[id] = LAW_FULL; full++; }
+  }
+  return laws;
+}
+
+export function createXian({ now, name = '无名', laws = {}, mainLaw = null, seed = null, from = 'ascend' } = {}) {
+  const L = startLaws(laws);
+  const main = mainLaw && LAW_BY_ID[mainLaw] && L[mainLaw] < LAW_HE ? mainLaw : firstUnfinishedLaw(L);
+  return {
+    v: 1,
+    from,
+    bornAt: num(now),
+    seed: seed == null ? hash(`${name}|${now}`) : num(seed),
+    name: String(name || '无名').slice(0, 12),
+    realm: 0,
+    layer: 0,
+    dx: 0,
+    dxTotal: 0,
+    laws: L,
+    lawExp: {},
+    mainLaw: main,
+    office: null,
+    lastSeen: num(now),
+    tianshiAt: num(now),
+    day: { date: dateOf(now) },
+    trials: {},
+    court: { mine: null, seats: {}, best: 8, protectUntil: 0, cooldownUntil: 0, defendedAt: num(now), reports: [] },
+    stats: { wins: 0, losses: 0, defends: 0, lost: 0, chores: 0, trials: 0 },
+    pills: 0,
+  };
+}
+
+function firstUnfinishedLaw(laws) {
+  const ids = LAWS.map((l) => l.id);
+  const notFull = ids.filter((id) => (laws[id] || 0) < LAW_FULL).sort((a, b) => (laws[b] || 0) - (laws[a] || 0));
+  if (notFull.length) return notFull[0];
+  const notHe = ids.filter((id) => (laws[id] || 0) < LAW_HE);
+  return notHe[0] || ids[0];
+}
+
+/** 老存档补一下字段（版本升级、合并后都调一次）。 */
+export function normalizeXian(x) {
+  if (!x || typeof x !== 'object') return null;
+  x.v = 1;
+  x.realm = Math.max(0, Math.min(XIAN_REALMS.length - 1, Math.floor(num(x.realm))));
+  x.layer = Math.max(0, Math.min(3, Math.floor(num(x.layer))));
+  x.dx = Math.max(0, num(x.dx));
+  x.dxTotal = Math.max(x.dx, num(x.dxTotal));
+  x.laws = x.laws && typeof x.laws === 'object' ? x.laws : startLaws();
+  for (const l of LAWS) x.laws[l.id] = Math.max(0, Math.min(LAW_HE, Math.floor(num(x.laws[l.id]))));
+  x.lawExp = x.lawExp && typeof x.lawExp === 'object' ? x.lawExp : {};
+  if (!LAW_BY_ID[x.mainLaw]) x.mainLaw = firstUnfinishedLaw(x.laws);
+  if (x.office && !OFFICE_BY_ID[x.office]) x.office = null;
+  x.bornAt = num(x.bornAt, Date.now());
+  x.lastSeen = Math.max(num(x.lastSeen), x.bornAt);
+  x.tianshiAt = num(x.tianshiAt, x.bornAt);
+  x.day = x.day && typeof x.day === 'object' ? x.day : { date: '' };
+  x.trials = x.trials && typeof x.trials === 'object' ? x.trials : {};
+  const c = x.court && typeof x.court === 'object' ? x.court : {};
+  x.court = {
+    mine: typeof c.mine === 'string' ? c.mine : null,
+    seats: c.seats && typeof c.seats === 'object' ? c.seats : {},
+    best: Math.max(1, Math.min(8, Math.floor(num(c.best, 8)))),
+    protectUntil: num(c.protectUntil),
+    cooldownUntil: num(c.cooldownUntil),
+    defendedAt: num(c.defendedAt, x.bornAt),
+    reports: Array.isArray(c.reports) ? c.reports.slice(-12) : [],
+  };
+  x.stats = x.stats && typeof x.stats === 'object' ? x.stats : {};
+  x.pills = Math.max(0, Math.floor(num(x.pills)));
+  return x;
+}
+
+// ---------- 时间与每日次数 ----------
+/**
+ * 每次操作前调用：记下见过的最晚时间。返回 false 表示手机时间被往回拨了（这次什么都不给）。
+ */
+export function touch(x, now) {
+  if (num(now) + 60 * 1000 < num(x.lastSeen)) return false;
+  x.lastSeen = Math.max(num(x.lastSeen), num(now));
+  return true;
+}
+
+/** 今天的次数记录；日期往回拨时按「全部用完」算。 */
+export function dayState(x, now) {
+  const date = dateOf(now);
+  const d = x.day || {};
+  if (d.date && d.date > date) {
+    return { date, locked: true, chores: CHORES_PER_DAY, trials: TRIALS_PER_DAY, rtrials: REALM_TRIALS_PER_DAY, challenges: 99, salary: true, pill: true, lives: LIVES_PER_DAY, checkin: true };
+  }
+  if (d.date !== date) x.day = { date };
+  return x.day;
+}
+
+// ---------- 道行与境界 ----------
+export function rankOf(x) {
+  const mine = x?.court?.mine;
+  if (!mine) return 8;
+  return Math.max(1, Math.min(8, Number(String(mine).split(':')[0]) || 8));
+}
+export function rankInfo(x) { return COURT_RANKS[rankOf(x)]; }
+
+export function fullLawCount(x) { return Object.values(x.laws || {}).filter((v) => v >= LAW_FULL).length; }
+export function ruLawCount(x) { return Object.values(x.laws || {}).filter((v) => v >= LAW_RU).length; }
+export function heLawCount(x) { return Object.values(x.laws || {}).filter((v) => v >= LAW_HE).length; }
+export function lawPoints(x) { return Object.values(x.laws || {}).reduce((a, b) => a + num(b), 0); }
+
+/** 破入下一境还差什么（离开这一境的条件）。 */
+export function gateStatus(x) {
+  const r = XIAN_REALMS[x.realm];
+  const missing = [];
+  const items = [];
+  if (!r.gate) return { top: true, ok: false, missing: ['已是仙道顶点'], items };
+  const g = r.gate;
+  if (g.fullLaws) {
+    const have = fullLawCount(x);
+    items.push({ text: `${g.fullLaws} 道法则圆满`, have: `${have}/${g.fullLaws}`, ok: have >= g.fullLaws });
+  }
+  if (g.ruLaws) {
+    const have = ruLawCount(x);
+    items.push({ text: `${g.ruLaws} 道法则入道`, have: `${have}/${g.ruLaws}`, ok: have >= g.ruLaws });
+  }
+  if (g.rank) {
+    const ok = (x.court?.best || 8) <= g.rank;
+    items.push({ text: `当过${COURT_RANKS[g.rank].name}以上`, have: ok ? '已任' : `最高${COURT_RANKS[x.court?.best || 8].name}`, ok });
+  }
+  if (g.trial) {
+    const ok = Boolean(x.trials?.[g.trial]);
+    items.push({ text: XIAN_TRIALS[g.trial].name, have: ok ? '已过' : '未过', ok });
+  }
+  for (const it of items) if (!it.ok) missing.push(it.text);
+  return { top: false, ok: missing.length === 0, missing, items };
+}
+
+/** 加道行：自动长层；到圆满后存着，最多存一层的量，等破境。 */
+export function addDx(x, amount) {
+  const n = Math.max(0, Math.round(num(amount)));
+  if (!n) return { gained: 0, layers: 0 };
+  x.dx += n;
+  x.dxTotal += n;
+  let layers = 0;
+  while (x.layer < 3 && x.dx >= layerNeed(x)) {
+    x.dx -= layerNeed(x);
+    x.layer++;
+    layers++;
+  }
+  if (x.layer === 3) x.dx = Math.min(x.dx, layerNeed(x) * 2);
+  return { gained: n, layers };
+}
+
+export function canBreak(x) {
+  if (x.layer < 3 || x.realm >= XIAN_REALMS.length - 1) return false;
+  return x.dx >= layerNeed(x);
+}
+
+export function breakthrough(x, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对，先把时间调回来' };
+  if (x.realm >= XIAN_REALMS.length - 1) return { ok: false, reason: '已是仙道顶点' };
+  if (x.layer < 3) return { ok: false, reason: `修到${XIAN_REALMS[x.realm].name}圆满才能破境` };
+  if (x.dx < layerNeed(x)) return { ok: false, reason: `道行还差 ${Math.ceil(layerNeed(x) - x.dx).toLocaleString()}` };
+  const g = gateStatus(x);
+  if (!g.ok) return { ok: false, reason: `还差：${g.missing.join('、')}` };
+  const from = XIAN_REALMS[x.realm].name;
+  x.dx -= layerNeed(x);
+  x.realm++;
+  x.layer = 0;
+  // 破境后多出的道行顺着往上长
+  const carry = x.dx;
+  x.dx = 0;
+  x.dxTotal -= carry;
+  addDx(x, carry);
+  return { ok: true, from, to: XIAN_REALMS[x.realm].name };
+}
+
+/** 法则领悟：加到主修那一道。 */
+export function addLawExp(x, amount, lawId = null) {
+  let lid = lawId && LAW_BY_ID[lawId] ? lawId : x.mainLaw;
+  if (!LAW_BY_ID[lid]) lid = firstUnfinishedLaw(x.laws);
+  let n = Math.max(0, Math.round(num(amount)));
+  if (x.office === 'yaochi') n = Math.round(n * 1.5);
+  if (x.office === 'leibu' && lid === 'thunder') n *= 2;
+  if (!n) return { gained: 0, ups: [] };
+  const ups = [];
+  if ((x.laws[lid] || 0) >= LAW_HE) return { gained: 0, ups, lid };
+  x.lawExp[lid] = num(x.lawExp[lid]) + n;
+  while ((x.laws[lid] || 0) < LAW_HE && x.lawExp[lid] >= lawNeed(x.laws[lid] || 0)) {
+    x.lawExp[lid] -= lawNeed(x.laws[lid] || 0);
+    x.laws[lid] = (x.laws[lid] || 0) + 1;
+    ups.push(`${LAW_BY_ID[lid].name}迈入「${XIAN_LAW_STAGES[x.laws[lid]]}」`);
+  }
+  if (x.laws[lid] >= LAW_HE) x.lawExp[lid] = 0;
+  return { gained: n, ups, lid };
+}
+
+export function setMainLaw(x, lawId) {
+  if (!LAW_BY_ID[lawId]) return { ok: false, reason: '没有这道法则' };
+  if ((x.laws[lawId] || 0) >= LAW_HE) return { ok: false, reason: '这道法则已经合道' };
+  x.mainLaw = lawId;
+  return { ok: true };
+}
+
+export function setOffice(x, officeId, now) {
+  if (!OFFICE_BY_ID[officeId]) return { ok: false, reason: '没有这个司' };
+  if (x.office === officeId) return { ok: false, reason: '已经在这个司' };
+  const d = dayState(x, now);
+  if (x.office && d.officeChanged) return { ok: false, reason: '今天已经调过一次司了，明天再调' };
+  if (d.locked) return { ok: false, reason: '手机日期不对' };
+  if (x.office) d.officeChanged = true;
+  x.office = officeId;
+  return { ok: true };
+}
+
+// ---------- 天时（取代闭关） ----------
+export function tianshiPending(x, now) {
+  const hours = Math.max(0, (num(now) - num(x.tianshiAt)) / HOUR);
+  return Math.min(TIANSHI_MAX_HOURS, hours);
+}
+
+export function claimTianshi(x, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间往回拨了，天时不给' };
+  const raw = Math.max(0, (num(now) - num(x.tianshiAt)) / HOUR);
+  const hours = Math.floor(Math.min(TIANSHI_MAX_HOURS, raw));
+  if (hours < 1) return { ok: false, reason: '不满一个时辰（一小时），再等等' };
+  // 攒满 24 小时后多出的不算；没满时零头留着下次
+  x.tianshiAt = raw >= TIANSHI_MAX_HOURS ? num(now) : num(x.tianshiAt) + hours * HOUR;
+  const speed = rankInfo(x).speed;
+  const dx = Math.round(hours * FEN * speed);
+  const r = addDx(x, dx);
+  const law = addLawExp(x, hours * TIANSHI_LAW_PER_HOUR);
+  return { ok: true, hours, dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, speed };
+}
+
+// ---------- 俸禄、仙丹、差事 ----------
+export function salaryAmount(x) {
+  let fen = rankInfo(x).salary;
+  if (x.office === 'tianhe') fen *= 1.6;
+  return Math.round(fen * FEN);
+}
+
+export function claimSalary(x, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const d = dayState(x, now);
+  if (d.salary) return { ok: false, reason: '今天的俸禄已经领过了' };
+  d.salary = true;
+  const amount = salaryAmount(x);
+  const r = addDx(x, amount);
+  let pill = 0;
+  if (x.office === 'danfang' && !d.pill) { d.pill = true; x.pills++; pill = 1; }
+  return { ok: true, dx: r.gained, layers: r.layers, pill, rank: rankInfo(x).name };
+}
+
+export function takePill(x, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  if (x.pills < 1) return { ok: false, reason: '没有仙丹' };
+  x.pills--;
+  const r = addDx(x, 5 * FEN);
+  return { ok: true, dx: r.gained, layers: r.layers };
+}
+
+export function choreText(x, n) {
+  const o = OFFICE_BY_ID[x.office] || { name: '神庭', chore: ['在南天门值守', '替上官跑腿', '整理天庭卷宗'] };
+  return `${o.name} · ${o.chore[n % o.chore.length]}`;
+}
+
+export function doChore(x, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const d = dayState(x, now);
+  const done = num(d.chores);
+  if (done >= CHORES_PER_DAY) return { ok: false, reason: '今天的差事做完了，明天再来' };
+  d.chores = done + 1;
+  let fen = CHORE_FEN;
+  if (x.office === 'pantao') fen *= 1.5;
+  const r = addDx(x, fen * FEN);
+  const law = addLawExp(x, 30);
+  x.stats.chores = num(x.stats.chores) + 1;
+  return { ok: true, text: choreText(x, done + num(x.stats.chores)), dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: CHORES_PER_DAY - d.chores };
+}
+
+// ---------- 战力与斗法 ----------
+export function powerOf({ realm = 0, layer = 0, lawPts = 25, bonus = 0 }) {
+  return Math.round(1000 * Math.pow(1.55, realm + layer / 4) * (1 + 0.03 * lawPts) * (1 + bonus));
+}
+export function playerPower(x, kind = 'base') {
+  let bonus = 0;
+  if (x.office === 'leibu' && (kind === 'trial' || kind === 'challenge')) bonus += 0.08;
+  if (x.office === 'doubu' && kind === 'challenge') bonus += 0.05;
+  if (x.office === 'tianshu' && kind === 'defend') bonus += 0.1;
+  bonus += 0.04 * heLawCount(x);
+  return powerOf({ realm: x.realm, layer: x.layer, lawPts: lawPoints(x), bonus });
+}
+
+/** 胜率：战力比的四次方。 */
+export function winChance(p, q) {
+  const a = Math.pow(Math.max(1, p), 4);
+  const b = Math.pow(Math.max(1, q), 4);
+  return a / (a + b);
+}
+
+/** 生成一场斗法的过程（几回合）。先定胜负，再写过程，读档重来也是同一个结果。 */
+export function fightLog(seedStr, myName, foeName, p, q, win) {
+  const lines = [];
+  let hpA = 100;
+  let hpB = 100;
+  const rounds = 3 + (hash(`${seedStr}|r`) % 3);
+  for (let i = 0; i < rounds; i++) {
+    const last = i === rounds - 1;
+    const ra = rand01(`${seedStr}|a${i}`);
+    const rb = rand01(`${seedStr}|b${i}`);
+    let dmgB = Math.round((14 + ra * 18) * Math.min(2, Math.max(0.5, p / q)));
+    let dmgA = Math.round((14 + rb * 18) * Math.min(2, Math.max(0.5, q / p)));
+    if (last) { if (win) { dmgB = hpB; dmgA = Math.min(dmgA, hpA - 1); } else { dmgA = hpA; dmgB = Math.min(dmgB, hpB - 1); } }
+    else { dmgB = Math.min(dmgB, hpB - 1 - (rounds - i - 1)); dmgA = Math.min(dmgA, hpA - 1 - (rounds - i - 1)); }
+    hpB = Math.max(0, hpB - Math.max(1, dmgB));
+    hpA = Math.max(0, hpA - Math.max(1, dmgA));
+    lines.push({ a: hpA, b: hpB, text: FIGHT_LINES[hash(`${seedStr}|t${i}`) % FIGHT_LINES.length].replace('{a}', myName).replace('{b}', foeName) });
+  }
+  return lines;
+}
+const FIGHT_LINES = [
+  '{a}祭出法则神光，{b}以道域硬接',
+  '{b}一指点来，诸天星斗随之倾斜，{a}踏碎虚空避开',
+  '{a}与{b}法相对撞，余波震散三十三重天云',
+  '{b}引动大道雷音，{a}以法则长河相抵',
+  '{a}一剑分开混沌，{b}道袍裂开一线',
+  '{b}化身万千，{a}以本命法则照破真身',
+];
+
+// ---------- 神庭 NPC（按种子生成，不存档） ----------
+const NPC_SURNAME = ['玄', '青', '紫', '太', '元', '昊', '清', '灵', '赤', '白', '金', '玉', '云', '星', '幽', '明', '苍', '离', '坤', '乾'];
+const NPC_GIVEN = ['冥', '霄', '微', '华', '虚', '阳', '璇', '衡', '渊', '曜', '尘', '玑', '澜', '寂', '穹', '鸿', '昙', '烛', '阙', '岳'];
+const NPC_TITLE = ['真君', '道君', '天君', '元君', '星君', '神君', '帝君', '天尊'];
+
+/** NPC 的样子：id 形如「品:座次」，按它最初坐的位置决定强弱。 */
+export function npcOf(x, id) {
+  const [rk, ix] = String(id).split(':').map(Number);
+  const k = COURT_RANKS[rk] ? rk : 8;
+  const info = COURT_RANKS[k];
+  const seats = Number.isFinite(info.seats) ? info.seats : 400;
+  const i = Math.max(0, Math.min(seats - 1, num(ix)));
+  const s = seats <= 1 ? 1 : 1 - i / (seats - 1); // 1 最强（头把交椅）
+  const lo = info.minRealm;
+  const hi = k === 1 ? 9.9 : (COURT_RANKS[k - 1].minRealm);
+  const jitter = (rand01(`${x.seed}|npc|${id}|j`) - 0.5) * 0.12;
+  const level = Math.max(lo, Math.min(k === 1 ? 9.9 : hi - 0.05, lo + (hi - lo) * (0.05 + 0.85 * s) + jitter));
+  const realm = Math.floor(level);
+  const layer = Math.min(3, Math.floor((level - realm) * 4));
+  const lawPts = Math.round(25 + 3.2 * level + rand01(`${x.seed}|npc|${id}|l`) * 6);
+  const h = hash(`${x.seed}|npc|${id}|n`);
+  const title = k <= 3 ? (k === 1 ? '天尊' : k === 2 ? '帝君' : '帝君') : NPC_TITLE[h % 6];
+  const name = `${NPC_SURNAME[h % NPC_SURNAME.length]}${NPC_GIVEN[(h >>> 5) % NPC_GIVEN.length]}${title}`;
+  return { id, name, realm, layer, lawPts, power: powerOf({ realm, layer, lawPts }), realmText: `${XIAN_REALMS[realm].name}${XIAN_LAYERS[layer]}` };
+}
+
+/** 某个座位现在坐着谁：'me' 或 NPC id。 */
+export function occupantOf(x, key) {
+  if (x.court.mine === key) return 'me';
+  return x.court.seats[key] || key;
+}
+
+/** 可以挑战的座位：高一品（境界够才行），每天按日期换一批，偏向末位。 */
+export function challengeTargets(x, now, count = 5) {
+  const myRank = rankOf(x);
+  const k = myRank - 1;
+  if (k < 1) return { rank: null, list: [], reason: '你已是神庭之主' };
+  const info = COURT_RANKS[k];
+  if (x.realm < info.minRealm) return { rank: k, list: [], reason: `坐${info.name}要${XIAN_REALMS[info.minRealm].name}境` };
+  const date = dateOf(now);
+  const seats = info.seats;
+  const picks = new Set();
+  const n = Math.min(count, seats);
+  // 末两位必在（最好打），其余在全品里随机
+  for (let i = seats - 1; i >= Math.max(0, seats - 2) && picks.size < n; i--) picks.add(i);
+  let t = 0;
+  while (picks.size < n && t < 50) {
+    const r = rand01(`${x.seed}|tg|${date}|${k}|${t++}`);
+    picks.add(Math.floor(Math.pow(r, 0.7) * seats));
+  }
+  const list = [...picks].sort((a, b) => a - b).map((i) => {
+    const key = `${k}:${i}`;
+    const occ = occupantOf(x, key);
+    const npc = npcOf(x, occ);
+    return { key, seat: i + 1, npc, chance: winChance(playerPower(x, 'challenge'), npc.power) };
+  });
+  return { rank: k, list, reason: '' };
+}
+
+/** 把我放到 key 这个座位，原来坐这儿的 NPC 换到我原来的座位（我原来是天兵就降为天兵）。 */
+function swapInto(x, key) {
+  const prevMine = x.court.mine;
+  const occ = occupantOf(x, key);
+  if (prevMine) x.court.seats[prevMine] = occ;
+  delete x.court.seats[key];
+  x.court.mine = key;
+  const rk = Number(key.split(':')[0]);
+  x.court.best = Math.min(x.court.best || 8, rk);
+  // 座位表只留和默认不同的格子
+  for (const [k2, v] of Object.entries(x.court.seats)) if (k2 === v) delete x.court.seats[k2];
+}
+
+export function challengeStatus(x, now) {
+  const d = dayState(x, now);
+  const max = CHALLENGES_PER_DAY + (x.office === 'doubu' ? 1 : 0);
+  const used = num(d.challenges);
+  const cdLeft = Math.max(0, num(x.court.cooldownUntil) - num(now));
+  return { used, max, left: Math.max(0, max - used), cooldown: cdLeft, locked: Boolean(d.locked) };
+}
+
+export function challenge(x, key, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const st = challengeStatus(x, now);
+  if (st.locked) return { ok: false, reason: '手机日期不对' };
+  if (st.left <= 0) return { ok: false, reason: '今天的挑战次数用完了' };
+  if (st.cooldown > 0) return { ok: false, reason: `刚输过，${Math.ceil(st.cooldown / 60000)} 分钟后再来` };
+  const tg = challengeTargets(x, now, 40);
+  const [rk] = String(key).split(':').map(Number);
+  if (rk !== tg.rank) return { ok: false, reason: tg.reason || '只能挑战高你一品的位置' };
+  if (x.realm < COURT_RANKS[rk].minRealm) return { ok: false, reason: `坐${COURT_RANKS[rk].name}要${XIAN_REALMS[COURT_RANKS[rk].minRealm].name}境` };
+  const idx = Number(String(key).split(':')[1]);
+  if (!(idx >= 0 && idx < COURT_RANKS[rk].seats)) return { ok: false, reason: '没有这个座位' };
+  const d = dayState(x, now);
+  d.challenges = num(d.challenges) + 1;
+  const npc = npcOf(x, occupantOf(x, key));
+  const p = playerPower(x, 'challenge');
+  const chance = winChance(p, npc.power);
+  const seedStr = `${x.seed}|ch|${d.date}|${d.challenges}|${key}`;
+  const win = rand01(seedStr) < chance;
+  const log = fightLog(seedStr, x.name, npc.name, p, npc.power, win);
+  if (win) {
+    swapInto(x, key);
+    x.court.protectUntil = num(now) + PROTECT_MS;
+    x.court.defendedAt = num(now);
+    x.stats.wins = num(x.stats.wins) + 1;
+  } else {
+    x.court.cooldownUntil = num(now) + (x.office === 'tianshu' ? COOLDOWN_MS / 2 : COOLDOWN_MS);
+    x.stats.losses = num(x.stats.losses) + 1;
+  }
+  return { ok: true, win, npc, chance, log, rank: COURT_RANKS[rk].name, seat: idx + 1 };
+}
+
+/**
+ * 守位：保护期过后，每 8 小时可能有一位低一品的仙家来挑战（一次最多结算两场）。
+ * 输了就和他换位置，不掉境界。返回这次结算的战报。
+ */
+export function resolveDefenses(x, now) {
+  const out = [];
+  if (!touch(x, now)) return out;
+  const mine = x.court.mine;
+  if (!mine) { x.court.defendedAt = num(now); return out; }
+  const start = Math.max(num(x.court.defendedAt), num(x.court.protectUntil));
+  if (num(now) <= start) return out;
+  const windows = Math.min(2, Math.floor((num(now) - start) / DEFENSE_WINDOW_MS));
+  if (windows < 1) return out;
+  for (let w = 0; w < windows; w++) {
+    const at = start + (w + 1) * DEFENSE_WINDOW_MS;
+    const rk = rankOf(x);
+    const seedStr = `${x.seed}|def|${Math.floor(at / DEFENSE_WINDOW_MS)}|${x.court.mine}`;
+    const comes = rand01(`${seedStr}|c`) < 0.3 + 0.04 * (8 - rk);
+    if (!comes) continue;
+    const below = rk + 1;
+    const binfo = COURT_RANKS[below];
+    const seats = Number.isFinite(binfo.seats) ? binfo.seats : 400;
+    const j = Math.floor(Math.pow(rand01(`${seedStr}|j`), 2) * seats); // 多是下一品里靠前的
+    const ckey = `${below}:${j}`;
+    const occ = below === 8 ? ckey : occupantOf(x, ckey);
+    if (occ === 'me') continue;
+    const npc = npcOf(x, occ);
+    const p = playerPower(x, 'defend');
+    const win = rand01(`${seedStr}|w`) < winChance(p, npc.power);
+    const rankName = COURT_RANKS[rk].name;
+    if (win) {
+      x.stats.defends = num(x.stats.defends) + 1;
+      out.push({ at, win: true, text: `${npc.name}（${npc.realmText}）来挑战你的${rankName}之位，被你击退。` });
+    } else {
+      // 和挑战者换位置
+      const myKey = x.court.mine;
+      if (below === 8) { x.court.seats[myKey] = occ; x.court.mine = null; }
+      else { x.court.seats[myKey] = occ; delete x.court.seats[ckey]; x.court.mine = ckey; }
+      for (const [k2, v] of Object.entries(x.court.seats)) if (k2 === v) delete x.court.seats[k2];
+      x.court.protectUntil = at + PROTECT_MS;
+      x.stats.lost = num(x.stats.lost) + 1;
+      out.push({ at, win: false, text: `${npc.name}（${npc.realmText}）夺走了你的${rankName}之位，你降为${rankInfo(x).name}。境界不受影响。` });
+      break;
+    }
+  }
+  x.court.defendedAt = Math.max(num(x.court.defendedAt), start + windows * DEFENSE_WINDOW_MS);
+  if (out.length) x.court.reports = [...(x.court.reports || []), ...out].slice(-12);
+  return out;
+}
+
+// ---------- 仙道试炼 ----------
+export function trialFoe(x, now, n) {
+  const date = dateOf(now);
+  const foes = ['九幽劫主', '域外天魔', '上古凶神', '心魔化身', '混沌古兽', '堕仙残念'];
+  const h = hash(`${x.seed}|tf|${date}|${n}`);
+  const mult = 0.82 + rand01(`${x.seed}|tm|${date}|${n}`) * 0.3;
+  return { name: foes[h % foes.length], power: Math.round(playerPower(x) * mult) };
+}
+
+export function dailyTrial(x, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const d = dayState(x, now);
+  const used = num(d.trials);
+  if (d.locked || used >= TRIALS_PER_DAY) return { ok: false, reason: '今天的试炼打完了' };
+  d.trials = used + 1;
+  const foe = trialFoe(x, now, used);
+  const p = playerPower(x, 'trial');
+  const seedStr = `${x.seed}|tr|${d.date}|${used}`;
+  const win = rand01(seedStr) < winChance(p, foe.power);
+  const mult = x.office === 'siming' ? 1.5 : 1;
+  const r = addDx(x, Math.round((win ? 2 : 0.5) * FEN * mult));
+  const law = addLawExp(x, Math.round((win ? 60 : 20) * mult));
+  x.stats.trials = num(x.stats.trials) + 1;
+  return { ok: true, win, foe, log: fightLog(seedStr, x.name, foe.name, p, foe.power, win), dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: TRIALS_PER_DAY - d.trials };
+}
+
+/** 破境试炼：卡在需要试炼的那一境的圆满时开放，每天 3 次。 */
+export function realmTrialInfo(x) {
+  const g = XIAN_REALMS[x.realm].gate;
+  if (!g?.trial || x.trials?.[g.trial]) return null;
+  const t = XIAN_TRIALS[g.trial];
+  return { id: g.trial, ...t, open: x.layer >= 3, power: Math.round(powerOf({ realm: x.realm, layer: 3, lawPts: lawPoints(x) }) * t.mult) };
+}
+
+export function realmTrial(x, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const info = realmTrialInfo(x);
+  if (!info) return { ok: false, reason: '眼下没有要过的破境试炼' };
+  if (!info.open) return { ok: false, reason: `修到${XIAN_REALMS[x.realm].name}圆满才能挑战${info.name}` };
+  const d = dayState(x, now);
+  const used = num(d.rtrials);
+  if (d.locked || used >= REALM_TRIALS_PER_DAY) return { ok: false, reason: `今天的${info.name}次数用完了` };
+  d.rtrials = used + 1;
+  const p = playerPower(x, 'trial');
+  const seedStr = `${x.seed}|rt|${d.date}|${used}|${info.id}`;
+  const win = rand01(seedStr) < winChance(p, info.power);
+  if (win) x.trials[info.id] = num(now) || 1;
+  return { ok: true, win, foe: { name: info.foe, power: info.power }, name: info.name, log: fightLog(seedStr, x.name, info.foe, p, info.power, win), left: REALM_TRIALS_PER_DAY - d.rtrials };
+}
+
+// ---------- 凡界那边送来的 ----------
+/** 每日机缘签到时，仙身也领一份。 */
+export function checkinBonus(x, now) {
+  if (!x || !touch(x, now)) return 0;
+  const d = dayState(x, now);
+  if (d.checkin || d.locked) return 0;
+  d.checkin = true;
+  const fen = CHECKIN_FEN * (x.office === 'siming' ? 2 : 1);
+  return addDx(x, fen * FEN).gained;
+}
+
+/** 轮回余泽：凡界走完一世，按千年一年折算一点点道行（每天最多算两世）。 */
+export function lifeBonus(x, score, now) {
+  if (!x || !touch(x, now)) return 0;
+  const d = dayState(x, now);
+  const used = num(d.lives);
+  if (d.locked || used >= LIVES_PER_DAY) return 0;
+  d.lives = used + 1;
+  const fen = Math.max(1, Math.min(3, Math.round(num(score) / 40)));
+  return addDx(x, fen * FEN).gained;
+}
+
+// ---------- 一进仙界先结算 ----------
+/** 打开仙界时调一次：处理守位战报。 */
+export function tick(x, now) {
+  normalizeXian(x);
+  const reports = resolveDefenses(x, now);
+  return { reports };
+}
+
+// ---------- 合并两份存档 ----------
+function progressKey(x) { return (num(x?.realm) * 4 + num(x?.layer)) * 1e9 + num(x?.dxTotal); }
+
+/** 两份仙身取进度多的那份做底，次数、时间、法则都取「更多 / 更晚」，读旧档不会倒退也不能重复领。 */
+export function mergeXian(a, b) {
+  if (!a || typeof a !== 'object') return b && typeof b === 'object' ? b : undefined;
+  if (!b || typeof b !== 'object') return a;
+  const [hi, lo] = progressKey(a) >= progressKey(b) ? [a, b] : [b, a];
+  const out = JSON.parse(JSON.stringify(hi));
+  out.bornAt = Math.min(num(a.bornAt, Infinity), num(b.bornAt, Infinity));
+  out.lastSeen = Math.max(num(a.lastSeen), num(b.lastSeen));
+  out.tianshiAt = Math.max(num(a.tianshiAt), num(b.tianshiAt));
+  out.dxTotal = Math.max(num(a.dxTotal), num(b.dxTotal));
+  out.laws = { ...(lo.laws || {}), ...(hi.laws || {}) };
+  out.lawExp = { ...(hi.lawExp || {}) };
+  for (const l of LAWS) {
+    const la = num(a.laws?.[l.id]);
+    const lb = num(b.laws?.[l.id]);
+    if (la !== lb) {
+      const src = la > lb ? a : b;
+      out.laws[l.id] = Math.max(la, lb);
+      out.lawExp[l.id] = num(src.lawExp?.[l.id]);
+    } else {
+      out.laws[l.id] = la;
+      out.lawExp[l.id] = Math.max(num(a.lawExp?.[l.id]), num(b.lawExp?.[l.id]));
+    }
+  }
+  out.trials = { ...(lo.trials || {}), ...(hi.trials || {}) };
+  const da = a.day || {};
+  const db = b.day || {};
+  if ((da.date || '') !== (db.date || '')) out.day = { ...((da.date || '') > (db.date || '') ? da : db) };
+  else {
+    const day = { date: da.date };
+    for (const k of new Set([...Object.keys(da), ...Object.keys(db)])) {
+      if (k === 'date') continue;
+      const va = da[k];
+      const vb = db[k];
+      day[k] = (typeof va === 'boolean' || typeof vb === 'boolean') ? Boolean(va || vb) : Math.max(num(va), num(vb));
+    }
+    out.day = day;
+  }
+  out.court = { ...(out.court || {}) };
+  out.court.best = Math.min(num(a.court?.best, 8) || 8, num(b.court?.best, 8) || 8);
+  out.court.protectUntil = Math.max(num(a.court?.protectUntil), num(b.court?.protectUntil));
+  out.court.cooldownUntil = Math.max(num(a.court?.cooldownUntil), num(b.court?.cooldownUntil));
+  out.court.defendedAt = Math.max(num(a.court?.defendedAt), num(b.court?.defendedAt));
+  const st = {};
+  for (const k of new Set([...Object.keys(a.stats || {}), ...Object.keys(b.stats || {})])) st[k] = Math.max(num(a.stats?.[k]), num(b.stats?.[k]));
+  out.stats = st;
+  return normalizeXian(out);
+}
+
+// ---------- 排行（本机：自己 + NPC） ----------
+export function realmBoard(x, limit = 10) {
+  const rows = [];
+  for (let k = 1; k <= 4; k++) {
+    const info = COURT_RANKS[k];
+    for (let i = 0; i < info.seats; i++) {
+      const key = `${k}:${i}`;
+      const occ = occupantOf(x, key);
+      if (occ === 'me') continue;
+      rows.push(npcOf(x, occ));
+    }
+  }
+  rows.push({ id: 'me', name: x.name, realm: x.realm, layer: x.layer, power: playerPower(x), realmText: realmName(x), me: true });
+  rows.sort((p, q) => (q.realm * 4 + q.layer) - (p.realm * 4 + p.layer) || q.power - p.power);
+  const myPos = rows.findIndex((r) => r.me) + 1;
+  return { rows: rows.slice(0, limit), myPos };
+}
+
+export function courtBoard(x) {
+  const out = [];
+  for (let k = 1; k <= 7; k++) {
+    const info = COURT_RANKS[k];
+    const show = Math.min(info.seats, k <= 3 ? info.seats : 4);
+    const list = [];
+    for (let i = 0; i < show; i++) {
+      const key = `${k}:${i}`;
+      const occ = occupantOf(x, key);
+      list.push(occ === 'me' ? { me: true, name: x.name, realmText: realmName(x), seat: i + 1 } : { ...npcOf(x, occ), seat: i + 1 });
+    }
+    const mine = x.court.mine && Number(x.court.mine.split(':')[0]) === k ? Number(x.court.mine.split(':')[1]) + 1 : null;
+    out.push({ rank: k, name: info.name, seats: info.seats, list, mine: mine && mine > show ? mine : null });
+  }
+  return out;
+}

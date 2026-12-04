@@ -80,6 +80,7 @@ export function cloudAhead(cloud, local) {
   const l = { runs: Number(local?.runs) || 0, karma: Number(local?.karma) || 0, n: Number(local?.n) || 0, cycle: Number(local?.cycle) || 0 };
   if (c.karma > l.karma || c.runs > l.runs || c.cycle > l.cycle) return true;
   if (c.n > 0 && l.n === 0) return true;
+  if ((Number(cloud.xd) || 0) > (Number(local?.xd) || 0)) return true;
   // 按位置比：云端有本机没有的存档（只丢了手动玉简），或云端那份比本机新（另一台手机存过）
   if (cloud.s && typeof cloud.s === 'object') {
     const ls = local?.s && typeof local.s === 'object' ? local.s : {};

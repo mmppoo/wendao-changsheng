@@ -1,3 +1,4 @@
+import { mergeXian } from './xian.js';
 import { SAVE_VERSION } from './state.js';
 import { realmLabel } from '../data/realms.js';
 import { spentTotalKarma, migrateMeta, META_VERSION } from './meta.js';
@@ -172,6 +173,8 @@ export function mergeMeta(primary = {}, secondary = {}) {
     runs: Math.max(a.runs || 0, b.runs || 0),
     totalDeaths: Math.max(a.totalDeaths || 0, b.totalDeaths || 0),
     achKarmaGranted: Math.max(a.achKarmaGranted || 0, b.achKarmaGranted || 0),
+    // v10 仙身：不能整份拿主存档的（读旧档会倒退），两边按规则合并
+    ...((a.xian || b.xian) ? { xian: mergeXian(a.xian, b.xian) } : {}),
   };
 }
 
@@ -419,7 +422,9 @@ export class SaveStore {
       const d = bundle ? bundle.slots[k] : this.load(k);
       s[String(k)] = Math.floor((Number(d?.savedAt) || 0) / 1000);
     }
-    return { runs: Number(m.runs) || 0, karma: Math.round(karma), cycle: Number(m.cycle) || (meta ? 1 : 0), n: slots.length, s };
+    // v10 仙身累计道行：只在仙界修行时也能看出云端进度更多
+    const xd = Math.round(Number(m.xian?.dxTotal) || 0);
+    return { runs: Number(m.runs) || 0, karma: Math.round(karma), cycle: Number(m.cycle) || (meta ? 1 : 0), n: slots.length, s, ...(xd ? { xd } : {}) };
   }
 
   /**
