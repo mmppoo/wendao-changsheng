@@ -716,12 +716,18 @@ export function breakthrough(x, now) {
 export function addLawExp(x, amount, lawId = null) {
   let lid = lawId && LAW_BY_ID[lawId] ? lawId : x.mainLaw;
   if (!LAW_BY_ID[lid]) lid = firstUnfinishedLaw(x.laws);
+  const pre = [];
+  // 参悟方向那道已经合道：领悟改进下一道没合道的（不白白浪费），参悟方向跟着换过去
+  if (!lawId && (x.laws[lid] || 0) >= LAW_HE) {
+    const nx = firstUnfinishedLaw(x.laws);
+    if ((x.laws[nx] || 0) < LAW_HE) { lid = nx; x.mainLaw = nx; pre.push(`参悟方向改为${LAW_BY_ID[nx].name}`); }
+  }
   let n = Math.max(0, Math.round(num(amount)));
   if (x.office === 'yaochi') n = Math.round(n * 1.5);
   if (x.office === 'leibu' && lid === 'thunder') n *= 2;
   if (num(x.laws?.[lid]) < LAW_FULL) n = Math.round(n * (1 + catchupInfo(x).mul));
-  if (!n) return { gained: 0, ups: [] };
-  const ups = [];
+  if (!n) return { gained: 0, ups: pre };
+  const ups = pre;
   if ((x.laws[lid] || 0) >= LAW_HE) return { gained: 0, ups, lid };
   x.lawExp[lid] = num(x.lawExp[lid]) + n;
   const gateOk = () => (x.laws[lid] || 0) + 1 <= 4 || num(x.lawGate?.[lid], 4) >= (x.laws[lid] || 0) + 1;
@@ -730,7 +736,14 @@ export function addLawExp(x, amount, lawId = null) {
     x.laws[lid] = (x.laws[lid] || 0) + 1;
     ups.push(`${LAW_BY_ID[lid].name}迈入「${XIAN_LAW_STAGES[x.laws[lid]]}」`);
   }
-  if (x.laws[lid] >= LAW_HE) x.lawExp[lid] = 0;
+  if (x.laws[lid] >= LAW_HE) {
+    x.lawExp[lid] = 0;
+    // 这一道刚合道：参悟方向自动换到下一道没合道的
+    if (!lawId && x.mainLaw === lid) {
+      const nx = firstUnfinishedLaw(x.laws);
+      if ((x.laws[nx] || 0) < LAW_HE) { x.mainLaw = nx; ups.push(`参悟方向改为${LAW_BY_ID[nx].name}`); }
+    }
+  }
   // 卡在瓶颈：领悟攒满就不再涨（过了秘考立刻破）
   const blocked = (x.laws[lid] || 0) < LAW_HE && !gateOk() && x.lawExp[lid] >= lawNeed(x.laws[lid] || 0);
   if (blocked) x.lawExp[lid] = lawNeed(x.laws[lid] || 0);

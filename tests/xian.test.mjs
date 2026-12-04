@@ -287,3 +287,17 @@ test('修补：仙界的一天按北京时间算，手机切时区不能把明�
     if (old === undefined) delete process.env.TZ; else process.env.TZ = old;
   }
 });
+test('参悟方向那道合道后，领悟自动改进下一道，不白白浪费', () => {
+  const x = X.createXian({ now: Date.UTC(2026, 11, 6), name: '测', laws: { sword: 5, thunder: 5, time: 5, space: 5, chaos: 5 }, mainLaw: 'sword' });
+  x.laws.sword = X.LAW_HE;
+  x.mainLaw = 'sword';
+  const r = X.addLawExp(x, 500);
+  assert.ok(r.gained > 0, '领悟白白浪费了');
+  assert.notEqual(x.mainLaw, 'sword');
+  assert.ok(r.ups.some((u) => u.includes('参悟方向改为')));
+  // 明确指定某道时不改参悟方向
+  const y = X.createXian({ now: Date.UTC(2026, 11, 6), name: '测', laws: { sword: 5, thunder: 5 }, mainLaw: 'thunder' });
+  y.mainLaw = 'thunder';
+  X.addLawExp(y, 100, 'sword');
+  assert.equal(y.mainLaw, 'thunder');
+});
