@@ -18,6 +18,15 @@ export const RES = {
   jin1: { name: '天罡铁', tier: 1, desc: '中阶炼器主材' },
   jin2: { name: '太乙精金', tier: 2, desc: '高阶炼器主材' },
   jin3: { name: '混沌母金', tier: 3, desc: '至宝的胚子' },
+  // v10.4 炼丹辅药（秘境、悬赏里得）
+  fu_hanshui: { name: '寒髓草', aux: true, desc: '辅药：这一炉的丹毒减四成' },
+  fu_chiyan: { name: '赤炎果', aux: true, desc: '辅药：这一炉的药力 +15%' },
+  fu_lingquan: { name: '灵泉露', aux: true, desc: '辅药：成色更容易往上走' },
+  fu_jiuye: { name: '九叶芝', aux: true, desc: '辅药：成丹率 +10%' },
+  fu_zisu: { name: '紫苏藤', aux: true, desc: '辅药：挂炉时间 -20%' },
+  fu_longxue: { name: '龙血藤', aux: true, desc: '辅药：出丹纹的几率翻倍' },
+  danfang: { name: '丹方残页', desc: '攒够了能参悟出一张新丹方' },
+  qitu: { name: '器图残卷', desc: '攒够了能参悟出新的灵引' },
 };
 export const RES_IDS = Object.keys(RES);
 export const TIER_NAMES = ['玄', '地', '天', '混沌'];
@@ -42,17 +51,40 @@ export const TYPICAL_RAMP_DAYS = 45;
 // ---------- 丹炉 ----------
 /** 丹方。hours：挂炉时长；rate：基础成丹率；cost：材料（cao 写成 cao@ 表示按丹的阶取）；minRealm：最低境界。 */
 export const RECIPES = [
-  { id: 'juling', name: '聚灵仙丹', kind: 'dx', hours: 0.5, rate: 0.9, minRealm: 0, cost: { 'cao@': 2, xingsha: 2, xianjing: 30 }, fen: 1.5, dailyUse: 2, desc: '服下得道行 1.5 份，每天最多服 2 颗' },
-  { id: 'guyuan', name: '固元玄丹', kind: 'perm', hours: 1, rate: 0.85, minRealm: 0, cost: { 'cao@': 3, xingsha: 4, xianjing: 60 }, bonus: 0.0025, life: 20, weeklyUse: 3, desc: '永久战力 +0.25%，一生最多 20 颗，每周最多 3 颗' },
-  { id: 'qingxin', name: '清心悟道丹', kind: 'law', hours: 2, rate: 0.8, minRealm: 1, cost: { 'cao@': 3, daoyun: 6, xingsha: 3, xianjing: 50 }, law: 140, weeklyUse: 5, desc: '主修法则领悟 +140，每周最多服 5 颗' },
-  { id: 'pozhang', name: '破障金丹', kind: 'rtrial', hours: 3, rate: 0.75, minRealm: 1, cost: { 'cao@': 4, xingsha: 6, xianjing: 90 }, buff: 0.12, desc: '下一次破境试炼战力 +12%，打完才消耗' },
-  { id: 'zixiao', name: '紫霄战灵丹', kind: 'fight', hours: 2, rate: 0.75, minRealm: 2, cost: { 'cao@': 3, xingsha: 5, daoyun: 3, xianjing: 80 }, buff: 0.12, fights: 3, desc: '服下后 3 场斗法战力 +12%（挑战、秘境、镇魔塔）' },
-  { id: 'taiqing', name: '太清锻骨丹', kind: 'perm', hours: 5, rate: 0.68, minRealm: 3, cost: { 'cao@': 4, xingsha: 8, xianjing: 150 }, bonus: 0.004, life: 20, weeklyUse: 3, desc: '永久战力 +0.4%，一生最多 20 颗，每周最多 3 颗' },
-  { id: 'tianyan', name: '天衍神悟丹', kind: 'law', hours: 6, rate: 0.65, minRealm: 4, cost: { 'cao@': 5, daoyun: 15, xingsha: 6, xianjing: 160 }, law: 420, weeklyUse: 3, onlyRu: true, desc: '已圆满的主修法则领悟 +420（冲入道、合道用），每周最多 3 颗' },
-  { id: 'dujie', name: '渡劫丹', kind: 'dujie', hours: 4, rate: 0.7, minRealm: 0, cost: { 'cao@': 5, xingsha: 8, daoyun: 6, xianjing: 200 }, desc: '渡破境天劫时用掉一颗；没有它渡不了劫' },
-  { id: 'humin', name: '护命丹', kind: 'humin', hours: 2, rate: 0.8, minRealm: 0, cost: { 'cao@': 3, xingsha: 4, xianjing: 80 }, desc: '斗法中气血见底自动服一颗（回一成二气血、解一个负面）；身上最多带两颗，天劫和秘境首领战里真扣' },
-  { id: 'hunyuan', name: '混元造化丹', kind: 'perm', hours: 8, rate: 0.55, minRealm: 6, cost: { 'cao@': 5, xingsha: 12, xianjing: 260 }, bonus: 0.006, life: 20, weeklyUse: 3, desc: '永久战力 +0.6%，一生最多 20 颗，每周最多 3 颗' },
+  { id: 'juling', name: '聚灵仙丹', kind: 'dx', hours: 0.5, rate: 0.9, minRealm: 0, tox: 10, cost: { 'cao@': 2, xingsha: 2, xianjing: 30 }, fen: 1.5, dailyUse: 2, desc: '服下得道行 1.5 份，每天最多服 2 颗' },
+  { id: 'guyuan', name: '固元玄丹', kind: 'perm', hours: 1, rate: 0.85, minRealm: 0, tox: 25, cost: { 'cao@': 3, xingsha: 4, xianjing: 60 }, bonus: 0.0025, life: 20, weeklyUse: 3, desc: '永久战力 +0.25%，一生最多 20 颗，每周最多 3 颗' },
+  { id: 'humin', name: '护命丹', kind: 'humin', hours: 2, rate: 0.8, minRealm: 0, tox: 0, cost: { 'cao@': 3, xingsha: 4, xianjing: 80 }, desc: '斗法中气血见底自动服一颗（回一成二气血、解一个负面）；身上最多带两颗，天劫和秘境首领战里真扣' },
+  { id: 'dujie', name: '渡劫丹', kind: 'dujie', hours: 4, rate: 0.7, minRealm: 0, tox: 0, cost: { 'cao@': 5, xingsha: 8, daoyun: 6, xianjing: 200 }, desc: '渡破境天劫时用掉一颗；没有它渡不了劫' },
+  { id: 'qingdu', name: '清毒散', kind: 'detox', hours: 1, rate: 0.9, minRealm: 0, tox: 0, pages: 3, cost: { 'cao@': 2, fu_hanshui: 1, xianjing: 40 }, detox: 60, desc: '丹毒 -60' },
+  { id: 'qingxin', name: '清心悟道丹', kind: 'law', hours: 2, rate: 0.8, minRealm: 1, tox: 20, pages: 4, cost: { 'cao@': 3, daoyun: 6, xingsha: 3, xianjing: 50 }, law: 140, weeklyUse: 5, desc: '主修法则领悟 +140，每周最多服 5 颗' },
+  { id: 'pozhang', name: '破障金丹', kind: 'rtrial', hours: 3, rate: 0.75, minRealm: 1, tox: 30, pages: 4, cost: { 'cao@': 4, xingsha: 6, xianjing: 90 }, buff: 0.12, desc: '下一次破境天劫战力 +12%，打完才消耗' },
+  { id: 'zixiao', name: '紫霄战灵丹', kind: 'fight', hours: 2, rate: 0.75, minRealm: 2, tox: 25, pages: 5, cost: { 'cao@': 3, xingsha: 5, daoyun: 3, xianjing: 80 }, buff: 0.12, fights: 3, desc: '服下后 3 场斗法全属性 +12%' },
+  { id: 'jingang', name: '金刚护体丹', kind: 'fx', hours: 2, rate: 0.78, minRealm: 2, tox: 20, pages: 5, cost: { 'cao@': 3, xingsha: 5, xianjing: 80 }, fx: { def: 0.3, hp: 0.1 }, fights: 3, desc: '服下后 3 场斗法护体 +30%、气血 +10%（对付攻伐流）' },
+  { id: 'fengxing', name: '风行丹', kind: 'fx', hours: 2, rate: 0.78, minRealm: 2, tox: 20, pages: 5, cost: { 'cao@': 3, xingsha: 5, xianjing: 80 }, fx: { spd: 20, eva: 0.04 }, fights: 3, desc: '服下后 3 场斗法遁速 +20、闪避 +4%（抢先手）' },
+  { id: 'ningshen', name: '凝神丹', kind: 'fx', hours: 2, rate: 0.78, minRealm: 3, tox: 20, pages: 6, cost: { 'cao@': 3, xingsha: 5, daoyun: 4, xianjing: 90 }, fx: { spi: 0.4, res: 0.08 }, fights: 3, desc: '服下后 3 场斗法神识 +40%、韧性 +8%（防控制、破控制）' },
+  { id: 'baoyuan', name: '爆元丹', kind: 'fx', hours: 3, rate: 0.7, minRealm: 3, tox: 35, pages: 6, cost: { 'cao@': 4, xingsha: 6, xianjing: 110 }, fx: { crit: 0.1, cdmg: 0.25, atk: 0.08 }, fights: 2, desc: '服下后 2 场斗法会心 +10%、会伤 +25%、道攻 +8%' },
+  { id: 'taiqing', name: '太清锻骨丹', kind: 'perm', hours: 5, rate: 0.68, minRealm: 3, tox: 35, pages: 7, cost: { 'cao@': 4, xingsha: 8, xianjing: 150 }, bonus: 0.004, life: 20, weeklyUse: 3, desc: '永久战力 +0.4%，一生最多 20 颗，每周最多 3 颗' },
+  { id: 'tianyan', name: '天衍神悟丹', kind: 'law', hours: 6, rate: 0.65, minRealm: 4, tox: 40, pages: 8, cost: { 'cao@': 5, daoyun: 15, xingsha: 6, xianjing: 160 }, law: 420, weeklyUse: 3, onlyRu: true, desc: '已圆满的主修法则领悟 +420（冲入道、合道用），每周最多 3 颗' },
+  { id: 'hunyuan', name: '混元造化丹', kind: 'perm', hours: 8, rate: 0.55, minRealm: 6, tox: 45, pages: 10, cost: { 'cao@': 5, xingsha: 12, xianjing: 260 }, bonus: 0.006, life: 20, weeklyUse: 3, desc: '永久战力 +0.6%，一生最多 20 颗，每周最多 3 颗' },
 ];
+/** 十道秘丹：每道法则一张，只加这一道的领悟（天尊境起，每周 2 颗）。 */
+const LAW_NAMES = { sword: '剑道', pill: '丹道', array: '阵道', thunder: '雷霆', space: '空间', time: '光阴', star: '星辰', karma: '因果', blood: '血海', chaos: '混沌' };
+for (const [law, nm] of Object.entries(LAW_NAMES)) {
+  RECIPES.push({ id: `mi_${law}`, name: `${nm}秘丹`, kind: 'law', lawId: law, hours: 4, rate: 0.7, minRealm: 3, tox: 30, pages: 6, cost: { 'cao@': 4, daoyun: 10, xingsha: 5, xianjing: 140 }, law: 260, weeklyUse: 2, desc: `${nm}领悟 +260（不管主修是哪道），每周最多 2 颗` });
+}
+/** 一开始就会的丹方，其余靠丹方残页参悟。 */
+export const BASE_RECIPES = ['juling', 'guyuan', 'humin', 'dujie'];
+/** 三档火候：文火稳、武火快（易炸）、真火险（更易炸、更易出丹纹）。 */
+export const FIRES = {
+  wen: { name: '文火', time: 1, risk: 0, upChance: 0, twin: 1, desc: '稳炼，不炸炉' },
+  wu: { name: '武火', time: 0.65, risk: 0.12, upChance: 0.25, twin: 1.5, desc: '耗时 65%，炸炉 +12%，成色有机会高一档' },
+  zhen: { name: '真火', time: 0.45, risk: 0.28, upChance: 0.4, twin: 3, desc: '耗时 45%，炸炉 +28%，出丹纹的几率 ×3' },
+};
+/** 丹毒：上限 100 + 每境 20 + 丹道每重 4；每天自然消退 100。 */
+export function toxCap(realm, pillLaw) { return 100 + 20 * realm + 4 * pillLaw; }
+export const TOX_DECAY_PER_DAY = 100;
+/** 熟练：同一张丹方每成 10 炉成丹率 +1%（最多 +10%），成 50 炉后成色至少中品。 */
+export const MASTERY_STEP = 10;
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 /** 丹的成色：几率按权重；mult 乘到效果上；丹纹出两颗。 */
 export const PILL_GRADES = [
@@ -125,7 +157,7 @@ export const MIJING_FLOORS = ['青冥药谷', '赤霞矿脉', '玄冰古洞', '�
 export const MIJING_EVENTS = [
   { id: 'herb', text: '前方一片灵草，旁边盘着一条看守的妖蛟', floors: [0, 4],
     a: { kind: 'take', label: '只采外围的', gain: { 'cao@': 2 } },
-    b: { kind: 'fight', label: '斩蛟采王草', foe: '看守妖蛟', mult: 0.85, gain: { 'cao@': 5 }, lose: { 'cao@': 1 } } },
+    b: { kind: 'fight', label: '斩蛟采王草', foe: '看守妖蛟', mult: 0.85, gain: { 'cao@': 5, fu_jiuye: 1 }, lose: { 'cao@': 1 } } },
   { id: 'ore', text: '岩壁里透出精金的光，矿脉深处有地煞', floors: [1, 6],
     a: { kind: 'take', label: '敲些碎矿', gain: { 'jin@': 2 } },
     b: { kind: 'fight', label: '下矿脉深处', foe: '矿脉地煞', mult: 0.9, gain: { 'jin@': 5 }, lose: { 'jin@': 1 } } },
@@ -143,10 +175,10 @@ export const MIJING_EVENTS = [
     b: { kind: 'law', label: '定住光阴，伸手进去', law: 'time', need: 5, gain: { 'cao@': 4, xingsha: 6 }, fail: { 'cao@': 1 } } },
   { id: 'spring', text: '石缝里涌出一眼灵泉，泉边长着几株仙草',
     a: { kind: 'bless', label: '饮泉调息', buff: 0.1 },
-    b: { kind: 'take', label: '采泉边仙草', gain: { 'cao@': 3 } } },
+    b: { kind: 'take', label: '采泉边仙草', gain: { 'cao@': 2, fu_lingquan: 1 } } },
   { id: 'merchant', text: '雾里走出一位游方商人，背着两只匣子',
     a: { kind: 'pay', label: '仙晶换精金', cost: { xianjing: 150 }, gain: { 'jin@': 4 } },
-    b: { kind: 'pay', label: '星砂换仙草', cost: { xingsha: 8 }, gain: { 'cao@': 5 } } },
+    b: { kind: 'pay', label: '星砂换丹方残页', cost: { xingsha: 10 }, gain: { danfang: 1, fu_zisu: 1 } } },
   { id: 'stele', text: '荒原上立着半块星图残碑，碑上星辰还在缓缓移动', floors: [3],
     a: { kind: 'take', label: '拓下残碑', gain: { xingsha: 3 } },
     b: { kind: 'law', label: '推演星图', law: 'star', need: 4, gain: { xingsha: 12 }, fail: { xingsha: 1 } } },
@@ -160,16 +192,16 @@ export const MIJING_EVENTS = [
     a: { kind: 'take', label: '随手结个善缘', gain: { daoyun: 2 } },
     b: { kind: 'law', label: '看破这段因果', law: 'karma', need: 4, gain: { daoyun: 8 }, fail: { daoyun: 1 } } },
   { id: 'blood', text: '血海翻起一头血煞，浪里裹着几块血玉', floors: [4],
-    a: { kind: 'fight', label: '斩血煞', foe: '血海血煞', mult: 0.9, gain: { 'cao@': 3, daoyun: 3 }, lose: {} },
+    a: { kind: 'fight', label: '斩血煞', foe: '血海血煞', mult: 0.9, gain: { 'cao@': 2, daoyun: 3, fu_longxue: 1 }, lose: {} },
     b: { kind: 'law', label: '以血海法则镇住它', law: 'blood', need: 4, gain: { 'cao@': 3, daoyun: 3 }, fail: {} } },
   { id: 'chest', text: '路边一只上古宝匣，匣子好像在呼吸',
-    a: { kind: 'take', label: '撬开一角', gain: { xianjing: 80 } },
+    a: { kind: 'take', label: '撬开一角', gain: { xianjing: 60, fu_chiyan: 1 } },
     b: { kind: 'fight', label: '整只拿下', foe: '宝匣妖', mult: 0.8, gain: { xingsha: 6, xianjing: 140 }, lose: { xianjing: 20 } } },
   { id: 'void', text: '虚空里漂着一截断裂的仙路，过去要穿过空间乱流', floors: [5, 8],
     a: { kind: 'take', label: '在这头捡些星砂', gain: { xingsha: 3 } },
     b: { kind: 'law', label: '踏空而过', law: 'space', need: 5, gain: { xingsha: 6, 'jin@': 2, daoyun: 2 }, fail: { xingsha: 1 } } },
   { id: 'furnace', text: '一尊废弃的古丹炉，炉底还有残丹余温', floors: [0, 2],
-    a: { kind: 'law', label: '以丹道辨药', law: 'pill', need: 4, gain: { 'cao@': 4, daoyun: 2 }, fail: { 'cao@': 1 } },
+    a: { kind: 'law', label: '以丹道辨药', law: 'pill', need: 4, gain: { 'cao@': 3, danfang: 1, fu_hanshui: 1 }, fail: { 'cao@': 1 } },
     b: { kind: 'take', label: '刮些炉灰药渣', gain: { 'cao@': 1, xingsha: 2 } } },
 ];
 export const MIJING_EVENT_BY_ID = Object.fromEntries(MIJING_EVENTS.map((e) => [e.id, e]));
@@ -181,7 +213,7 @@ export const MIJING_BOSSES = [
 ];
 /** 秘境之主比同层的普通仙家强一截。 */
 export const MIJING_BOSS_MULT = 1.0;
-export const MIJING_BOSS_GAIN = { 'cao@': 3, 'jin@': 3, xingsha: 6, xianjing: 120, daoyun: 3 };
+export const MIJING_BOSS_GAIN = { 'cao@': 3, 'jin@': 3, xingsha: 6, xianjing: 120, daoyun: 3, danfang: 1, fu_hanshui: 1, qitu: 1 };
 
 // ---------- 镇魔天塔 ----------
 export const TOWER_FLOORS = 500;

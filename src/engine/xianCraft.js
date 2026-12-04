@@ -8,13 +8,13 @@
  */
 import {
   HOUR, DAY, FEN, XIAN_REALMS, touch, dayState, addDx, addLawExp, addRes, playerPower, levelPower,
-  craftRamp, winChance, LAW_FULL, LAW_HE, normalizeCraft, slotBonus,
+  craftRamp, winChance, LAW_FULL, LAW_HE, normalizeCraft, slotBonus, useFightBuff,
   playerSpec, levelSpec, duel, duelChance,
 } from './xian.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import { buildFighter } from './xianFight.js';
 import {
-  RES, RECIPES, RECIPE_BY_ID, PILL_GRADES, furnaceSlots, PITY_STEP, GEAR_SLOTS, GEAR_SLOT_BY_ID, GEAR_GRADES,
+  RES, RECIPES, RECIPE_BY_ID, PILL_GRADES, furnaceSlots, PITY_STEP, BASE_RECIPES, FIRES, toxCap, TOX_DECAY_PER_DAY, MASTERY_STEP, GEAR_SLOTS, GEAR_SLOT_BY_ID, GEAR_GRADES,
   GEAR_QUALITIES, FORGE_PITY, refineCap, refineCost, refineRate, tierOfRealm, TIER_NAMES,
   MIJING_PER_DAY, MIJING_FLOORS, MIJING_EVENTS, MIJING_EVENT_BY_ID, MIJING_BOSSES, MIJING_BOSS_MULT, MIJING_BOSS_GAIN,
   TOWER_SEAL_STEP, LAW_COUNTER, COUNTER_PCT, EXAM_PER_LAW, EXAM_LAW_STEP, EXAM_WIN, EXAM_LOSE, EXAM_MIN_REALM,
@@ -105,7 +105,30 @@ function newJobId(x) { const c = C(x); c.seq = num(c.seq) + 1; return `${x.seed}
 
 export function recipeCost(x, r) { return resolveCost(r.cost, tierOfRealm(x.realm)); }
 export function furnaceLevel(x) { return Math.max(1, Math.min(FURNACE_MAX, Math.floor(num(C(x).furnace, 1)))); }
-export function pillRate(x, r) { return Math.min(0.98, r.rate + num(C(x).pity[r.id]) + lawBoostPill(x) + FURNACE_RATE_STEP * (furnaceLevel(x) - 1)); }
+export function masteryBonus(x, id) { return Math.min(0.1, 0.01 * Math.floor(num(C(x).mastery?.[id]) / MASTERY_STEP)); }
+export function pillRate(x, r) { return Math.min(0.98, r.rate + num(C(x).pity[r.id]) + lawBoostPill(x) + FURNACE_RATE_STEP * (furnaceLevel(x) - 1) + masteryBonus(x, r.id)); }
+/** 会不会这张丹方：基础四张天生就会，其余要丹方残页参悟。 */
+export function knowsRecipe(x, id) { return BASE_RECIPES.includes(id) || Boolean(C(x).known?.[id]); }
+export function learnRecipe(x, id, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const r = RECIPE_BY_ID[id];
+  if (!r) return { ok: false, reason: '没有这张丹方' };
+  if (knowsRecipe(x, id)) return { ok: false, reason: '已经会了' };
+  if (x.realm < r.minRealm) return { ok: false, reason: `${XIAN_REALMS[r.minRealm].name}境才参悟得了${r.name}` };
+  const cost = { danfang: num(r.pages, 5) };
+  if (!canPay(x, cost)) return { ok: false, reason: lackText(x, cost) };
+  pay(x, cost);
+  C(x).known = { ...(C(x).known || {}), [id]: true };
+  return { ok: true, name: r.name };
+}
+/** 现在身上的丹毒（按时间自然消退）。 */
+export function toxNow(x, now) {
+  const c = C(x);
+  const days = Math.max(0, (num(now) - num(c.toxAt, num(now))) / DAY);
+  return Math.max(0, num(c.tox) - days * TOX_DECAY_PER_DAY);
+}
+export function toxInfo(x, now) { return { tox: Math.round(toxNow(x, now)), cap: toxCap(x.realm, num(x.laws?.pill)) }; }
+function setTox(x, v, now) { const c = C(x); c.tox = Math.max(0, v); c.toxAt = num(now); }
 export function pillHours(x, r) { return r.hours * (x.office === 'danfang' ? 0.8 : 1) * (1 - FURNACE_TIME_STEP * (furnaceLevel(x) - 1)); }
 /** 丹炉升级：立刻生效。升到 L 级要境界下标 ≥ L-2。 */
 export function furnaceUpgradeInfo(x) {
@@ -130,20 +153,44 @@ export function furnaceState(x, now) {
   return { slots: furnaceSlots(x.realm), jobs, free: furnaceSlots(x.realm) - jobs.length };
 }
 
-export function startPill(x, recipeId, now) {
+/**
+ * 开炉。opts.fire：wen 文火 / wu 武火 / zhen 真火；opts.aux：最多两味辅药（寒髓草、赤炎果、灵泉露、九叶芝、紫苏藤、龙血藤）。
+ * 成败、成色在开炉时按种子定下。
+ */
+export function pillPreview(x, recipeId, opts = {}) {
+  const r = RECIPE_BY_ID[recipeId];
+  const fire = FIRES[opts.fire] || FIRES.wen;
+  const aux = [...new Set(opts.aux || [])].filter((k) => RES[k]?.aux).slice(0, 2);
+  const rate = Math.max(0.05, Math.min(0.98, pillRate(x, r) + (aux.includes('fu_jiuye') ? 0.1 : 0) - fire.risk));
+  const hours = pillHours(x, r) * fire.time * (aux.includes('fu_zisu') ? 0.8 : 1);
+  const cost = recipeCost(x, r);
+  for (const k of aux) cost[k] = (cost[k] || 0) + 1;
+  return { rate, hours, cost, aux, fire };
+}
+export function startPill(x, recipeId, now, opts = {}) {
   if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
   const r = RECIPE_BY_ID[recipeId];
   if (!r) return { ok: false, reason: '没有这张丹方' };
+  if (!knowsRecipe(x, recipeId)) return { ok: false, reason: `还没参悟${r.name}的丹方` };
   if (x.realm < r.minRealm) return { ok: false, reason: `${XIAN_REALMS[r.minRealm].name}境才炼得了${r.name}` };
   if (furnaceState(x, now).free < 1) return { ok: false, reason: '丹炉都在烧，等出炉再开' };
-  const cost = recipeCost(x, r);
-  if (!canPay(x, cost)) return { ok: false, reason: lackText(x, cost) };
-  pay(x, cost);
+  const pv = pillPreview(x, recipeId, opts);
+  if (!canPay(x, pv.cost)) return { ok: false, reason: lackText(x, pv.cost) };
+  pay(x, pv.cost);
   const id = newJobId(x);
-  const ok = rand01(`${x.seed}|job|${id}|ok`) < pillRate(x, r);
-  const q = ok ? pickWeighted(PILL_GRADES, rand01(`${x.seed}|job|${id}|q`)) : -1;
+  const ok = rand01(`${x.seed}|job|${id}|ok`) < pv.rate;
+  let q = -1;
+  if (ok) {
+    const twinMul = pv.fire.twin * (pv.aux.includes('fu_longxue') ? 2 : 1);
+    const grades = PILL_GRADES.map((g) => ({ ...g, w: g.twin ? g.w * twinMul : g.w }));
+    q = pickWeighted(grades, rand01(`${x.seed}|job|${id}|q`));
+    const up = pv.fire.upChance + (pv.aux.includes('fu_lingquan') ? 0.3 : 0);
+    if (q < 3 && rand01(`${x.seed}|job|${id}|up`) < up) q += 1;
+    if (num(C(x).mastery?.[r.id]) >= 5 * MASTERY_STEP) q = Math.max(1, q);
+  }
+  const flags = `${pv.aux.includes('fu_hanshui') ? 'c' : ''}${pv.aux.includes('fu_chiyan') ? 's' : ''}`;
   const t = num(now);
-  const job = { id, kind: 'pill', what: r.id, start: t, end: t + Math.round(pillHours(x, r) * HOUR), ok, q, cost };
+  const job = { id, kind: 'pill', what: r.id, start: t, end: t + Math.round(pv.hours * HOUR), ok, q, cost: pv.cost, fire: opts.fire || 'wen', flags };
   C(x).jobs.push(job);
   return { ok: true, job, name: r.name };
 }
@@ -172,9 +219,10 @@ function collectPill(x, j) {
     return { ok: true, success: false, name: r.name, refund: back };
   }
   c.pity[r.id] = 0;
+  c.mastery = { ...(c.mastery || {}), [r.id]: num(c.mastery?.[r.id]) + 1 };
   const g = PILL_GRADES[j.q] || PILL_GRADES[1];
   const n = g.twin ? 2 : 1;
-  const key = `${r.id}:${j.q}`;
+  const key = `${r.id}:${j.q}${j.flags ? `:${j.flags}` : ''}`;
   c.bag[key] = num(c.bag[key]) + n;
   return { ok: true, success: true, name: r.name, grade: g.name, count: n };
 }
@@ -197,8 +245,10 @@ function takeFromBag(x, id) {
   const keys = Object.keys(c.bag).filter((k) => k.startsWith(`${id}:`) && num(c.bag[k]) > 0).sort((a, b) => num(b.split(':')[1]) - num(a.split(':')[1]));
   if (!keys.length) return null;
   c.bag[keys[0]] -= 1;
+  const flags = keys[0].split(':')[2] || '';
   if (c.bag[keys[0]] <= 0) delete c.bag[keys[0]];
-  return PILL_GRADES[num(keys[0].split(':')[1])] || PILL_GRADES[1];
+  const g = PILL_GRADES[num(keys[0].split(':')[1])] || PILL_GRADES[1];
+  return { ...g, cool: flags.includes('c'), mult: g.mult * (flags.includes('s') ? 1.15 : 1) };
 }
 
 export function pillUseStatus(x, id, now) {
@@ -233,9 +283,16 @@ export function usePill(x, id, now) {
   if (st.left <= 0) return { ok: false, reason: `${r.name}${st.per}最多服 ${st.max} 颗` };
   const c = C(x);
   if (r.kind === 'law' && r.onlyRu && num(x.laws[x.mainLaw]) < LAW_FULL) return { ok: false, reason: `${r.name}要主修法则先圆满` };
-  if (r.kind === 'rtrial' && num(c.buff.rtrial) > 0) return { ok: false, reason: '已经服过一颗，等打完这次破境试炼' };
+  if (r.kind === 'rtrial' && num(c.buff.rtrial) > 0) return { ok: false, reason: '已经服过一颗，等打完这次破境天劫' };
+  if (r.kind === 'fx' && c.buff.fx && num(c.buff.fx.n) > 0) return { ok: false, reason: '上一颗的药力还没散' };
+  // 丹毒：这颗服下去会不会超过上限（寒髓草炼的毒轻四成）
+  const peek = Object.keys(c.bag).filter((k) => k.startsWith(`${id}:`) && num(c.bag[k]) > 0).sort((a2, b2) => num(b2.split(':')[1]) - num(a2.split(':')[1]))[0] || '';
+  const tox = num(r.tox) * ((peek.split(':')[2] || '').includes('c') ? 0.6 : 1);
+  const ti = toxInfo(x, now);
+  if (tox > 0 && ti.tox + tox > ti.cap) return { ok: false, reason: `丹毒太重（${ti.tox}/${ti.cap}），等它消退或服清毒散` };
   const g = takeFromBag(x, id);
-  const out = { ok: true, name: r.name, grade: g.name };
+  if (tox > 0) setTox(x, toxNow(x, now) + tox, now);
+  const out = { ok: true, name: r.name, grade: g.name, tox };
   if (r.kind === 'dx') {
     const d = dayState(x, now);
     d.juling = num(d.juling) + 1;
@@ -251,7 +308,7 @@ export function usePill(x, id, now) {
     const wk = weekKey(now);
     if (c.week.key !== wk) c.week = { key: wk };
     c.week[id] = num(c.week[id]) + 1;
-    const law = addLawExp(x, r.law * g.mult);
+    const law = addLawExp(x, r.law * g.mult, r.lawId || null);
     out.law = law.gained;
     out.lawUps = law.ups;
   } else if (r.kind === 'rtrial') {
@@ -261,20 +318,21 @@ export function usePill(x, id, now) {
     c.buff.fight = r.fights;
     c.buff.fightPct = r.buff * g.mult;
     out.buff = c.buff.fightPct;
+  } else if (r.kind === 'fx') {
+    c.buff.fx = { id, n: r.fights, gear: Object.fromEntries(Object.entries(r.fx).map(([k, v]) => [k, v * g.mult])) };
+    out.buff = 0;
+    out.fx = c.buff.fx.gear;
+  } else if (r.kind === 'detox') {
+    setTox(x, toxNow(x, now) - r.detox * g.mult, now);
+    out.detox = Math.round(r.detox * g.mult);
   }
   return out;
 }
 
 /** 斗法时用掉一场紫霄战灵丹的药力。 */
-function fightExtra(x) {
-  const b = C(x).buff;
-  if (num(b.fight) <= 0) return 0;
-  b.fight -= 1;
-  const pct = num(b.fightPct);
-  if (b.fight <= 0) { b.fight = 0; b.fightPct = 0; }
-  return pct;
-}
-export function fightBuffLeft(x) { return { fights: num(C(x).buff.fight), pct: num(C(x).buff.fightPct), rtrial: num(C(x).buff.rtrial) }; }
+function fightExtra(x) { return useFightBuff(x); }
+const plus = (m, add) => ({ pct: num(m.pct) + num(add), gear: m.gear });
+export function fightBuffLeft(x) { return { fights: num(C(x).buff.fight), pct: num(C(x).buff.fightPct), rtrial: num(C(x).buff.rtrial), fx: C(x).buff.fx || null }; }
 
 // ---------- 器炉 ----------
 export function maxGrade(x) {
@@ -521,7 +579,7 @@ export function mijingChoose(x, choice0, now) {
     if (opt.kind === 'take') got = addRes(x, scaleGain(opt.gain, run.realm), run.realm);
     else if (opt.kind === 'fight') {
       const fs = mijingFoeSpec(x, run, opt.mult, opt.foe);
-      const me = playerSpec(x, 'challenge', fightExtra(x) + num(run.buff));
+      const me = playerSpec(x, 'challenge', plus(fightExtra(x), run.buff));
       const chance = duelChance(me, fs);
       const du = duel(me, fs, seedStr);
       const win = du.win;
@@ -546,7 +604,7 @@ export function mijingChoose(x, choice0, now) {
   let win = false;
   if (choice0 === 'fight') {
     const fs = mijingFoeSpec(x, run, MIJING_BOSS_MULT, st.name, st.law);
-    const me = playerSpec(x, 'challenge', fightExtra(x) + num(run.buff));
+    const me = playerSpec(x, 'challenge', plus(fightExtra(x), run.buff));
     const chance = duelChance(me, fs);
     const du = duel(me, fs, seedStr);
     win = du.win;
@@ -594,7 +652,7 @@ export function towerStatus(x, now) {
 }
 export function towerFirstGain(f) {
   const boss = f % 5 === 0;
-  return { 'jin@': boss ? 2 : 1, xianjing: 10 + f, ...(boss ? { qihun: 1 + Math.floor(f / 90) } : {}) };
+  return { 'jin@': boss ? 2 : 1, xianjing: 10 + f, ...(boss ? { qihun: 1 + Math.floor(f / 90) } : {}), ...(f % 10 === 0 ? { qitu: 1 } : {}), ...(f % 25 === 0 ? { danfang: 2 } : {}) };
 }
 export function towerSweepGain(best) {
   if (best < 1) return {};
@@ -608,8 +666,7 @@ export function towerFight(x, now) {
   if (!st.canFight) return { ok: false, reason: st.losses >= TOWER_LOSSES_PER_DAY ? '今天输了三次，明天再来' : '今天爬得够多了，明天再来' };
   const d = dayState(x, now);
   const foe = st.next;
-  const extra = fightExtra(x) + towerMod(x, foe);
-  const me = playerSpec(x, 'challenge', extra);
+  const me = playerSpec(x, 'challenge', plus(fightExtra(x), towerMod(x, foe)));
   const seedStr = `${x.seed}|tw|${d.date}|${num(d.twClimb)}|${num(d.twLoss)}|${foe.floor}`;
   const chance = duelChance(me, foe.spec);
   const du = duel(me, foe.spec, seedStr);

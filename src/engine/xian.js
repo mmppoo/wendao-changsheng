@@ -34,7 +34,7 @@ export const XIAN_LAYERS = ['初期', '中期', '后期', '圆满'];
  * 每一层要的道行 = 基础 need × NEED_SCALE（v10.3 放慢：全勤一年到鸿蒙、约 900 天修满）。
  * 第 0 位起对应准圣…无极；由 tests/xian-bots.mjs 校准。
  */
-export const NEED_SCALE = [1.455, 1.602, 2.607, 3.226, 3.63, 3.419, 3.046, 2.703, 2.276, 2.041];
+export const NEED_SCALE = [1.455, 1.602, 2.607, 3.226, 3.63, 3.419, 3.046, 2.703, 2.276, 1.8];
 /**
  * 十境。gate：离开这一境还要的条件（v10.3 四道门槛：法则 / 神庭 / 镇魔塔层数，最后渡破境天劫）。
  * trial：这一境的破境天劫（要渡劫丹；输了调息一天、叠一层劫韵）。
@@ -277,6 +277,10 @@ export function normalizeCraft(c, now) {
     gear,
     tower: { best: Math.max(0, Math.min(500, Math.floor(num(src.tower?.best)))) },
     furnace: Math.max(1, Math.min(9, Math.floor(num(src.furnace, 1)))),
+    known: obj(src.known),
+    mastery: obj(src.mastery),
+    tox: Math.max(0, num(src.tox)),
+    toxAt: num(src.toxAt, num(now)),
     mijing: obj(src.mijing),
   };
 }
@@ -353,15 +357,33 @@ export function gearStats(x) {
   }
   return out;
 }
+/**
+ * 斗法前服下的药力：紫霄（全属性 %）和各种专项丹（护体、遁速、神识、会心……）。
+ * 打一场用掉一场；返回这一场的全属性加成（专项的由 playerSpec 自己读）。
+ */
+export function useFightBuff(x) {
+  const b = x.craft?.buff;
+  if (!b) return { pct: 0, gear: {} };
+  let pct = 0;
+  let gear = {};
+  if (num(b.fight) > 0) { pct = num(b.fightPct); b.fight -= 1; if (b.fight <= 0) { b.fight = 0; b.fightPct = 0; } }
+  if (b.fx && num(b.fx.n) > 0) { gear = { ...b.fx.gear }; b.fx.n -= 1; if (b.fx.n <= 0) delete b.fx; }
+  return { pct, gear };
+}
 /** 仙身的斗法面板说明。kind：base / challenge / trial / defend；extra：临时加成（战灵丹、破障丹、压制、克制）。 */
 export function playerSpec(x, kind = 'base', extra = 0) {
   const d = daoOf(x);
-  let bonus = num(extra);
+  // extra：数字（临时全属性 %）或 { pct, gear }（打这一场真用掉的药力）
+  const ex = typeof extra === 'object' && extra ? extra : { pct: num(extra), gear: null };
+  let bonus = num(ex.pct);
   if (x.office === 'leibu' && (kind === 'trial' || kind === 'challenge')) bonus += 0.08;
   if (x.office === 'doubu' && kind === 'challenge') bonus += 0.05;
   if (x.office === 'tianshu' && kind === 'defend') bonus += 0.1;
   const perm = Math.min(BONUS_CAP[Math.max(0, Math.min(9, num(x.realm)))], x.craft ? pillBonus(x) : num(x.permBonus)) + bonus;
-  const gear = x.craft ? gearStats(x) : (x.gearStats || {});
+  const gear = { ...(x.craft ? gearStats(x) : (x.gearStats || {})) };
+  // 专项丹药力：打这一场用掉的（ex.gear），没开打时预览身上的（fx）
+  const fx = ex.gear || x.craft?.buff?.fx?.gear;
+  if (fx) for (const [k, v] of Object.entries(fx)) gear[k] = num(gear[k]) + num(v);
   const pills = x.craft ? Math.min(2, bagCount(x, 'humin')) : Math.min(2, num(x.pills2));
   return { name: x.name || '仙身', level: num(x.realm) + num(x.layer) / 4, laws: x.laws || {}, main: d.main, subs: d.subs, order: d.order, gear, perm, pills };
 }
@@ -684,12 +706,22 @@ export function duel(meSpec, foeSpec, seedStr) {
   const log = r.log.filter((l) => l.who).map((l) => ({ text: l.text, a: pctA(l.a), b: pctB(l.b), r: l.r }));
   return { win: r.win, rounds: r.rounds, log, full: r.log, me: fa, foe: fb, stats: r.stats };
 }
-/** 粗估：用面板战力 + 克制估胜率（显示用）。 */
+/** 估胜率：两边各先手打 6 场（共 12 场）数一数，结果按面板缓存。只用来显示和机器人做决定，真打另算。 */
+const CHANCE_CACHE = new Map();
 export function duelChance(meSpec, foeSpec) {
+  const key = JSON.stringify([meSpec, foeSpec]);
+  if (CHANCE_CACHE.has(key)) return CHANCE_CACHE.get(key);
   const fa = buildFighter(meSpec);
   const fb = buildFighter(foeSpec);
-  const c = ringCounter(fa.main, fb.main);
-  return winChance(fa.power * (c === 1 ? 1.06 : c === -1 ? 0.95 : 1), fb.power);
+  let w = 0;
+  for (let i = 0; i < 6; i++) {
+    if (runFight(fa, fb, `est|${i}`, { keepLog: false }).win) w++;
+    if (!runFight(fb, fa, `est2|${i}`, { keepLog: false }).win) w++;
+  }
+  const p = (w + 0.5) / 13;
+  if (CHANCE_CACHE.size > 4000) CHANCE_CACHE.clear();
+  CHANCE_CACHE.set(key, p);
+  return p;
 }
 
 /** 旧版战报（服务器老接口兜底用）。 */
@@ -829,7 +861,7 @@ export function challenge(x, key, now) {
   const d = dayState(x, now);
   d.challenges = num(d.challenges) + 1;
   const npc = npcOf(x, occupantOf(x, key));
-  const mine = playerSpec(x, 'challenge');
+  const mine = playerSpec(x, 'challenge', useFightBuff(x));
   const chance = duelChance(mine, npc.spec);
   const seedStr = `${x.seed}|ch|${d.date}|${d.challenges}|${key}`;
   const du = duel(mine, npc.spec, seedStr);
@@ -916,7 +948,7 @@ export function dailyTrial(x, now) {
   d.trials = used + 1;
   const foe = trialFoe(x, now, used);
   const seedStr = `${x.seed}|tr|${d.date}|${used}`;
-  const du = duel(playerSpec(x, 'trial'), foe.spec, seedStr);
+  const du = duel(playerSpec(x, 'trial', useFightBuff(x)), foe.spec, seedStr);
   const win = du.win;
   const mult = x.office === 'siming' ? 1.5 : 1;
   const r = addDx(x, Math.round((win ? 2 : 0.5) * FEN * mult));
@@ -973,7 +1005,8 @@ export function realmTrial(x, now) {
   const pz = num(x.craft?.buff?.rtrial);
   const seedStr = `${x.seed}|jie|${info.id}|${num(x.stats?.jieTries)}`;
   x.stats.jieTries = num(x.stats.jieTries) + 1;
-  const mine = playerSpec(x, 'trial', pz + info.bonus);
+  const fb = useFightBuff(x);
+  const mine = playerSpec(x, 'trial', { pct: fb.pct + pz + info.bonus, gear: fb.gear });
   const du = duel(mine, info.spec, seedStr);
   if (pz && x.craft) x.craft.buff.rtrial = 0;
   // 护命丹真扣

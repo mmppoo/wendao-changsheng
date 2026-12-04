@@ -41,12 +41,19 @@ export function craftSession(x, now, { style = 'normal' } = {}) {
     if (r.kind === 'rtrial' && !X.realmTrialInfo(x)?.open) continue;
     for (let i = 0; i < b.count; i++) if (!K.usePill(x, b.id, now).ok) break;
   }
+  // 参悟丹方：按用处先后
+  for (const id of ['qingxin', 'pozhang', 'taiqing', 'tianyan', 'hunyuan', 'qingdu', `mi_${x.mainLaw}`, 'zixiao', 'jingang']) if (!K.knowsRecipe(x, id)) K.learnRecipe(x, id, now);
   // 开丹炉：先永久丹，再聚灵，再悟道，再破障/战灵
   const order = RECIPES.filter((r) => x.realm >= r.minRealm).sort((a, b) => prio(x, b, now, style) - prio(x, a, now, style));
   for (const r of order) {
     if (K.furnaceState(x, now).free < 1) break;
     if (prio(x, r, now, style) <= 0) continue;
-    K.startPill(x, r.id, now);
+    // 火候：成丹率高就上武火省时间；永久丹配寒髓草压丹毒；成丹率低配九叶芝
+    const aux = [];
+    if (r.kind === 'perm' && x.craft.res.fu_hanshui > 0) aux.push('fu_hanshui');
+    if (K.pillRate(x, r) < 0.7 && x.craft.res.fu_jiuye > 0) aux.push('fu_jiuye');
+    const fire = K.pillRate(x, r) > 0.9 ? 'wu' : 'wen';
+    if (!K.startPill(x, r.id, now, { fire, aux }).ok) K.startPill(x, r.id, now);
   }
   // 器炉：最弱的槽锻到能锻的最高品
   if (!K.jobsOf(x, 'gear').length) {
@@ -71,6 +78,10 @@ export function craftSession(x, now, { style = 'normal' } = {}) {
   if (worst && x.craft.res.xianjing > 1500) K.recastGear(x, worst.id, now);
 }
 function prio(x, r, now, style) {
+  if (!K.knowsRecipe(x, r.id)) return 0;
+  if (r.kind === 'detox') return K.toxInfo(x, now).tox > K.toxInfo(x, now).cap * 0.6 && (K.bagList(x).find((b) => b.id === r.id)?.count || 0) < 1 ? 75 : 0;
+  if (r.kind === 'fx') return 0;
+  if (r.lawId && r.lawId !== x.mainLaw) return 0;
   const have = K.bagList(x).find((b) => b.id === r.id)?.count || 0;
   const inFurnace = x.craft.jobs.filter((j) => j.what === r.id).length;
   const st = K.pillUseStatus(x, r.id, now);
