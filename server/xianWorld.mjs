@@ -71,7 +71,7 @@ export function installWorld(db, routes, { auth, now, httpErr, limiter, randomFn
     const out = {
       thrones: W.throneStatus(w, me, t, ref(t)), throneDefense: def,
       arena: W.arenaStatus(w, me, t), arenaFoes: W.arenaFoes(w, me, t),
-      jie: W.jieStatus(w, me, t, n), proj: W.projStatus(w, me, t, n), war: W.warStatus(w, me, t, ref(t)), mentor: W.mentorStatus(w, me), catchRef: { realm: catchRef(t), at: t }, active: n, serverTime: t,
+      jie: W.jieStatus(w, me, t, n), proj: W.projStatus(w, me, t, n), war: W.warStatus(w, me, t, ref(t)), mentor: W.mentorStatus(w, me, t), catchRef: { realm: catchRef(t), at: t }, active: n, serverTime: t,
     };
     save(w, t);
     return out;

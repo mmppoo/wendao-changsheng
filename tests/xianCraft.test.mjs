@@ -725,10 +725,10 @@ test('修补：八司工程改票按当初投的票数退，升降官位来回�
   const t = W.WORLD_EPOCH + 14 * X.DAY + 3600e3;
   W.projStatus(w, { id: 'p' }, t);
   const [a, b] = w.proj.options;
-  W.projVote(w, { id: 'p', rank: 3 }, a, t);
-  W.projVote(w, { id: 'p', rank: 8 }, b, t);
-  W.projVote(w, { id: 'p', rank: 8 }, a, t);
-  W.projVote(w, { id: 'p', rank: 8 }, b, t);
+  W.projVote(w, { id: 'p', realm: 3, rank: 3 }, a, t);
+  W.projVote(w, { id: 'p', realm: 3, rank: 8 }, b, t);
+  W.projVote(w, { id: 'p', realm: 3, rank: 8 }, a, t);
+  W.projVote(w, { id: 'p', realm: 3, rank: 8 }, b, t);
   const total = Object.values(w.proj.votes).reduce((s, v) => s + v, 0);
   assert.equal(total, 1, '一个人只算一份票');
   assert.equal(w.proj.votes[b], 1);
@@ -888,4 +888,77 @@ test('修补（神庭/法则页）：文考一套题不重样；武考直接带�
   assert.ok(w.log.every((l) => Number.isFinite(l.b)), '战报带对手气血');
   assert.equal(X.lawStuck(y, 'karma'), false, '领悟没攒满不算卡住');
   assert.equal(X.lawBlocked(y, 'karma'), true, '但下一重要考');
+});
+
+test('修补（天下页）：天劫「下一届还有几天」按本届剩余天数算', async () => {
+  const W = await import('../src/engine/xianWorld.js');
+  const w = W.normalizeWorld({});
+  const me = { id: 'a', realm: 3, main: 'sword', laws: {} };
+  for (const era of [0, 1, 5]) {
+    const t = W.WORLD_EPOCH + (era * 28 + 9) * X.DAY + 3600e3; // 每一届的第 10 天（天劫已关）
+    const st = W.jieStatus(w, me, t);
+    assert.equal(st.open, false);
+    assert.equal(st.nextOpen, 19, `第 ${era + 1} 届`);
+  }
+});
+
+test('修补（天下页）：讲道、要塞俸禄、请引路人在状态里带「今天做过没有」；单机圣位守位战记战报和回放', async () => {
+  const L = await import('../src/engine/xianWorldLocal.js');
+  const x = fresh(180, 4);
+  for (const k of Object.keys(x.laws)) x.laws[k] = 6;
+  const t = X.CATCHUP_RELEASE + 300 * X.DAY;
+  x.lastSeen = t;
+  assert.equal(L.throneStatus(x, t).lectured, false);
+  assert.ok(L.throneLecture(x, t).ok);
+  assert.equal(L.throneStatus(x, t).lectured, true);
+  assert.ok(L.warJoin(x, 'xuan', t).ok);
+  assert.equal(L.warStatus(x, t).claimedToday, false);
+  assert.ok(L.warDaily(x, t).ok);
+  assert.equal(L.warStatus(x, t).claimedToday, true);
+  const y = fresh(181, 0);
+  y.lastSeen = t;
+  assert.equal(L.mentorStatus(y, t).askedToday, false);
+  assert.ok(L.mentorAsk(y, t).ok);
+  assert.equal(L.mentorStatus(y, t).askedToday, true);
+  // 圣位守位：坐上去，过 8 小时再打开面板
+  const main = X.daoOf(x).main;
+  let seated = false;
+  for (let k = 0; k < 30 && !seated; k++) { const r = L.throneChallenge(x, main, 9, t + k * X.DAY); seated = Boolean(r.win); }
+  assert.ok(seated, '三十天坐不上第九席');
+  const later = t + 40 * X.DAY;
+  const st = L.throneStatus(x, later);
+  assert.ok(st.defense && typeof st.defense.win === 'boolean' && st.defense.play?.frames?.length > 1, '守位战带胜负和回放');
+  assert.equal(st.reports.length, 1);
+  assert.ok(st.reports[0].log.length > 0);
+});
+
+test('修补（天下页）：联网玩法按设计稿境界开放；争圣位要以这道为主修；捐料回的道韵由规则算', async () => {
+  const W = await import('../src/engine/xianWorld.js');
+  const w = W.normalizeWorld({});
+  const t = W.WORLD_EPOCH + 3 * X.DAY + 3600e3; // 天劫开着、工程在捐料
+  const sp = X.levelSpec(3, { seed: 'k', main: 'sword' });
+  const me = (realm) => ({ id: `r${realm}`, name: '甲', level: realm, realm, laws: Object.fromEntries(Object.keys(sp.laws).map((k) => [k, 6])), main: 'sword', spec: sp, lineup: [sp, sp, sp], rank: 8 });
+  assert.equal(W.arenaFight(w, me(0), 'x', t, 's').ok, false, '准圣不开擂台');
+  assert.match(W.arenaFight(w, me(0), 'x', t, 's').reason, /混元/);
+  assert.match(W.warJoin(w, me(1), 'xuan', t).reason, /圣人/);
+  assert.ok(W.warJoin(w, me(2), 'xuan', t).ok);
+  assert.match(W.jieAttack(w, me(2), t, 's').reason, /天尊/);
+  assert.ok(W.jieAttack(w, me(3), t, 's').ok);
+  assert.match(W.throneChallenge(w, me(2), 'sword', 9, t, 's').reason, /天尊/);
+  assert.match(W.throneChallenge(w, me(3), 'array', 9, t, 's').reason, /主修/);
+  assert.ok(W.throneChallenge(w, me(3), 'sword', 9, t, 's').ok);
+  // 3v3 要凌霄段位 + 圣人境
+  const r1 = me(1);
+  W.arenaStatus(w, r1, t);
+  w.arena.p[r1.id].pts = 700;
+  assert.equal(W.arenaStatus(w, r1, t).team, false);
+  const r2 = me(2);
+  W.arenaStatus(w, r2, t);
+  w.arena.p[r2.id].pts = 700;
+  assert.equal(W.arenaStatus(w, r2, t).team, true);
+  // 捐料
+  const d = W.projDonate(w, me(2), { xingsha: 600 }, t);
+  assert.ok(d.ok, d.reason);
+  assert.deepEqual(d.got, { daoyun: Math.floor(300 / W.DONATE_DAOYUN_PER) });
+  assert.match(W.projDonate(w, me(1), { xingsha: 600 }, t).reason, /圣人/);
 });

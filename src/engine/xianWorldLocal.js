@@ -43,7 +43,18 @@ const guard = (x, now) => (touch(x, now) ? null : { ok: false, reason: '手机�
 // 十道圣位
 /** 单机圣位残影的参照：比自己高 0.3 境（全服最强的那批人）。 */
 const thRef = (me) => me.level + 0.3;
-export function throneStatus(x, now) { const w = world(x); const me = meOf(x); seeded(x, 'thd', (s) => W.throneDefend(w, me.id, now, s, thRef(me))); return W.throneStatus(w, me, now, thRef(me)); }
+/** 圣位守位战报：最近 6 条（最新一条带逐手回放，旧的只留文字战报，免得存档变大）。 */
+const THRONE_REPORTS = 6;
+export function throneStatus(x, now) {
+  const w = world(x);
+  const me = meOf(x);
+  const d = seeded(x, 'thd', (s) => W.throneDefend(w, me.id, now, s, thRef(me)));
+  if (d) {
+    const list = (Array.isArray(x.throneReports) ? x.throneReports : []).map(({ play, ...rest }) => rest);
+    x.throneReports = [...list, d].slice(-THRONE_REPORTS);
+  }
+  return { ...W.throneStatus(w, me, now, thRef(me)), defense: d || null, reports: Array.isArray(x.throneReports) ? x.throneReports.slice() : [] };
+}
 export function throneChallenge(x, law, i, now) { const me = meOf(x); return guard(x, now) || seeded(x, 'th', (s) => W.throneChallenge(world(x), me, law, Number(i), now, s, thRef(me))); }
 export function throneTargets(x, law) { return W.throneTargets(world(x), meOf(x), law); }
 export function throneLecture(x, now) {
@@ -66,7 +77,7 @@ export function jieClaim(x, now) { return guard(x, now) || give(x, W.jieClaim(wo
 // 八司工程
 export function projStatus(x, now) { const r = W.projStatus(world(x), meOf(x), now); syncWonders(x); return r; }
 export function projVote(x, id, now) { return guard(x, now) || W.projVote(world(x), meOf(x), id, now); }
-/** 捐材料：先从仙身扣，再记功勋；每 40 功勋回 1 道韵精粹。 */
+/** 捐材料：先从仙身扣，再记功勋；规则按每 120 功勋回 1 道韵精粹算好 got，这里照着入账。 */
 export function projDonate(x, res, now) {
   const g = guard(x, now); if (g) return g;
   const have = x.craft?.res || {};
@@ -77,7 +88,7 @@ export function projDonate(x, res, now) {
   if (!r.ok) return r;
   for (const [k, v] of Object.entries(real)) x.craft.res[k] -= v;
   r.paid = real;
-  r.got = addRes(x, { daoyun: Math.floor(r.value / 120) });
+  r.got = addRes(x, r.got || {});
   syncWonders(x);
   return r;
 }
@@ -95,5 +106,5 @@ export function mentorAsk(x, now) {
   if (r.ok) { x.craft.buff = x.craft.buff || {}; x.craft.buff.mentor = { ...r.buff }; }
   return r;
 }
-export function mentorStatus(x) { return W.mentorStatus(world(x), meOf(x)); }
+export function mentorStatus(x, now = x?.lastSeen) { return W.mentorStatus(world(x), meOf(x), now); }
 export function mentorClaim(x, now) { return guard(x, now) || give(x, W.mentorClaim(world(x), meOf(x))); }

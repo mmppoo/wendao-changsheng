@@ -321,3 +321,27 @@ test('修补：仙器词条的会伤、穿透、御守上传后不被存成 null
   }
   srv.close();
 });
+
+test('修补（天下页）：服务器状态带「今天做过没有」和开放境界；捐料回的道韵由服务器算好给 got；没到境界的玩法拦住', async (tc) => {
+  const { srv, call, login, tick } = await start();
+  tc.after(() => srv.close());
+  tick(202 * DAY); // 工程这一轮已过投票、在捐料
+  const a = await login('TA', '丁');
+  await call('PUT', '/v1/xian', { xian: { name: '丁', realm: 3, layer: 2, laws: allLaws(5), bornAt: T0, dao: { main: 'sword' } } }, a);
+  const s = (await call('GET', '/v1/xian/world', null, a)).json;
+  assert.equal(s.mentor.askedToday, false);
+  assert.equal(s.thrones.lectured, false);
+  assert.equal(s.war.claimedToday, false);
+  assert.equal(s.thrones.unlocked, true);
+  assert.ok((await call('POST', '/v1/xian/world', { feature: 'throne', action: 'lecture' }, a)).json.ok);
+  assert.equal((await call('GET', '/v1/xian/world', null, a)).json.thrones.lectured, true);
+  assert.ok(!s.proj.voting && s.proj.chosen);
+  const d = (await call('POST', '/v1/xian/world', { feature: 'proj', action: 'donate', args: { res: { xingsha: 600 } } }, a)).json;
+  assert.ok(d.ok && d.got && d.got.daoyun === 2, JSON.stringify(d));
+  const b = await login('TB', '戊');
+  await call('PUT', '/v1/xian', { xian: { name: '戊', realm: 1, layer: 0, laws: allLaws(5), bornAt: T0 } }, b);
+  const wj = (await call('POST', '/v1/xian/world', { feature: 'war', action: 'join', args: { fac: 'xuan' } }, b)).json;
+  assert.equal(wj.ok, false);
+  assert.match(wj.reason, /圣人/);
+  srv.close();
+});

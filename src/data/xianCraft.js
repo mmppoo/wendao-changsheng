@@ -491,5 +491,7 @@ export function wonderBonus(levels) {
   const L = (id) => (Number.isFinite(Number(levels?.[id])) ? Number(levels[id]) : 0);
   return { pill: 0.02 * L('danlu'), forge: 0.02 * L('qige'), mijing: 0.03 * L('mijing'), jie: 0.05 * L('yujie'), tower: 0.01 * L('tiance'), lawTianshi: 0.03 * L('lingquan'), star: Math.floor(2 * L('tianshi')), cao: 0.04 * L('baicao') };
 }
+/** 联网玩法开放境界（设计稿「本境开放」表）：混元 1v1 擂台；圣人 3v3 擂台、八司工程、道统争锋；天尊十道圣位、纪元天劫。 */
+export const WORLD_MIN_REALM = { arena: 1, team: 2, proj: 2, war: 2, throne: 3, jie: 3 };
 /** 引路：落后两境以上的新人每天可以请一位引路人助战（接下来 3 场斗法 +12%）；引路人记一点功德，每点换 3 道韵精粹，满 50 点得「引路真人」。 */
 export const MENTOR = { fights: 3, pct: 0.12, meritDaoyun: 3, title: { need: 50, name: '引路真人' }, minGap: 2 };
