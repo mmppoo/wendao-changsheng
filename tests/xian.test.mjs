@@ -177,3 +177,20 @@ test('v10 仙界：只赢了一场挑战（道行没变）时，合并也不会�
     assert.equal(m.day.challenges, 1);
   }
 });
+
+test('v10.0.2 神庭众仙够强：末位要修到本品门槛之上才有把握，神庭之主修满一年也很难', () => {
+  const x = X.createXian({ now: T0, name: '我', laws: {} });
+  const lawsAt = (pts) => { const ids = Object.keys(x.laws); x.laws = Object.fromEntries(ids.map((k, i) => [k, Math.min(7, Math.floor(pts / ids.length) + (i < pts % ids.length ? 1 : 0))])); };
+  // 刚到圣人初期去打天将末位：吃力
+  x.realm = 2; x.layer = 0; lawsAt(36);
+  const tj = X.npcOf(x, `7:${X.COURT_RANKS[7].seats - 1}`);
+  assert.ok(X.winChance(X.playerPower(x, 'challenge'), tj.power) < 0.35, '刚入圣人就能稳赢天将');
+  // 圣人圆满去打：五五开上下（破境门槛不至于卡死）
+  x.layer = 3; lawsAt(40);
+  assert.ok(X.winChance(X.playerPower(x, 'challenge'), tj.power) > 0.4, '圣人圆满还打不过天将末位');
+  // 无极圆满、七道合道：挑神庭之主仍难
+  x.realm = 9; x.layer = 3; lawsAt(55);
+  const zhu = X.npcOf(x, '1:0');
+  const p = X.winChance(X.playerPower(x, 'challenge'), zhu.power);
+  assert.ok(p < 0.25 && p > 0.03, `神庭之主胜率 ${p}`);
+});

@@ -470,6 +470,9 @@ const NPC_GIVEN = ['冥', '霄', '微', '华', '虚', '阳', '璇', '衡', '渊'
 const SEAT_OFFSET = (() => { const o = [0, 0]; for (let k = 1; k <= 7; k++) o.push(o[k] + [0, 1, 4, 5, 28, 36, 72, 360][k]); return o; })();
 const NPC_TITLE = ['真君', '道君', '天君', '元君', '星君', '神君', '帝君', '天尊'];
 
+/** 各品 NPC 的强弱区间（境界下标 + 层/4）：[末位, 头把交椅]。 */
+const NPC_BANDS = [null, [9.75, 9.75], [8.6, 9.6], [7.0, 8.6], [5.55, 6.95], [4.55, 5.7], [3.55, 4.7], [2.55, 3.7], [0.3, 2.4]];
+
 /** NPC 的样子：id 形如「品:座次」，按它最初坐的位置决定强弱。 */
 export function npcOf(x, id) {
   const [rk, ix] = String(id).split(':').map(Number);
@@ -478,19 +481,21 @@ export function npcOf(x, id) {
   const seats = Number.isFinite(info.seats) ? info.seats : 400;
   const i = Math.max(0, Math.min(seats - 1, num(ix)));
   const s = seats <= 1 ? 1 : 1 - i / (seats - 1); // 1 最强（头把交椅）
-  const lo = info.minRealm;
-  const hi = k === 1 ? 9.9 : (COURT_RANKS[k - 1].minRealm);
-  const jitter = (rand01(`${x.seed}|npc|${id}|j`) - 0.5) * 0.12;
-  const level = Math.max(lo, Math.min(k === 1 ? 9.9 : hi - 0.05, lo + (hi - lo) * (0.05 + 0.85 * s) + jitter));
+  // v10.0.2 神庭众仙加强：末位已在本品最低境界之上半境，头几席比上一品的门槛还高；
+  // 神庭之主是无极圆满、法则多道合道，要修满一年之后再慢慢追。
+  const band = NPC_BANDS[k] || [info.minRealm, info.minRealm + 0.5];
+  const jitter = (rand01(`${x.seed}|npc|${id}|j`) - 0.5) * 0.1;
+  const level = Math.max(info.minRealm, Math.min(9.75, band[0] + (band[1] - band[0]) * Math.pow(s, 1.6) + jitter));
   const realm = Math.floor(level);
-  const layer = Math.min(3, Math.floor((level - realm) * 4));
-  const lawPts = Math.round(25 + 3.2 * level + rand01(`${x.seed}|npc|${id}|l`) * 6);
+  const layer = Math.min(3, Math.floor((level - realm) * 4 + 1e-9));
+  const lawPts = Math.min(70, Math.round(28 + 3.6 * level + rand01(`${x.seed}|npc|${id}|l`) * 6 + (k <= 2 ? 6 : 0)));
+  const bonus = k === 1 ? 0.75 : k === 2 ? 0.15 + 0.3 * s : k === 3 ? 0.08 * s : 0;
   const h = hash(`${x.seed}|npc|${id}|n`);
   const title = k === 1 ? '天尊' : k <= 3 ? '帝君' : NPC_TITLE[h % 6];
   const combos = NPC_SURNAME.length * NPC_GIVEN.length; // 600
   const ni = k <= 7 ? ((SEAT_OFFSET[k] + i) * 377 + (num(x.seed) % combos)) % combos : h % combos;
   const name = `${NPC_SURNAME[ni % NPC_SURNAME.length]}${NPC_GIVEN[Math.floor(ni / NPC_SURNAME.length)]}${title}`;
-  return { id, name, realm, layer, lawPts, power: powerOf({ realm, layer, lawPts }), realmText: `${XIAN_REALMS[realm].name}${XIAN_LAYERS[layer]}` };
+  return { id, name, realm, layer, lawPts, power: powerOf({ realm, layer, lawPts, bonus }), realmText: `${XIAN_REALMS[realm].name}${XIAN_LAYERS[layer]}` };
 }
 
 /** 某个座位现在坐着谁：'me' 或 NPC id。 */
