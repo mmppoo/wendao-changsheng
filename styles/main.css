@@ -3261,21 +3261,153 @@ body.is-ad-loading #ad-loading-overlay {
 .feedback-check input { width: 16px; height: 16px; accent-color: var(--gold); }
 
 /* v10.1 仙史纪年 */
-.xian-bulletin { border-color: var(--line-strong); background:
-  repeating-linear-gradient(0deg, rgba(230, 185, 92, 0.05) 0 1px, transparent 1px 5px), var(--ink-1); }
-.xb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; border-bottom: 2px solid var(--line); padding-bottom: 0.35rem; }
-.xb-head b { font-family: var(--font-kai); font-weight: 400; font-size: 1.15rem; letter-spacing: 0.2em; color: var(--gold-bright); }
-.xb-head span { font-family: var(--font-mono); font-size: 0.62rem; color: var(--paper-faint); }
-.xb-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.xb-lines li { font-size: 0.78rem; line-height: 1.6; color: var(--paper-dim); padding-left: 0.9rem; position: relative; }
-.xb-lines li::before { content: ''; position: absolute; left: 0.15rem; top: 0.62em; width: 5px; height: 5px; background: var(--gold-dim); }
-.xb-lines li.is-real { color: #bff0d6; }
-.xb-lines li.is-real::before { background: var(--jade); }
-.xb-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.xb-stats div { display: flex; flex-direction: column; align-items: center; padding: 4px 0; border: 1px solid var(--line); background: var(--ink-0); }
-.xb-stats span { font-size: 0.58rem; color: var(--paper-faint); }
-.xb-stats b { font-family: var(--font-mono); font-size: 0.82rem; color: var(--gold-bright); font-weight: 500; }
 .xian-annals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .xian-annals li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0.5rem; padding: 0.38rem 0; border-bottom: 1px dashed var(--line); font-size: 0.76rem; line-height: 1.55; color: var(--paper-dim); }
 .xian-annals li span { font-family: var(--font-mono); font-size: 0.6rem; color: var(--gold); padding-top: 0.15rem; }
 .xian-annals li.is-first { color: var(--gold-bright); }
+
+/* v10.1 全服小喇叭：朱漆金边的像素横幅，从顶上落下，文字从右往左走 */
+.horn-bar {
+  position: fixed;
+  top: calc(0.5rem + var(--tap-safe-top, 0px));
+  left: 50%;
+  z-index: 130;
+  width: min(94vw, 480px);
+  transform: translate(-50%, 0);
+  cursor: pointer;
+  animation: horn-drop 0.32s steps(5) both;
+  image-rendering: pixelated;
+}
+.horn-bar.is-leaving { animation: horn-rise 0.3s steps(5) both; }
+.horn-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  border: 2px solid var(--gold);
+  background:
+    var(--px-rivets),
+    repeating-linear-gradient(90deg, rgba(255, 220, 160, 0.035) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #4a161b 0%, #2c0f15 52%, #1a0a10 100%);
+  box-shadow:
+    0 0 0 2px #06080e,
+    inset 0 0 0 2px #6b2a1d,
+    inset 0 3px 0 2px rgba(255, 230, 153, 0.10),
+    0 5px 0 2px #05070c,
+    5px 5px 0 2px #05070c;
+  overflow: hidden;
+}
+.horn-badge {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 100%;
+  background: linear-gradient(180deg, #2a1a10, #140a08);
+  border-right: 2px solid var(--gold-dim);
+  box-shadow: inset -2px 0 0 #06080e;
+}
+.horn-icon { width: 24px; height: 24px; display: block; animation: horn-shake 0.9s steps(2) infinite; }
+.horn-wave { animation: horn-wave 0.9s steps(1) infinite; }
+.horn-wave.w2 { animation-delay: 0.45s; }
+.horn-tag {
+  flex: 0 0 auto;
+  margin: 0 6px 0 7px;
+  padding: 2px 6px 1px;
+  font-family: var(--font-kai);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  letter-spacing: 0.12em;
+  color: #1a0a10;
+  background: var(--gold);
+  box-shadow: 0 0 0 1px #06080e, 2px 2px 0 1px #06080e, inset 0 -2px 0 rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.28);
+  white-space: nowrap;
+}
+.horn-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 100%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+}
+.horn-text {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  white-space: nowrap;
+  font-family: var(--font-serif);
+  font-size: 0.86rem;
+  color: var(--paper);
+  text-shadow: 1px 1px 0 #06080e;
+  transform: translate(var(--horn-from, 100%), -50%);
+}
+.horn-text i { font-style: normal; font-family: var(--font-mono); font-size: 0.62rem; color: var(--paper-faint); }
+.horn-name { color: var(--gold-bright); font-weight: 700; }
+.horn-name.is-me { color: #ffffff; background: var(--cinnabar); padding: 0 4px; text-shadow: 1px 1px 0 #5a1810; }
+.horn-what { font-family: var(--font-kai); font-size: 1.02rem; font-weight: 400; color: var(--gold-bright); letter-spacing: 0.04em; padding: 0 1px; }
+.horn-shine { display: none; }
+
+/* 各类消息的配色 */
+.horn-bar.is-layer .horn-tag { background: var(--azure); }
+.horn-bar.is-layer .horn-what { color: #bfe4f7; }
+.horn-bar.is-law .horn-tag { background: var(--jade); }
+.horn-bar.is-law .horn-what { color: #bff0d6; }
+.horn-bar.is-seat .horn-tag { background: var(--cinnabar-bright); color: #fff4e8; }
+.horn-bar.is-seat .horn-what { color: #ffb4a4; }
+.horn-bar.is-arrive .horn-tag { background: var(--paper); }
+.horn-bar.is-realm .horn-frame,
+.horn-bar.is-first .horn-frame { border-color: var(--gold-bright); }
+.horn-bar.is-first .horn-frame {
+  background:
+    var(--px-rivets),
+    repeating-linear-gradient(90deg, rgba(255, 230, 153, 0.06) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #5a1a14 0%, #3a1016 50%, #1e0a10 100%);
+}
+.horn-bar.is-first .horn-tag {
+  background: linear-gradient(180deg, #fff3c4 0 45%, var(--gold) 45% 100%);
+  color: #5a1810;
+}
+.horn-bar.is-first .horn-what { color: #fff3c4; text-shadow: 1px 1px 0 #06080e, 0 0 6px rgba(255, 214, 120, 0.75); }
+.horn-bar.is-first .horn-badge,
+.horn-bar.is-realm .horn-badge { animation: horn-glow 0.8s steps(2) infinite; }
+/* 突破和天下第一：一道金光像素带从左扫到右 */
+.horn-bar.is-first .horn-shine,
+.horn-bar.is-realm .horn-shine {
+  display: block;
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 0 40%, rgba(255, 240, 190, 0.0) 40%, rgba(255, 240, 190, 0.28) 44% 48%, transparent 48% 52%, rgba(255, 240, 190, 0.18) 52% 54%, transparent 54% 100%);
+  background-size: 260% 100%;
+  animation: horn-sweep 1.8s steps(18) 0.3s infinite;
+  mix-blend-mode: screen;
+}
+/* 两端垂下的小金穗 */
+.horn-bar::before,
+.horn-bar::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  width: 4px;
+  height: 10px;
+  margin-top: 4px;
+  background: linear-gradient(180deg, var(--gold) 0 3px, var(--cinnabar) 3px 100%);
+  box-shadow: 2px 2px 0 #05070c;
+}
+.horn-bar::before { left: 12px; }
+.horn-bar::after { right: 12px; }
+
+@keyframes horn-drop { from { transform: translate(-50%, -160%); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes horn-rise { from { transform: translate(-50%, 0); opacity: 1; } to { transform: translate(-50%, -160%); opacity: 0; } }
+@keyframes horn-scroll { from { transform: translate(var(--horn-from), -50%); } to { transform: translate(var(--horn-to), -50%); } }
+@keyframes horn-wave { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes horn-shake { 0% { transform: translateX(0); } 50% { transform: translateX(1px); } }
+@keyframes horn-glow { 0% { box-shadow: inset -2px 0 0 #06080e; } 50% { box-shadow: inset -2px 0 0 #06080e, inset 0 0 0 2px rgba(255, 214, 120, 0.55); } }
+@keyframes horn-sweep { from { background-position: 100% 0; } to { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .horn-icon, .horn-wave, .horn-badge, .horn-shine { animation: none !important; }
+}

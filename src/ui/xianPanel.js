@@ -114,6 +114,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       const s = await api('PUT', '/v1/xian', { xian: xianSnapshot(x0) }, { name: x0.name });
       withXian((x) => applyCourtState(x, s));
       ui.net.error = '';
+      try { window.dispatchEvent(new CustomEvent('wendao:horn-poke')); } catch { /* ignore */ }
       const lost = (s.reports || []).find((r) => !r.win);
       if (lost) toast(lost.text);
       else if (s.reports?.length) toast(s.reports[s.reports.length - 1].text, 'gold');
@@ -132,8 +133,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     try {
       if (ui.tab === 'court') ui.net.targets = await api('GET', '/v1/xian/targets');
       if (ui.tab === 'hist') {
-        const [bulletin, history] = await Promise.all([api('GET', '/v1/xian/bulletin'), apiPublic('/v1/xian/history?limit=30')]);
-        ui.net.bulletin = bulletin;
+        const history = await apiPublic('/v1/xian/history?limit=30');
         ui.net.history = history.list || [];
       }
       if (ui.tab === 'board') {
@@ -419,48 +419,17 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       <p class="xian-foot-note">${onlineEnabled() ? (ui.net.error ? `连不上神庭：${escapeHtml(ui.net.error)}，先看本机的榜` : '正在取全服榜单…') : '眼下神庭由仙界众仙坐镇；联网之后，这些位置和榜单换成全服真人。'}</p>`;
   }
 
-  /** 仙史页：天庭邸报（每天一份，可观礼）+ 全服编年史。没联网时只有众仙动态。 */
+  /** 仙史页：全服编年史（谁第一个破某境、谁夺了高位）。有人突破的当下由顶上的小喇叭全服通告。 */
   function histHtml(x) {
-    const t = now();
     const online = isOnline(x);
-    const b = online ? ui.net.bulletin : null;
-    const local = X.npcBulletin(t, 3);
-    const year = b?.year || local.year;
-    const npcLines = (b?.npc || local.lines).map((l) => `<li>${escapeHtml(l.text)}</li>`).join('');
-    const realLines = (b?.events || []).slice(0, 6).map((e) => `<li class="is-real">${escapeHtml(e.text)}</li>`).join('');
-    const d = X.dayState(x, t);
-    const claimed = (b && b.claimed) || d.bulletin;
-    const stats = b?.stats ? `<div class="xb-stats"><div><span>全服仙身</span><b>${fmt(b.stats.xian)}</b></div><div><span>真人在任</span><b>${fmt(b.stats.seats)}</b></div><div><span>今日上线</span><b>${fmt(b.stats.active)}</b></div></div>` : '';
     const annals = online && ui.net.history
       ? (ui.net.history.length ? ui.net.history.map((h) => `<li class="${h.kind === 'first' ? 'is-first' : ''}"><span>第 ${h.year} 年</span>${escapeHtml(h.text)}</li>`).join('') : '<li><span>·</span>仙史尚是空白，第一个破境、第一个坐上高位的道友会被写进这里。</li>')
       : `<li><span>·</span>${onlineEnabled() ? (ui.net.error ? `连不上神庭：${escapeHtml(ui.net.error)}` : '正在取仙史……') : '联网之后，全服第一个破境、高品官位易主都会写进仙史。'}</li>`;
     return `
-      <div class="shop-card xian-card xian-bulletin">
-        <div class="xb-head"><b>天庭邸报</b><span>天历第 ${fmt(year)} 年</span></div>
-        <ul class="xb-lines">${realLines}${npcLines}</ul>
-        ${stats}
-        <div class="shop-foot">
-          <span class="shop-mile">每天一份，看过即算观礼</span>
-          <button type="button" class="btn btn-primary btn-sm" data-x="bulletin" ${claimed ? 'disabled' : ''}>${claimed ? '今日已观礼' : `观礼 · 道行 +${X.BULLETIN_FEN * X.FEN}`}</button>
-        </div>
-      </div>
       <div class="shop-card xian-card">
-        <div class="shop-card-top"><b>仙史</b><span class="shop-tag">全服编年</span></div>
+        <div class="shop-card-top"><b>仙史</b><span class="shop-tag">${X.tianliText(now())}</span></div>
         <ol class="xian-annals">${annals}</ol>
       </div>`;
-  }
-
-  async function bulletinOnline() {
-    try {
-      await api('POST', '/v1/xian/bulletin/claim');
-    } catch (e) {
-      if (!/观礼过/.test(e.message || '')) { toast(e.message || '没领到'); return; }
-    }
-    const r = withXian((x) => X.claimBulletin(x, now()));
-    if (r?.ok) toast(`观礼天庭邸报：道行 +${fmt(r.gained)}`, 'gold');
-    if (ui.net.bulletin) ui.net.bulletin.claimed = true;
-    render();
-    refreshEntry();
   }
 
   function fightHtml(f) {
@@ -489,7 +458,6 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     const t = now();
     breadcrumb(`仙界：${kind}${arg ? ` ${arg}` : ''}`);
     if (kind === 'challenge' && isOnline(readMeta().xian)) { challengeOnline(arg); return; }
-    if (kind === 'bulletin' && isOnline(readMeta().xian)) { bulletinOnline(); return; }
     if (kind === 'closefight') { ui.fight = null; render(); return; }
     const res = withXian((x) => {
       switch (kind) {
@@ -503,7 +471,6 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
         case 'office': return X.setOffice(x, arg, t);
         case 'law': return X.setMainLaw(x, arg);
         case 'challenge': return X.challenge(x, arg, t);
-        case 'bulletin': return X.claimBulletin(x, t);
         default: return null;
       }
     });
@@ -517,7 +484,6 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       case 'salary': toast(`领了${res.rank}的俸禄：${gainText(res)}${res.pill ? '，另得九转仙丹一枚' : ''}`, 'gold'); break;
       case 'chore': toast(`${res.text}：${gainText(res)}`, 'gold'); break;
       case 'office': toast(`调任${X.OFFICE_BY_ID[arg].name}`, 'gold'); break;
-      case 'bulletin': toast(`观礼天庭邸报：道行 +${fmt(res.gained)}`, 'gold'); break;
       case 'law': toast(`主修改为${LAW_BY_ID[arg].name}`); break;
       case 'trial':
         ui.fight = { title: `仙道试炼 · ${res.foe.name}`, me: x.name, foe: res.foe.name, win: res.win, log: res.log, result: `${res.win ? '胜了' : '败了'}，${gainText(res)}` };
@@ -534,6 +500,8 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     render();
     refreshEntry();
     if (ui.fight) $('xian-body').scrollTop = 0;
+    // 破境、法则精进后马上同步：全服小喇叭能立刻喊出来
+    if (isOnline(x) && (kind === 'break' || res.layers || res.lawUps?.length)) syncOnline();
   }
 
   function wire() {

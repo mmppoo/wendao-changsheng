@@ -2,6 +2,7 @@ import { Game } from './engine/game.js';
 import { SaveStore, mergeMeta, describeSave } from './engine/save.js';
 import { createCloudSync } from './engine/cloud.js';
 import { createXianPanel } from './ui/xianPanel.js';
+import { createHorn } from './ui/horn.js';
 import { breadcrumb, sendFeedback, installErrorReporting } from './engine/report.js';
 import { onlineEnabled } from './engine/online.js';
 import {
@@ -216,6 +217,10 @@ function boot() {
   wireFeedback();
   xianPanel.wire();
   xianPanel.ensure();
+  // 全服小喇叭：联网包才有
+  const horn = createHorn({ escapeHtml, sfx: { play: (n) => sfx.play(n) } });
+  horn.start();
+  globalThis.__wendaoHorn = horn;
   wireCloudBox();
   wireKeyboard();
   exposeDebug();

@@ -164,8 +164,8 @@ test('仙界联网：单机里当上的官，第一次联网照样给同品的�
   srv.close();
 });
 
-test('仙史纪年：全服第一个破境、夺得高品官位记进仙史；邸报每天能观礼一次', async () => {
-  const { srv, call, login, tick, setRnd } = await start();
+test('仙史纪年 + 全服小喇叭：突破、第一、夺位都上喇叭；被卡上限的不喊', async () => {
+  const { srv, call, login, tick } = await start();
   tick(120 * DAY);
   const a = await login('A', '甲');
   await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 2, layer: 0, laws: allLaws(5), bornAt: T0 } }, a);
@@ -175,13 +175,35 @@ test('仙史纪年：全服第一个破境、夺得高品官位记进仙史；�
   const firsts = h.json.list.filter((x) => x.kind === 'first');
   assert.ok(firsts.some((x) => x.text.includes('甲') && x.text.includes('混元')));
   assert.ok(!firsts.some((x) => x.text.includes('乙') && x.text.includes('混元')), '第二个到的不记');
-  const bl = await call('GET', '/v1/xian/bulletin', null, a);
-  assert.equal(bl.json.npc.length, 3);
-  assert.equal(bl.json.claimed, false);
-  assert.ok(bl.json.stats.xian >= 2);
-  assert.equal((await call('POST', '/v1/xian/bulletin/claim', null, a)).status, 200);
-  assert.equal((await call('POST', '/v1/xian/bulletin/claim', null, a)).status, 400);
-  tick(DAY);
-  assert.equal((await call('POST', '/v1/xian/bulletin/claim', null, a)).status, 200, '第二天又能领');
+  const h0 = await call('GET', '/v1/xian/horn');
+  assert.ok(h0.json.list.length >= 1 && h0.json.list.length <= 3, '刚打开只给最近几条');
+  const last = h0.json.last;
+  // 乙小层突破、再大境界突破
+  await call('PUT', '/v1/xian', { xian: { name: '乙', realm: 2, layer: 2, laws: allLaws(5), bornAt: T0 } }, b);
+  let r = await call('GET', `/v1/xian/horn?after=${last}`);
+  assert.equal(r.json.list.length, 1);
+  assert.equal(r.json.list[0].kind, 'layer');
+  assert.equal(r.json.list[0].name, '乙');
+  const last2 = r.json.last;
+  await call('PUT', '/v1/xian', { xian: { name: '乙', realm: 3, layer: 0, laws: allLaws(5), bornAt: T0 } }, b);
+  r = await call('GET', `/v1/xian/horn?after=${last2}`);
+  assert.equal(r.json.list.length, 1);
+  assert.equal(r.json.list[0].kind, 'first', '全服第一个到天尊：喊「第一」不重复喊突破');
+  assert.match(r.json.list[0].what, /天尊/);
+  // 甲随后也到圣人：普通突破
+  await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 3, layer: 0, laws: allLaws(5), bornAt: T0 } }, a);
+  r = await call('GET', `/v1/xian/horn?after=${r.json.last}`);
+  assert.equal(r.json.list[0].kind, 'realm');
+  assert.equal(r.json.list[0].verb, '突破至');
+  // 超出上限的那次不喊
+  const before = r.json.last;
+  await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 9, layer: 3, laws: allLaws(7), bornAt: T0 } }, a);
+  r = await call('GET', `/v1/xian/horn?after=${before}`);
+  assert.ok(!r.json.list.some((x) => x.name === '甲'), '被卡上限不上喇叭');
+  // 6 小时前的不再推
+  tick(7 * 3600000);
+  r = await call('GET', `/v1/xian/horn?after=0`);
+  assert.equal(r.json.list.length, 0);
+  assert.equal((await call('GET', '/v1/xian/bulletin')).status, 404, '邸报已撤');
   srv.close();
 });

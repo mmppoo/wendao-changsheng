@@ -815,7 +815,7 @@ export function courtBoard(x) {
   return out;
 }
 
-// ---------- v10.1 仙史纪年：全服共用的「天历」与天庭邸报 ----------
+// ---------- v10.1 仙史纪年：全服共用的「天历」 ----------
 /** 仙界篇上线那一刻（北京时间 2026-12-04 0 点）：天历元年。 */
 export const XIAN_EPOCH = Date.UTC(2026, 11, 3, 16, 0, 0);
 /** 天历第几年（现实一天一年，北京时间零点换年）。 */
@@ -827,43 +827,3 @@ export function tianliText(t) {
   return `天历第 ${y.toLocaleString()} 年`;
 }
 
-const OMENS = [
-  '南天门外星河倒悬，三日方散', '瑶池生出一株并蒂金莲', '雷部校准五雷鼓，九天雷声连响七日',
-  '天河水涨三尺，天河水军彻夜巡守', '蟠桃园九千年蟠桃今岁丰收', '太上丹房一炉九转仙丹出世，满庭异香',
-  '斗部点校周天星斗，有一星移位', '司命府命簿上一页无端自燃', '凌霄殿前紫气东来三万里',
-  '天枢院放出新一批仙官考绩', '北俱芦洲上空有仙人渡劫，雷云千里', '东海归墟传来上古钟声',
-];
-const NPC_DEEDS = [
-  '出关，境界更进一层', '在瑶池讲道三日，听者如云', '巡天归来，斩了一头域外天魔',
-  '闭关参悟，法则又精进一分', '奉命下界巡察，归来呈上凡界见闻', '炼成一件护身仙宝',
-];
-
-/**
- * 天庭邸报里「众仙动态」：按日子生成，人人看到的一样；只写天象和众仙的日常，不改官位表。
- * 开服人少时邸报也不冷清；真人的大事由服务器另外记进仙史。
- */
-export function npcBulletin(t, count = 3) {
-  const year = tianliYear(t);
-  const world = { seed: 20261204, court: { mine: null, seats: {} } };
-  const out = [];
-  const h0 = hash(`bulletin|${year}`);
-  out.push({ kind: 'omen', text: `${OMENS[h0 % OMENS.length]}。` });
-  for (let i = 1; i < count; i++) {
-    const h = hash(`bulletin|${year}|${i}`);
-    const rk = 1 + (h % 6);
-    const seats = COURT_RANKS[rk].seats;
-    const npc = npcOf(world, `${rk}:${(h >>> 4) % seats}`);
-    out.push({ kind: 'npc', text: `${COURT_RANKS[rk].name}${npc.name}${NPC_DEEDS[(h >>> 9) % NPC_DEEDS.length]}。` });
-  }
-  return { year, lines: out };
-}
-
-/** 观礼：每天看一次邸报，仙身得 2 份道行（联网时由服务器记「今天领过」）。 */
-export const BULLETIN_FEN = 2;
-export function claimBulletin(x, now) {
-  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
-  const d = dayState(x, now);
-  if (d.locked || d.bulletin) return { ok: false, reason: '今天已经观礼过了' };
-  d.bulletin = true;
-  return { ok: true, ...addDx(x, BULLETIN_FEN * FEN) };
-}
