@@ -17,7 +17,7 @@ import { NPC_ARCHES } from '../data/xianSkills.js';
 import {
   RES_IDS, BONUS_CAP, BONUS_TOTAL_CAP, TYPICAL_BONUS, TYPICAL_RAMP_DAYS, tierOfRealm,
   RECIPE_BY_ID, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, REFINE_STEP, SPIRIT_STEP,
-  LINGYIN, AFFIXES, SET_BONUS, SPIRIT_SKILLS,
+  LINGYIN, AFFIXES, SET_BONUS, SPIRIT_SKILLS, WANFA_BONUS,
 } from '../data/xianCraft.js';
 
 export const HOUR = 3600 * 1000;
@@ -230,6 +230,9 @@ export function normalizeXian(x) {
   x.trials = x.trials && typeof x.trials === 'object' ? x.trials : {};
   for (const [old, nu] of Object.entries(LEGACY_TRIAL)) if (x.trials[old] && !x.trials[nu]) x.trials[nu] = x.trials[old];
   if (x.daopu && !Array.isArray(x.daopu)) delete x.daopu;
+  // 法则瓶颈：冲 5、6、7 重要先过秘考（文考 + 武考）。老存档已有的重数都算过了。
+  const lg = x.lawGate && typeof x.lawGate === 'object' ? x.lawGate : {};
+  x.lawGate = Object.fromEntries(LAWS.map((l) => [l.id, Math.max(4, Math.min(LAW_HE, Math.floor(num(lg[l.id]))), num(x.laws[l.id]))]));
   x.jie = x.jie && typeof x.jie === 'object' ? { cd: num(x.jie.cd), stacks: Math.max(0, Math.min(3, Math.floor(num(x.jie.stacks)))) } : { cd: 0, stacks: 0 };
   const c = x.court && typeof x.court === 'object' ? x.court : {};
   x.court = {
@@ -293,6 +296,7 @@ export function normalizeCraft(c, now) {
     tox: Math.max(0, num(src.tox)),
     toxAt: num(src.toxAt, num(now)),
     mijing: obj(src.mijing),
+    exam: obj(src.exam),
   };
 }
 
@@ -404,6 +408,8 @@ export function playerSpec(x, kind = 'base', extra = 0) {
   // extra：数字（临时全属性 %）或 { pct, gear }（打这一场真用掉的药力）
   const ex = typeof extra === 'object' && extra ? extra : { pct: num(extra), gear: null };
   let bonus = num(ex.pct);
+  // 万法圆满：十道全圆满，全属性 +8%
+  if (LAWS.every((l) => num(x.laws?.[l.id]) >= LAW_FULL)) bonus += WANFA_BONUS;
   if (x.office === 'leibu' && (kind === 'trial' || kind === 'challenge')) bonus += 0.08;
   if (x.office === 'doubu' && kind === 'challenge') bonus += 0.05;
   if (x.office === 'tianshu' && kind === 'defend') bonus += 0.1;
@@ -595,13 +601,35 @@ export function addLawExp(x, amount, lawId = null) {
   const ups = [];
   if ((x.laws[lid] || 0) >= LAW_HE) return { gained: 0, ups, lid };
   x.lawExp[lid] = num(x.lawExp[lid]) + n;
-  while ((x.laws[lid] || 0) < LAW_HE && x.lawExp[lid] >= lawNeed(x.laws[lid] || 0)) {
+  const gateOk = () => (x.laws[lid] || 0) + 1 <= 4 || num(x.lawGate?.[lid], 4) >= (x.laws[lid] || 0) + 1;
+  while ((x.laws[lid] || 0) < LAW_HE && x.lawExp[lid] >= lawNeed(x.laws[lid] || 0) && gateOk()) {
     x.lawExp[lid] -= lawNeed(x.laws[lid] || 0);
     x.laws[lid] = (x.laws[lid] || 0) + 1;
     ups.push(`${LAW_BY_ID[lid].name}迈入「${XIAN_LAW_STAGES[x.laws[lid]]}」`);
   }
   if (x.laws[lid] >= LAW_HE) x.lawExp[lid] = 0;
-  return { gained: n, ups, lid };
+  // 卡在瓶颈：领悟攒满就不再涨（过了秘考立刻破）
+  const blocked = (x.laws[lid] || 0) < LAW_HE && !gateOk() && x.lawExp[lid] >= lawNeed(x.laws[lid] || 0);
+  if (blocked) x.lawExp[lid] = lawNeed(x.laws[lid] || 0);
+  return { gained: n, ups, lid, blocked };
+}
+/** 法则瓶颈：这道法则领悟攒满了、但要过秘考才能破。 */
+export function lawBlocked(x, lid) {
+  const lv = num(x.laws?.[lid]);
+  return lv < LAW_HE && lv + 1 > 4 && num(x.lawGate?.[lid], 4) < lv + 1;
+}
+/** 过了某道法则某一重的秘考：解开瓶颈，领悟够了立刻破。 */
+export function openLawGate(x, lid, target) {
+  x.lawGate = x.lawGate || {};
+  x.lawGate[lid] = Math.max(num(x.lawGate[lid], 4), target);
+  const ups = [];
+  while ((x.laws[lid] || 0) < Math.min(LAW_HE, x.lawGate[lid]) && num(x.lawExp[lid]) >= lawNeed(x.laws[lid] || 0)) {
+    x.lawExp[lid] -= lawNeed(x.laws[lid] || 0);
+    x.laws[lid] = (x.laws[lid] || 0) + 1;
+    ups.push(`${LAW_BY_ID[lid].name}迈入「${XIAN_LAW_STAGES[x.laws[lid]]}」`);
+  }
+  if (x.laws[lid] >= LAW_HE) x.lawExp[lid] = 0;
+  return { ups };
 }
 
 export function setMainLaw(x, lawId) {
@@ -1113,6 +1141,7 @@ export function mergeXian(a, b) {
     }
   }
   out.trials = { ...(lo.trials || {}), ...(hi.trials || {}) };
+  out.lawGate = Object.fromEntries(LAWS.map((l) => [l.id, Math.max(num(a.lawGate?.[l.id], 4), num(b.lawGate?.[l.id], 4), num(out.laws[l.id]))]));
   out.jie = { cd: Math.max(num(a.jie?.cd), num(b.jie?.cd)), stacks: Math.max(num(a.jie?.stacks), num(b.jie?.stacks)) };
   const da = a.day || {};
   const db = b.day || {};

@@ -9,10 +9,11 @@
 import {
   HOUR, DAY, FEN, XIAN_REALMS, touch, dayState, addDx, addLawExp, addRes, playerPower, levelPower,
   craftRamp, winChance, LAW_FULL, LAW_HE, normalizeCraft, slotBonus, useFightBuff,
-  playerSpec, levelSpec, duel, duelChance, bagTake,
+  playerSpec, levelSpec, duel, duelChance, bagTake, lawBlocked, openLawGate,
 } from './xian.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
-import { buildFighter } from './xianFight.js';
+import { buildFighter, fight as fightRaw } from './xianFight.js';
+import { RING_COUNTER, SKILLS, LAW_FX } from '../data/xianSkills.js';
 import {
   RES, RECIPES, RECIPE_BY_ID, PILL_GRADES, furnaceSlots, PITY_STEP, BASE_RECIPES, FIRES, toxCap, TOX_DECAY_PER_DAY, MASTERY_STEP, GEAR_SLOTS, GEAR_SLOT_BY_ID, GEAR_GRADES,
   GEAR_QUALITIES, FORGE_PITY, refineCap, refineCost, refineRate, tierOfRealm, TIER_NAMES,
@@ -22,6 +23,7 @@ import {
   SPIRIT_MIN_GRADE, SPIRIT_MAX, spiritCost, FURNACE_MAX, FURNACE_NAMES, furnaceCost, FURNACE_RATE_STEP, FURNACE_TIME_STEP,
   LINGYIN, AFFIXES, AFFIX_IDS, affixCount, affixValue, rerollCost, REFINE_SAFE_FROM, DAOPU_MAX, SPIRIT_SKILLS,
   TOWER_FLOORS, TOWER_LOSSES_PER_DAY, TOWER_CLIMB_PER_DAY, towerLevel, TOWER_BOSS_MULT, TOWER_DEMONS,
+  GATE_LEVELS, GATE_QUESTIONS, GATE_WEN_CD_H, GATE_WU_CD_H, GATE_WU, GATE_FOE_MULT,
   TOWER_MECHS, TOWER_YAMO, BRANCH_FLOORS, BRANCH_MIN_REALM, branchLevel, BRANCH_LOSSES_PER_DAY, BRANCH_CLIMB_PER_DAY, TOWER_PRACTICE_PER_DAY,
 } from '../data/xianCraft.js';
 
@@ -1063,6 +1065,175 @@ export function examTake(x, lawId, now) {
   const got = addRes(x, { daoyun: r.daoyun });
   const foeName = `${it.name}古碑灵`;
   return { ok: true, win, law: law.gained, lawUps: law.ups, got, name: it.name, foe: { name: foeName, power: it.foe }, log: du.log };
+}
+
+
+// ---------- 瓶颈秘考（文考 + 武考） ----------
+function EX(x) { const c = C(x); if (!c.exam || typeof c.exam !== 'object') c.exam = {}; for (const k of ['wen', 'wu', 'cdWen', 'cdWu', 'tries']) if (!c.exam[k] || typeof c.exam[k] !== 'object') c.exam[k] = {}; return c.exam; }
+const RING_IDS = Object.keys(RING_COUNTER);
+const nm = (id) => LAW_BY_ID[id]?.name || id;
+function shuffleOpts(seed, right, wrong) {
+  const opts = [right, ...wrong.slice(0, 3)];
+  for (let i = opts.length - 1; i > 0; i--) { const j = hash(`${seed}|sh|${i}`) % (i + 1); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+  return { opts, ans: opts.indexOf(right) };
+}
+function pickN(seed, list, n, not = []) {
+  const pool = list.filter((q) => !not.includes(q));
+  const out = [];
+  for (let k = 0; k < n && pool.length; k++) out.push(pool.splice(hash(`${seed}|pk|${k}`) % pool.length, 1)[0]);
+  return out;
+}
+/** 出一道题：题型按种子挑，答案都从游戏数据里算，保证对。 */
+function makeQuestion(seed, lawId) {
+  const kind = hash(`${seed}|kind`) % 6;
+  const ringLaw = RING_IDS.includes(lawId) ? lawId : RING_IDS[hash(`${seed}|rl`) % RING_IDS.length];
+  if (kind === 0) {
+    const foe = ringLaw;
+    const right = RING_IDS.find((k) => RING_COUNTER[k] === foe);
+    return { q: `对手主修${nm(foe)}，你主修哪一道能克它？`, ...shuffleOpts(seed, nm(right), pickN(seed, RING_IDS, 3, [right, foe]).map(nm)) };
+  }
+  if (kind === 1) {
+    const right = RING_COUNTER[ringLaw];
+    return { q: `主修${nm(ringLaw)}，克的是哪一道？`, ...shuffleOpts(seed, nm(right), pickN(seed, RING_IDS, 3, [right, ringLaw]).map(nm)) };
+  }
+  if (kind === 2) {
+    const breakers = SKILLS.filter((s) => s.kind === 'active' && /vsShield|pierceShield/.test(String(s.use)));
+    const others = SKILLS.filter((s) => s.kind === 'active' && !/vsShield|pierceShield|shieldUp|heal\(/.test(String(s.use)));
+    const right = breakers[hash(`${seed}|br`) % breakers.length];
+    return { q: '对手开场就有一面厚盾，下面哪门神通破盾最狠？', ...shuffleOpts(seed, right.name, pickN(seed, others, 3).map((s) => s.name)) };
+  }
+  if (kind === 3) {
+    const lid = LAW_FX[lawId]?.domain ? lawId : 'sword';
+    const right = LAW_FX[lid].domain;
+    const wrong = pickN(seed, Object.keys(LAW_FX).filter((k) => LAW_FX[k].domain), 3, [lid]).map((k) => LAW_FX[k].domain);
+    return { q: `${nm(lid)}合道之后的领域叫什么？`, ...shuffleOpts(seed, right, wrong) };
+  }
+  if (kind === 4) {
+    const asks = [['taxu', '想开场抢先出手'], ['jingxin', '怕一上来就被定住'], ['poyue', '想第一门神通打得最狠'], ['xuanjia', '怕被打到半血以下扛不住'], ['gongming', '打持久战越打越疼']];
+    const [id, text] = asks[hash(`${seed}|sp`) % asks.length];
+    const all = Object.values(SPIRIT_SKILLS);
+    const right = all.find((s) => s.id === id).name;
+    return { q: `${text}，该带哪门器灵技？`, ...shuffleOpts(seed, right, all.filter((s) => s.id !== id).map((s) => s.name)) };
+  }
+  const m = TOWER_MECHS[hash(`${seed}|mc`) % TOWER_MECHS.length];
+  return { q: `镇守魔将「${m.name}」（${m.desc}），怎么对付最好？`, ...shuffleOpts(seed, m.hint, pickN(seed, TOWER_MECHS, 3, [m]).map((q) => q.hint)) };
+}
+/** 这道法则现在卡在哪一重的瓶颈（没卡返回 0）。 */
+export function gateTarget(x, lawId) {
+  const lv = num(x.laws?.[lawId]);
+  const t = lv + 1;
+  if (!GATE_LEVELS.includes(t)) return 0;
+  return num(x.lawGate?.[lawId], 4) >= t ? 0 : t;
+}
+export function gateStatusOf(x, lawId, now) {
+  const e = EX(x);
+  const t = gateTarget(x, lawId);
+  return {
+    law: lawId, name: nm(lawId), target: t, stage: t ? XIAN_LAW_STAGES_SAFE(t) : '',
+    wen: t ? num(e.wen[lawId]) >= t : true, wu: t ? num(e.wu[lawId]) >= t : true,
+    wenCd: Math.max(0, num(e.cdWen[lawId]) - num(now)), wuCd: Math.max(0, num(e.cdWu[lawId]) - num(now)),
+    wuRules: t ? gateWuRules(x, lawId) : [],
+    blocked: lawBlocked(x, lawId),
+  };
+}
+function XIAN_LAW_STAGES_SAFE(t) { return ['', '', '', '', '', '圆满', '入道', '合道'][t] || ''; }
+/** 文考题目（同一次尝试题目不变；答案不随题目给出）。 */
+export function gateQuiz(x, lawId, now) {
+  const t = gateTarget(x, lawId);
+  if (!t) return { ok: false, reason: '这道法则眼下没有瓶颈' };
+  const e = EX(x);
+  if (num(e.wen[lawId]) >= t) return { ok: false, reason: '文考已经过了' };
+  if (num(e.cdWen[lawId]) > num(now)) return { ok: false, reason: '文考还在冷却' };
+  const n = num(e.tries[lawId]);
+  const qs = [];
+  for (let i = 0; i < GATE_QUESTIONS; i++) { const q = makeQuestion(`${x.seed}|gq|${lawId}|${t}|${n}|${i}`, lawId); qs.push({ q: q.q, opts: q.opts }); }
+  return { ok: true, target: t, questions: qs };
+}
+export function gateAnswer(x, lawId, answers, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const quiz = gateQuiz(x, lawId, now);
+  if (!quiz.ok) return quiz;
+  const e = EX(x);
+  const t = quiz.target;
+  const n = num(e.tries[lawId]);
+  let right = 0;
+  const keys = [];
+  for (let i = 0; i < GATE_QUESTIONS; i++) {
+    const q = makeQuestion(`${x.seed}|gq|${lawId}|${t}|${n}|${i}`, lawId);
+    keys.push(q.ans);
+    if (Number(answers?.[i]) === q.ans) right++;
+  }
+  e.tries[lawId] = n + 1;
+  const pass = GATE_QUESTIONS - right < 2;
+  if (pass) e.wen[lawId] = t; else e.cdWen[lawId] = num(now) + GATE_WEN_CD_H * HOUR;
+  const done = finishGate(x, lawId, t);
+  return { ok: true, pass, right, total: GATE_QUESTIONS, keys, ...done };
+}
+/** 给机器人和测试用：这套题的标准答案。 */
+export function gateKey(x, lawId) {
+  const t = gateTarget(x, lawId);
+  const n = num(EX(x).tries[lawId]);
+  return Array.from({ length: GATE_QUESTIONS }, (_, i) => makeQuestion(`${x.seed}|gq|${lawId}|${t}|${n}|${i}`, lawId).ans);
+}
+function gateWuSpecs(x, lawId, t, ruleId) {
+  const R = GATE_WU[ruleId] || GATE_WU.hp;
+  const rule = { id: R.id, name: R.name, text: R.text(t), maxRounds: R.maxRounds?.[t], breaks: R.breaks?.[t], hp: R.hp?.[t], mech: R.mech };
+  const me = examSpec(x, lawId);
+  const foe0 = levelSpec(x.realm + x.layer / 4, { ramp: craftRamp(x), mult: Math.pow(GATE_FOE_MULT[t] || 1, 4 / 18), seed: `gate|${lawId}|${t}`, name: `${nm(lawId)}守关古碑灵`, main: lawId });
+  // 守关古碑灵是你的镜像：同样的法则重数和辅修，法宝丹药按同境界普通仙家
+  const mirror = { ...foe0, laws: { ...(x.laws || {}) }, main: lawId, subs: me.subs.slice(), order: [] };
+  const foe = rule.mech ? { ...mirror, mech: rule.mech } : mirror;
+  return { me, foe, rule };
+}
+function wuPassed(du, rule) {
+  if (!du.win) return false;
+  if (rule.maxRounds && du.reason === 'time') return false;
+  if (rule.breaks && num(du.stats?.A?.breaks) < rule.breaks) return false;
+  if (rule.hp && num(du.stats?.A?.hp) < rule.hp) return false;
+  return true;
+}
+/** 三种武考条件（给界面挑）。 */
+export function gateWuRules(x, lawId) {
+  const t = gateTarget(x, lawId) || 5;
+  return Object.keys(GATE_WU).map((id) => { const { rule } = gateWuSpecs(x, lawId, t, id); return { id, name: rule.name, text: rule.text }; });
+}
+/** 估武考过关率（显示、机器人用）。 */
+export function gateWuChance(x, lawId, ruleId = 'hp') {
+  const t = gateTarget(x, lawId);
+  if (!t) return 1;
+  const { me, foe, rule } = gateWuSpecs(x, lawId, t, ruleId);
+  let ok = 0;
+  for (let i = 0; i < 8; i++) if (wuPassed(runGateFight(me, foe, rule, `est|${i}`), rule)) ok++;
+  return (ok + 0.5) / 9;
+}
+function runGateFight(me, foe, rule, seed) {
+  const fa = buildFighter(me); const fb = buildFighter(foe);
+  return fightRaw(fa, fb, seed, { maxRounds: rule.maxRounds || 20, keepLog: true });
+}
+export function gateWu(x, lawId, now, ruleId = 'hp') {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  if (!GATE_WU[ruleId]) return { ok: false, reason: '没有这种考法' };
+  const t = gateTarget(x, lawId);
+  if (!t) return { ok: false, reason: '这道法则眼下没有瓶颈' };
+  const e = EX(x);
+  if (num(e.wu[lawId]) >= t) return { ok: false, reason: '武考已经过了' };
+  if (num(e.cdWu[lawId]) > num(now)) return { ok: false, reason: '武考还在冷却' };
+  const { me, foe, rule } = gateWuSpecs(x, lawId, t, ruleId);
+  const du = runGateFight(me, foe, rule, `${x.seed}|gw|${lawId}|${t}|${num(now)}`);
+  const pass = wuPassed(du, rule);
+  if (pass) e.wu[lawId] = t; else e.cdWu[lawId] = num(now) + GATE_WU_CD_H * HOUR;
+  const done = finishGate(x, lawId, t);
+  const fa = buildFighter(me);
+  const log = du.log.filter((l) => l.who).map((l) => ({ text: l.text, a: Math.max(0, Math.round((l.a / fa.maxHp) * 100)), r: l.r }));
+  return { ok: true, pass, win: du.win, rule: rule.text, rounds: du.rounds, stats: du.stats.A, log, ...done };
+}
+function finishGate(x, lawId, t) {
+  const e = EX(x);
+  if (num(e.wen[lawId]) >= t && num(e.wu[lawId]) >= t) {
+    const r = openLawGate(x, lawId, t);
+    return { opened: true, ups: r.ups };
+  }
+  return { opened: false, ups: [] };
 }
 
 export const LAW_COUNTER_FOR_TEST = LAW_COUNTER;

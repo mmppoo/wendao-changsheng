@@ -309,6 +309,23 @@ export const EXAM_LAW_STEP = 0.05; // 这道法则每高于登峰造极一重，
 export const EXAM_WIN = { law: 180, daoyun: 6 };
 export const EXAM_LOSE = { law: 40, daoyun: 2 };
 export const EXAM_MIN_REALM = 2; // 圣人境开放
+/**
+ * 瓶颈秘考：法则冲 5（圆满）、6（入道）、7（合道）重要先过文考和武考。
+ * 文考 3 题，错 2 题算没过，冷却 12 小时；武考是限定条件的斗法，没过冷却 4 小时。
+ */
+export const GATE_LEVELS = [5, 6, 7];
+export const GATE_QUESTIONS = 3;
+export const GATE_WEN_CD_H = 12;
+export const GATE_WU_CD_H = 4;
+/** 武考三种条件，玩家挑最合自己路数的一种；冲得越高条件越严、古碑灵越强。 */
+export const GATE_WU = {
+  fast: { id: 'fast', name: '速胜', text: (t) => `${{ 5: 12, 6: 11, 7: 10 }[t]} 回合内取胜`, maxRounds: { 5: 12, 6: 11, 7: 10 } },
+  break: { id: 'break', name: '破盾', text: (t) => `古碑灵自带魔盾，打碎 ${{ 5: 1, 6: 2, 7: 2 }[t]} 次护盾并取胜`, breaks: { 5: 1, 6: 2, 7: 2 }, mech: { shield0: 0.1, shieldEvery: [3, 0.07] } },
+  hp: { id: 'hp', name: '稳胜', text: (t) => `取胜，并且自己气血留 ${{ 5: 2, 6: 3, 7: 3 }[t]} 成以上`, hp: { 5: 0.2, 6: 0.3, 7: 0.3 } },
+};
+export const GATE_FOE_MULT = { 5: 0.85, 6: 0.92, 7: 1.0 };
+/** 十道全圆满：全属性 +8%。 */
+export const WANFA_BONUS = 0.08;
 
 // ---------- 器灵 ----------
 /** 先天灵宝以上的仙器能唤醒器灵，最高 5 阶，每阶 +0.4%（仍受每槽 13% 上限）。 */

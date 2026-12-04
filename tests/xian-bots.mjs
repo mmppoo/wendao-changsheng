@@ -149,6 +149,13 @@ export function adventureSession(x, now, { style = 'normal' } = {}) {
       }
     }
   }
+  // 瓶颈秘考：卡住的法则先文考（机器人会答）再武考
+  for (const l of Object.keys(x.laws)) {
+    if (!X.lawBlocked(x, l)) continue;
+    const g = K.gateStatusOf(x, l, now);
+    if (!g.wen && !g.wenCd) K.gateAnswer(x, l, K.gateKey(x, l), now);
+    if (!g.wu && !g.wuCd) { const r = ['fast', 'break', 'hp'].map((id) => ({ id, ch: K.gateWuChance(x, l, id) })).sort((p, q) => q.ch - p.ch)[0]; K.gateWu(x, l, now, r.id); }
+  }
   const ex = K.examStatus(x, now);
   if (ex.open) for (const it of ex.list) if (!it.done && !it.maxed) K.examTake(x, it.id, now);
   for (let i = 0; i < 20; i++) {

@@ -421,3 +421,37 @@ test('首领机制真进斗法：魔盾开场有盾、灭世雷按回合打人�
   const half = fight(buildFighter({ ...arr, name: '阵' }), buildFighter({ ...base, name: '剑' }), 's4', { rules: { shieldMul: 0.5 } });
   assert.ok(half.stats.A.shield < full.stats.A.shield);
 });
+
+test('瓶颈秘考：法则冲 5/6/7 重要过文考和武考；答错两题冷却；万法圆满全属性 +8%', () => {
+  const x = fresh(91, 1);
+  x.lawGate = X.normalizeXian(x).lawGate;
+  x.laws.star = 4; x.lawExp.star = 0;
+  const r = X.addLawExp(x, 99999, 'star');
+  assert.equal(x.laws.star, 4, '卡在瓶颈');
+  assert.ok(r.blocked && X.lawBlocked(x, 'star'));
+  const q = K.gateQuiz(x, 'star', T0);
+  assert.ok(q.ok && q.questions.length === 3 && q.questions.every((it) => it.opts.length === 4));
+  // 全答错：冷却
+  const key = K.gateKey(x, 'star');
+  const bad = K.gateAnswer(x, 'star', key.map((k) => (k + 1) % 4), T0);
+  assert.ok(bad.ok && !bad.pass);
+  assert.equal(K.gateQuiz(x, 'star', T0 + H).ok, false, '冷却中');
+  const ok = K.gateAnswer(x, 'star', K.gateKey(x, 'star'), T0 + 13 * H);
+  assert.ok(ok.pass && !ok.opened, '文考过了还差武考');
+  assert.equal(K.gateWuRules(x, 'star').length, 3);
+  let t = T0 + 14 * H;
+  for (let i = 0; i < 60 && X.lawBlocked(x, 'star'); i++, t += 5 * H) K.gateWu(x, 'star', t, 'hp');
+  assert.equal(x.laws.star, 5, '两考都过，领悟够了立刻破');
+  // 老存档：已有的重数不受瓶颈影响
+  const old = fresh(92, 1);
+  old.laws.blood = 6;
+  delete old.lawGate;
+  X.normalizeXian(old);
+  assert.ok(old.lawGate.blood >= 6);
+  // 万法圆满
+  const y = fresh(93, 3);
+  for (const l of Object.keys(y.laws)) y.laws[l] = 4;
+  const a = X.playerSpec(y).perm;
+  for (const l of Object.keys(y.laws)) y.laws[l] = 5;
+  assert.ok(X.playerSpec(y).perm - a >= 0.079);
+});
