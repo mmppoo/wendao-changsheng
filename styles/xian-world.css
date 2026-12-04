@@ -1,1 +1,143 @@
-/* 仙界「world」页专有样式 */
+/* 仙界「world」页专有样式（天下：圣位、擂台、天劫、工程、道统、引路） */
+
+/* 页头：全服 / 单机 */
+.xw-mode { margin: 0 0 0.35rem; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; font-size: 0.66rem; color: var(--paper-faint); font-family: var(--font-mono); letter-spacing: 0.06em; }
+.xw-mode::before { content: ""; width: 6px; height: 6px; background: var(--gold-dim); flex: none; }
+.xw-mode.is-net::before { background: var(--jade); }
+.xw-mode.is-net { color: var(--jade); justify-content: flex-start; }
+.xw-mode-btn { margin-left: auto; }
+
+/* 联网出错的小条 */
+.xw-neterr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: -0.15rem 0 0.4rem; padding: 0.25rem 0.4rem; border: 1px solid var(--cinnabar-bright); font-size: 0.66rem; color: var(--cinnabar-bright); }
+.xw-neterr span { flex: 1 1 10em; min-width: 0; }
+
+/* 卡片里的大标题行：小图 + 两行字 + 右边小牌 */
+.xw-head { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; margin: 0.1rem 0 0.45rem; }
+.xw-head .px-ico { width: 24px; height: 24px; image-rendering: pixelated; }
+.xw-head div { display: flex; flex-direction: column; min-width: 0; }
+.xw-head b { font-size: 0.95rem; color: var(--gold-bright); font-family: var(--font-kai); letter-spacing: 0.06em; }
+.xw-head span { font-size: 0.66rem; color: var(--paper-faint); }
+.xw-head em { font-style: normal; font-size: 0.66rem; color: var(--gold); border: 1px solid var(--line-strong); padding: 0.05rem 0.35rem; white-space: nowrap; }
+
+.xw-hl { color: var(--gold-bright); font-weight: 500; }
+.xw-ok { color: var(--jade); }
+.xw-bad { color: var(--cinnabar-bright); }
+.xw-why { margin: 0.3rem 0 0; font-size: 0.68rem; color: var(--cinnabar-bright); line-height: 1.5; }
+.xw-num { margin: 0.2rem 0 0.35rem; font-size: 0.66rem; color: var(--paper-faint); font-family: var(--font-mono); }
+.xw-sub { margin: 0.45rem 0 0.2rem; font-size: 0.68rem; color: var(--gold); }
+.xw-rule { margin: 0.35rem 0; font-size: 0.72rem; color: var(--paper-dim); }
+.xw-rule b { color: var(--gold-bright); font-weight: 500; }
+
+/* 数字小格 */
+.xw-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 4px; margin: 0.4rem 0; }
+.xw-stats div { display: flex; flex-direction: column; padding: 0.25rem 0.35rem; background: var(--ink-1); border: 1px solid var(--line); min-width: 0; }
+.xw-stats span { font-size: 0.58rem; color: var(--paper-faint); }
+.xw-stats b { font-size: 0.8rem; color: var(--paper); font-family: var(--font-mono); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 规则折叠 */
+.xw-rules { margin-top: 0.5rem; border-top: 1px dashed var(--line); padding-top: 0.35rem; }
+.xw-rules summary { cursor: pointer; font-size: 0.68rem; color: var(--gold); list-style: none; }
+.xw-rules summary::-webkit-details-marker { display: none; }
+.xw-rules summary::before { content: "+ "; font-family: var(--font-mono); }
+.xw-rules[open] summary::before { content: "- "; }
+.xw-rules .xk-list { margin-top: 0.3rem; }
+
+/* 法则小格（圣位十道、三套道谱） */
+.xw-chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; margin: 0.3rem 0 0.45rem; }
+.xw-chip { display: flex; flex-direction: column; align-items: center; padding: 0.25rem 0.1rem; background: var(--ink-1); border: 1px solid var(--line); color: var(--paper); font: inherit; cursor: pointer; min-width: 0; }
+.xw-chip b { font-size: 0.72rem; font-weight: 500; }
+.xw-chip span { font-size: 0.56rem; color: var(--paper-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.xw-chip.is-on { border-color: var(--gold-bright); background: var(--ink-2); box-shadow: inset 0 -2px 0 var(--gold); }
+.xw-chip.is-off { opacity: 0.45; }
+.xw-chip.is-mine b { color: var(--jade); }
+
+/* 圣位：道尊一格 + 九席 */
+.xw-seats { display: flex; flex-direction: column; gap: 3px; margin-bottom: 0.45rem; }
+.xw-seat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+.xw-seat { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0.25rem 0.35rem; background: var(--ink-1); border: 1px solid var(--line); color: var(--paper); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.xw-seat small { font-size: 0.56rem; color: var(--paper-faint); font-family: var(--font-mono); }
+.xw-seat b { font-size: 0.66rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; color: var(--paper-dim); }
+.xw-seat.is-zun { align-items: center; padding: 0.4rem; border-color: var(--line-strong); background: linear-gradient(180deg, var(--ink-2), var(--ink-1)); }
+.xw-seat.is-zun small { color: var(--gold); }
+.xw-seat.is-zun b { font-size: 0.82rem; color: var(--gold-bright); font-family: var(--font-kai); }
+.xw-seat.is-real b { color: var(--paper); }
+.xw-seat.is-can { border-style: dashed; border-color: var(--gold-dim); }
+.xw-seat.is-me { border-color: var(--jade); }
+.xw-seat.is-me b { color: var(--jade); }
+.xw-seat.is-on { border-style: solid; border-color: var(--gold-bright); box-shadow: inset 0 -2px 0 var(--gold); }
+
+.xian-foe.xw-pick { border-color: var(--gold-bright); }
+
+/* 擂台：排阵 */
+.xw-order { display: flex; flex-direction: column; gap: 3px; margin: 0.4rem 0; }
+.xw-ord { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) 1.2em minmax(0, 1fr) 4.2em; align-items: center; gap: 0.3rem; padding: 0.3rem 0.4rem; background: var(--ink-1); border: 1px solid var(--line); }
+.xw-ord > span { font-size: 0.6rem; color: var(--paper-faint); }
+.xw-ord > i { font-style: normal; font-size: 0.62rem; color: var(--paper-faint); text-align: center; }
+.xw-foe-law { font-size: 0.78rem; color: var(--cinnabar-bright); font-weight: 500; text-align: center; }
+.xw-mine { padding: 0.3rem 0.2rem; background: var(--ink-2); border: 1px solid var(--line-strong); color: var(--jade); font: inherit; font-size: 0.78rem; cursor: pointer; }
+.xw-mine.is-on { border-color: var(--gold-bright); color: var(--gold-bright); box-shadow: 0 0 0 1px var(--gold) inset; }
+.xw-ord em { font-style: normal; font-size: 0.58rem; color: var(--paper-faint); text-align: right; white-space: nowrap; }
+.xw-ord em.is-good { color: var(--jade); }
+.xw-ord em.is-bad { color: var(--cinnabar-bright); }
+
+.xw-bouts { display: flex; flex-direction: column; gap: 3px; margin-top: 0.35rem; }
+.xw-bout { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) auto auto; align-items: center; gap: 0.35rem; padding: 0.25rem 0.4rem; background: var(--ink-1); border: 1px solid var(--line); }
+.xw-bout span { font-size: 0.6rem; color: var(--paper-faint); }
+.xw-bout b { font-size: 0.72rem; color: var(--paper); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xw-bout em { font-style: normal; font-size: 0.66rem; }
+.xw-bout.is-ok em { color: var(--jade); }
+.xw-bout.is-bad em { color: var(--cinnabar-bright); }
+
+.xw-shop { display: flex; flex-direction: column; gap: 3px; }
+.xw-shop-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0.4rem; padding: 0.25rem 0.4rem; background: var(--ink-1); border: 1px solid var(--line); }
+.xw-shop-row b { font-size: 0.74rem; color: var(--paper); font-weight: 500; }
+.xw-shop-row > span:not(.xd-cost) { font-size: 0.66rem; color: var(--gold); font-family: var(--font-mono); }
+
+/* 天劫三阶段 */
+.xw-phases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin: 0.4rem 0; }
+.xw-phases div { display: flex; flex-direction: column; padding: 0.3rem; border: 1px solid var(--line); background: var(--ink-1); opacity: 0.55; min-width: 0; }
+.xw-phases b { font-size: 0.74rem; color: var(--paper); font-weight: 500; }
+.xw-phases span { font-size: 0.56rem; color: var(--paper-faint); line-height: 1.4; }
+.xw-phases .is-past { opacity: 0.35; }
+.xw-phases .is-past b { text-decoration: line-through; }
+.xw-phases .is-on { opacity: 1; border-color: var(--cinnabar-bright); box-shadow: inset 0 -2px 0 var(--cinnabar-bright); }
+.xw-phases .is-on b { color: var(--cinnabar-bright); }
+
+/* 八司奇观 */
+.xw-list { display: flex; flex-direction: column; gap: 3px; margin-top: 0.35rem; }
+.xw-wonders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.xw-wonder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 0.3rem; padding: 0.3rem 0.35rem; background: var(--ink-1); border: 1px solid var(--line); min-width: 0; }
+.xw-wonder b { font-size: 0.74rem; color: var(--paper); font-weight: 500; }
+.xw-wonder em { font-style: normal; font-size: 0.66rem; color: var(--gold); font-family: var(--font-mono); }
+.xw-wonder span { grid-column: 1 / -1; font-size: 0.56rem; color: var(--paper-faint); }
+.xw-wonder .xian-bar { grid-column: 1 / -1; height: 6px; }
+.xw-wonder.is-on { border-color: var(--gold-bright); }
+
+/* 道统：像素小地图 */
+.xw-map { position: relative; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line-strong); background: var(--ink-1); overflow: hidden; margin: 0.2rem 0 0.35rem; }
+.xw-map-bg { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.xw-road { stroke: #3a4458; stroke-width: 1.2; stroke-dasharray: 2 1.5; }
+.xw-node { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.xw-node i { position: relative; display: block; width: 14px; height: 14px; border: 2px solid #06080e; background: var(--node, var(--paper-faint)); box-shadow: 1px 1px 0 #06080e; overflow: hidden; }
+.xw-node i s { position: absolute; left: 0; bottom: 0; width: 3px; background: rgba(255, 255, 255, 0.75); }
+.xw-node.is-cap i { width: 18px; height: 18px; }
+.xw-node.is-cap i::after { content: ""; position: absolute; left: 50%; top: 2px; width: 4px; height: 4px; margin-left: -2px; background: #06080e; }
+.xw-node span { font-size: 0.52rem; line-height: 1.1; color: var(--paper-dim); white-space: nowrap; text-shadow: 1px 1px 0 #06080e; }
+.xw-node.is-xuan { --node: var(--azure); }
+.xw-node.is-you { --node: var(--cinnabar-bright); }
+.xw-node.is-san { --node: var(--gold); }
+.xw-node.is-mine span { color: var(--paper); }
+.xw-node.is-on i { outline: 2px solid var(--gold-bright); outline-offset: 1px; }
+.xw-node.is-on span { color: var(--gold-bright); }
+.xw-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.7rem; font-size: 0.62rem; color: var(--paper-dim); margin-bottom: 0.3rem; }
+.xw-legend span { display: inline-flex; align-items: center; gap: 0.25rem; }
+.xw-legend i { width: 8px; height: 8px; border: 1px solid #06080e; background: var(--node); }
+.xw-legend .is-xuan { --node: var(--azure); }
+.xw-legend .is-you { --node: var(--cinnabar-bright); }
+.xw-legend .is-san { --node: var(--gold); }
+
+@media (max-width: 360px) {
+  .xw-chips { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .xw-chip span { display: none; }
+  .xw-ord { grid-template-columns: 2.8em minmax(0, 1fr) 1em minmax(0, 1fr) 3.6em; }
+}
