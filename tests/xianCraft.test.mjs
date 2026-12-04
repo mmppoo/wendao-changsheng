@@ -1,0 +1,154 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as X from '../src/engine/xian.js';
+import * as K from '../src/engine/xianCraft.js';
+import { BONUS_CAP, RECIPE_BY_ID } from '../src/data/xianCraft.js';
+import { PERSONAS, runPersona } from './xian-bots.mjs';
+
+const T0 = new Date(2026, 11, 8, 9, 0, 0).getTime();
+const H = X.HOUR;
+function fresh(seed = 7, realm = 0) {
+  const x = X.createXian({ now: T0, name: '测', seed });
+  x.realm = realm;
+  for (const k of Object.keys(x.craft.res)) x.craft.res[k] = 9999;
+  return x;
+}
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+test('丹炉：开炉就定成败，读档重开结果一样；没到点收不了', () => {
+  const x = fresh();
+  const a = clone(x);
+  const r1 = K.startPill(x, 'guyuan', T0 + 1000);
+  const r2 = K.startPill(a, 'guyuan', T0 + 1000);
+  assert.equal(r1.job.ok, r2.job.ok);
+  assert.equal(r1.job.q, r2.job.q);
+  assert.equal(K.collectJob(x, r1.job.id, T0 + 30 * 60000).ok, false);
+  const c = K.collectJob(x, r1.job.id, T0 + 2 * H);
+  assert.ok(c.ok);
+  assert.equal(K.collectJob(x, r1.job.id, T0 + 2 * H).ok, false, '一炉只能收一次');
+  assert.equal(K.startPill(x, 'taiqing', T0 + 2 * H).ok, false, '境界不够炼不了');
+});
+
+test('丹炉：失败退一半星砂，下次更容易成；炉位按境界', () => {
+  let fails = 0;
+  for (let seed = 1; seed < 80 && fails < 1; seed++) {
+    const x = fresh(seed);
+    const r = K.startPill(x, 'guyuan', T0 + 1000);
+    if (r.job.ok) continue;
+    fails++;
+    const before = x.craft.res.xingsha;
+    const c = K.collectJob(x, r.job.id, T0 + 2 * H);
+    assert.equal(c.success, false);
+    assert.equal(x.craft.res.xingsha, before + 2);
+    assert.ok(K.pillRate(x, RECIPE_BY_ID.guyuan) > RECIPE_BY_ID.guyuan.rate);
+  }
+  assert.equal(fails, 1);
+  const y = fresh(1, 0);
+  assert.ok(K.startPill(y, 'juling', T0 + 1000).ok);
+  assert.equal(K.startPill(y, 'juling', T0 + 1000).ok, false, '准圣只有一口炉');
+  const z = fresh(1, 3);
+  assert.ok(K.startPill(z, 'juling', T0 + 1000).ok);
+  assert.ok(K.startPill(z, 'juling', T0 + 1000).ok, '天尊两口炉');
+});
+
+test('服丹：聚灵每天 2 颗、永久丹一生 20 颗、悟道丹每周 5 颗', () => {
+  const x = fresh(3, 2);
+  x.craft.bag = { 'juling:1': 5, 'guyuan:1': 25, 'qingxin:1': 9 };
+  assert.ok(K.usePill(x, 'juling', T0).ok);
+  assert.ok(K.usePill(x, 'juling', T0).ok);
+  assert.equal(K.usePill(x, 'juling', T0).ok, false);
+  assert.ok(K.usePill(x, 'juling', T0 + X.DAY).ok, '第二天又能服');
+  for (let i = 0; i < 20; i++) assert.ok(K.usePill(x, 'guyuan', T0 + X.DAY).ok);
+  assert.equal(K.usePill(x, 'guyuan', T0 + X.DAY).ok, false);
+  assert.ok(Math.abs(X.pillBonus(x) - 0.05) < 1e-9);
+  for (let i = 0; i < 5; i++) assert.ok(K.usePill(x, 'qingxin', T0 + X.DAY).ok);
+  assert.equal(K.usePill(x, 'qingxin', T0 + X.DAY).ok, false);
+});
+
+test('器炉：好的留下、差的拆掉；祭炼重数换新器继承；连败三次第四炉必成', () => {
+  const x = fresh(11, 3);
+  const r = K.startForge(x, 'bing', 3, T0 + 1000);
+  assert.ok(r.ok);
+  assert.equal(K.startForge(x, 'yi', 3, T0 + 1000).ok, false, '器炉一次只锻一件');
+  assert.equal(K.startForge(x, 'yi', 5, T0 + 1000).ok, false, '品阶超过境界');
+  K.collectJob(x, r.job.id, T0 + 6 * H);
+  x.craft.gear.bing = { g: 0, q: 2, r: 4, bless: 0 };
+  x.craft.pity.forge = 3;
+  const r2 = K.startForge(x, 'bing', 3, T0 + 6 * H);
+  assert.equal(r2.job.ok, true, '连败三次必成');
+  const c = K.collectJob(x, r2.job.id, T0 + 12 * H);
+  assert.ok(c.kept);
+  assert.equal(x.craft.gear.bing.g, 3);
+  assert.equal(x.craft.gear.bing.r, 4, '祭炼重数继承');
+  const lv = x.craft.gear.bing.r;
+  let n = 0;
+  while (x.craft.gear.bing.r === lv && n++ < 20) K.refineGear(x, 'bing', T0 + 12 * H);
+  assert.equal(x.craft.gear.bing.r, lv + 1);
+  assert.ok(X.slotBonus(x.craft.gear.bing) <= 0.13);
+});
+
+test('永久加成按境界封顶；新内容刚开放时众仙不变强（老玩家不吃亏）', () => {
+  const x = fresh(5, 0);
+  x.craft.gear = Object.fromEntries(['bing', 'yi', 'pei', 'bao', 'yin'].map((id) => [id, { g: 7, q: 5, r: 15, bless: 0 }]));
+  assert.equal(X.permBonus(x), BONUS_CAP[0]);
+  const y = X.createXian({ now: T0, name: '老', seed: 9 });
+  const before = X.npcOf(y, '7:100').power;
+  y.lastSeen = T0 + 60 * X.DAY;
+  assert.ok(X.npcOf(y, '7:100').power > before, '45 天后众仙跟着变强');
+  y.lastSeen = T0;
+  assert.equal(X.npcOf(y, '7:100').power, before);
+});
+
+test('九重秘境：每天 2 趟，5 步走完；日期往回拨不给进', () => {
+  const x = fresh(21, 2);
+  const s = K.mijingStart(x, T0 + 1000);
+  assert.ok(s.ok);
+  assert.equal(K.mijingStart(x, T0 + 1000).ok, false, '一趟没走完不能再进');
+  let done = false;
+  for (let i = 0; i < 5; i++) { const r = K.mijingChoose(x, i < 4 ? 'safe' : 'fight', T0 + 2000); assert.ok(r.ok); done = r.done; }
+  assert.ok(done);
+  assert.ok(K.mijingStart(x, T0 + 3000).ok);
+  for (let i = 0; i < 5; i++) K.mijingChoose(x, 'risk', T0 + 4000);
+  assert.equal(K.mijingStart(x, T0 + 5000).ok, false, '一天两趟');
+  const y = fresh(22, 2);
+  y.day = { date: '2099-01-01' };
+  assert.equal(K.mijingStart(y, T0 + 1000).ok, false);
+});
+
+test('镇魔天塔：输三次收手，每天最多爬 12 层，镇魔所得每天一次', () => {
+  const x = fresh(31, 9);
+  x.layer = 3;
+  for (let i = 0; i < 40; i++) K.towerFight(x, T0 + i);
+  const st = K.towerStatus(x, T0 + 50);
+  assert.ok(st.climbs <= 12 && st.losses <= 3);
+  assert.ok(!st.canFight);
+  assert.ok(K.towerSweep(x, T0 + 60).ok);
+  assert.equal(K.towerSweep(x, T0 + 70).ok, false);
+});
+
+test('两台手机合并：收过的炉不能再收，材料不相加，永久丹取多的', () => {
+  const x = fresh(41, 1);
+  const r = K.startPill(x, 'juling', T0 + 1000);
+  const b = clone(x);
+  K.collectJob(x, r.job.id, T0 + H);
+  x.realm = 0; x.dxTotal = 0; // 让另一份进度更高做底
+  b.dxTotal = 999999;
+  const m = X.mergeXian(x, b);
+  assert.equal(m.craft.jobs.length, 0, '另一台收过的那炉不再出现');
+  assert.equal(m.craft.res.xianjing, b.craft.res.xianjing, '材料以进度高的那份为准');
+  x.craft.used.guyuan = 7;
+  const m2 = X.mergeXian(x, b);
+  assert.equal(m2.craft.used.guyuan, 7);
+});
+
+test('机器人试玩：节奏、加成、刷凡界不占便宜', () => {
+  const by = Object.fromEntries(PERSONAS.map((p) => [p.id, p]));
+  const max = runPersona(by.max, { maxDays: 520 });
+  const office = runPersona(by.office, { maxDays: 520 });
+  const lives = runPersona(by.lives, { maxDays: 520 });
+  assert.ok(max.days >= 360 && max.days <= 405, `满勤 ${max.days} 天`);
+  assert.ok(office.days >= max.days, '上班族不比满勤快');
+  assert.ok(lives.level < office.level || (lives.days || 9e9) > office.days, '只刷凡界不能比做仙界日常快');
+  assert.ok(max.bonus > 0.6 && max.bonus <= BONUS_CAP[9]);
+  assert.ok(max.tower > 200 && max.tower < 300, `满勤一年爬到 ${max.tower} 层，塔顶留给第二年`);
+});

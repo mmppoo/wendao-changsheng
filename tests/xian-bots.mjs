@@ -1,0 +1,198 @@
+/**
+ * v10.2 机器人试玩：八类玩家按各自的作息玩仙界（含炼丹、炼器、秘境、镇魔塔），看节奏和平衡。
+ * 用法：node tests/xian-bots.mjs        （打印报告）
+ *       node tests/xian-bots.mjs --typical  （打印各境界上班族的永久加成，用来校准 TYPICAL_BONUS）
+ */
+import * as X from '../src/engine/xian.js';
+import * as K from '../src/engine/xianCraft.js';
+import { RECIPES, GEAR_SLOTS, BONUS_CAP } from '../src/data/xianCraft.js';
+
+const MAX_LAYER = X.XIAN_REALMS.length * 4 - 1;
+
+export function pickMainLaw(x) {
+  const g = X.XIAN_REALMS[x.realm].gate || {};
+  const L = x.laws;
+  const ids = Object.keys(L);
+  const needFull = (g.fullLaws || 0) > X.fullLawCount(x);
+  const needRu = (g.ruLaws || 0) > X.ruLawCount(x);
+  const nextFull = X.XIAN_REALMS.slice(x.realm).find((r) => r.gate?.fullLaws > X.fullLawCount(x));
+  const nextRu = X.XIAN_REALMS.slice(x.realm).find((r) => r.gate?.ruLaws > X.ruLawCount(x));
+  if (needFull || (!needRu && nextFull && (!nextRu || X.XIAN_REALMS.indexOf(nextFull) <= X.XIAN_REALMS.indexOf(nextRu)))) {
+    const c = ids.filter((id) => L[id] < X.LAW_FULL).sort((a, b) => L[b] - L[a])[0];
+    if (c) return c;
+  }
+  const r = ids.filter((id) => L[id] >= X.LAW_FULL && L[id] < X.LAW_HE).sort((a, b) => L[b] - L[a])[0];
+  return r || ids.find((id) => L[id] < X.LAW_HE) || ids[0];
+}
+
+/** 一次上线里的「丹器」动作：收炉、服丹、开炉、锻器、祭炼。style：'normal' / 'pvp'（多炼战灵丹）。 */
+export function craftSession(x, now, { style = 'normal' } = {}) {
+  // 收炉
+  for (const j of [...x.craft.jobs]) if (now >= j.end) K.collectJob(x, j.id, now);
+  // 合材料：低阶攒着没用的往上合
+  for (const kind of ['cao', 'jin']) for (let t = 0; t < 3; t++) K.convertRes(x, kind, t, now);
+  // 服丹
+  for (const b of K.bagList(x)) {
+    const r = RECIPES.find((q) => q.id === b.id);
+    if (r.kind === 'fight') continue; // 战灵丹打之前再服
+    if (r.kind === 'rtrial' && !X.realmTrialInfo(x)?.open) continue;
+    for (let i = 0; i < b.count; i++) if (!K.usePill(x, b.id, now).ok) break;
+  }
+  // 开丹炉：先永久丹，再聚灵，再悟道，再破障/战灵
+  const order = RECIPES.filter((r) => x.realm >= r.minRealm).sort((a, b) => prio(x, b, now, style) - prio(x, a, now, style));
+  for (const r of order) {
+    if (K.furnaceState(x, now).free < 1) break;
+    if (prio(x, r, now, style) <= 0) continue;
+    K.startPill(x, r.id, now);
+  }
+  // 器炉：最弱的槽锻到能锻的最高品
+  if (!K.jobsOf(x, 'gear').length) {
+    const g = K.maxGrade(x);
+    const slots = GEAR_SLOTS.map((s) => ({ id: s.id, b: X.slotBonus(x.craft.gear[s.id]), g: x.craft.gear[s.id]?.g ?? -1 })).sort((a, b) => a.b - b.b);
+    for (const s of slots) {
+      if (s.g >= g) continue;
+      if (K.startForge(x, s.id, g, now).ok) break;
+    }
+  }
+  // 祭炼：重数最低的先祭，留一点仙晶开炉
+  for (let i = 0; i < 6; i++) {
+    const s = GEAR_SLOTS.map((q) => ({ id: q.id, g: x.craft.gear[q.id] })).filter((q) => q.g).sort((a, b) => a.g.r - b.g.r)[0];
+    if (!s || x.craft.res.xianjing < 400) break;
+    if (!K.refineGear(x, s.id, now).ok) break;
+  }
+  // 重铸：成色最差的、仙晶宽裕时
+  const worst = GEAR_SLOTS.map((q) => ({ id: q.id, g: x.craft.gear[q.id] })).filter((q) => q.g && q.g.q < 2).sort((a, b) => a.g.q - b.g.q)[0];
+  if (worst && x.craft.res.xianjing > 1500) K.recastGear(x, worst.id, now);
+}
+function prio(x, r, now, style) {
+  const have = K.bagList(x).find((b) => b.id === r.id)?.count || 0;
+  const inFurnace = x.craft.jobs.filter((j) => j.what === r.id).length;
+  const st = K.pillUseStatus(x, r.id, now);
+  if (r.kind === 'perm') return st.left - have - inFurnace > 0 ? 100 + r.minRealm : 0;
+  if (r.kind === 'dx') return have + inFurnace < 2 ? 90 : 0;
+  if (r.kind === 'law') return st.left - have - inFurnace > 0 && !(r.onlyRu && x.laws[x.mainLaw] < X.LAW_FULL) ? 80 : 0;
+  if (r.kind === 'rtrial') return X.realmTrialInfo(x) && x.layer >= 2 && have + inFurnace < 1 ? 85 : 0;
+  if (r.kind === 'fight') return style === 'pvp' && have + inFurnace < 2 ? 95 : 0;
+  return 0;
+}
+
+/** 秘境、镇魔塔。 */
+export function adventureSession(x, now, { style = 'normal' } = {}) {
+  const fightPill = () => { if (style === 'pvp' && !K.fightBuffLeft(x).fights) K.usePill(x, 'zixiao', now); };
+  while (K.mijingStatus(x, now).left > 0) {
+    if (!K.mijingStart(x, now).ok) break;
+    for (let s = 0; s < 6 && x.craft.mijing.run; s++) {
+      const run = x.craft.mijing.run;
+      const st = K.mijingStep(run);
+      fightPill();
+      const p = X.playerPower(x, 'challenge', K.fightBuffLeft(x).fights ? K.fightBuffLeft(x).pct : 0);
+      if (!st.boss) {
+        const ch = X.winChance(p, K.mijingFoe(x, run, st.risk.mult));
+        K.mijingChoose(x, ch > 0.55 ? 'risk' : 'safe', now);
+      } else {
+        const ch = X.winChance(p, K.mijingFoe(x, run, 1));
+        K.mijingChoose(x, ch > 0.3 ? 'fight' : 'leave', now);
+      }
+    }
+  }
+  for (let i = 0; i < 20; i++) {
+    const st = K.towerStatus(x, now);
+    if (!st.canFight) break;
+    if (st.chance < 0.2) break;
+    fightPill();
+    if (!K.towerFight(x, now).ok) break;
+  }
+  K.towerSweep(x, now);
+}
+
+/** 凡界那一套（官位、差事、试炼…），和旧模拟一样。 */
+function dailyCore(x, now, { chores = true, challenges = true, trials = true } = {}) {
+  x.mainLaw = pickMainLaw(x);
+  X.claimTianshi(x, now);
+  X.claimSalary(x, now);
+  while (x.pills > 0) X.takePill(x, now);
+  X.checkinBonus(x, now);
+  if (chores) for (let i = 0; i < 3; i++) X.doChore(x, now);
+  if (trials) for (let i = 0; i < 3; i++) { x.mainLaw = pickMainLaw(x); X.dailyTrial(x, now); }
+  X.lifeBonus(x, 80, now); X.lifeBonus(x, 80, now);
+  if (challenges) {
+    for (let i = 0; i < 4; i++) {
+      const tg = X.challengeTargets(x, now + i * 40 * 60000, 8);
+      if (!tg.list.length) break;
+      const best = tg.list.slice().sort((a, b) => b.chance - a.chance)[0];
+      if (best.chance < 0.3) break;
+      if (!X.challenge(x, best.key, now + i * 40 * 60000).ok) break;
+    }
+  }
+  for (let i = 0; i < 3; i++) { if (X.realmTrialInfo(x)?.open) X.realmTrial(x, now); }
+}
+
+export const PERSONAS = [
+  { id: 'max', name: '满勤', hours: [8, 12, 18, 22], days: () => true },
+  { id: 'office', name: '上班族', hours: [8, 21], days: () => true },
+  { id: 'alt', name: '隔天', hours: [20], days: (d) => d % 2 === 0 },
+  { id: 'weekend', name: '周末', hours: [10, 20], days: (d) => [0, 6].includes(new Date(2026, 11, 6 + d).getDay()) },
+  { id: 'casual', name: '一天一次', hours: [20], days: () => true },
+  { id: 'pvp', name: 'PvP 卷王', hours: [8, 12, 18, 22], days: () => true, style: 'pvp' },
+  { id: 'lives', name: '轮回狂魔', hours: [20], days: () => true, core: { chores: false, trials: false }, noAdventure: true },
+  { id: 'late90', name: '后来新人（第 90 天）', hours: [8, 21], days: () => true, start: 90 },
+];
+
+export function runPersona(p, { maxDays = 700, seed = 4242, craft = true } = {}) {
+  const t0 = new Date(2026, 11, 6, 0, 0, 0).getTime();
+  const start = p.start || 0;
+  const x = X.createXian({ now: t0 + start * X.DAY + 8 * X.HOUR, name: p.name, laws: { sword: 5, thunder: 5, time: 5, space: 5, chaos: 5, star: 2, array: 1 }, seed });
+  x.office = 'pantao';
+  const reach = {};
+  const snap = {};
+  const stuck = [];
+  let stuckStart = null;
+  const typical = {};
+  let day;
+  for (day = start; day < maxDays + start; day++) {
+    if (!p.days(day)) continue;
+    for (const h of p.hours) {
+      const now = t0 + day * X.DAY + h * X.HOUR;
+      X.tick(x, now);
+      dailyCore(x, now, p.core);
+      if (craft) {
+        craftSession(x, now, { style: p.style });
+        if (!p.noAdventure) adventureSession(x, now, { style: p.style });
+      }
+      for (let i = 0; i < 3; i++) { if (X.realmTrialInfo(x)?.open) X.realmTrial(x, now); }
+      while (X.canBreak(x)) { if (!X.breakthrough(x, now).ok) break; }
+    }
+    // 卡关：圆满且道行够，但条件没满足
+    const blocked = x.layer === 3 && x.realm < 9 && x.dx >= X.layerNeed(x) && !X.gateStatus(x).ok;
+    if (blocked && stuckStart == null) stuckStart = day;
+    if (!blocked && stuckStart != null) { stuck.push(day - stuckStart); stuckStart = null; }
+    const n = X.XIAN_REALMS[x.realm].name;
+    if (reach[n] == null) reach[n] = day;
+    const lv = x.realm + x.layer / 4;
+    (typical[x.realm] ||= []).push(X.permBonus(x));
+    if (day - start === 120 || day === 390 || day === 200) snap[day] = { realm: X.realmName(x), level: lv, bonus: X.permBonus(x), cap: BONUS_CAP[x.realm], res: { ...x.craft.res }, tower: x.craft.tower.best };
+    if (x.realm * 4 + x.layer >= MAX_LAYER) { reach['无极圆满'] = day; break; }
+  }
+  const medians = Object.fromEntries(Object.entries(typical).map(([r, arr]) => { const s = arr.slice().sort((a, b) => a - b); return [r, s[Math.floor(s.length / 2)]]; }));
+  return {
+    persona: p.id, name: p.name, start, days: reach['无极圆满'] ?? null, reach, snap, final: X.realmName(x),
+    level: x.realm + x.layer / 4, bonus: X.permBonus(x), stuckAvg: stuck.length ? stuck.reduce((a, b) => a + b, 0) / stuck.length : 0, stuckMax: Math.max(0, ...stuck),
+    tower: x.craft.tower.best, gear: Object.fromEntries(GEAR_SLOTS.map((s) => [s.id, K.gearName(x, s.id)])), used: x.craft.used, medians, x,
+  };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const rows = [];
+  for (const p of PERSONAS) {
+    const r = runPersona(p, { maxDays: 760 });
+    rows.push(r);
+    const s390 = r.snap[390];
+    console.log(`${r.name.padEnd(10)} 无极圆满 ${r.days ?? '—'} 天 | 第390天 ${s390?.realm ?? r.final}（加成 ${s390 ? (s390.bonus * 100).toFixed(0) : '—'}% / 上限 ${s390 ? (s390.cap * 100).toFixed(0) : '—'}%）| 塔 ${r.tower} 层 | 卡关平均 ${r.stuckAvg.toFixed(1)} 天，最长 ${r.stuckMax} 天`);
+  }
+  if (process.argv.includes('--typical')) {
+    const o = rows.find((r) => r.persona === 'office');
+    console.log('上班族各境界永久加成中位数：', Object.entries(o.medians).map(([k, v]) => `${X.XIAN_REALMS[k].name} ${(v * 100).toFixed(1)}%`).join('，'));
+  }
+  const res = rows.find((r) => r.persona === 'office').snap[390]?.res;
+  if (res) console.log('上班族第 390 天库存：', JSON.stringify(res));
+}

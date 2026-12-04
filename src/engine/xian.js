@@ -12,6 +12,10 @@ function todayKey(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 import { LAWS, LAW_BY_ID, LAW_STAGES } from '../data/realms.js';
+import {
+  RES_IDS, BONUS_CAP, BONUS_TOTAL_CAP, TYPICAL_BONUS, TYPICAL_RAMP_DAYS, tierOfRealm,
+  RECIPE_BY_ID, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, REFINE_STEP,
+} from '../data/xianCraft.js';
 
 export const HOUR = 3600 * 1000;
 export const DAY = 24 * HOUR;
@@ -168,6 +172,7 @@ export function createXian({ now, name = '无名', laws = {}, mainLaw = null, se
     court: { mine: null, seats: {}, best: 8, protectUntil: 0, cooldownUntil: 0, defendedAt: num(now), reports: [] },
     stats: { wins: 0, losses: 0, defends: 0, lost: 0, chores: 0, trials: 0 },
     pills: 0,
+    craft: normalizeCraft(null, now),
   };
 }
 
@@ -211,7 +216,107 @@ export function normalizeXian(x) {
   };
   x.stats = x.stats && typeof x.stats === 'object' ? x.stats : {};
   x.pills = Math.max(0, Math.floor(num(x.pills)));
+  x.craft = normalizeCraft(x.craft, x.lastSeen);
   return x;
+}
+
+/**
+ * v10.2 仙界内容第一期的存档：资源、丹炉炉位、成丹、仙器、秘境、镇魔塔。
+ * since：这份仙身第一次见到新内容的时间（众仙、试炼跟着它慢慢变强，老玩家有 45 天补装备）。
+ */
+export function normalizeCraft(c, now) {
+  const src = c && typeof c === 'object' ? c : {};
+  const res = {};
+  for (const id of RES_IDS) res[id] = Math.max(0, Math.floor(num(src.res?.[id])));
+  const gear = {};
+  for (const sl of GEAR_SLOTS) {
+    const g = src.gear?.[sl.id];
+    if (g && typeof g === 'object' && GEAR_GRADES[g.g]) {
+      gear[sl.id] = { g: Math.floor(num(g.g)), q: Math.max(0, Math.min(GEAR_QUALITIES.length - 1, Math.floor(num(g.q)))), r: Math.max(0, Math.min(15, Math.floor(num(g.r)))), bless: Math.max(0, num(g.bless)) };
+    }
+  }
+  const obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+  return {
+    since: num(src.since, num(now)) || num(now),
+    res,
+    seq: Math.max(0, Math.floor(num(src.seq))),
+    jobs: Array.isArray(src.jobs) ? src.jobs.filter((j) => j && typeof j === 'object' && j.id).slice(0, 8) : [],
+    collected: Array.isArray(src.collected) ? src.collected.slice(-60) : [],
+    pity: obj(src.pity),
+    bag: obj(src.bag),
+    used: obj(src.used),
+    week: obj(src.week),
+    buff: obj(src.buff),
+    gear,
+    tower: { best: Math.max(0, Math.min(300, Math.floor(num(src.tower?.best)))) },
+    mijing: obj(src.mijing),
+  };
+}
+
+/** 加资源（cao@ / jin@ 按境界换成对应阶的材料）。返回实际加了什么。 */
+export function addRes(x, gain, realmForTier = null) {
+  const out = {};
+  if (!x.craft) x.craft = normalizeCraft(null, x.lastSeen);
+  const tier = tierOfRealm(realmForTier == null ? x.realm : realmForTier);
+  for (const [k0, v] of Object.entries(gain || {})) {
+    const k = k0 === 'cao@' ? `cao${tier}` : k0 === 'jin@' ? `jin${tier}` : k0;
+    const n = Math.max(0, Math.round(num(v)));
+    if (!n || !(k in x.craft.res)) continue;
+    x.craft.res[k] += n;
+    out[k] = (out[k] || 0) + n;
+  }
+  return out;
+}
+
+// ---------- v10.2 战力加成 ----------
+/** 一个仙器槽的加成：品阶底子 × 成色 + 祭炼，每槽最多 13%。 */
+export function slotBonus(g) {
+  if (!g || !GEAR_GRADES[g.g]) return 0;
+  return Math.min(SLOT_CAP, GEAR_GRADES[g.g].base * GEAR_QUALITIES[g.q || 0].mult + REFINE_STEP * num(g.r));
+}
+export function gearBonus(x) {
+  let b = 0;
+  for (const sl of GEAR_SLOTS) b += slotBonus(x.craft?.gear?.[sl.id]);
+  return b;
+}
+export function pillBonus(x) {
+  let b = 0;
+  for (const [id, n] of Object.entries(x.craft?.used || {})) {
+    const r = RECIPE_BY_ID[id];
+    if (r?.kind === 'perm') b += r.bonus * Math.min(r.life, num(n));
+  }
+  return b;
+}
+/** 仙器 + 永久仙丹，按境界封顶（服务器只认这个数，也按同一张表卡）。没有 craft 的（服务器那边的行）用上传的数。 */
+export function permBonus(x) {
+  const cap = BONUS_CAP[Math.max(0, Math.min(BONUS_CAP.length - 1, num(x?.realm)))];
+  const raw = x?.craft ? gearBonus(x) + pillBonus(x) : num(x?.permBonus);
+  return Math.max(0, Math.min(cap, raw));
+}
+/** 同境界普通玩家的永久加成（level = 境界 + 层/4），乘上新内容开放以来的进度（0~1）。 */
+export function typicalBonus(level, ramp = 1) {
+  const L = Math.max(0, Math.min(9.99, num(level)));
+  const i = Math.floor(L);
+  const a = TYPICAL_BONUS[i];
+  const b = TYPICAL_BONUS[Math.min(TYPICAL_BONUS.length - 1, i + 1)];
+  return (a + (b - a) * (L - i)) * Math.max(0, Math.min(1, num(ramp)));
+}
+/** 新内容开放了多久（0~1，45 天涨满）。本机按这份仙身第一次见到新内容算，服务器按全服开放时间算。 */
+export function craftRamp(x) {
+  const since = num(x?.craft?.since, NaN);
+  if (!Number.isFinite(since)) return 0;
+  return Math.max(0, Math.min(1, (num(x.lastSeen) - since) / (TYPICAL_RAMP_DAYS * DAY)));
+}
+/** 某个强度（境界 + 层/4）的普通仙家：法则重数和加成都按同境界普通玩家算。 */
+export function levelPower(level, ramp = 1, mult = 1) {
+  // 超过无极圆满的（镇魔塔顶层）：每多 1 境强 1.55 倍
+  const over = Math.max(0, num(level) - 9.75);
+  if (over > 0) return Math.round(levelPower(9.75, ramp, mult) * Math.pow(1.55, over));
+  const L = Math.max(0, Math.min(9.75, num(level)));
+  const realm = Math.floor(L);
+  const layer = Math.min(3, Math.floor((L - realm) * 4 + 1e-9));
+  const lawPts = Math.min(70, Math.round(31 + 3.6 * L));
+  return Math.round(powerOf({ realm, layer, lawPts, bonus: typicalBonus(L, ramp) }) * mult);
 }
 
 // ---------- 时间与每日次数 ----------
@@ -370,7 +475,8 @@ export function claimTianshi(x, now) {
   const dx = Math.round(hours * FEN * speed);
   const r = addDx(x, dx);
   const law = addLawExp(x, hours * TIANSHI_LAW_PER_HOUR);
-  return { ok: true, hours, dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, speed };
+  const res = addRes(x, { xingsha: Math.floor(hours / 3) });
+  return { ok: true, hours, dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, speed, res };
 }
 
 // ---------- 俸禄、仙丹、差事 ----------
@@ -389,7 +495,8 @@ export function claimSalary(x, now) {
   const r = addDx(x, amount);
   let pill = 0;
   if (x.office === 'danfang' && !d.pill) { d.pill = true; x.pills++; pill = 1; }
-  return { ok: true, dx: r.gained, layers: r.layers, pill, rank: rankInfo(x).name };
+  const res = addRes(x, { xianjing: rankInfo(x).salary * 10 * (x.office === 'tianhe' ? 1.6 : 1) });
+  return { ok: true, dx: r.gained, layers: r.layers, pill, rank: rankInfo(x).name, res };
 }
 
 export function takePill(x, now) {
@@ -416,20 +523,24 @@ export function doChore(x, now) {
   const r = addDx(x, fen * FEN);
   const law = addLawExp(x, 30);
   x.stats.chores = num(x.stats.chores) + 1;
-  return { ok: true, text: choreText(x, done + num(x.stats.chores)), dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: CHORES_PER_DAY - d.chores };
+  // 各司差事顺手带回的材料
+  const extra = { pantao: { 'cao@': 2 }, danfang: { 'cao@': 1, xingsha: 1 }, tianhe: { xingsha: 2 }, leibu: { 'jin@': 1 }, doubu: { 'jin@': 1 } }[x.office] || {};
+  const res = addRes(x, { xianjing: 30 + 10 * x.realm, 'cao@': 1, ...extra });
+  return { ok: true, text: choreText(x, done + num(x.stats.chores)), dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: CHORES_PER_DAY - d.chores, res };
 }
 
 // ---------- 战力与斗法 ----------
 export function powerOf({ realm = 0, layer = 0, lawPts = 25, bonus = 0 }) {
   return Math.round(1000 * Math.pow(1.55, realm + layer / 4) * (1 + 0.03 * lawPts) * (1 + bonus));
 }
-export function playerPower(x, kind = 'base') {
+export function playerPower(x, kind = 'base', extra = 0) {
   let bonus = 0;
   if (x.office === 'leibu' && (kind === 'trial' || kind === 'challenge')) bonus += 0.08;
   if (x.office === 'doubu' && kind === 'challenge') bonus += 0.05;
   if (x.office === 'tianshu' && kind === 'defend') bonus += 0.1;
   bonus += 0.04 * heLawCount(x);
-  return powerOf({ realm: x.realm, layer: x.layer, lawPts: lawPoints(x), bonus });
+  bonus += permBonus(x) + num(extra);
+  return powerOf({ realm: x.realm, layer: x.layer, lawPts: lawPoints(x), bonus: Math.min(BONUS_TOTAL_CAP, bonus) });
 }
 
 /** 胜率：战力比的四次方。 */
@@ -494,7 +605,8 @@ export function npcOf(x, id) {
   const realm = Math.floor(level);
   const layer = Math.min(3, Math.floor((level - realm) * 4 + 1e-9));
   const lawPts = Math.min(70, Math.round(28 + 3.6 * level + rand01(`${x.seed}|npc|${id}|l`) * 6 + (k <= 2 ? 6 : 0)));
-  const bonus = k === 1 ? 0.75 : k === 2 ? 0.15 + 0.3 * s : k === 3 ? 0.08 * s : 0;
+  // v10.2 众仙也炼器服丹：按同境界普通玩家的加成一起变强（新内容开放后 45 天慢慢涨满）
+  const bonus = (k === 1 ? 0.75 : k === 2 ? 0.15 + 0.3 * s : k === 3 ? 0.08 * s : 0) + typicalBonus(level, craftRamp(x));
   const h = hash(`${x.seed}|npc|${id}|n`);
   const title = k === 1 ? '天尊' : k <= 3 ? '帝君' : NPC_TITLE[h % 6];
   const combos = NPC_SURNAME.length * NPC_GIVEN.length; // 600
@@ -663,7 +775,8 @@ export function dailyTrial(x, now) {
   const r = addDx(x, Math.round((win ? 2 : 0.5) * FEN * mult));
   const law = addLawExp(x, Math.round((win ? 60 : 20) * mult));
   x.stats.trials = num(x.stats.trials) + 1;
-  return { ok: true, win, foe, log: fightLog(seedStr, x.name, foe.name, p, foe.power, win), dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: TRIALS_PER_DAY - d.trials };
+  const res = addRes(x, { daoyun: Math.round((win ? 3 : 1) * mult) });
+  return { ok: true, win, foe, res, log: fightLog(seedStr, x.name, foe.name, p, foe.power, win), dx: r.gained, layers: r.layers, law: law.gained, lawUps: law.ups, left: TRIALS_PER_DAY - d.trials };
 }
 
 /** 破境试炼：卡在需要试炼的那一境的圆满时开放，每天 3 次。 */
@@ -671,7 +784,7 @@ export function realmTrialInfo(x) {
   const g = XIAN_REALMS[x.realm].gate;
   if (!g?.trial || x.trials?.[g.trial]) return null;
   const t = XIAN_TRIALS[g.trial];
-  return { id: g.trial, ...t, open: x.layer >= 3, power: Math.round(powerOf({ realm: x.realm, layer: 3, lawPts: lawPoints(x) }) * t.mult) };
+  return { id: g.trial, ...t, open: x.layer >= 3, power: Math.round(powerOf({ realm: x.realm, layer: 3, lawPts: lawPoints(x), bonus: typicalBonus(x.realm + 0.75, craftRamp(x)) }) * t.mult) };
 }
 
 export function realmTrial(x, now) {
@@ -683,11 +796,14 @@ export function realmTrial(x, now) {
   const used = num(d.rtrials);
   if (d.locked || used >= REALM_TRIALS_PER_DAY) return { ok: false, reason: `今天的${info.name}次数用完了` };
   d.rtrials = used + 1;
-  const p = playerPower(x, 'trial');
+  // 破障金丹：打这一场才消耗
+  const pz = num(x.craft?.buff?.rtrial);
+  const p = playerPower(x, 'trial', pz);
+  if (pz && x.craft) x.craft.buff.rtrial = 0;
   const seedStr = `${x.seed}|rt|${d.date}|${used}|${info.id}`;
   const win = rand01(seedStr) < winChance(p, info.power);
   if (win) x.trials[info.id] = num(now) || 1;
-  return { ok: true, win, foe: { name: info.foe, power: info.power }, name: info.name, log: fightLog(seedStr, x.name, info.foe, p, info.power, win), left: REALM_TRIALS_PER_DAY - d.rtrials };
+  return { ok: true, win, pill: pz > 0, foe: { name: info.foe, power: info.power }, name: info.name, log: fightLog(seedStr, x.name, info.foe, p, info.power, win), left: REALM_TRIALS_PER_DAY - d.rtrials };
 }
 
 // ---------- 凡界那边送来的 ----------
@@ -698,6 +814,7 @@ export function checkinBonus(x, now) {
   if (d.checkin || d.locked) return 0;
   d.checkin = true;
   const fen = CHECKIN_FEN * (x.office === 'siming' ? 2 : 1);
+  addRes(x, { xianjing: 50, xingsha: 2 });
   return addDx(x, fen * FEN).gained;
 }
 
@@ -777,7 +894,28 @@ export function mergeXian(a, b) {
   const st = {};
   for (const k of new Set([...Object.keys(a.stats || {}), ...Object.keys(b.stats || {})])) st[k] = Math.max(num(a.stats?.[k]), num(b.stats?.[k]));
   out.stats = st;
+  out.craft = mergeCraft(a.craft, b.craft, hi === a ? 'a' : 'b');
   return normalizeXian(out);
+}
+
+/**
+ * 两台手机的仙界内容存档：资源、炉位、仙器都以进度高的那份为准（不能两边相加刷材料）；
+ * 永久仙丹服过几颗、塔爬到几层取大的；任何一边已经收过的炉子，另一边不能再收一次。
+ */
+function mergeCraft(ca, cb, hiKey) {
+  if (!ca) return cb;
+  if (!cb) return ca;
+  const hi = hiKey === 'a' ? ca : cb;
+  const out = JSON.parse(JSON.stringify(hi));
+  const collected = [...new Set([...(ca.collected || []), ...(cb.collected || [])])].slice(-60);
+  out.collected = collected;
+  out.jobs = (out.jobs || []).filter((j) => !collected.includes(j.id));
+  out.seq = Math.max(num(ca.seq), num(cb.seq));
+  out.since = Math.min(num(ca.since, Infinity), num(cb.since, Infinity));
+  out.used = { ...(out.used || {}) };
+  for (const k of new Set([...Object.keys(ca.used || {}), ...Object.keys(cb.used || {})])) out.used[k] = Math.max(num(ca.used?.[k]), num(cb.used?.[k]));
+  out.tower = { best: Math.max(num(ca.tower?.best), num(cb.tower?.best)) };
+  return out;
 }
 
 // ---------- 排行（本机：自己 + NPC） ----------

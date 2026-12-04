@@ -15,6 +15,7 @@ import {
   tianliYear, XIAN_LAW_STAGES, LAW_RU,
 } from '../src/engine/xian.js';
 import { LAWS } from '../src/data/realms.js';
+import { BONUS_CAP } from '../src/data/xianCraft.js';
 
 export const COURT_SEED = Number(process.env.WENDAO_COURT_SEED || 20261204);
 /** 仙界篇上线时间：单机先玩的仙身，联网时按它自己的生成时间算，但最早只认到这一天。 */
@@ -28,7 +29,12 @@ const DEFENSE_WINDOW_MS = 8 * HOUR;
 function cnDate(t) {
   return new Date(t + 8 * HOUR).toISOString().slice(0, 10);
 }
-const npcWorld = { seed: COURT_SEED, court: { mine: null, seats: {} } };
+/**
+ * 神庭众仙。v10.2 起众仙也按同境界普通玩家的装备一起变强：从仙界内容第一期在全服开放（WENDAO_CRAFT_EPOCH）起 45 天涨满；
+ * 没配这个时间就不变强（正式开放前不会把老玩家打下来）。lastSeen 每次取服务器当前时间。
+ */
+export const CRAFT_EPOCH = Number(process.env.WENDAO_CRAFT_EPOCH) || Infinity;
+const npcWorld = { seed: COURT_SEED, court: { mine: null, seats: {} }, craft: { since: CRAFT_EPOCH }, lastSeen: 0 };
 const seatKey = (rk, i) => `${rk}:${i}`;
 const parseSeat = (k) => { const [a, b] = String(k).split(':').map(Number); return { rank: a, idx: b }; };
 function validSeat(k) {
@@ -110,6 +116,8 @@ export function migrateXian(db) {
       what TEXT NOT NULL
     );
   `);
+  // v10.2 仙器、永久仙丹的加成（游戏上传，按境界封顶）
+  try { db.exec('ALTER TABLE xian ADD COLUMN perm_bonus REAL NOT NULL DEFAULT 0'); } catch { /* 已经有了 */ }
 }
 
 /**
@@ -158,21 +166,25 @@ export function sanitizeSnapshot(x, firstSeen, t) {
   }
   const office = OFFICE_BY_ID[src.office] ? src.office : null;
   const name = String(src.name ?? '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 12) || null;
-  return { realm, layer, laws, office, name, clamped };
+  // 仙器 + 永久仙丹：按境界封顶（和游戏里同一张表）
+  const permBonus = Math.max(0, Math.min(BONUS_CAP[realm], Number(src.bonus) || 0));
+  return { realm, layer, laws, office, name, clamped, permBonus };
 }
 
 function snapPower(row, kind = 'base') {
   const laws = typeof row.laws === 'string' ? JSON.parse(row.laws || '{}') : (row.laws || {});
-  return playerPower({ realm: row.realm, layer: row.layer, laws, office: row.office }, kind);
+  return playerPower({ realm: row.realm, layer: row.layer, laws, office: row.office, permBonus: Number(row.perm_bonus) || 0 }, kind);
 }
 
 export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn = () => crypto.randomInt(0, 1e9) / 1e9 }) {
   migrateXian(db);
+  Object.defineProperty(npcWorld, 'lastSeen', { get: () => now(), configurable: true });
   const st = {
     get: db.prepare('SELECT * FROM xian WHERE player_no = ?'),
     insert: db.prepare(`INSERT INTO xian(player_no, name, realm, layer, law_pts, laws, office, power, best_rank, first_seen, realm_at, updated_at, clamped, defended_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 8, ?, ?, ?, ?, ?)`),
     update: db.prepare(`UPDATE xian SET name = ?, realm = ?, layer = ?, law_pts = ?, laws = ?, office = ?, power = ?, realm_at = ?, updated_at = ?, clamped = ? WHERE player_no = ?`),
+    setBonus: db.prepare('UPDATE xian SET perm_bonus = ? WHERE player_no = ?'),
     setBest: db.prepare('UPDATE xian SET best_rank = MIN(best_rank, ?) WHERE player_no = ?'),
     setDefended: db.prepare('UPDATE xian SET defended_at = ? WHERE player_no = ?'),
     setCooldown: db.prepare('UPDATE xian SET cooldown_until = ? WHERE player_no = ?'),
@@ -388,7 +400,7 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
     const firstSeen = old?.first_seen || Math.max(XIAN_RELEASE, Math.min(t, claimed));
     const s = sanitizeSnapshot(body.xian, firstSeen, t);
     const pts = Object.values(s.laws).reduce((a, b) => a + b, 0);
-    const power = playerPower({ realm: s.realm, layer: s.layer, laws: s.laws, office: s.office });
+    const power = playerPower({ realm: s.realm, layer: s.layer, laws: s.laws, office: s.office, permBonus: s.permBonus });
     const name = s.name || p.name || null;
     if (!old) {
       st.insert.run(p.no, name, s.realm, s.layer, pts, JSON.stringify(s.laws), s.office, power, firstSeen, t, t, s.clamped ? 1 : 0, t);
@@ -403,9 +415,13 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
       const oldLaws = JSON.parse(old.laws || '{}');
       for (const id of Object.keys(s.laws)) laws[id] = Math.max(s.laws[id], Number(oldLaws[id]) || 0);
       const lp = Object.values(laws).reduce((a, b) => a + b, 0);
-      const pw = playerPower({ realm, layer, laws, office: s.office });
+      // 加成只升不降（装备不会掉），但不能超过当前境界的上限
+      const pb = Math.min(BONUS_CAP[realm], Math.max(s.permBonus, Number(old.perm_bonus) || 0));
+      const pw = playerPower({ realm, layer, laws, office: s.office, permBonus: pb });
       st.update.run(name, realm, layer, lp, JSON.stringify(laws), s.office, pw, realmAt, t, s.clamped ? 1 : 0, p.no);
+      st.setBonus.run(pb, p.no);
     }
+    if (!old) st.setBonus.run(s.permBonus, p.no);
     const cur = st.get.get(p.no);
     const curLaws = JSON.parse(cur.laws || '{}');
     const done = firsts(p.no, cur.name, cur.realm, curLaws, t, !s.clamped);

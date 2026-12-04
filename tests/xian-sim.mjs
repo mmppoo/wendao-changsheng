@@ -3,6 +3,7 @@
  * 用法：node tests/xian-sim.mjs
  */
 import * as X from '../src/engine/xian.js';
+import { craftSession, adventureSession } from './xian-bots.mjs';
 
 const MAX_LAYER = X.XIAN_REALMS.length * 4 - 1;
 
@@ -23,7 +24,7 @@ function pickMainLaw(x) {
   return r || ids.find((id) => L[id] < X.LAW_HE) || ids[0];
 }
 
-export function simulate({ every = 1, label = '', maxDays = 900, office = 'pantao', lifeScore = 80, seed = 12345, idle = false, startLaws = { sword: 5, thunder: 5, time: 5, space: 5, chaos: 5, star: 2, array: 1 } } = {}) {
+export function simulate({ every = 1, label = '', maxDays = 900, office = 'pantao', lifeScore = 80, seed = 12345, idle = false, craft = true, startLaws = { sword: 5, thunder: 5, time: 5, space: 5, chaos: 5, star: 2, array: 1 } } = {}) {
   const t0 = new Date(2026, 11, 5, 20, 0, 0).getTime();
   const x = X.createXian({ now: t0, name: '测试', laws: startLaws, seed });
   x.office = office;
@@ -52,6 +53,8 @@ export function simulate({ every = 1, label = '', maxDays = 900, office = 'panta
       const r = X.challenge(x, best.key, now + i * 40 * 60000);
       if (!r.ok) break;
     }
+    // v10.2 丹炉、器炉、秘境、镇魔塔（早晚各一次）
+    if (craft) for (const h of (day ? [-9, 0] : [0])) { craftSession(x, now + h * X.HOUR); adventureSession(x, now + h * X.HOUR); }
     for (let i = 0; i < 3; i++) { if (X.realmTrialInfo(x)?.open) X.realmTrial(x, now); }
     while (X.canBreak(x)) { const r = X.breakthrough(x, now + 3 * X.HOUR); if (!r.ok) break; }
     trace[day] = x.realm * 4 + x.layer;

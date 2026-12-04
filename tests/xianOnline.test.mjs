@@ -207,3 +207,19 @@ test('仙史纪年 + 全服小喇叭：突破、第一、夺位都上喇叭；�
   assert.equal((await call('GET', '/v1/xian/bulletin')).status, 404, '邸报已撤');
   srv.close();
 });
+
+test('v10.2 仙器加成：上传的加成按境界封顶，只升不降，算进战力榜', async () => {
+  const { srv, call, login, tick } = await start();
+  tick(60 * DAY);
+  const a = await login('A', '甲');
+  await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 1, layer: 0, laws: allLaws(5), bornAt: T0, bonus: 5 } }, a);
+  const b1 = await call('GET', '/v1/xian/board?type=power&limit=5');
+  const row = b1.json.list.find((r) => r.name === '甲');
+  const { playerPower } = await import('../src/engine/xian.js');
+  const { BONUS_CAP } = await import('../src/data/xianCraft.js');
+  assert.equal(row.power, playerPower({ realm: 1, layer: 0, laws: allLaws(5), permBonus: BONUS_CAP[1] }), '超上限的按上限算');
+  await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 1, layer: 0, laws: allLaws(5), bornAt: T0, bonus: 0 } }, a);
+  const b2 = await call('GET', '/v1/xian/board?type=power&limit=5');
+  assert.equal(b2.json.list.find((r) => r.name === '甲').power, row.power, '旧手机传上来的低加成不会把战力拉低');
+  srv.close();
+});

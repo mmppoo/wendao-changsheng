@@ -3,6 +3,8 @@
  * 服务地址写在页面 <meta name="wendao-api-base">（打包时 --api-base 注入）；没写就是单机，什么都不连。
  * 连不上、没登录都不报错打断游戏，仙界自动退回单机。
  */
+import { permBonus } from './xian.js';
+
 const TOKEN_KEY = 'wendao.v3.token';
 const PLAYER_KEY = 'wendao.v3.player';
 const DEVICE_KEY = 'wendao.v3.device';
@@ -108,7 +110,7 @@ export async function apiPublic(path) {
 /** 上传给服务器的仙身快照（只要算战力和排名用的几样）。 */
 export function xianSnapshot(x) {
   // seat：单机里坐着的官位，第一次联网时服务器照样给一个同品的位置
-  return { name: x.name, realm: x.realm, layer: x.layer, laws: x.laws, office: x.office, bornAt: x.bornAt, seat: x.court?.online ? null : (x.court?.mine || null) };
+  return { name: x.name, realm: x.realm, layer: x.layer, laws: x.laws, office: x.office, bornAt: x.bornAt, bonus: permBonus(x), seat: x.court?.online ? null : (x.court?.mine || null) };
 }
 
 /** 把服务器的官位状态写回本机仙身（官位以服务器为准）。 */
