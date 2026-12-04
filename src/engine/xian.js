@@ -7,7 +7,10 @@
  * - 神庭八品职位，名额固定，挑战高一品的在任者，赢了换位；本机版由仙界 NPC 坐满（按种子生成，不存档）。
  * - 防改时间：往回拨什么都不给；天时最多攒 24 小时；每天的次数按日期记，日期往回拨按「已用完」算。
  */
-import { todayKey } from './ads.js';
+// 不引 ads.js（服务器也要用这份规则，ads.js 会带进一堆游戏代码）
+function todayKey(now = new Date()) {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
 import { LAWS, LAW_BY_ID, LAW_STAGES } from '../data/realms.js';
 
 export const HOUR = 3600 * 1000;

@@ -1,5 +1,5 @@
 /**
- * 《这仙我修定了》账号服务：TapTap 登录 → 固定玩家号；存档上传下载；排行榜。
+ * 《这仙我修定了》账号服务：TapTap 登录 → 固定玩家号；存档上传下载；排行榜；仙界神庭联网（xianCourt.mjs）。
  *
  * 运行：node server/wendao-api.mjs
  * 环境变量：
@@ -19,6 +19,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { installXian } from './xianCourt.mjs';
 
 const PORT = Number(process.env.WENDAO_PORT || 8130);
 const DB_PATH = process.env.WENDAO_DB || './wendao.db';
@@ -145,7 +146,7 @@ function limiter(perMin, clock = () => Date.now()) {
   };
 }
 
-export function createApp(db, { exchange = exchangeCode, now = () => Date.now() } = {}) {
+export function createApp(db, { exchange = exchangeCode, now = () => Date.now(), randomFn = undefined } = {}) {
   const st = {
     playerByOpenid: db.prepare('SELECT * FROM players WHERE openid = ?'),
     playerByNo: db.prepare('SELECT * FROM players WHERE no = ?'),
@@ -305,6 +306,8 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now() 
 
     'GET /v1/health': async () => ({ ok: true, secret: Boolean(SECRET), dev: DEV }),
   };
+  // v10.1 仙界联网：神庭官位、真人挑战、共享榜单
+  installXian(db, routes, { auth, now, httpErr, limiter, ...(randomFn ? { randomFn } : {}) });
 
   return async function handle(req, res) {
     const url = new URL(req.url, 'http://x');

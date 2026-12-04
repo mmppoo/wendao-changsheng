@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { openDb, createApp } from '../server/wendao-api.mjs';
+import { maxLayerIndex, sanitizeSnapshot } from '../server/xianCourt.mjs';
+
+const DAY = 86400000;
+async function start({ rnd = () => 0.5 } = {}) {
+  const db = openDb(':memory:');
+  let t = Date.UTC(2026, 11, 5, 4, 0, 0);
+  let r = rnd;
+  const app = createApp(db, { exchange: async (code) => ({ openid: `oid_${code}` }), now: () => t, randomFn: () => r() });
+  const srv = http.createServer(app);
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+  const base = `http://127.0.0.1:${srv.address().port}/wendao-api`;
+  const call = async (method, path, body, token) => {
+    const res = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, json: await res.json() };
+  };
+  const login = async (code, name) => (await call('POST', '/v1/login', { code, name })).json.token;
+  return { srv, db, call, login, tick: (ms) => { t += ms; }, setRnd: (f) => { r = f; } };
+}
+const T0 = Date.UTC(2026, 11, 5, 4, 0, 0);
+const allLaws = (v) => Object.fromEntries(['sword', 'pill', 'array', 'thunder', 'space', 'time', 'star', 'karma', 'blood', 'chaos'].map((k) => [k, v]));
+
+test('仙界联网：境界和法则按「第一次上传后过了几天」卡住，改存档刷不上去', async () => {
+  const { srv, call, login, tick } = await start();
+  const tok = await login('A', '许松年');
+  const r1 = await call('PUT', '/v1/xian', { xian: { name: '许松年', realm: 9, layer: 3, laws: allLaws(7) } }, tok);
+  assert.equal(r1.status, 200);
+  assert.ok(r1.json.realm * 4 + r1.json.layer <= 3, '第一天最多准圣圆满');
+  assert.equal(r1.json.clamped, true);
+  tick(80 * DAY);
+  const r2 = await call('PUT', '/v1/xian', { xian: { name: '许松年', realm: 3, layer: 1, laws: allLaws(5) } }, tok);
+  assert.equal(r2.json.realm, 3);
+  // 换手机传上来旧档，境界不倒退
+  const r3 = await call('PUT', '/v1/xian', { xian: { name: '许松年', realm: 1, layer: 0, laws: allLaws(5) } }, tok);
+  assert.equal(r3.json.realm, 3);
+  assert.ok(maxLayerIndex(0, 365 * DAY) >= 39, '一年后不卡正常玩家');
+  assert.ok(sanitizeSnapshot({ laws: allLaws(7) }, 0, 0).laws.sword <= 7);
+  // 单机先玩了一阵：按自己的生成时间算，但最早只认到仙界篇上线那天
+  const tok2 = await login('C', '丙');
+  const r4 = await call('PUT', '/v1/xian', { xian: { name: '丙', realm: 2, layer: 0, bornAt: Date.UTC(2020, 0, 1) } }, tok2);
+  assert.equal(r4.json.realm, 2, '上线以来的天数够修到圣人');
+  srv.close();
+});
+
+test('仙界联网：挑战 NPC 赢了坐上全服共享的位置，别人看得到；真人互相挑战换位并收到战报', async () => {
+  const { srv, call, login, tick, setRnd } = await start();
+  const a = await login('A', '甲');
+  const b = await login('B', '乙');
+  tick(40 * DAY);
+  await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 2, layer: 3, laws: allLaws(5), bornAt: T0 } }, a);
+  await call('PUT', '/v1/xian', { xian: { name: '乙', realm: 2, layer: 3, laws: allLaws(5), bornAt: T0 } }, b);
+  const tg = await call('GET', '/v1/xian/targets', null, a);
+  assert.equal(tg.json.rank, 7);
+  const seat = tg.json.list[tg.json.list.length - 1].seat;
+  setRnd(() => 0); // 必胜
+  const ch = await call('POST', '/v1/xian/challenge', { seat }, a);
+  assert.equal(ch.status, 200);
+  assert.equal(ch.json.win, true);
+  assert.equal(ch.json.state.seat, seat);
+  assert.equal(ch.json.state.best, 7);
+  // 官位表里能看到甲
+  const court = await call('GET', '/v1/xian/court');
+  const row = court.json.court.find((g) => g.rank === 7);
+  assert.ok(row.list.some((p) => p.kind === 'player' && p.name === '甲'));
+  // 乙去挑甲：保护期内不行
+  const tgb = await call('GET', '/v1/xian/targets', null, b);
+  assert.ok(tgb.json.list.some((p) => p.seat === seat && p.kind === 'player'));
+  assert.equal((await call('POST', '/v1/xian/challenge', { seat }, b)).status, 400);
+  tick(7 * 3600000);
+  setRnd(() => 0.99); // 乙这次输（掷出的数大于胜率）
+  const lose = await call('POST', '/v1/xian/challenge', { seat }, b);
+  assert.equal(lose.json.win, false);
+  assert.equal((await call('POST', '/v1/xian/challenge', { seat }, b)).status, 400, '输了要冷却');
+  tick(31 * 60000);
+  setRnd(() => 0);
+  const win = await call('POST', '/v1/xian/challenge', { seat }, b);
+  assert.equal(win.json.win, true);
+  assert.equal(win.json.state.seat, seat);
+  const meA = await call('GET', '/v1/xian/me', null, a);
+  assert.equal(meA.json.seat, null, '甲原来是天兵上来的，被挤下去降为天兵');
+  assert.ok(meA.json.reports.some((r) => r.text.includes('夺走了你的天将')));
+  assert.equal(meA.json.best, 7, '当过的官位还算');
+  srv.close();
+});
+
+test('仙界联网：每天挑战三次，按北京时间换日子；全服榜按境界排', async () => {
+  const { srv, call, login, tick, setRnd } = await start();
+  const a = await login('A', '甲');
+  const b = await login('B', '乙');
+  tick(60 * DAY);
+  await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 2, layer: 1, laws: allLaws(5), bornAt: T0 } }, a);
+  await call('PUT', '/v1/xian', { xian: { name: '乙', realm: 2, layer: 3, laws: allLaws(5), bornAt: T0 } }, b);
+  setRnd(() => 0.999);
+  const tg = await call('GET', '/v1/xian/targets', null, a);
+  for (let i = 0; i < 3; i++) {
+    const r = await call('POST', '/v1/xian/challenge', { seat: tg.json.list[0].seat }, a);
+    assert.equal(r.status, 200);
+    tick(31 * 60000);
+  }
+  assert.equal((await call('POST', '/v1/xian/challenge', { seat: tg.json.list[0].seat }, a)).json.error, '今天的挑战次数用完了');
+  tick(DAY);
+  assert.equal((await call('POST', '/v1/xian/challenge', { seat: tg.json.list[0].seat }, a)).status, 200);
+  const board = await call('GET', '/v1/xian/board?type=realm', null, a);
+  assert.equal(board.json.list[0].name, '乙');
+  assert.equal(board.json.mine.pos, 2);
+  srv.close();
+});
+
+test('仙界联网：NPC 也会来抢真人的位置，一次最多两场', async () => {
+  const { srv, call, login, tick, setRnd } = await start();
+  const a = await login('A', '甲');
+  tick(40 * DAY);
+  await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 2, layer: 3, laws: allLaws(5), bornAt: T0 } }, a);
+  setRnd(() => 0);
+  const tg = await call('GET', '/v1/xian/targets', null, a);
+  await call('POST', '/v1/xian/challenge', { seat: tg.json.list[0].seat }, a);
+  tick(30 * DAY);
+  setRnd(() => 0.999); // NPC 来了且甲输
+  // 先让「来人」判定成立：0.3+ 的门槛需要掷小数；这里交替返回
+  let flip = 0;
+  setRnd(() => ([0.01, 0.5, 0.999][flip++ % 3]));
+  const r = await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 2, layer: 3, laws: allLaws(5), bornAt: T0 } }, a);
+  assert.ok(r.json.reports.length >= 1 && r.json.reports.length <= 2);
+  const again = await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 2, layer: 3, laws: allLaws(5), bornAt: T0 } }, a);
+  assert.equal(again.json.reports.length, 0, '刚结算过不再补算');
+  srv.close();
+});

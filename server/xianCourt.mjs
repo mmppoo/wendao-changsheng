@@ -1,0 +1,430 @@
+/**
+ * 仙界联网：全服共享的神庭官位、真人挑战、共享排行榜（v10.1，先内测不提审）。
+ *
+ * 规矩：
+ * - 仙身快照由游戏上传，服务器按「从第一次上传起过了多少天」卡住最高境界和法则（改手机时间、改存档都刷不上去）。
+ * - 战力由服务器按同一套规则算（engine/xian.js），胜负由服务器掷，游戏只负责显示。
+ * - 官位名额全服共享：没人坐的位置由仙界众仙（NPC，和单机同一套强度）补满；真人坐上去就把 NPC 挤到他原来的位置。
+ * - 挑战高你一品的在任者，赢了换位，输了冷却半个时辰；刚上任 6 小时保护；每天 3 次（斗部 4 次），按北京时间算日子。
+ * - 守位：真人来挑战随时可能；坐着 NPC 的下一品也会每 8 小时来人（一次最多结算两场）。
+ */
+import crypto from 'node:crypto';
+import {
+  COURT_RANKS, XIAN_REALMS, XIAN_LAYERS, LAW_HE, OFFICE_BY_ID,
+  npcOf, powerOf, playerPower, winChance, fightLog, lawPoints,
+} from '../src/engine/xian.js';
+import { LAWS } from '../src/data/realms.js';
+
+export const COURT_SEED = Number(process.env.WENDAO_COURT_SEED || 20261204);
+/** 仙界篇上线时间：单机先玩的仙身，联网时按它自己的生成时间算，但最早只认到这一天。 */
+export const XIAN_RELEASE = Number(process.env.WENDAO_XIAN_RELEASE || Date.UTC(2026, 11, 3, 16, 0, 0));
+const DAY = 86400000;
+const HOUR = 3600000;
+const PROTECT_MS = 6 * HOUR;
+const COOLDOWN_MS = 30 * 60000;
+const DEFENSE_WINDOW_MS = 8 * HOUR;
+
+function cnDate(t) {
+  return new Date(t + 8 * HOUR).toISOString().slice(0, 10);
+}
+const npcWorld = { seed: COURT_SEED, court: { mine: null, seats: {} } };
+const seatKey = (rk, i) => `${rk}:${i}`;
+const parseSeat = (k) => { const [a, b] = String(k).split(':').map(Number); return { rank: a, idx: b }; };
+function validSeat(k) {
+  const { rank, idx } = parseSeat(k);
+  return COURT_RANKS[rank] && rank <= 7 && Number.isInteger(idx) && idx >= 0 && idx < COURT_RANKS[rank].seats;
+}
+
+export function migrateXian(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS xian (
+      player_no INTEGER PRIMARY KEY,
+      name TEXT,
+      realm INTEGER NOT NULL DEFAULT 0,
+      layer INTEGER NOT NULL DEFAULT 0,
+      law_pts INTEGER NOT NULL DEFAULT 0,
+      laws TEXT NOT NULL DEFAULT '{}',
+      office TEXT,
+      power INTEGER NOT NULL DEFAULT 0,
+      best_rank INTEGER NOT NULL DEFAULT 8,
+      first_seen INTEGER NOT NULL,
+      realm_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      clamped INTEGER NOT NULL DEFAULT 0,
+      defended_at INTEGER NOT NULL DEFAULT 0,
+      cooldown_until INTEGER NOT NULL DEFAULT 0,
+      last_log INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS xian_realm ON xian(realm DESC, layer DESC, realm_at ASC);
+    CREATE INDEX IF NOT EXISTS xian_power ON xian(power DESC);
+    CREATE INDEX IF NOT EXISTS xian_law ON xian(law_pts DESC);
+    CREATE TABLE IF NOT EXISTS court_seats (
+      seat TEXT PRIMARY KEY,
+      player_no INTEGER UNIQUE NOT NULL,
+      since INTEGER NOT NULL,
+      protect_until INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS court_npc (
+      seat TEXT PRIMARY KEY,
+      npc_id TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS court_daily (
+      player_no INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (player_no, date)
+    );
+    CREATE TABLE IF NOT EXISTS court_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at INTEGER NOT NULL,
+      seat TEXT NOT NULL,
+      attacker_no INTEGER,
+      attacker_name TEXT,
+      defender_no INTEGER,
+      defender_name TEXT,
+      win INTEGER NOT NULL,
+      text TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS court_log_def ON court_log(defender_no, id);
+  `);
+}
+
+/** 从第一次上传起，最多能修到第几层（比最快玩家再宽一些）。 */
+export function maxLayerIndex(firstSeen, t) {
+  const days = Math.max(0, (t - firstSeen) / DAY);
+  return Math.min(XIAN_REALMS.length * 4 - 1, Math.floor(3 + days * 0.14));
+}
+export function maxLawPts(firstSeen, t) {
+  const days = Math.max(0, (t - firstSeen) / DAY);
+  return Math.min(LAWS.length * LAW_HE, Math.floor(46 + days * 0.25));
+}
+
+/** 把游戏传上来的仙身洗成服务器认的样子。 */
+export function sanitizeSnapshot(x, firstSeen, t) {
+  const src = x && typeof x === 'object' ? x : {};
+  let realm = Math.max(0, Math.min(XIAN_REALMS.length - 1, Math.floor(Number(src.realm) || 0)));
+  let layer = Math.max(0, Math.min(3, Math.floor(Number(src.layer) || 0)));
+  let clamped = false;
+  const cap = maxLayerIndex(firstSeen, t);
+  if (realm * 4 + layer > cap) { realm = Math.floor(cap / 4); layer = cap % 4; clamped = true; }
+  const laws = {};
+  for (const l of LAWS) laws[l.id] = Math.max(0, Math.min(LAW_HE, Math.floor(Number(src.laws?.[l.id]) || 0)));
+  const capPts = maxLawPts(firstSeen, t);
+  let pts = Object.values(laws).reduce((a, b) => a + b, 0);
+  if (pts > capPts) {
+    clamped = true;
+    // 从最高的法则往下削，直到不超
+    const ids = Object.keys(laws).sort((a, b) => laws[b] - laws[a]);
+    let k = 0;
+    while (pts > capPts && k < 500) { const id = ids[k % ids.length]; if (laws[id] > 0) { laws[id]--; pts--; } k++; }
+  }
+  const office = OFFICE_BY_ID[src.office] ? src.office : null;
+  const name = String(src.name ?? '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 12) || null;
+  return { realm, layer, laws, office, name, clamped };
+}
+
+function snapPower(row, kind = 'base') {
+  const laws = typeof row.laws === 'string' ? JSON.parse(row.laws || '{}') : (row.laws || {});
+  return playerPower({ realm: row.realm, layer: row.layer, laws, office: row.office }, kind);
+}
+
+export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn = () => crypto.randomInt(0, 1e9) / 1e9 }) {
+  migrateXian(db);
+  const st = {
+    get: db.prepare('SELECT * FROM xian WHERE player_no = ?'),
+    insert: db.prepare(`INSERT INTO xian(player_no, name, realm, layer, law_pts, laws, office, power, best_rank, first_seen, realm_at, updated_at, clamped, defended_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 8, ?, ?, ?, ?, ?)`),
+    update: db.prepare(`UPDATE xian SET name = ?, realm = ?, layer = ?, law_pts = ?, laws = ?, office = ?, power = ?, realm_at = ?, updated_at = ?, clamped = MAX(clamped, ?) WHERE player_no = ?`),
+    setBest: db.prepare('UPDATE xian SET best_rank = MIN(best_rank, ?) WHERE player_no = ?'),
+    setDefended: db.prepare('UPDATE xian SET defended_at = ? WHERE player_no = ?'),
+    setCooldown: db.prepare('UPDATE xian SET cooldown_until = ? WHERE player_no = ?'),
+    setLastLog: db.prepare('UPDATE xian SET last_log = ? WHERE player_no = ?'),
+    seatOfPlayer: db.prepare('SELECT * FROM court_seats WHERE player_no = ?'),
+    seatGet: db.prepare('SELECT * FROM court_seats WHERE seat = ?'),
+    seatsInRank: db.prepare("SELECT s.*, x.name, x.realm, x.layer, x.laws, x.office, x.law_pts FROM court_seats s JOIN xian x ON x.player_no = s.player_no WHERE s.seat LIKE ?"),
+    seatDel: db.prepare('DELETE FROM court_seats WHERE seat = ?'),
+    seatDelPlayer: db.prepare('DELETE FROM court_seats WHERE player_no = ?'),
+    seatPut: db.prepare('INSERT INTO court_seats(seat, player_no, since, protect_until) VALUES (?, ?, ?, ?)'),
+    npcGet: db.prepare('SELECT npc_id FROM court_npc WHERE seat = ?'),
+    npcPut: db.prepare('INSERT INTO court_npc(seat, npc_id) VALUES (?, ?) ON CONFLICT(seat) DO UPDATE SET npc_id = excluded.npc_id'),
+    npcDel: db.prepare('DELETE FROM court_npc WHERE seat = ?'),
+    dailyGet: db.prepare('SELECT used FROM court_daily WHERE player_no = ? AND date = ?'),
+    dailyInc: db.prepare('INSERT INTO court_daily(player_no, date, used) VALUES (?, ?, 1) ON CONFLICT(player_no, date) DO UPDATE SET used = used + 1'),
+    logPut: db.prepare('INSERT INTO court_log(at, seat, attacker_no, attacker_name, defender_no, defender_name, win, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+    logsFor: db.prepare('SELECT * FROM court_log WHERE defender_no = ? AND id > ? ORDER BY id DESC LIMIT 12'),
+    logsRecent: db.prepare('SELECT * FROM court_log WHERE defender_no = ? OR attacker_no = ? ORDER BY id DESC LIMIT 8'),
+    topRealm: db.prepare(`SELECT x.* FROM xian x JOIN players p ON p.no = x.player_no WHERE p.banned = 0 ORDER BY x.realm DESC, x.layer DESC, x.power DESC, x.realm_at ASC LIMIT ?`),
+    topPower: db.prepare(`SELECT x.* FROM xian x JOIN players p ON p.no = x.player_no WHERE p.banned = 0 ORDER BY x.power DESC LIMIT ?`),
+    topLaw: db.prepare(`SELECT x.* FROM xian x JOIN players p ON p.no = x.player_no WHERE p.banned = 0 ORDER BY x.law_pts DESC, x.power DESC LIMIT ?`),
+    myRealmPos: db.prepare('SELECT COUNT(*) AS n FROM xian WHERE realm > ? OR (realm = ? AND layer > ?) OR (realm = ? AND layer = ? AND power > ?)'),
+    count: db.prepare('SELECT COUNT(*) AS n FROM xian'),
+  };
+  const writeLimit = limiter(30, now);
+  const readLimit = limiter(90, now);
+
+  const rankOfSeat = (seat) => (seat ? parseSeat(seat.seat).rank : 8);
+  const npcIdAt = (seat) => st.npcGet.get(seat)?.npc_id || seat;
+  const npcAt = (seat) => npcOf(npcWorld, npcIdAt(seat));
+
+  /** 某个座位上的对手（真人或 NPC），统一成同一种样子。 */
+  function occupant(seat) {
+    const s = st.seatGet.get(seat);
+    if (s) {
+      const x = st.get.get(s.player_no);
+      if (x) {
+        return {
+          kind: 'player', no: s.player_no, name: x.name || `道友${s.player_no}`, realm: x.realm, layer: x.layer,
+          realmText: `${XIAN_REALMS[x.realm].name}${XIAN_LAYERS[x.layer]}`, power: snapPower(x, 'defend'), protectUntil: s.protect_until, row: x,
+        };
+      }
+    }
+    const n = npcAt(seat);
+    return { kind: 'npc', id: n.id, name: n.name, realm: n.realm, layer: n.layer, realmText: n.realmText, power: n.power, protectUntil: 0 };
+  }
+
+  function publicOcc(seat, o, t) {
+    const { rank, idx } = parseSeat(seat);
+    return { seat, rank, idx, seatNo: idx + 1, kind: o.kind, no: o.no || null, name: o.name, realmText: o.realmText, power: o.power, protected: (o.protectUntil || 0) > t };
+  }
+
+  /** 把 player 放到 seat：原坐着的人（真人或 NPC）换到 player 原来的位置；player 原来是天兵就降为天兵。 */
+  function swapInto(playerNo, seat, t) {
+    const mine = st.seatOfPlayer.get(playerNo);
+    const target = st.seatGet.get(seat);
+    const npcThere = target ? null : npcIdAt(seat);
+    if (mine) st.seatDel.run(mine.seat);
+    if (target) st.seatDel.run(seat);
+    st.npcDel.run(seat);
+    st.seatPut.run(seat, playerNo, t, t + PROTECT_MS);
+    if (mine) {
+      if (target) st.seatPut.run(mine.seat, target.player_no, t, 0);
+      else if (npcThere !== mine.seat) st.npcPut.run(mine.seat, npcThere);
+      else st.npcDel.run(mine.seat);
+    }
+    st.setBest.run(parseSeat(seat).rank, playerNo);
+  }
+
+  /** NPC 来挑战我的位置（保护期过后每 8 小时一个窗口，一次最多两场，积下的不补算）。 */
+  function npcDefense(playerNo, t) {
+    const out = [];
+    const x = st.get.get(playerNo);
+    const mine = st.seatOfPlayer.get(playerNo);
+    if (!x) return out;
+    if (!mine) { st.setDefended.run(t, playerNo); return out; }
+    const start = Math.max(x.defended_at || 0, mine.protect_until || 0);
+    const windows = Math.min(2, Math.floor((t - start) / DEFENSE_WINDOW_MS));
+    if (windows < 1) return out;
+    for (let w = 0; w < windows; w++) {
+      const cur = st.seatOfPlayer.get(playerNo);
+      if (!cur) break;
+      const rk = parseSeat(cur.seat).rank;
+      if (randomFn() >= 0.3 + 0.04 * (8 - rk)) continue;
+      const below = rk + 1;
+      const seats = Number.isFinite(COURT_RANKS[below].seats) ? COURT_RANKS[below].seats : 400;
+      const j = Math.floor(Math.pow(randomFn(), 2) * seats);
+      const cseat = seatKey(below, j);
+      if (below <= 7 && st.seatGet.get(cseat)) continue; // 下一品那个位置是真人，NPC 不替真人出手
+      const npc = below === 8 ? npcOf(npcWorld, cseat) : npcAt(cseat);
+      const me = snapPower(x, 'defend');
+      const win = randomFn() < winChance(me, npc.power);
+      const rankName = COURT_RANKS[rk].name;
+      if (win) {
+        const text = `${npc.name}（${npc.realmText}）来挑战你的${rankName}之位，被你击退。`;
+        st.logPut.run(t, cur.seat, null, npc.name, playerNo, x.name, 0, text);
+        out.push({ win: true, text });
+      } else {
+        st.seatDel.run(cur.seat);
+        st.npcPut.run(cur.seat, npc.id);
+        if (below <= 7) { st.npcDel.run(cseat); st.seatPut.run(cseat, playerNo, t, t + PROTECT_MS); }
+        const text = `${npc.name}（${npc.realmText}）夺走了你的${rankName}之位，你降为${COURT_RANKS[below].name}。境界不受影响。`;
+        st.logPut.run(t, cur.seat, null, npc.name, playerNo, x.name, 1, text);
+        out.push({ win: false, text });
+        break;
+      }
+    }
+    st.setDefended.run(t, playerNo);
+    return out;
+  }
+
+  function dailyMax(x) { return 3 + (x?.office === 'doubu' ? 1 : 0); }
+
+  function stateFor(p, t, extra = {}) {
+    const x = st.get.get(p.no);
+    const seat = st.seatOfPlayer.get(p.no);
+    const used = st.dailyGet.get(p.no, cnDate(t))?.used || 0;
+    const logs = x ? st.logsFor.all(p.no, x.last_log || 0) : [];
+    if (logs.length) st.setLastLog.run(logs[0].id, p.no);
+    return {
+      no: p.no,
+      name: x?.name || p.name || null,
+      realm: x?.realm ?? 0,
+      layer: x?.layer ?? 0,
+      power: x ? snapPower(x) : 0,
+      seat: seat?.seat || null,
+      rank: rankOfSeat(seat),
+      best: x?.best_rank ?? 8,
+      protectUntil: seat?.protect_until || 0,
+      cooldownUntil: x?.cooldown_until || 0,
+      today: { used, max: dailyMax(x) },
+      clamped: Boolean(x?.clamped),
+      reports: logs.reverse().map((l) => ({ at: l.at, win: l.win === 0, text: l.text })),
+      serverTime: t,
+      ...extra,
+    };
+  }
+
+  routes['PUT /v1/xian'] = async (req, body) => {
+    const p = auth(req);
+    if (!writeLimit(`x${p.no}`)) throw httpErr(429, '同步太频繁');
+    const t = now();
+    const old = st.get.get(p.no);
+    const claimed = Number(body.xian?.bornAt) || t;
+    const firstSeen = old?.first_seen || Math.max(XIAN_RELEASE, Math.min(t, claimed));
+    const s = sanitizeSnapshot(body.xian, firstSeen, t);
+    const pts = Object.values(s.laws).reduce((a, b) => a + b, 0);
+    const power = playerPower({ realm: s.realm, layer: s.layer, laws: s.laws, office: s.office });
+    const name = s.name || p.name || null;
+    if (!old) {
+      st.insert.run(p.no, name, s.realm, s.layer, pts, JSON.stringify(s.laws), s.office, power, firstSeen, t, t, s.clamped ? 1 : 0, t);
+    } else {
+      // 境界只升不降（换手机读到旧档也不会掉）
+      const up = s.realm * 4 + s.layer >= old.realm * 4 + old.layer;
+      const realm = up ? s.realm : old.realm;
+      const layer = up ? s.layer : old.layer;
+      const realmAt = (realm * 4 + layer) > (old.realm * 4 + old.layer) ? t : old.realm_at;
+      const laws = {};
+      const oldLaws = JSON.parse(old.laws || '{}');
+      for (const id of Object.keys(s.laws)) laws[id] = Math.max(s.laws[id], Number(oldLaws[id]) || 0);
+      const lp = Object.values(laws).reduce((a, b) => a + b, 0);
+      const pw = playerPower({ realm, layer, laws, office: s.office });
+      st.update.run(name, realm, layer, lp, JSON.stringify(laws), s.office, pw, realmAt, t, s.clamped ? 1 : 0, p.no);
+    }
+    const defense = npcDefense(p.no, t);
+    const out = stateFor(p, t);
+    out.reports = [...out.reports];
+    if (defense.length && !out.reports.some((r) => r.text === defense[defense.length - 1].text)) out.reports.push(...defense);
+    return out;
+  };
+
+  routes['GET /v1/xian/me'] = async (req) => {
+    const p = auth(req);
+    if (!readLimit(`xr${p.no}`)) throw httpErr(429, '请求太频繁');
+    return stateFor(p, now());
+  };
+
+  /** 能挑战的位置：高我一品里的所有真人 + 每天换一批的几位 NPC（偏末位）。 */
+  routes['GET /v1/xian/targets'] = async (req) => {
+    const p = auth(req);
+    if (!readLimit(`xr${p.no}`)) throw httpErr(429, '请求太频繁');
+    const t = now();
+    const x = st.get.get(p.no);
+    if (!x) throw httpErr(400, '先同步仙身');
+    const myRank = rankOfSeat(st.seatOfPlayer.get(p.no));
+    const k = myRank - 1;
+    if (k < 1) return { rank: null, list: [], reason: '你已是神庭之主' };
+    const info = COURT_RANKS[k];
+    if (x.realm < info.minRealm) return { rank: k, list: [], reason: `坐${info.name}要${XIAN_REALMS[info.minRealm].name}境` };
+    const picks = new Set();
+    for (const s of st.seatsInRank.all(`${k}:%`)) picks.add(parseSeat(s.seat).idx);
+    const date = cnDate(t);
+    const n = Math.min(info.seats, picks.size + 5);
+    for (let i = info.seats - 1; i >= Math.max(0, info.seats - 2) && picks.size < n; i--) picks.add(i);
+    let c = 0;
+    while (picks.size < n && c < 60) {
+      const h = crypto.createHash('sha256').update(`${COURT_SEED}|tg|${date}|${k}|${p.no}|${c++}`).digest().readUInt32BE(0) / 4294967296;
+      picks.add(Math.floor(Math.pow(h, 0.7) * info.seats));
+    }
+    const me = snapPower(x, 'challenge');
+    const list = [...picks].sort((a, b) => a - b).map((i) => {
+      const seat = seatKey(k, i);
+      const o = occupant(seat);
+      return { ...publicOcc(seat, o, t), chance: winChance(me, o.power) };
+    });
+    return { rank: k, list, reason: '' };
+  };
+
+  routes['POST /v1/xian/challenge'] = async (req, body) => {
+    const p = auth(req);
+    if (!writeLimit(`x${p.no}`)) throw httpErr(429, '太频繁');
+    const t = now();
+    const x = st.get.get(p.no);
+    if (!x) throw httpErr(400, '先同步仙身');
+    const seat = String(body.seat || '');
+    if (!validSeat(seat)) throw httpErr(400, '没有这个位置');
+    const myRank = rankOfSeat(st.seatOfPlayer.get(p.no));
+    const { rank, idx } = parseSeat(seat);
+    if (rank !== myRank - 1) throw httpErr(400, '只能挑战高你一品的位置');
+    if (x.realm < COURT_RANKS[rank].minRealm) throw httpErr(400, `坐${COURT_RANKS[rank].name}要${XIAN_REALMS[COURT_RANKS[rank].minRealm].name}境`);
+    const used = st.dailyGet.get(p.no, cnDate(t))?.used || 0;
+    if (used >= dailyMax(x)) throw httpErr(400, '今天的挑战次数用完了');
+    if ((x.cooldown_until || 0) > t) throw httpErr(400, `刚输过，${Math.ceil((x.cooldown_until - t) / 60000)} 分钟后再来`);
+    const o = occupant(seat);
+    if (o.kind === 'player' && o.no === p.no) throw httpErr(400, '这是你自己的位置');
+    if ((o.protectUntil || 0) > t) throw httpErr(400, `${o.name}刚上任，还有 ${Math.ceil((o.protectUntil - t) / HOUR)} 小时保护`);
+    st.dailyInc.run(p.no, cnDate(t));
+    const me = snapPower(x, 'challenge');
+    const chance = winChance(me, o.power);
+    const win = randomFn() < chance;
+    const log = fightLog(`${COURT_SEED}|ch|${t}|${p.no}|${seat}`, x.name || `道友${p.no}`, o.name, me, o.power, win);
+    const rankName = COURT_RANKS[rank].name;
+    if (win) {
+      swapInto(p.no, seat, t);
+      if (o.kind === 'player') {
+        const nowSeat = st.seatOfPlayer.get(o.no);
+        st.logPut.run(t, seat, p.no, x.name, o.no, o.name, 1, `${x.name || `道友${p.no}`}（玩家号 ${p.no}）夺走了你的${rankName}第 ${idx + 1} 席，你${nowSeat ? `换到了${COURT_RANKS[parseSeat(nowSeat.seat).rank].name}第 ${parseSeat(nowSeat.seat).idx + 1} 席` : '降为天兵'}。`);
+      }
+    } else {
+      st.setCooldown.run(t + (x.office === 'tianshu' ? COOLDOWN_MS / 2 : COOLDOWN_MS), p.no);
+      if (o.kind === 'player') st.logPut.run(t, seat, p.no, x.name, o.no, o.name, 0, `${x.name || `道友${p.no}`}（玩家号 ${p.no}）来挑战你的${rankName}之位，被你击退。`);
+    }
+    return { win, chance, log, rank: rankName, seat: idx + 1, foe: { kind: o.kind, name: o.name, no: o.no || null, realmText: o.realmText, power: o.power }, state: stateFor(p, t) };
+  };
+
+  /** 神庭官位表：一到三品全列，四到七品列前几席 + 所有真人。 */
+  routes['GET /v1/xian/court'] = async (req, body, ip) => {
+    if (!readLimit(ip)) throw httpErr(429, '请求太频繁');
+    const t = now();
+    const out = [];
+    for (let k = 1; k <= 7; k++) {
+      const info = COURT_RANKS[k];
+      const idxs = new Set();
+      for (let i = 0; i < Math.min(info.seats, k <= 3 ? info.seats : 4); i++) idxs.add(i);
+      const players = st.seatsInRank.all(`${k}:%`);
+      for (const s of players) idxs.add(parseSeat(s.seat).idx);
+      const list = [...idxs].sort((a, b) => a - b).map((i) => publicOcc(seatKey(k, i), occupant(seatKey(k, i)), t));
+      out.push({ rank: k, name: info.name, seats: info.seats, players: players.length, list });
+    }
+    return { court: out };
+  };
+
+  /** 全服榜：境界榜 / 战力榜 / 法则榜（只排真人）。 */
+  routes['GET /v1/xian/board'] = async (req, body, ip, url) => {
+    if (!readLimit(ip)) throw httpErr(429, '请求太频繁');
+    const type = ['realm', 'power', 'law'].includes(url.searchParams.get('type')) ? url.searchParams.get('type') : 'realm';
+    const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 30));
+    const rows = (type === 'power' ? st.topPower : type === 'law' ? st.topLaw : st.topRealm).all(limit);
+    let mine = null;
+    try {
+      const p = auth(req);
+      const x = st.get.get(p.no);
+      if (x) mine = { no: p.no, pos: st.myRealmPos.get(x.realm, x.realm, x.layer, x.realm, x.layer, x.power).n + 1 };
+    } catch { /* 不登录也能看 */ }
+    return {
+      type,
+      total: st.count.get().n,
+      list: rows.map((x, i) => {
+        const seat = st.seatOfPlayer.get(x.player_no);
+        return {
+          pos: i + 1, no: x.player_no, name: x.name || `道友${x.player_no}`,
+          realmText: `${XIAN_REALMS[x.realm].name}${XIAN_LAYERS[x.layer]}`, power: snapPower(x), lawPts: x.law_pts,
+          post: seat ? `${COURT_RANKS[parseSeat(seat.seat).rank].name}` : '天兵',
+        };
+      }),
+      mine,
+    };
+  };
+
+  return { st, npcAt, occupant };
+}
+
+export { lawPoints, powerOf };
