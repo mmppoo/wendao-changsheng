@@ -8,7 +8,8 @@
  *   WENDAO_APPID       小游戏 appid（tapmccvceqdfuh51rx）
  *   WENDAO_SECRET      小游戏密钥（只放服务器，不进游戏代码）
  *   WENDAO_TAP_HOST    换身份的接口域名（默认国内 https://cloud-miniapp.tapapis.cn）
- *   WENDAO_DEV=1       测试模式：允许用 "dev:任意字符" 当登录码（正式环境不要开）
+ *   WENDAO_DEV=1       测试模式：允许用 "dev:口令:设备号" 当登录码（正式环境不要开）
+ *   WENDAO_DEV_KEY     测试登录口令（设了就必须带上）
  *
  * 规矩：
  * - 玩家号从 100001 起按注册顺序发，跟 TapTap 身份绑死，永不变。
@@ -27,6 +28,7 @@ const APPID = process.env.WENDAO_APPID || 'tapmccvceqdfuh51rx';
 const SECRET = process.env.WENDAO_SECRET || '';
 const TAP_HOST = process.env.WENDAO_TAP_HOST || 'https://cloud-miniapp.tapapis.cn';
 const DEV = process.env.WENDAO_DEV === '1';
+const DEV_KEY = process.env.WENDAO_DEV_KEY || '';
 const MAX_BODY = 4 * 1024 * 1024;
 const KEEP_SAVES = 10;
 const TOKEN_DAYS = 90;
@@ -107,6 +109,8 @@ export function rankFromBundle(bundle) {
 /** TapTap 一次性登录码 → openid。 */
 async function exchangeCode(code) {
   if (DEV && typeof code === 'string' && code.startsWith('dev:')) {
+    // 设了测试口令就只认带口令的测试码（服务器在公网上，不能谁都能注册）
+    if (DEV_KEY && !code.startsWith(`dev:${DEV_KEY}:`)) throw httpErr(401, '测试登录口令不对');
     return { openid: `dev_${sha(code).slice(0, 24)}` };
   }
   if (!SECRET) throw httpErr(503, '服务器还没配置小游戏密钥');

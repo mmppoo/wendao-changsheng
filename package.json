@@ -6,7 +6,7 @@
   "private": false,
   "scripts": {
     "serve": "python3 -m http.server 4173",
-    "test": "node --test tests/engine.test.mjs tests/host.test.mjs tests/v981.test.mjs tests/v910.test.mjs tests/v911.test.mjs tests/v913.test.mjs tests/v914.test.mjs tests/xian.test.mjs tests/itemUsage.test.mjs",
+    "test": "node --test tests/engine.test.mjs tests/host.test.mjs tests/v981.test.mjs tests/v910.test.mjs tests/v911.test.mjs tests/v913.test.mjs tests/v914.test.mjs tests/xian.test.mjs tests/itemUsage.test.mjs tests/server.test.mjs tests/xianOnline.test.mjs",
     "test:ui": "node tests/ui.spec.mjs",
     "validate": "node tests/validate.mjs",
     "simulate": "node tests/simulate.mjs 12",

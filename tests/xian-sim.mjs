@@ -28,6 +28,7 @@ export function simulate({ every = 1, label = '', maxDays = 900, office = 'panta
   const x = X.createXian({ now: t0, name: '测试', laws: startLaws, seed });
   x.office = office;
   const reach = {};
+  const trace = [];
   let day = 0;
   for (day = 0; day < maxDays; day++) {
     if (day % every !== 0) continue;
@@ -53,11 +54,12 @@ export function simulate({ every = 1, label = '', maxDays = 900, office = 'panta
     }
     for (let i = 0; i < 3; i++) { if (X.realmTrialInfo(x)?.open) X.realmTrial(x, now); }
     while (X.canBreak(x)) { const r = X.breakthrough(x, now + 3 * X.HOUR); if (!r.ok) break; }
+    trace[day] = x.realm * 4 + x.layer;
     const name = X.XIAN_REALMS[x.realm].name;
     if (reach[name] == null) reach[name] = day;
     if (x.realm * 4 + x.layer >= MAX_LAYER) { reach['无极圆满'] = day; break; }
   }
-  return { label, every, days: reach['无极圆满'] ?? null, reach, final: X.realmName(x), rank: X.rankInfo(x).name, laws: x.laws, gate: X.gateStatus(x).missing };
+  return { label, every, days: reach['无极圆满'] ?? null, reach, trace, final: X.realmName(x), rank: X.rankInfo(x).name, laws: x.laws, gate: X.gateStatus(x).missing };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

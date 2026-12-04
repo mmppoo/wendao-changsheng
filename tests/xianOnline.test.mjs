@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { openDb, createApp } from '../server/wendao-api.mjs';
 import { maxLayerIndex, sanitizeSnapshot } from '../server/xianCourt.mjs';
+import { simulate } from './xian-sim.mjs';
+import { OFFICES } from '../src/engine/xian.js';
 
 const DAY = 86400000;
 async function start({ rnd = () => 0.5 } = {}) {
@@ -126,5 +128,38 @@ test('仙界联网：NPC 也会来抢真人的位置，一次最多两场', asyn
   assert.ok(r.json.reports.length >= 1 && r.json.reports.length <= 2);
   const again = await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 2, layer: 3, laws: allLaws(5), bornAt: T0 } }, a);
   assert.equal(again.json.reports.length, 0, '刚结算过不再补算');
+  srv.close();
+});
+
+test('仙界联网：防刷上限永远不卡认真玩的人（八个司、多个种子，每一天都在上限以内）', () => {
+  for (const o of OFFICES) {
+    for (const seed of [1, 42, 31337]) {
+      const r = simulate({ every: 1, office: o.id, seed, maxDays: 500 });
+      r.trace.forEach((layer, day) => {
+        if (layer == null) return;
+        assert.ok(maxLayerIndex(0, day * DAY) >= layer, `${o.name} 种子${seed} 第${day}天 修到第${layer}层，上限只有 ${maxLayerIndex(0, day * DAY)}`);
+      });
+    }
+  }
+  // 但也不能太松：第 30 天到不了道祖
+  assert.ok(maxLayerIndex(0, 30 * DAY) < 16);
+});
+
+test('仙界联网：单机里当上的官，第一次联网照样给同品的位置；境界不够只给够得着的那一品', async () => {
+  const { srv, call, login, tick } = await start();
+  tick(60 * DAY);
+  const a = await login('A', '甲');
+  // 单机里是天将（境界圣人圆满，上线已 60 天）
+  const r = await call('PUT', '/v1/xian', { xian: { name: '甲', realm: 2, layer: 3, laws: allLaws(5), bornAt: T0 - 60 * DAY, seat: '7:12' } }, a);
+  assert.equal(r.json.rank, 7);
+  assert.equal(r.json.best, 7);
+  assert.ok(r.json.seat.startsWith('7:'));
+  // 伪造自己是神庭之主，但境界只有圣人：最多给到天将
+  const b = await login('B', '乙');
+  const r2 = await call('PUT', '/v1/xian', { xian: { name: '乙', realm: 2, layer: 0, laws: allLaws(5), bornAt: T0 - 60 * DAY, seat: '1:0' } }, b);
+  assert.equal(r2.json.rank, 7);
+  // 第二次上传不再补发
+  const r3 = await call('PUT', '/v1/xian', { xian: { name: '乙', realm: 2, layer: 0, laws: allLaws(5), seat: '2:0' } }, b);
+  assert.equal(r3.json.rank, 7);
   srv.close();
 });

@@ -64,12 +64,12 @@ async function request(method, path, body, { token = ls(TOKEN_KEY), timeout = 80
 /** 静默登录：TapTap 给一次性码，服务器换成固定玩家号。浏览器测试包（--api-dev）用设备号当测试码。 */
 export async function login(name = null) {
   // 测试包（--api-dev）一律用设备号当测试码：服务器还没配小游戏密钥时也能内测
-  const devMode = meta('wendao-api-dev') === '1' || ls('wendao.v3.apiDev') === '1';
-  let code = devMode ? null : await tapLoginCode();
-  if (!code && devMode) {
+  const devKey = meta('wendao-api-dev') || ls('wendao.v3.apiDev') || '';
+  let code = devKey ? null : await tapLoginCode();
+  if (!code && devKey) {
     let dev = ls(DEVICE_KEY);
     if (!dev) { dev = `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; ls(DEVICE_KEY, dev); }
-    code = `dev:${dev}`;
+    code = devKey === '1' ? `dev:${dev}` : `dev:${devKey}:${dev}`;
   }
   if (!code) throw Object.assign(new Error('没有登录 TapTap，仙界先用单机'), { status: 0 });
   const r = await request('POST', '/v1/login', { code, name }, { token: null });
@@ -107,7 +107,8 @@ export async function apiPublic(path) {
 
 /** 上传给服务器的仙身快照（只要算战力和排名用的几样）。 */
 export function xianSnapshot(x) {
-  return { name: x.name, realm: x.realm, layer: x.layer, laws: x.laws, office: x.office, bornAt: x.bornAt };
+  // seat：单机里坐着的官位，第一次联网时服务器照样给一个同品的位置
+  return { name: x.name, realm: x.realm, layer: x.layer, laws: x.laws, office: x.office, bornAt: x.bornAt, seat: x.court?.online ? null : (x.court?.mine || null) };
 }
 
 /** 把服务器的官位状态写回本机仙身（官位以服务器为准）。 */

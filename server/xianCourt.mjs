@@ -89,10 +89,25 @@ export function migrateXian(db) {
   `);
 }
 
-/** 从第一次上传起，最多能修到第几层（比最快玩家再宽一些）。 */
+/**
+ * 最快的玩家第几天进到每一境（tests/xian-sim.mjs 八个司、多个种子里最快的，最后一项是无极圆满）。
+ * 服务器的上限按这张表再快三成、外加一层余量，认真玩的人永远碰不到。
+ */
+export const FASTEST_ENTRY_DAYS = [0, 12, 28, 48, 74, 105, 144, 191, 244, 308, 387];
+function fastestDayOfLayer(L) {
+  const r = Math.floor(L / 4);
+  const f = (L % 4) / 4;
+  const a = FASTEST_ENTRY_DAYS[r];
+  const b = FASTEST_ENTRY_DAYS[Math.min(r + 1, FASTEST_ENTRY_DAYS.length - 1)];
+  return a + (b - a) * f;
+}
+/** 从第一次上传起，最多能修到第几层。 */
 export function maxLayerIndex(firstSeen, t) {
   const days = Math.max(0, (t - firstSeen) / DAY);
-  return Math.min(XIAN_REALMS.length * 4 - 1, Math.floor(3 + days * 0.14));
+  const top = XIAN_REALMS.length * 4 - 1;
+  let L = 0;
+  while (L < top && fastestDayOfLayer(L + 1) * 0.7 <= days) L++;
+  return Math.min(top, L + 1);
 }
 export function maxLawPts(firstSeen, t) {
   const days = Math.max(0, (t - firstSeen) / DAY);
@@ -134,7 +149,7 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
     get: db.prepare('SELECT * FROM xian WHERE player_no = ?'),
     insert: db.prepare(`INSERT INTO xian(player_no, name, realm, layer, law_pts, laws, office, power, best_rank, first_seen, realm_at, updated_at, clamped, defended_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 8, ?, ?, ?, ?, ?)`),
-    update: db.prepare(`UPDATE xian SET name = ?, realm = ?, layer = ?, law_pts = ?, laws = ?, office = ?, power = ?, realm_at = ?, updated_at = ?, clamped = MAX(clamped, ?) WHERE player_no = ?`),
+    update: db.prepare(`UPDATE xian SET name = ?, realm = ?, layer = ?, law_pts = ?, laws = ?, office = ?, power = ?, realm_at = ?, updated_at = ?, clamped = ? WHERE player_no = ?`),
     setBest: db.prepare('UPDATE xian SET best_rank = MIN(best_rank, ?) WHERE player_no = ?'),
     setDefended: db.prepare('UPDATE xian SET defended_at = ? WHERE player_no = ?'),
     setCooldown: db.prepare('UPDATE xian SET cooldown_until = ? WHERE player_no = ?'),
@@ -246,6 +261,27 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
     return out;
   }
 
+  /**
+   * 单机里已经当上的官，第一次联网时照样给一个同品的位置（老玩家东西不丢）。
+   * 只认服务器核过的境界够坐的那一品，放到这一品最末一个由 NPC 坐着的位置，伪造也最多拿到境界本来就够的末位。
+   */
+  function seatFromLocal(playerNo, claimed, realm, t) {
+    if (!claimed || st.seatOfPlayer.get(playerNo)) return null;
+    let rk = parseSeat(claimed).rank;
+    if (!(rk >= 1 && rk <= 7)) return null;
+    while (rk <= 7 && realm < COURT_RANKS[rk].minRealm) rk++;
+    if (rk > 7) return null;
+    for (let i = COURT_RANKS[rk].seats - 1; i >= 0; i--) {
+      const seat = seatKey(rk, i);
+      if (st.seatGet.get(seat)) continue;
+      st.npcDel.run(seat);
+      st.seatPut.run(seat, playerNo, t, t + PROTECT_MS);
+      st.setBest.run(rk, playerNo);
+      return seat;
+    }
+    return null;
+  }
+
   function dailyMax(x) { return 3 + (x?.office === 'doubu' ? 1 : 0); }
 
   function stateFor(p, t, extra = {}) {
@@ -286,6 +322,7 @@ export function installXian(db, routes, { auth, now, httpErr, limiter, randomFn 
     const name = s.name || p.name || null;
     if (!old) {
       st.insert.run(p.no, name, s.realm, s.layer, pts, JSON.stringify(s.laws), s.office, power, firstSeen, t, t, s.clamped ? 1 : 0, t);
+      seatFromLocal(p.no, body.xian?.seat, s.realm, t);
     } else {
       // 境界只升不降（换手机读到旧档也不会掉）
       const up = s.realm * 4 + s.layer >= old.realm * 4 + old.layer;
