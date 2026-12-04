@@ -60,7 +60,7 @@ const css = fs.readFileSync(path.join(root, 'styles/main.css'), 'utf8');
 
 html = html.replace('<link rel="stylesheet" href="styles/main.css" />', () => `<style>\n${css}\n</style>`);
 // 像素界面三套风格一并内联（字体仍走 CDN，离线时退回系统字体）
-for (const f of ['ui-base', 'ui-a', 'ui-b', 'ui-c', 'xian']) {
+for (const f of ['ui-base', 'ui-a', 'ui-b', 'ui-c', 'xian', 'xian-craft', 'xian-trial', 'xian-court', 'xian-world']) {
   const uiCss = fs.readFileSync(path.join(root, `styles/${f}.css`), 'utf8');
   html = html.replace(`<link rel="stylesheet" href="styles/${f}.css" />`, () => `<style>\n${uiCss}\n</style>`);
 }
