@@ -40,23 +40,23 @@ export const SECT_LIBRARIES = {
   qingyun: [
     {
       id: 'qy_lib_1', name: '《观星引气诀》', grade: '黄', align: '正', minRank: 0, cost: 160,
-      speed: 0.1, atk: 0.05, def: 0.06, lifespan: 8, lawId: 'thunder', artName: '星位定身诀',
+      speed: 0.1, atk: 0.05, def: 0.06, lifespan: 8, lawId: 'star', artName: '星位定身诀',
       desc: '监生入门的吐纳法，按时辰与星位行气，稳健，不易生心魔。',
     },
     {
-      id: 'qy_lib_2', name: '《测灵雷符诀》', grade: '玄', align: '正', minRank: 1, cost: 800,
-      speed: 0.16, atk: 0.16, def: 0.1, lifespan: 18, lawId: 'thunder', artName: '引雷落符',
-      desc: '以罗盘读数定方位，引天雷落符，对邪祟威力倍增。',
+      id: 'qy_lib_2', name: '《测灵星符诀》', grade: '玄', align: '正', minRank: 1, cost: 800,
+      speed: 0.16, atk: 0.16, def: 0.1, lifespan: 18, lawId: 'star', artName: '星位落符',
+      desc: '以罗盘读数定方位，按星位落符，邪祟藏身之处一照便现。',
     },
     {
       id: 'qy_lib_3', name: '《灵台录》', grade: '地', align: '正', minRank: 2, cost: 2600,
-      speed: 0.24, atk: 0.24, def: 0.18, lifespan: 45, lawId: 'thunder', artName: '灵台紫电',
-      desc: '灵台郎所修，记录灵气消长时以身作引，灵力绵长，可引雷护体。',
+      speed: 0.24, atk: 0.24, def: 0.18, lifespan: 45, lawId: 'star', artName: '灵台星芒',
+      desc: '灵台郎所修，记录灵气消长时以身作引，灵力绵长，可引星辉护体。',
     },
     {
       id: 'qy_lib_3b', name: '《诸州观测阵录》', grade: '天', align: '正', minRank: 3, cost: 5600,
-      speed: 0.29, atk: 0.3, def: 0.23, lifespan: 75, lawId: 'thunder', artName: '八方测灵雷阵',
-      desc: '监丞调度各州府观测点合测天象的法门，八方读数一合，雷阵自成。',
+      speed: 0.29, atk: 0.3, def: 0.23, lifespan: 75, lawId: 'star', artName: '八方测灵星阵',
+      desc: '监丞调度各州府观测点合测天象的法门，八方读数一合，星阵自成。',
     },
     {
       id: 'qy_lib_4', name: '《浑天推衍经》', grade: '天', align: '正', minRank: 4, cost: 11500,
@@ -65,7 +65,7 @@ export const SECT_LIBRARIES = {
     },
     {
       id: 'qy_lib_5', name: '《天象总录》', grade: '仙', align: '正', minRank: 5, cost: 27500,
-      speed: 0.44, atk: 0.48, def: 0.38, lifespan: 220, lawId: 'chaos', artName: '周天断劫雷',
+      speed: 0.44, atk: 0.48, def: 0.38, lifespan: 220, lawId: 'chaos', artName: '周天推劫',
       desc: '历代监正积下的天象底册凝成的功法，传说读通的人能推算千年大劫。',
     },
   ],
@@ -742,8 +742,8 @@ export const SECT_TREASURY = {
     { itemId: 'qingxin_dan', minRank: 0, cost: 280, note: '值夜观星前服下，澄心静气' },
     { itemId: 'zhuji_dan', minRank: 0, cost: 400, note: '监中按例配发的筑基丹' },
     { itemId: 'jiejin_dan', minRank: 1, cost: 1350, note: '司辰以上的结丹配额' },
-    { itemId: 'zixiao_ling', minRank: 2, cost: 2800, note: '观测台上测雷用的铜铃' },
-    { itemId: 'leiyuan_dan', minRank: 2, cost: 4200, note: '引雷入体时所需的宝丹' },
+    { itemId: 'zixiao_ling', minRank: 2, cost: 2800, note: '挂在观测台檐角，雷雨夜听铃声记灵潮' },
+    { itemId: 'xinghui_dan', minRank: 2, cost: 14000, note: '台上收四十九夜星华炼成，灵台郎以上可兑' },
     { itemId: 'huashen_dan', minRank: 3, cost: 8500, note: '监中秘藏，只赐监丞以上' },
     { itemId: 'tianjie_dan', minRank: 4, cost: 18000, note: '监中私库所藏，据说可抵雷劫' },
   ],
@@ -999,9 +999,9 @@ export const SECT_MISSIONS = {
       desc: '雁门外的观测点报来异兽冲关，随边军出关，斩杀领头的大妖。',
     },
     {
-      id: 'qy_m4', tier: '监丞统令', title: '平息观测台雷灵', minRank: 3, minRealm: 4,
+      id: 'qy_m4', tier: '监丞统令', title: '镇封郑邑雷槐', minRank: 3, minRealm: 4,
       months: 12, contribution: 2200, stones: 6800, reputation: 145, enemy: 'thunder_sovereign',
-      desc: '宁京观测台引雷过度，雷中生出灵物冲撞禁制，需监丞亲往镇封。',
+      desc: '郑邑郊外一株老槐里生出了雷灵，抬手就是天雷，附近观测点的罗盘连月失准，需监丞亲往镇封。',
     },
     {
       id: 'qy_m5', tier: '监正秘诏', title: '封堵天象裂隙', minRank: 4, minRealm: 7,

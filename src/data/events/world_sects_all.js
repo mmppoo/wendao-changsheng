@@ -368,13 +368,13 @@ export const WORLD_SECTS_ALL = [
   },
   {
     id: 'wsa_tx_10', title: '问剑天下 · 论锋观星台', pool: 'world', tier: 4, weight: 6, minRealm: 2,
-    text: '中州白玉台人声鼎沸。玄衡宗与观星台每隔一甲子便要在此「论锋」——明为正道切磋，暗里却争着未来六十年五域正道盟主的话事权。\n\n台上玄衡剑修一剑破云，观星台司辰玉清神雷轰鸣，两宗长老在观礼亭里笑得云淡风轻，袖下的灵力却早已暗中较劲。',
+    text: '中州白玉台人声鼎沸。玄衡宗与观星台每隔一甲子便要在此「论锋」——明为正道切磋，暗里却争着未来六十年五域正道盟主的话事权。\n\n台上玄衡剑修一剑破云，观星台司辰步罡布阵、星斗困锁，两宗长老在观礼亭里笑得云淡风轻，袖下的灵力却早已暗中较劲。',
     choices: [
       {
         label: '在台下看三天比试', hint: '悟性大进 · 双法则感悟',
         cost: { month: 1 },
         outcome: {
-          text: '你挤在石阶最前排看了三天三夜，剑虹斩雷电、雷光锁孤锋，一招一式皆成活教材。待大比散场，你只觉眼界豁然开朗。',
+          text: '你挤在石阶最前排看了三天三夜，剑虹斩星阵、星阵锁孤锋，一招一式皆成活教材。待大比散场，你只觉眼界豁然开朗。',
           effects: { expPct: 0.18, lawExp: 25, lawId: 'sword', attrs: { 悟性: 3, 神识: 2 } },
         },
       },
@@ -402,7 +402,7 @@ export const WORLD_SECTS_ALL = [
             effects: { stones: 850, attrs: { 气运: 2 } },
           },
           fail: {
-            text: '没料到观星台司辰临阵破境引动紫霄雷，爆冷翻盘。你输了本钱，只买了个教训。',
+            text: '没料到观星台司辰临阵破境，一座星斗困阵锁死了剑路，爆冷翻盘。你输了本钱，只买了个教训。',
             effects: { attrs: { 悟性: 1 } },
           },
         },
@@ -549,13 +549,13 @@ export const WORLD_SECTS_ALL = [
   },
 
   /* ========================================================================
-   * 二、青云门（qingyun · 14 节点）
-   * 风味：门规三百（不可欺师、不可负友）、七峰云海、玉清神雷、正道担当与妥协
+   * 二、观星台（qingyun · 14 节点；v10.0.3 去掉旧青云门的玉清神雷，改回观天测灵）
+   * 风味：门规三百（不可欺师、不可负友）、各州观测点、雷雨测灵、正道担当与妥协
    * ======================================================================== */
   {
     id: 'wsa_qy_01', title: '诸州论道会', pool: 'sect', tier: 2, weight: 8, minRealm: 0,
     require: 'sect() == "qingyun"',
-    text: '春分诸州论道会在观星台主台的玉清殿外举行。临河、雁门、铜谷、沙州等各州观测点的人列座台上，明面是演法论经，暗里却为今年三条新探出的水灵脉该归哪处观测争得面红耳赤。\n\n青石观测点一位年轻女司辰轻声开口，却被临河观测点的灵台郎挥袖打断：「青石那边连年人手稀少，分了上品灵脉也是白白浪费！」',
+    text: '春分诸州论道会在大观星台下举行。临河、雁门、铜谷、沙州等各州观测点的人列座台上，明面是演法论经，暗里却为今年三条新探出的水灵脉该归哪处观测争得面红耳赤。\n\n青石观测点一位年轻女司辰轻声开口，却被临河观测点的灵台郎挥袖打断：「青石那边连年人手稀少，分了上品灵脉也是白白浪费！」',
     choices: [
       {
         label: '站出来，提议按除妖功劳分灵脉', hint: '魅力与道心检定 · 赢得各处敬重',
@@ -576,15 +576,15 @@ export const WORLD_SECTS_ALL = [
         label: '提议各观测点共用灵脉外围', hint: '中正平和 · 契合观星台风',
         cost: { month: 1 },
         outcome: {
-          text: '此议既保全大观测点的颜面，又让小观测点的人有处修行。各处监丞互望一眼，竟罕见地一致赞同。你趁势在论道会上演了一遍《观星台诀》，心神豁达。',
+          text: '此议既保全大观测点的颜面，又让小观测点的人有处修行。各处监丞互望一眼，竟罕见地一致赞同。你趁势在论道会上演了一遍《观天测灵录》，心神豁达。',
           effects: { expPct: 0.16, contribution: 180, reputation: 25, attrs: { 悟性: 2, 道心: 2 } },
         },
       },
       {
         label: '坐在末席看各处演法，不掺和', hint: '潜心悟法 · 提升修为与悟性',
         outcome: {
-          text: '各处争执不休时，你把各观测点同僚施展的水雷双法默默拆解入心，反倒比上台吵架收获更大。',
-          effects: { exp: 320, attrs: { 悟性: 3 }, lawExp: 12, lawId: 'thunder' },
+          text: '各处争执不休时，你把各观测点同僚演示的测灵推算之法默默拆解入心，反倒比上台吵架收获更大。',
+          effects: { exp: 320, attrs: { 悟性: 3 }, lawExp: 12, lawId: 'star' },
         },
       },
     ],
@@ -608,8 +608,8 @@ export const WORLD_SECTS_ALL = [
         roll: {
           p: 0.55, attrs: { 神识: 0.014, 悟性: 0.01 },
           success: {
-            text: '你一眼锁定桥栏下三枚幻阵玉符，指尖轻点清雷破雾。云桥重现真容，少监赞你心神清明、不被幻象所惑。',
-            effects: { expPct: 0.18, attrs: { 神识: 3, 悟性: 2 }, contribution: 220, lawExp: 18, lawId: 'thunder' },
+            text: '你一眼锁定桥栏下三枚幻阵玉符，指尖按星位一点，破了幻雾。云桥重现真容，少监赞你心神清明、不被幻象所惑。',
+            effects: { expPct: 0.18, attrs: { 神识: 3, 悟性: 2 }, contribution: 220, lawExp: 18, lawId: 'star' },
           },
           fail: {
             text: '强破幻阵反引动桥底罡风，吹得你衣衫猎猎、灵力大耗，狼狈爬上彼端石阶。',
@@ -665,7 +665,7 @@ export const WORLD_SECTS_ALL = [
   {
     id: 'wsa_qy_04', title: '藏经密卷 · 旧案', pool: 'sect', tier: 3, weight: 7, minRealm: 2,
     require: 'sect() == "qingyun"',
-    text: '替藏经阁整理霉损古籍时，一卷夹在《玉清雷谱》夹层里的密函滑落案头。墨迹已暗，落款却是两百年前观星台一位已故监丞的私印。\n\n函中触目惊心地写着：当年被观星台联手剿灭的「翠微山小宗」，并非勾结魔道，而是因不肯交出祖传雷脉而被扣上了通魔罪名。',
+    text: '替藏经阁整理霉损古籍时，一卷夹在旧年天象底册夹层里的密函滑落案头。墨迹已暗，落款却是两百年前观星台一位已故监丞的私印。\n\n函中触目惊心地写着：当年被观星台联手剿灭的「翠微山小宗」，并非勾结魔道，而是因不肯交出祖传灵脉而被扣上了通魔罪名。',
     choices: [
       {
         label: '把密信交给监正，请他补偿后人', hint: '道心与魅力检定 · 直面宗门污点',
@@ -673,7 +673,7 @@ export const WORLD_SECTS_ALL = [
         roll: {
           p: 0.55, attrs: { 道心: 0.012, 魅力: 0.012 },
           success: {
-            text: '监正枯坐玉清殿半晌，长叹一声：「正道最怕的不是犯错，是知错而不敢认。」他暗中拨出灵石与丹药归还翠微遗脉，并赐你一枚雷纹玉符。',
+            text: '监正在值房里枯坐半晌，长叹一声：「正道最怕的不是犯错，是知错而不敢认。」他暗中拨出灵石与丹药归还翠微遗脉，并从库里取出一张玄衡宗符堂的掌心五雷符赐你。',
             effects: { karma: 45, attrs: { 道心: 5 }, demon: -15, contribution: 300, items: ['zhangxin_leifu'] },
           },
           fail: {
@@ -683,10 +683,10 @@ export const WORLD_SECTS_ALL = [
         },
       },
       {
-        label: '只学雷谱，把密信放回原处', hint: '潜心悟雷 · 避开政治旋涡',
+        label: '只读底册，把密信放回原处', hint: '潜心推演 · 避开政治旋涡',
         outcome: {
-          text: '两百年前的血债，掀开来未必救得了死人，反倒可能牵连无辜弟子。你合上夹层，只把正文的玉清行雷法门牢记于心。',
-          effects: { lawExp: 26, lawId: 'thunder', expPct: 0.16, attrs: { 悟性: 2 } },
+          text: '两百年前的血债，掀开来未必救得了死人，反倒可能牵连无辜弟子。你合上夹层，只把正文里历年灵气消长的推算法门牢记于心。',
+          effects: { lawExp: 26, lawId: 'star', expPct: 0.16, attrs: { 悟性: 2 } },
         },
       },
       {
@@ -741,26 +741,26 @@ export const WORLD_SECTS_ALL = [
     text: '盛夏午后，宁京城北乌云压顶，电蛇在云腹里游走。观星台主台上九面测灵罗盘同时失准，指针乱跳，灵气读数一刻之内翻了三倍。这不是寻常雷雨，是一股灵潮裹在雷云里过境。\n\n雷雨倾盆而下，监丞站在廊下高喝：「读数一刻一记，漏一刻就补不回来。怕雷的退到石栏外，敢上台的，去守罗盘！」',
     choices: [
       {
-        label: '站到罗盘中间，顶着雷记读数', hint: '根骨与道心检定 · 雷霆法则暴涨',
+        label: '站到罗盘中间，顶着雷记读数', hint: '根骨与道心检定 · 测灵所得大进',
         cost: { month: 1 },
         roll: {
           p: 0.56, attrs: { 根骨: 0.012, 道心: 0.012 },
           success: {
-            text: '紫电几次落在台边，你咬牙运转心法护住身子，一刻不落地记下九盘读数。雷云过去时，你指尖还残着一缕雷意，册上的数字一笔没乱，监丞看完连说了三声好。',
-            effects: { expPct: 0.22, lawExp: 35, lawId: 'thunder', attrs: { 根骨: 3, 道心: 2 }, contribution: 260, items: ['leiyuan_dan'] },
+            text: '紫电几次落在台边，你咬牙运转心法护住身子，一刻不落地记下九盘读数。雷云过去时，你对灵潮涨落的感应又深了一层，册上的数字一笔没乱，监丞看完连说了三声好。',
+            effects: { expPct: 0.22, lawExp: 35, lawId: 'star', attrs: { 根骨: 3, 道心: 2 }, contribution: 260, items: ['xingchen_sha', 'xingchen_sha', 'xingchen_sha'] },
           },
           fail: {
             text: '一道雷劈在最近的铜盘上，余波把你掀出台外，衣袍焦黑、浑身发麻。好在监丞及时挥袖泄去余威，你只记下了半册读数。',
-            effects: { hp: -65, attrs: { 根骨: 2 }, lawExp: 15, lawId: 'thunder', contribution: 100 },
+            effects: { hp: -65, attrs: { 根骨: 2 }, lawExp: 15, lawId: 'star', contribution: 100 },
           },
         },
       },
       {
-        label: '拿雷击木压住失准的罗盘', hint: '消耗雷击木 · 稳得重宝雷符',
+        label: '拿雷击木压住失准的罗盘', hint: '消耗雷击木 · 稳得库中重宝',
         cost: { item: 'leimu', month: 1 },
         outcome: {
-          text: '你把雷击木横在罗盘边上。它在暴雨里绽出刺眼蓝芒，把乱窜的雷气吸走了九道，罗盘指针随之定住。雨过天晴，你把吸饱雷气的木芯封成一张紫气隐隐的紫霄神雷符。',
-          effects: { items: ['jiuxiao_leifu'], lawExp: 28, lawId: 'thunder', contribution: 240, attrs: { 悟性: 2 } },
+          text: '你把雷击木横在罗盘边上。它在暴雨里绽出刺眼蓝芒，把乱窜的雷气吸走了九道，罗盘指针随之定住。雨过天晴，监丞记你一功，从库里取出一张紫霄神雷符赏你。',
+          effects: { items: ['jiuxiao_leifu'], lawExp: 28, lawId: 'star', contribution: 240, attrs: { 悟性: 2 } },
         },
       },
       {
@@ -768,7 +768,7 @@ export const WORLD_SECTS_ALL = [
         cost: { month: 1 },
         outcome: {
           text: '你在雨幕里细看电蛇分叉合拢的走向，再和罗盘读数一一对上。虽没上台，册子上却多了三页雷气消长的记录。',
-          effects: { expPct: 0.14, lawExp: 20, lawId: 'thunder', attrs: { 悟性: 3 } },
+          effects: { expPct: 0.14, lawExp: 20, lawId: 'star', attrs: { 悟性: 3 } },
         },
       },
     ],
@@ -784,7 +784,7 @@ export const WORLD_SECTS_ALL = [
         combat: {
           enemy: 'jindan_elder',
           win: {
-            text: '你同时接住临河那人的刚猛雷剑与雁门那人的疾风阵，硬生生将两人逼退三步。两边的人心服口服，乖乖随你回殿重议功劳簿。',
+            text: '你同时接住临河那人的刚猛剑势与雁门那人的疾风阵，硬生生将两人逼退三步。两边的人心服口服，乖乖随你回殿重议功劳簿。',
             effects: { contribution: 380, reputation: 55, expPct: 0.22, attrs: { 道心: 3, 魅力: 2 } },
           },
           lose: {
@@ -799,7 +799,7 @@ export const WORLD_SECTS_ALL = [
         roll: {
           p: 0.58, attrs: { 神识: 0.012, 魅力: 0.012 },
           success: {
-            text: '你当场验出妖尸心脉是临河那边的雷法所震、咽喉为雁门那边的剑气所断——缺一不可。两边的人哑口无言，竟举碗共饮一坛梅酒，化干戈为玉帛。',
+            text: '你当场验出妖尸心脉是临河那边的掌力所震、咽喉为雁门那边的剑气所断——缺一不可。两边的人哑口无言，竟举碗共饮一坛梅酒，化干戈为玉帛。',
             effects: { contribution: 360, reputation: 50, karma: 20, attrs: { 魅力: 3, 神识: 2 }, stones: 400 },
           },
           fail: {
@@ -820,16 +820,16 @@ export const WORLD_SECTS_ALL = [
   {
     id: 'wsa_qy_08', title: '观星台除魔诏', pool: 'sect', tier: 4, weight: 6, minRealm: 3,
     require: 'sect() == "qingyun" && char.sectRank >= 2',
-    text: '玉清殿钟鸣七声，观星监正亲颁「除魔诏」：东岭一座废弃灵石矿脉塌陷，底下渗出古战场阴煞，已聚起一头元婴境妖将率众肆虐三县。\n\n各州观测点各遣精锐会师矿口，监正将一面观星台镇雷旗交到你手中：「{name}，此去生死难料，唯愿你带多少师弟出去，便尽量带多少人回来。」',
+    text: '大观星台钟鸣七声，观星台监正亲颁「除魔诏」：东岭一座废弃灵石矿脉塌陷，底下渗出古战场阴煞，已聚起一头元婴境妖将率众肆虐三县。\n\n各州观测点各遣精锐会师矿口，监正将主台那面测灵罗盘交到你手中：「{name}，此去生死难料，唯愿你带多少师弟出去，便尽量带多少人回来。」',
     choices: [
       {
-        label: '拿着镇雷旗冲进矿里杀妖将', hint: '硬仗 · 元婴妖将',
+        label: '拿着罗盘冲进矿里杀妖将', hint: '硬仗 · 元婴妖将',
         cost: { month: 2 },
         combat: { displayName: '古战场妖将', desc: '废矿底下古战场阴煞聚成的妖将。',
           enemy: 'demon_general',
           win: {
-            text: '紫霄雷光炸碎矿窟黑雾，你一剑斩落妖将首级，镇雷旗插定灵脉之眼！观星台众人齐声欢呼，三县百姓焚香遥拜观星台。',
-            effects: { expPct: 0.3, contribution: 580, reputation: 85, karma: 45, lawExp: 45, lawId: 'thunder', items: ['zixiao_ling'] },
+            text: '罗盘指针一定，你循着阴煞最浓处杀穿矿窟黑雾，一剑斩落妖将首级，把罗盘压在了灵脉之眼上！观星台众人齐声欢呼，三县百姓焚香遥拜观星台。',
+            effects: { expPct: 0.3, contribution: 580, reputation: 85, karma: 45, lawExp: 45, lawId: 'star', items: ['zixiao_ling'] },
           },
           lose: {
             text: '矿底煞气极重，你拼着肋骨断裂才逼退妖将，掩护师弟们封死矿口撤离。监正亲自为你疗伤，赞你当得起观星台脊梁。',
@@ -838,13 +838,13 @@ export const WORLD_SECTS_ALL = [
         },
       },
       {
-        label: '先让各观测点布阵引雷，再合围', hint: '悟性与神识检定 · 谋定后动',
+        label: '先让各观测点合测方位，再合围', hint: '悟性与神识检定 · 谋定后动',
         cost: { month: 2 },
         roll: {
           p: 0.58, attrs: { 悟性: 0.012, 神识: 0.012 },
           success: {
-            text: '七道雷光自矿顶齐落，阴煞未及成势便烟消云散，妖将在重创之下狼狈遁走。全军无一阵亡，此战被写入观星台战典。',
-            effects: { expPct: 0.26, contribution: 520, reputation: 70, karma: 40, lawExp: 38, lawId: 'thunder', items: ['dahuan_dan'] },
+            text: '七处观测点的读数一合，阴煞聚处被钉得死死的，众人从七个方向同时出手，阴煞未及成势便烟消云散，妖将在重创之下狼狈遁走。全军无一阵亡，此战被写入观星台战典。',
+            effects: { expPct: 0.26, contribution: 520, reputation: 70, karma: 40, lawExp: 38, lawId: 'star', items: ['dahuan_dan'] },
           },
           fail: {
             text: '妖将提前察觉阵眼偷袭西侧，虽最终击退魔潮，仍有数名师弟重伤，你自责不已。',
@@ -864,7 +864,7 @@ export const WORLD_SECTS_ALL = [
   },
   {
     id: 'wsa_qy_09', title: '观星台巡山 · 义诊荒村', pool: 'world', tier: 2, weight: 7, minRealm: 1,
-    text: '大旱后的荒村弥漫着诡异绿瘴，几名身穿月白官服、下州府巡查的观星台司辰正在井台边以玉清灵水替村民压毒，个个灵力见底、面色发白。\n\n村外林影晃动，一头借疫气滋生的碧磷毒蟒正吐着信子逼近井台。领头的女司辰擦去额汗，望见你经过，抱拳高呼：「道友若念苍生不易，还请搭把手！」',
+    text: '大旱后的荒村弥漫着诡异绿瘴，几名身穿月白官服、下州府巡查的观星台司辰正在井台边以井水调药替村民压毒，个个灵力见底、面色发白。\n\n村外林影晃动，一头借疫气滋生的碧磷毒蟒正吐着信子逼近井台。领头的女司辰擦去额汗，望见你经过，抱拳高呼：「道友若念苍生不易，还请搭把手！」',
     choices: [
       {
         label: '去打毒蟒，替观星台司辰解围', hint: '战斗 · 碧磷毒蟒',
@@ -875,7 +875,7 @@ export const WORLD_SECTS_ALL = [
             effects: { expPct: 0.18, karma: 30, reputation: 35, items: ['jiexin_dan', 'biling_yu'], stones: 220 },
           },
           lose: {
-            text: '毒雾呛入肺腑，你踉跄后退，幸得观星台司辰合祭一道清雷逼走毒蟒。村子保住了，你也得了一场恶战历练。',
+            text: '毒雾呛入肺腑，你踉跄后退，幸得观星台司辰合力布下一道困阵逼走毒蟒。村子保住了，你也得了一场恶战历练。',
             effects: { hp: -45, karma: 20, items: ['jiexin_dan'] },
           },
         },
@@ -935,7 +935,7 @@ export const WORLD_SECTS_ALL = [
   },
   {
     id: 'wsa_qy_11', title: '虹桥客至 · 论道观星台', pool: 'world', tier: 4, weight: 6, minRealm: 3,
-    text: '观星台外三十级石阶，沙道盟的七香宝辇竟大摇大摆停在台门牌坊下！车帘微挑，一位红衣美妇手持桃花扇笑吟吟递上拜帖：「听闻观星台规清严，妾身特来借贵派玉清雷水醒酒，顺便讨教一二。」\n\n台门守卫如临大敌，周围看热闹的五域修士挤满了石阶，谁都看得出这是魔道故意来试探观星台虚实。',
+    text: '观星台外三十级石阶，沙道盟的七香宝辇竟大摇大摆停在台门牌坊下！车帘微挑，一位红衣美妇手持桃花扇笑吟吟递上拜帖：「听闻观星台规清严，妾身特来借贵台一盏夜露醒酒，顺便讨教一二。」\n\n台门守卫如临大敌，周围看热闹的五域修士挤满了石阶，谁都看得出这是魔道故意来试探观星台虚实。',
     choices: [
       {
         label: '站出来，硬顶她的媚术', hint: '道心与神识检定 · 扬正道清名',
@@ -962,8 +962,8 @@ export const WORLD_SECTS_ALL = [
       {
         label: '站在一旁看两派斗法', hint: '旁观悟道 · 法则精进',
         outcome: {
-          text: '红粉幻雾与玉清雷罡在台门前无声对撞半个时辰，你从双方的攻守起落里悟透不少攻守转换之道。',
-          effects: { expPct: 0.2, lawExp: 30, lawId: 'thunder', attrs: { 悟性: 3 } },
+          text: '红粉幻雾与观星台的护台阵光在台门前无声对撞半个时辰，你从双方的攻守起落里悟透不少攻守转换之道。',
+          effects: { expPct: 0.2, lawExp: 30, lawId: 'star', attrs: { 悟性: 3 } },
         },
       },
     ],
@@ -975,18 +975,18 @@ export const WORLD_SECTS_ALL = [
     text: '观星台主台地下，有一间三百年才开启一次的「雷室」。当年第一任监正在这里记录天雷落点、测算雷气消长，留下的测灵浑仪至今还在室中转动。石门以七道观星台镇印封死，门缝里泄出的雷气，让台上的测灵罗盘一靠近就乱跳。\n\n监正亲自解印，回头望向随行的人：「室里的读数三百年没人记过。雷气不认官阶，只认心定不定——谁先进去？」',
     choices: [
       {
-        label: '走进雷室，护着罗盘记读数', hint: '道心与根骨检定 · 稳步入雷池',
+        label: '走进雷室，护着罗盘记读数', hint: '道心与根骨检定 · 稳步入雷室',
         cost: { month: 1 },
         roll: {
           p: 0.6, attrs: { 道心: 0.012, 根骨: 0.01 },
           success: {
             text: '室内电弧如林，你心神不乱，护着手中的罗盘一路记下读数，顺着雷气最浓的方向走到了雷室深处。',
-            effects: { expPct: 0.2, lawExp: 26, lawId: 'thunder', attrs: { 道心: 3, 根骨: 2 }, flag: { 雷洞清明: true } },
+            effects: { expPct: 0.2, lawExp: 26, lawId: 'star', attrs: { 道心: 3, 根骨: 2 }, flag: { 雷洞清明: true } },
             goto: 'wsa_qy_c2',
           },
           fail: {
             text: '一道暗雷擦肩炸裂，震得你气血翻腾、衣袖成灰，手里的罗盘也裂了。好在守住心神没有倒下，咬牙进了第二道石廊。',
-            effects: { hp: -55, attrs: { 根骨: 2 }, lawExp: 14, lawId: 'thunder' },
+            effects: { hp: -55, attrs: { 根骨: 2 }, lawExp: 14, lawId: 'star' },
             goto: 'wsa_qy_c2',
           },
         },
@@ -996,53 +996,53 @@ export const WORLD_SECTS_ALL = [
         cost: { item: 'zhangxin_leifu', month: 1 },
         outcome: {
           text: '五雷符在门口炸出一条清亮通路，室中乱窜的雷气被它引向两壁。监正点头，赞你用对了法子。',
-          effects: { expPct: 0.18, lawExp: 30, lawId: 'thunder', attrs: { 悟性: 3 }, flag: { 雷洞清明: true } },
+          effects: { expPct: 0.18, lawExp: 30, lawId: 'star', attrs: { 悟性: 3 }, flag: { 雷洞清明: true } },
           goto: 'wsa_qy_c2',
         },
       },
       {
         label: '太危险，留在门口替同僚守着', hint: '稳健守成 · 错失后续传承',
         outcome: {
-          text: '你守在门外替进去的同僚稳住封印，把外泄的雷气读数一刻一记。虽没进雷室深处，也借外泄的雷意修成半式护体雷环。',
-          effects: { contribution: 180, lawExp: 16, lawId: 'thunder', attrs: { 道心: 2 } },
+          text: '你守在门外替进去的同僚稳住封印，把外泄的雷气读数一刻一记。虽没进雷室深处，这一夜的读数却记得比谁都细，心也跟着定了几分。',
+          effects: { contribution: 180, lawExp: 16, lawId: 'star', attrs: { 道心: 2 } },
         },
       },
     ],
   },
   {
-    id: 'wsa_qy_c2', title: '观星雷室 · 玉清雷池', pool: 'branch', tier: 5, weight: 0,
-    text: (s) => `雷室深处豁然开朗，一汪丈许方圆的液态紫雷静静翻涌，水面漂着一朵含苞待放的雷莲。\n\n${s.flags['雷洞清明'] ? '你周身玉清宝光与雷池彼此呼应，紫液并未狂躁反扑。' : '你衣袍焦黑、灵力尚浮，雷池骤然卷起丈高电浪！'}\n\n池心雷雾凝成一尊双目如电的「紫霄雷灵」，手执雷戟审视着擅入祖地的后辈。`,
+    id: 'wsa_qy_c2', title: '观星雷室 · 地底浑仪', pool: 'branch', tier: 5, weight: 0,
+    text: (s) => `雷室深处豁然开朗。正中立着一座三人高的铜浑仪，环上嵌满磁砂，三百年来一刻没停过。\n\n${s.flags['雷洞清明'] ? '你手中的读数一笔没乱，与浑仪的转速分毫不差。浑仪底座上那尊铜人只抬了抬头。' : '你衣袍焦黑、读数残缺，浑仪底座上那尊铜人骤然起身，满身磁砂嗡嗡作响！'}\n\n铜人挡在浑仪之前，审视着擅入祖地的后辈。`,
     choices: [
       {
-        label: '正面迎战紫霄雷灵', hint: '高阶雷战 · 紫霄雷灵',
+        label: '正面迎战守台铜人', hint: '高阶硬仗 · 观星台古铜人',
         cost: { month: 1 },
         combat: {
-          enemy: 'thunder_sovereign',
+          enemy: 'star_golem',
           win: {
-            text: '雷戟在你的观星台剑罡下崩作漫天星火！紫霄雷灵化作一缕精纯紫雷没入池心，那朵雷莲缓缓绽开，露出通往祖师道台的石梯。',
-            effects: { expPct: 0.28, lawExp: 45, lawId: 'thunder', attrs: { 根骨: 3, 道心: 3 }, flag: { 雷池伏灵: true } },
+            text: '铜人的双拳在你剑下崩落一地磁砂！它退回浑仪底座坐定，身后的石壁缓缓移开，露出通往祖师道台的石梯。',
+            effects: { expPct: 0.28, lawExp: 45, lawId: 'star', attrs: { 根骨: 3, 道心: 3 }, flag: { 雷池伏灵: true } },
             goto: 'wsa_qy_c3',
           },
           lose: {
-            text: '紫雷贯体，你被震飞至室壁吐血不止。可雷灵见你心神始终未染一丝邪念，收戟化雾退去，放你踏上道台。',
-            effects: { hp: -75, attrs: { 道心: 4 }, lawExp: 22, lawId: 'thunder' },
+            text: '铜人一拳把你砸上室壁，你吐血不止，却始终护着怀里的读数册。铜人看了那本册子许久，收手坐回原处，放你踏上道台。',
+            effects: { hp: -75, attrs: { 道心: 4 }, lawExp: 22, lawId: 'star' },
             goto: 'wsa_qy_c3',
           },
         },
       },
       {
-        label: '跳进雷池坐下，念《观星台诀》', hint: '道心与悟性检定 · 雷池洗髓',
+        label: '坐到浑仪底下，默诵《观天测灵录》', hint: '道心与悟性检定 · 浑仪洗心',
         cost: { month: 1 },
         roll: {
           p: 0.58, attrs: { 道心: 0.014, 悟性: 0.012 },
           success: {
-            text: '雷液漫过胸膛却不伤筋骨，反将体内积年浊气与心魔尽数焚空！紫霄雷灵垂戟一礼，消散于池面。',
-            effects: { expPct: 0.26, lawExp: 48, lawId: 'thunder', demon: -20, attrs: { 道心: 4, 悟性: 3 }, flag: { 雷池伏灵: true } },
+            text: '浑仪的转动与你的吐纳渐渐合拍，体内积年浊气与心魔随之散尽！铜人垂首一礼，坐回了原处。',
+            effects: { expPct: 0.26, lawExp: 48, lawId: 'star', demon: -20, attrs: { 道心: 4, 悟性: 3 }, flag: { 雷池伏灵: true } },
             goto: 'wsa_qy_c3',
           },
           fail: {
-            text: '雷液灼痛难忍，你几乎昏厥过去，全凭一口执念爬出雷池，却也脱去了一层凡胎浊气。',
-            effects: { hp: -60, demon: -10, lawExp: 20, lawId: 'thunder', attrs: { 根骨: 2 } },
+            text: '浑仪越转越快，你神识跟不上，几乎昏厥过去，全凭一口执念撑到它慢下来，却也脱去了一层凡胎浊气。',
+            effects: { hp: -60, demon: -10, lawExp: 20, lawId: 'star', attrs: { 根骨: 2 } },
             goto: 'wsa_qy_c3',
           },
         },
@@ -1050,23 +1050,23 @@ export const WORLD_SECTS_ALL = [
     ],
   },
   {
-    id: 'wsa_qy_c3', title: '观星雷室 · 紫霄问道', pool: 'branch', tier: 5, weight: 0,
-    text: (s) => `道台之上，一尊青石蒲团蒙尘三百年，石壁刻着观星台祖师羽化前最后的笔迹：「雷者，天之刑也，亦天之生机也。执雷之人，若只有怒，便成天灾；唯有慈与正，方见紫霄。」\n\n${s.flags['雷池伏灵'] ? '雷池莲蕊飞出一粒先天紫雷珠，静静悬于你掌心之上。' : '壁上雷篆微微亮起，映出你满身焦痕却澄澈的双眼。'}`,
+    id: 'wsa_qy_c3', title: '观星雷室 · 祖师道台', pool: 'branch', tier: 5, weight: 0,
+    text: (s) => `道台之上，一尊青石蒲团蒙尘三百年，石壁刻着观星台第一任监正临终前的笔迹：「天象不欺人，欺人的是记天象的人。读数宁可空着，不可错着。」\n\n${s.flags['雷池伏灵'] ? '浑仪的影子正好落在石壁上，把壁下三百年没人填的读数格子一格一格照了出来。' : '壁上的刻字被灯一照，映出你满身伤痕却澄澈的双眼。'}`,
     choices: [
       {
-        label: '修最刚猛的雷法，专杀妖邪', hint: '雷霆法则大成 · 得宝与称号',
+        label: '照壁上的法门推算，专测妖邪出没', hint: '星辰法则大成 · 得宝与称号',
         cost: { month: 2 },
         outcome: {
-          text: '万钧紫电自室顶垂落，化作一道雷印烙入你丹田。走出雷室那日，观星台各处罗盘齐齐一跳，监正亲封你为主台掌雷传人。',
-          effects: { expPct: 0.36, lawExp: 85, lawId: 'thunder', attrs: { 根骨: 4, 道心: 4 }, contribution: 600, reputation: 90, items: ['jiuxiao_leifu', 'leiyuan_dan'], title: '通天掌雷', flag: { 观星台紫霄: true } },
+          text: '你照着壁上的法门，把三百年空着的读数一格一格补齐。走出雷室那日，观星台各处罗盘齐齐一跳，监正把主台的夜值底册交到了你手里。',
+          effects: { expPct: 0.36, lawExp: 85, lawId: 'star', attrs: { 根骨: 4, 道心: 4 }, contribution: 600, reputation: 90, items: ['jiuxiao_leifu', 'xingchen_sha', 'xingchen_sha', 'xingchen_sha'], title: '主台执笔', flag: { 观星台紫霄: true } },
         },
       },
       {
-        label: '修温和的雷法，用雷养身', hint: '雷霆与混沌兼修 · 寿元与道心大涨',
+        label: '只看天象，不问杀伐', hint: '星辰法则 · 寿元与道心大涨',
         cost: { month: 2 },
         outcome: {
-          text: '你闭目体会雷雨之后万物勃发之妙，紫电化作绵绵生机反哺脏腑。出雷室时你气息温润如玉，却令心怀鬼胎者不敢直视。',
-          effects: { expPct: 0.32, lawExp: 65, lawId: 'thunder', attrs: { 道心: 5, 悟性: 5 }, lifespan: 40, demon: -20, contribution: 580, reputation: 85, items: ['yujian_benlei'], title: '通天掌雷', flag: { 观星台紫霄: true } },
+          text: '你在道台上坐了七日，看浑仪一圈一圈地转，把三百年的星位在心里走了一遍。出雷室时你气息温润如玉，却令心怀鬼胎者不敢直视。',
+          effects: { expPct: 0.32, lawExp: 65, lawId: 'star', attrs: { 道心: 5, 悟性: 5 }, lifespan: 40, demon: -20, contribution: 580, reputation: 85, items: ['xingchen_sha'], title: '主台执笔', flag: { 观星台紫霄: true } },
         },
       },
     ],
@@ -5192,7 +5192,7 @@ export const WORLD_SECTS_ALL = [
   },
   {
     id: 'wsa_xm_10', title: '正魔血战 · 断龙峡', pool: 'world', tier: 4, weight: 6, minRealm: 2,
-    text: '断龙峡上空风云变色！玄衡宗的白虹剑阵、观星台的紫霄天雷，正与赤霞遗脉漫天翻涌的九幽血雾撞得天崩地裂！\n\n峡谷两壁尸骨枕藉，断剑与破损血幡散落满地。一场牵动五域格局的百人正魔遭遇战正在你脚下惨烈展开！',
+    text: '断龙峡上空风云变色！玄衡宗的白虹剑阵、观星台的星斗困阵，正与赤霞遗脉漫天翻涌的九幽血雾撞得天崩地裂！\n\n峡谷两壁尸骨枕藉，断剑与破损血幡散落满地。一场牵动五域格局的百人正魔遭遇战正在你脚下惨烈展开！',
     choices: [
       {
         label: '帮正道一方，去破血雾阵眼', hint: '硬仗 · 赤霞遗脉弟子',
