@@ -542,9 +542,9 @@ export function rankOf(x) {
   if (!mine) return 8;
   return Math.max(1, Math.min(8, Number(String(mine).split(':')[0]) || 8));
 }
-export function rankInfo(x) {
+export function rankInfo(x, now = x?.lastSeen) {
   const r = COURT_RANKS[rankOf(x)];
-  if (!dutyIdle(x)) return r;
+  if (!dutyIdle(x, now)) return r;
   return { ...r, speed: 1 + (r.speed - 1) * 0.5, salary: r.salary * 0.5, idle: true };
 }
 function weekOf(now) { return cnWeekNo(num(now)); }
@@ -559,9 +559,14 @@ function dutyState(x, now = null) {
   }
   return s;
 }
-/** 三品以上光坐着不干活：虚职。刚开始记司绩的第一周不算。 */
-export function dutyIdle(x) {
+/**
+ * 三品以上光坐着不干活：虚职。刚开始记司绩的第一周不算。
+ * 先按 now（默认最后一次操作的时间）翻到本周再判断：离开几周回来，第一次领天时、俸禄就按虚职算，
+ * 不会因为存档里还停在几周前、要等别的操作把周数翻过来才变虚职。
+ */
+export function dutyIdle(x, now = x?.lastSeen) {
   if (rankOf(x) > 3) return false;
+  if (now != null && Number.isFinite(Number(now))) dutyState(x, now);
   const s = x.craft?.duty;
   if (!s || s.wk == null || s.wk === s.since) return false;
   return num(s.prev) < SIJI_KEEP_LAST && num(s.pts) < SIJI_KEEP_NOW;
@@ -585,6 +590,7 @@ export function sijiAdd(x, act, now) {
   s.pts = num(s.pts) + 1;
   return 1;
 }
+/** 司务面板。注意：会按 now 把司绩翻到本周（只往后翻，往回拨时间不动），这是结算不是丢东西。 */
 export function dutyStatus(x, now) {
   const s = dutyState(x, now) || {};
   const d = dayState(x, now);
@@ -730,10 +736,18 @@ export function addLawExp(x, amount, lawId = null) {
   if (blocked) x.lawExp[lid] = lawNeed(x.laws[lid] || 0);
   return { gained: n, ups, lid, blocked };
 }
-/** 法则瓶颈：这道法则领悟攒满了、但要过秘考才能破。 */
+/**
+ * 法则瓶颈：这道法则的「下一重」要先过秘考（文考 + 武考）才能破。
+ * 注意：只看下一重有没有开关，不看领悟攒没攒满——想知道「领悟已经攒满、卡在这里」用 lawStuck。
+ */
 export function lawBlocked(x, lid) {
   const lv = num(x.laws?.[lid]);
   return lv < LAW_HE && lv + 1 > 4 && num(x.lawGate?.[lid], 4) < lv + 1;
+}
+/** 领悟已经攒满、但下一重要考还没过：真卡住了（再攒领悟也白攒）。 */
+export function lawStuck(x, lid) {
+  const lv = num(x.laws?.[lid]);
+  return lawBlocked(x, lid) && num(x.lawExp?.[lid]) >= lawNeed(lv);
 }
 /** 过了某道法则某一重的秘考：解开瓶颈，领悟够了立刻破。 */
 export function openLawGate(x, lid, target) {
@@ -780,7 +794,7 @@ export function claimTianshi(x, now) {
   if (hours < 1) return { ok: false, reason: '不满一个时辰（一小时），再等等' };
   // 攒满 24 小时后多出的不算；没满时零头留着下次
   x.tianshiAt = raw >= TIANSHI_MAX_HOURS ? num(now) : num(x.tianshiAt) + hours * HOUR;
-  const speed = rankInfo(x).speed;
+  const speed = rankInfo(x, now).speed;
   const dx = Math.round(hours * FEN * speed);
   const r = addDx(x, dx);
   const law = addLawExp(x, hours * TIANSHI_LAW_PER_HOUR * (1 + wonderBonus(x.wonders).lawTianshi));

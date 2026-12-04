@@ -814,3 +814,78 @@ test('修补（历练页）：本周秘境词缀的斗法场地规则有只读�
   assert.deepEqual(K.mijingWeekRules(T0), K.mijingRunRules(run));
   assert.equal(K.mijingWeekRules(T0).list.length, 2);
 });
+
+test('修补（丹器页）：没配过道谱也能存成整套、读回来不报错；有待选词条不能再洗；永久丹够数不让再炼', () => {
+  const x = fresh(160, 3);
+  x.craft.gear.bing = { g: 3, q: 2, r: 0, s: 2, ly: 'none', af: [{ k: 'atk', v: 0.02 }, { k: 'crit', v: 0.01 }] };
+  assert.equal(x.dao, undefined);
+  assert.ok(K.saveDaopu(x, 0).ok);
+  const r = K.loadDaopu(x, 0);
+  assert.ok(r.ok, r.reason);
+  assert.equal(r.dao.main, X.daoOf({ ...x, dao: undefined }).main);
+  assert.deepEqual(r.dao.spirits, ['bing']);
+  // 洗练
+  assert.ok(K.rerollAffix(x, 'bing', 0, T0).ok);
+  const xj = x.craft.res.xianjing;
+  assert.equal(K.rerollAffix(x, 'bing', 0, T0 + 1).ok, false);
+  assert.equal(x.craft.res.xianjing, xj, '没再扣钱');
+  assert.ok(K.acceptAffix(x, 'bing', false, T0 + 2).ok);
+  assert.ok(K.rerollAffix(x, 'bing', 1, T0 + 3).ok, '选完了照常能洗');
+  // 永久丹
+  x.craft.used.guyuan = 18;
+  x.craft.bag['guyuan:1'] = 2;
+  assert.match(K.startPill(x, 'guyuan', T0 + 10).reason, /一生最多/);
+  x.craft.bag['guyuan:1'] = 1;
+  assert.ok(K.startPill(x, 'guyuan', T0 + 11).ok, '还差一颗时能炼');
+});
+
+test('修补（丹器页）：收新器时告诉界面套装件数怎么变、灵引有没有白放', () => {
+  const x = fresh(161, 3);
+  for (const sl of ['bing', 'yi', 'pei']) x.craft.gear[sl] = { g: 1, q: 2, r: 0, s: 0, ly: 'gong', af: [] };
+  // 直接塞一炉必成的新仙兵（更高品阶、不放灵引）
+  x.craft.jobs.push({ id: 'j1', kind: 'gear', slot: 'bing', g: 3, q: 2, ok: true, ly: 'none', af: [], start: T0, end: T0, cost: {} });
+  const r = K.collectJob(x, 'j1', T0 + 1);
+  assert.ok(r.kept);
+  assert.equal(r.setBefore.gong, 3);
+  assert.equal(r.setAfter.gong || 0, 2);
+  assert.deepEqual(r.setLost, ['gong']);
+  // 没换上的新器放了灵引：器图白花
+  x.craft.jobs.push({ id: 'j2', kind: 'gear', slot: 'yi', g: 0, q: 0, ok: true, ly: 'shou', af: [], start: T0, end: T0, cost: {} });
+  const r2 = K.collectJob(x, 'j2', T0 + 2);
+  assert.equal(r2.kept, false);
+  assert.equal(r2.lingyinWasted, true);
+});
+
+test('修补（神庭/法则页）：离开几周回来，第一次领天时就按虚职算', () => {
+  const x = fresh(162, 6);
+  x.court.mine = '3:4';
+  x.office = 'doubu';
+  X.dutyStatus(x, T0); // 开始记司绩
+  x.craft.duty.since = -1; // 不算第一周
+  x.craft.duty.prev = 10; x.craft.duty.pts = 5; // 走之前很勤快
+  assert.equal(X.rankInfo(x, T0).idle, undefined);
+  const back = T0 + 21 * X.DAY;
+  x.tianshiAt = back - 10 * H;
+  const r = X.claimTianshi(x, back);
+  assert.ok(r.ok);
+  assert.equal(r.speed, 1 + (2.2 - 1) * 0.5, '三周没干活：虚职，天时打对折');
+});
+
+test('修补（神庭/法则页）：文考一套题不重样；武考直接带逐手回放和对手气血', () => {
+  let dup = 0;
+  for (let s = 1; s <= 60; s++) {
+    const x = fresh(s, 3);
+    x.laws.karma = 4;
+    const q = K.gateQuiz(x, 'karma', T0);
+    if (new Set(q.questions.map((it) => it.q)).size < q.questions.length) dup++;
+    assert.equal(K.gateAnswer(x, 'karma', K.gateKey(x, 'karma'), T0).right, 3, '判卷和出题一致');
+  }
+  assert.equal(dup, 0);
+  const y = fresh(170, 3);
+  y.laws.karma = 4;
+  const w = K.gateWu(y, 'karma', T0, 'hp');
+  assert.ok(w.play && w.play.frames.length > 2, '有回放');
+  assert.ok(w.log.every((l) => Number.isFinite(l.b)), '战报带对手气血');
+  assert.equal(X.lawStuck(y, 'karma'), false, '领悟没攒满不算卡住');
+  assert.equal(X.lawBlocked(y, 'karma'), true, '但下一重要考');
+});

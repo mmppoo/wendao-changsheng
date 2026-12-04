@@ -76,7 +76,7 @@ for (const [law, nm] of Object.entries(LAW_NAMES)) {
 export const BASE_RECIPES = ['juling', 'guyuan', 'humin', 'dujie'];
 /** 三档火候：文火稳、武火快（易炸）、真火险（更易炸、更易出丹纹）。 */
 export const FIRES = {
-  wen: { name: '文火', time: 1, risk: 0, upChance: 0, twin: 1, desc: '稳炼，不炸炉' },
+  wen: { name: '文火', time: 1, risk: 0, upChance: 0, twin: 1, desc: '稳炼，不额外加炸炉几率（成丹率照丹方算）' },
   wu: { name: '武火', time: 0.65, risk: 0.12, upChance: 0.25, twin: 1.5, desc: '耗时 65%，炸炉 +12%，成色有机会高一档' },
   zhen: { name: '真火', time: 0.45, risk: 0.28, upChance: 0.4, twin: 3, desc: '耗时 45%，炸炉 +28%，出丹纹的几率 ×3' },
 };

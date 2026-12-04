@@ -9,7 +9,7 @@
 import {
   HOUR, DAY, FEN, XIAN_REALMS, touch, dayState, addDx, addLawExp, addRes, playerPower, levelPower,
   craftRamp, winChance, LAW_FULL, LAW_HE, normalizeCraft, slotBonus, useFightBuff,
-  playerSpec, levelSpec, duel, duelChance, bagTake, lawBlocked, openLawGate, sijiAdd, bountyTick, catchupInfo, cnDateKey, cnWeekNo,
+  playerSpec, levelSpec, duel, duelChance, bagTake, lawBlocked, openLawGate, sijiAdd, bountyTick, catchupInfo, cnDateKey, cnWeekNo, daoOf, bagCount,
 } from './xian.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import { buildFighter, fight as fightRaw } from './xianFight.js';
@@ -177,6 +177,12 @@ export function startPill(x, recipeId, now, opts = {}) {
   if (!knowsRecipe(x, recipeId)) return { ok: false, reason: `还没参悟${r.name}的丹方` };
   if (x.realm < r.minRealm) return { ok: false, reason: `${XIAN_REALMS[r.minRealm].name}境才炼得了${r.name}` };
   if (furnaceState(x, now).free < 1) return { ok: false, reason: '丹炉都在烧，等出炉再开' };
+  // 永久丹一生有上限：服过的 + 丹囊里的 + 炉里正在炼的已经够数，再炼也服不了，白费材料
+  if (r.kind === 'perm') {
+    // 炉里的按「会成」算（不看暗定的成败，免得从提示里猜出这一炉成没成；真炸了收炉后就能再炼）
+    const inFurnace = jobsOf(x, 'pill').filter((j) => j.what === r.id).length;
+    if (num(C(x).used[r.id]) + bagCount(x, r.id) + inFurnace >= r.life) return { ok: false, reason: `${r.name}一生最多服 ${r.life} 颗，服过的、丹囊里和炉里的已经够数了` };
+  }
   const pv = pillPreview(x, recipeId, opts);
   if (!canPay(x, pv.cost)) return { ok: false, reason: lackText(x, pv.cost) };
   pay(x, pv.cost);
@@ -416,10 +422,21 @@ function collectGear(x, j) {
     refundName = RES[`jin${sg.jin}`].name;
     c.res[`jin${sg.jin}`] += refund;
   }
+  const setBefore = setCounts(c.gear);
   if (keepNew) c.gear[j.slot] = fresh;
-  return { ok: true, success: true, kept: keepNew, name: `${GEAR_QUALITIES[j.q].name}·${gr.name}`, slot: GEAR_SLOT_BY_ID[j.slot].name, refund, refundName };
+  const setAfter = setCounts(c.gear);
+  // 套装件数变化（界面据此提示「换上后某套共鸣从 3 件掉到 2 件」）；没换上的新器灵引白放
+  const setLost = Object.keys(setBefore).filter((ly) => setTier(setAfter[ly]) < setTier(setBefore[ly]));
+  return { ok: true, success: true, kept: keepNew, name: `${GEAR_QUALITIES[j.q].name}·${gr.name}`, slot: GEAR_SLOT_BY_ID[j.slot].name, refund, refundName, setBefore, setAfter, setLost, lingyinWasted: !keepNew && (j.ly || 'none') !== 'none' };
 }
 
+/** 各灵引套装现在凑了几件。 */
+function setCounts(gear) {
+  const out = {};
+  for (const sl of GEAR_SLOTS) { const ly = gear?.[sl.id]?.ly; if (ly && ly !== 'none') out[ly] = (out[ly] || 0) + 1; }
+  return out;
+}
+const setTier = (n) => (num(n) >= 5 ? 5 : num(n) >= 3 ? 3 : 0);
 /** 祭炼：立刻出结果；失败不掉重数，攒「祝福」下次更容易。重数换更高品阶时全额继承。 */
 /** 祭炼。mode：steady 稳炼（6 重起可选，贵 2.5 倍，失败不掉）/ risky 险炼（6 重起失败掉一重，祝福多攒）。6 重以下失败都不掉。 */
 export function refineGear(x, slotId, now, mode = 'steady') {
@@ -469,6 +486,7 @@ export function rerollAffix(x, slotId, idx, now) {
   if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
   const g = gearOf(x, slotId);
   if (!g || !g.af?.[idx]) return { ok: false, reason: '没有这条词条' };
+  if (g.cand) return { ok: false, reason: '上一次洗练还没选，先选留新的还是留旧的' };
   const cost = rerollCost(g.g);
   if (!canPay(x, cost)) return { ok: false, reason: lackText(x, cost) };
   pay(x, cost);
@@ -501,7 +519,10 @@ export function setDao(x, dao) {
 export function saveDaopu(x, idx) {
   if (!(idx >= 0 && idx < DAOPU_MAX)) return { ok: false, reason: '只能存五套' };
   x.daopu = Array.isArray(x.daopu) ? x.daopu.slice(0, DAOPU_MAX) : [];
-  x.daopu[idx] = { ...(x.dao || {}) };
+  // 存「眼下实际生效的整套」：没配过道谱时按法则重数自动挑的那套，器灵技也按实际带的两门
+  const d = daoOf(x);
+  const spirits = (Array.isArray(x.dao?.spirits) && x.dao.spirits.length ? x.dao.spirits : GEAR_SLOTS.map((s) => s.id).filter((id) => num(gearOf(x, id)?.s) > 0).sort((a, b) => num(gearOf(x, b).s) - num(gearOf(x, a).s))).slice(0, 2);
+  x.daopu[idx] = { main: d.main, subs: d.subs.slice(), order: d.order.slice(), spirits, name: String(x.dao?.name || '') };
   return { ok: true };
 }
 export function loadDaopu(x, idx) {
@@ -1156,6 +1177,21 @@ function makeQuestion(seed, lawId) {
   const m = TOWER_MECHS[hash(`${seed}|mc`) % TOWER_MECHS.length];
   return { q: `镇守魔将「${m.name}」（${m.desc}），怎么对付最好？`, ...shuffleOpts(seed, m.hint, pickN(seed, TOWER_MECHS, 3, [m]).map((q) => q.hint)) };
 }
+/** 一套文考题：同一套里题目不重样（题干一样的换个种子重出）；出题、判卷、给答案都用这一个。 */
+function quizSet(x, lawId, t, n) {
+  const out = [];
+  const seen = new Set();
+  for (let i = 0; i < GATE_QUESTIONS; i++) {
+    let q = null;
+    for (let k = 0; k < 30; k++) {
+      q = makeQuestion(`${x.seed}|gq|${lawId}|${t}|${n}|${i}${k ? `|r${k}` : ''}`, lawId);
+      if (!seen.has(q.q)) break;
+    }
+    seen.add(q.q);
+    out.push(q);
+  }
+  return out;
+}
 /** 这道法则现在卡在哪一重的瓶颈（没卡返回 0）。 */
 export function gateTarget(x, lawId) {
   const lv = num(x.laws?.[lawId]);
@@ -1183,8 +1219,7 @@ export function gateQuiz(x, lawId, now) {
   if (num(e.wen[lawId]) >= t) return { ok: false, reason: '文考已经过了' };
   if (num(e.cdWen[lawId]) > num(now)) return { ok: false, reason: '文考还在冷却' };
   const n = num(e.tries[lawId]);
-  const qs = [];
-  for (let i = 0; i < GATE_QUESTIONS; i++) { const q = makeQuestion(`${x.seed}|gq|${lawId}|${t}|${n}|${i}`, lawId); qs.push({ q: q.q, opts: q.opts }); }
+  const qs = quizSet(x, lawId, t, n).map((q) => ({ q: q.q, opts: q.opts }));
   return { ok: true, target: t, questions: qs };
 }
 export function gateAnswer(x, lawId, answers, now) {
@@ -1196,12 +1231,12 @@ export function gateAnswer(x, lawId, answers, now) {
   const n = num(e.tries[lawId]);
   let right = 0;
   const keys = [];
-  for (let i = 0; i < GATE_QUESTIONS; i++) {
-    const q = makeQuestion(`${x.seed}|gq|${lawId}|${t}|${n}|${i}`, lawId);
+  quizSet(x, lawId, t, n).forEach((q, i) => {
     keys.push(q.ans);
     if (Number(answers?.[i]) === q.ans) right++;
-  }
+  });
   e.tries[lawId] = n + 1;
+  // 瑶池司务是「参加一次法则秘考」：答错也算参加（答错有 12 小时冷却，刷不了）
   sijiAdd(x, 'exam', now);
   const pass = GATE_QUESTIONS - right < 2;
   if (pass) e.wen[lawId] = t; else e.cdWen[lawId] = num(now) + GATE_WEN_CD_H * HOUR;
@@ -1212,7 +1247,7 @@ export function gateAnswer(x, lawId, answers, now) {
 export function gateKey(x, lawId) {
   const t = gateTarget(x, lawId);
   const n = num(EX(x).tries[lawId]);
-  return Array.from({ length: GATE_QUESTIONS }, (_, i) => makeQuestion(`${x.seed}|gq|${lawId}|${t}|${n}|${i}`, lawId).ans);
+  return quizSet(x, lawId, t, n).map((q) => q.ans);
 }
 function gateWuSpecs(x, lawId, t, ruleId) {
   const R = GATE_WU[ruleId] || GATE_WU.hp;
@@ -1266,8 +1301,9 @@ export function gateWu(x, lawId, now, ruleId = 'hp') {
   if (pass) e.wu[lawId] = t; else e.cdWu[lawId] = num(now) + GATE_WU_CD_H * HOUR;
   const done = finishGate(x, lawId, t);
   const fa = buildFighter(me);
-  const log = du.log.filter((l) => l.who).map((l) => ({ text: l.text, a: Math.max(0, Math.round((l.a / fa.maxHp) * 100)), r: l.r }));
-  return { ok: true, pass, win: du.win, rule: rule.text, rounds: du.rounds, stats: du.stats.A, log, ...done };
+  const fb = buildFighter(foe);
+  const log = du.log.filter((l) => l.who).map((l) => ({ text: l.text, a: Math.max(0, Math.round((l.a / fa.maxHp) * 100)), b: Math.max(0, Math.round((l.b / fb.maxHp) * 100)), r: l.r }));
+  return { ok: true, pass, win: du.win, rule: rule.text, rounds: du.rounds, stats: du.stats.A, foeStats: du.stats.B, log, play: du.play, ...done };
 }
 function finishGate(x, lawId, t) {
   const e = EX(x);

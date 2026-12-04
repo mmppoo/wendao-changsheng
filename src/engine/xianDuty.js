@@ -71,6 +71,10 @@ function todayTaken(x, now) {
   if (b.date !== d.date) { b.date = d.date; b.taken = {}; }
   return b.taken;
 }
+/**
+ * 悬赏面板。注意：会按 now 把「今天接的单子」翻到新的一天（只往后翻；日期锁住或往回拨时不动），
+ * 跨天清掉的是昨天没交的单子，本来就作废，不是看一眼丢东西。
+ */
 export function bountyStatus(x, now) {
   const open = x.realm >= BOUNTY_MIN_REALM;
   const taken = todayTaken(x, now);
