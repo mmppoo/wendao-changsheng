@@ -1,1 +1,144 @@
-/* 仙界「court」页专有样式 */
+/* 仙界「神庭」「仙身」「法则」三页专有样式（xc- 神庭、xb- 仙身、xl- 法则） */
+
+/* ================= 神庭 · 官位 ================= */
+.xc-idle {
+  font-style: normal; font-family: var(--font-mono); font-size: 0.62rem; margin-left: 0.4rem; padding: 0 0.3rem;
+  border: 1px solid var(--cinnabar-bright); color: var(--cinnabar-bright); vertical-align: middle; letter-spacing: 0;
+}
+.xc-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--cinnabar-bright) !important; }
+.xc-warn .btn-sm { min-height: 26px; padding: 0.15rem 0.5rem; }
+.xian-office .xc-duty-mini { color: var(--jade); opacity: 0.85; }
+
+/* ================= 神庭 · 司务 ================= */
+.xc-acts { display: flex; flex-direction: column; gap: 3px; }
+.xc-acts .shop-foot { padding: 0.28rem 0.45rem; border: 1px solid var(--line); background: var(--ink-1); margin: 0; }
+.xc-acts .shop-mile b { font-weight: 500; color: var(--paper); font-size: 0.76rem; }
+.xian-pips.xc-pips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.xian-pips.xc-pips i { height: 10px; }
+.xc-weeks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.xc-weeks div { display: flex; flex-direction: column; align-items: center; padding: 4px 0; border: 1px solid var(--line-strong); background: var(--ink-2); min-width: 0; }
+.xc-weeks span { font-size: 0.6rem; color: var(--paper-faint); }
+.xc-weeks b { font-size: 0.78rem; color: var(--gold-bright); font-weight: 500; font-family: var(--font-mono); white-space: nowrap; }
+.xc-alarm { border: 2px solid var(--cinnabar-bright); background: rgba(212, 77, 56, 0.12); padding: 0.4rem 0.5rem; }
+.xc-alarm b { color: var(--cinnabar-bright); font-family: var(--font-kai); font-weight: 400; font-size: 0.92rem; letter-spacing: 0.08em; }
+.xc-alarm p { margin: 0.2rem 0 0; font-size: 0.74rem; line-height: 1.6; color: var(--paper-dim); }
+.xian-card.is-alarm { border-color: var(--cinnabar); }
+
+/* ================= 神庭 · 悬赏 ================= */
+.xc-rep { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--font-mono); font-size: 0.7rem; color: var(--paper-faint); }
+.xc-rep b { color: var(--gold-bright); font-weight: 500; }
+.xc-bts { display: flex; flex-direction: column; gap: 5px; }
+.xc-bt { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.5rem; border: 1px solid var(--line); background: var(--ink-1); min-width: 0; }
+.xc-bt.is-taken { border-color: var(--gold-dim); background: var(--ink-2); }
+.xc-bt.is-done { border-color: var(--line); background: var(--ink-0); opacity: 0.75; }
+.xc-bt .shop-foot { margin: 0; padding: 0; border: 0; }
+.xc-bt-head { display: flex; align-items: flex-start; gap: 0.45rem; min-width: 0; }
+.xc-bt-head b { font-size: 0.78rem; line-height: 1.45; font-weight: 500; color: var(--paper); min-width: 0; }
+.xc-bt-type {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; padding: 0.05rem 0.3rem;
+  font-size: 0.64rem; font-family: var(--font-mono); border: 1px solid currentColor; white-space: nowrap;
+}
+.xc-bt-type .px-ico { width: 12px; height: 12px; }
+.xc-bt-type.is-hunt { color: var(--cinnabar-bright); }
+.xc-bt-type.is-deliver { color: var(--gold); }
+.xc-bt-type.is-trail { color: var(--jade); }
+.xc-bt-gain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 0.66rem; color: var(--paper-faint); min-width: 0; }
+.xc-bt-gain > span:first-child { font-family: var(--font-mono); }
+.xc-bt-gain em { font-style: normal; font-family: var(--font-mono); color: var(--gold-bright); }
+.xc-ch { font-style: normal; font-family: var(--font-mono); padding: 0 0.25rem; border: 1px solid currentColor; white-space: nowrap; }
+.xc-ch.is-good { color: var(--jade); }
+.xc-ch.is-even { color: var(--gold); }
+.xc-ch.is-bad { color: var(--cinnabar-bright); }
+.xc-bt-pane { display: flex; flex-direction: column; gap: 0.35rem; padding-top: 0.3rem; border-top: 1px dashed var(--line); }
+.xc-bt-pane p { margin: 0; font-size: 0.7rem; line-height: 1.6; color: var(--paper-faint); }
+.xc-raises { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.xc-raise {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; cursor: pointer; min-width: 0;
+  padding: 0.3rem 0.45rem; border: 1px solid var(--line); background: var(--ink-0); color: var(--paper-dim);
+}
+.xc-raise b { font-size: 0.72rem; font-weight: 500; color: var(--paper); }
+.xc-raise em { font-style: normal; font-family: var(--font-mono); font-size: 0.6rem; color: var(--paper-faint); }
+.xc-raise.is-on { border: 2px solid var(--cinnabar-bright); background: rgba(212, 77, 56, 0.12); padding: calc(0.3rem - 1px) calc(0.45rem - 1px); }
+.xc-raise.is-on em { color: var(--cinnabar-bright); }
+
+/* ================= 仙身 ================= */
+.xb-catch {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 0.5rem; align-items: baseline;
+  padding: 0.35rem 0.5rem; border: 1px dashed var(--line); background: var(--ink-1);
+}
+.xb-catch span { font-size: 0.66rem; color: var(--paper-faint); }
+.xb-catch b { font-family: var(--font-mono); font-size: 0.72rem; font-weight: 500; color: var(--paper-dim); text-align: right; }
+.xb-catch em { grid-column: 1 / -1; font-style: normal; font-size: 0.66rem; line-height: 1.55; color: var(--paper-faint); }
+.xb-catch .shop-foot { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; }
+.xb-catch.is-on { border: 1px solid var(--jade); }
+.xb-catch.is-on b { color: var(--jade); }
+.xian-gate.xb-gate li { flex-wrap: wrap; }
+.xb-gt { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 0; }
+.xb-gt b { font-weight: 400; color: var(--paper-dim); }
+.xb-gt small { font-size: 0.62rem; line-height: 1.45; color: var(--paper-faint); }
+.xian-gate.xb-gate li em { margin-left: 0; }
+.xian-gate.xb-gate li .btn-sm { min-height: 26px; padding: 0.15rem 0.5rem; flex-shrink: 0; }
+.xian-today.xb-today { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+/* ================= 法则 ================= */
+.xl-row { display: flex; flex-direction: column; min-width: 0; }
+.xl-row .xian-law { width: 100%; }
+.xl-row.is-open .xian-law { border-color: var(--gold); background: var(--ink-2); }
+.xl-row.is-stuck .xian-law { border-color: var(--cinnabar-bright); }
+.xl-tag {
+  font-style: normal; font-family: var(--font-mono); font-size: 0.58rem; font-weight: 400; margin-left: 0.35rem; padding: 0 0.25rem;
+  border: 1px solid var(--gold-dim); color: var(--gold); vertical-align: 1px;
+}
+.xl-tag.is-stuck { border-color: var(--cinnabar-bright); color: var(--ink-0); background: var(--cinnabar-bright); }
+.xl-num { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.xl-num small { font-size: 0.58rem; color: var(--gold-dim); }
+.xl-stuck {
+  grid-column: 1 / -1; font-size: 0.68rem; color: var(--cinnabar-bright); padding: 0.15rem 0.3rem;
+  border: 1px dashed var(--cinnabar-bright); background: rgba(212, 77, 56, 0.1);
+}
+.xian-bar.is-stuck i { background: repeating-linear-gradient(90deg, var(--cinnabar-bright) 0 6px, var(--cinnabar) 6px 8px); }
+.xl-pane { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.45rem 0.5rem; border: 1px solid var(--gold); border-top: 0; background: var(--ink-1); }
+.xl-pane .shop-foot { margin: 0; padding: 0; border: 0; }
+.xl-exam { display: flex; flex-direction: column; gap: 0.4rem; }
+.xl-exam > p { margin: 0; font-size: 0.72rem; line-height: 1.6; color: var(--paper-dim); }
+.xl-warn { color: var(--cinnabar-bright) !important; }
+.xl-step { display: flex; align-items: baseline; gap: 0.45rem; padding-top: 0.3rem; border-top: 1px dashed var(--line); }
+.xl-step b { flex-shrink: 0; font-family: var(--font-kai); font-weight: 400; font-size: 0.86rem; color: var(--gold-bright); letter-spacing: 0.1em; }
+.xl-step span { font-size: 0.66rem; line-height: 1.5; color: var(--paper-faint); }
+.xl-step.is-done b, .xl-step.is-done span { color: var(--jade); }
+.xl-step.is-cd span { color: var(--cinnabar-bright); }
+.xl-q { display: flex; flex-direction: column; gap: 4px; }
+.xl-q p { margin: 0; font-size: 0.74rem; line-height: 1.55; color: var(--paper); }
+.xl-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.xl-opt {
+  text-align: left; cursor: pointer; min-width: 0; padding: 0.3rem 0.45rem; font-size: 0.7rem; line-height: 1.45;
+  border: 1px solid var(--line); background: var(--ink-0); color: var(--paper-dim); overflow-wrap: anywhere;
+}
+.xl-opt.is-on { border: 2px solid var(--gold); background: var(--ink-2); color: var(--gold-bright); padding: calc(0.3rem - 1px) calc(0.45rem - 1px); }
+.xl-result { display: flex; flex-direction: column; gap: 3px; padding: 0.35rem 0.45rem; border-left: 3px solid var(--jade); background: var(--ink-0); }
+.xl-result.is-bad { border-left-color: var(--cinnabar-bright); }
+.xl-result b { font-size: 0.74rem; font-weight: 500; color: var(--paper); }
+.xl-result p { margin: 0; font-size: 0.68rem; line-height: 1.5; color: var(--paper-dim); }
+.xl-result p span { color: var(--jade); }
+.xl-result p.is-bad span { color: var(--cinnabar-bright); }
+.xl-rules { display: flex; flex-direction: column; gap: 4px; }
+.xl-rule {
+  display: grid; grid-template-columns: 2.6em minmax(0, 1fr) auto; align-items: center; gap: 0.45rem; text-align: left; cursor: pointer;
+  padding: 0.32rem 0.45rem; border: 1px solid var(--line); background: var(--ink-0); color: var(--paper-dim); min-width: 0;
+}
+.xl-rule b { font-family: var(--font-kai); font-weight: 400; font-size: 0.84rem; color: var(--paper); }
+.xl-rule span { font-size: 0.66rem; line-height: 1.45; color: var(--paper-faint); }
+.xl-rule em { font-style: normal; font-family: var(--font-mono); font-size: 0.62rem; padding: 0 0.25rem; border: 1px solid currentColor; white-space: nowrap; }
+.xl-rule em.is-good { color: var(--jade); }
+.xl-rule em.is-even { color: var(--gold); }
+.xl-rule em.is-bad { color: var(--cinnabar-bright); }
+.xl-rule.is-on { border: 2px solid var(--gold); background: var(--ink-2); padding: calc(0.32rem - 1px) calc(0.45rem - 1px); }
+.xl-rule.is-on b { color: var(--gold-bright); }
+.xian-card.xl-top { border-color: var(--cinnabar-bright); background: linear-gradient(180deg, rgba(212, 77, 56, 0.12), var(--ink-0) 80%); }
+.xl-stucks { display: flex; flex-direction: column; gap: 3px; }
+.xl-stucks .shop-foot { margin: 0; padding: 0.28rem 0.45rem; border: 1px solid var(--line); background: var(--ink-1); }
+.xl-stucks .shop-mile b { color: var(--paper); font-weight: 500; }
+.xl-wanfa { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; font-size: 0.7rem; color: var(--paper-faint); }
+.xl-wanfa span { font-family: var(--font-kai); font-size: 0.84rem; color: var(--gold); letter-spacing: 0.08em; }
+.xl-wanfa b { font-family: var(--font-mono); font-weight: 500; color: var(--paper-dim); text-align: right; }
+.xl-wanfa.is-ok b { color: var(--jade); }

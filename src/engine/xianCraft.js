@@ -1257,3 +1257,15 @@ function finishGate(x, lawId, t) {
 
 export const LAW_COUNTER_FOR_TEST = LAW_COUNTER;
 export { RECIPES, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, PILL_GRADES, RES, TIER_NAMES };
+
+/**
+ * 界面用（只读，不改存档）：武考这一场的逐手回放。
+ * gateWu 只返回文字战报、不带 play，界面弹回放要用这个。必须在 gateWu 之前、用同一个 now 和考法调用
+ * （过关后瓶颈会变，之后再算就不是同一场了），算出来和 gateWu 那一场一模一样。没有瓶颈返回 null。
+ */
+export function gateWuReplay(x, lawId, now, ruleId = 'hp') {
+  const t = gateTarget(x, lawId);
+  if (!t || !GATE_WU[ruleId]) return null;
+  const { me, foe, rule } = gateWuSpecs(x, lawId, t, ruleId);
+  return runGateFight(me, foe, rule, `${x.seed}|gw|${lawId}|${t}|${num(now)}`).play || null;
+}
