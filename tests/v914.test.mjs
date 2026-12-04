@@ -258,3 +258,34 @@ test('v9.14 云存档：存档包大小远低于 10MB；进度比较', () => {
   assert.equal(cloudAhead({ runs: 0, karma: 0, n: 2 }, { runs: 0, karma: 0, n: 0 }), true);
   assert.equal(cloudAhead(null, { runs: 0 }), false);
 });
+
+test('v9.14 云存档：只丢了手动玉简（自动存档还在）也要停住上传，提示找回', async () => {
+  const A = setup();
+  await A.sync.init();
+  const g = playedGame(5);
+  A.store.save(0, g);
+  A.store.save(1, g);
+  await A.timers.advance(70 * 1000);
+  assert.equal(A.tap._calls.create, 1);
+  // 同一台手机：第 1 号玉简没了，自动存档和跨世进度还在（退出时又写回了自动存档）
+  const clock = A.clock;
+  const store = new SaveStore(memStorage());
+  store.saveMeta(A.store.meta());
+  clock.t += 5 * 60 * 1000;
+  store.save(0, g);
+  const timers = fakeTimers(clock);
+  const sync = createCloudSync({ store, getTap: () => A.tap, now: () => clock.t, setTimer: timers.setTimer, clearTimer: timers.clearTimer });
+  store.onChange = (kind) => sync.markDirty(kind !== 'auto');
+  const st = await sync.init();
+  assert.equal(st.phase, 'ahead', '云端有本机没有的玉简');
+  store.save(0, g);
+  await timers.advance(10 * 60 * 1000);
+  assert.equal(A.tap._calls.update, 0, '没盖掉云端的第 1 号玉简');
+  const res = await sync.restore(async () => 'local');
+  assert.deepEqual(res.filled.map(String), ['1']);
+  assert.ok(store.load(1));
+  // 另一台手机存得更新：同一位置云端更新也算
+  assert.equal(cloudAhead({ s: { 1: 200 } }, { s: { 1: 100 } }), true);
+  assert.equal(cloudAhead({ s: { 1: 100 } }, { s: { 1: 200 } }), false);
+  assert.equal(cloudAhead({ runs: 0, karma: 0, n: 1 }, { runs: 0, karma: 0, n: 1 }), false, '老格式没有 s 照旧');
+});

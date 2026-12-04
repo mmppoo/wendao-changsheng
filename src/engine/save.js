@@ -413,7 +413,13 @@ export class SaveStore {
     const slots = bundle ? Object.keys(bundle.slots || {}).filter((k) => k !== 'park') : this.slots.filter((n) => this.load(n));
     const m = isPlainObject(meta) ? meta : {};
     const karma = Math.max(Number(m.karmaEarned) || 0, (Number(m.karmaPoints) || 0) + spentTotalKarma(m));
-    return { runs: Number(m.runs) || 0, karma: Math.round(karma), cycle: Number(m.cycle) || (meta ? 1 : 0), n: slots.length };
+    // 每个位置的存档时间（秒）：云端有本机没有的位置、或云端那份更新时，算「云端进度更多」
+    const s = {};
+    for (const k of slots) {
+      const d = bundle ? bundle.slots[k] : this.load(k);
+      s[String(k)] = Math.floor((Number(d?.savedAt) || 0) / 1000);
+    }
+    return { runs: Number(m.runs) || 0, karma: Math.round(karma), cycle: Number(m.cycle) || (meta ? 1 : 0), n: slots.length, s };
   }
 
   /**
