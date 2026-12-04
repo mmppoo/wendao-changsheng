@@ -3502,3 +3502,69 @@ body.is-ad-loading #ad-loading-overlay {
 @keyframes xd-smoke { 0% { transform: translateY(1px); opacity: 0.2; } 50% { opacity: 0.8; } 100% { transform: translateY(-2px); opacity: 0; } }
 @keyframes xd-glow { 0% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
 @media (prefers-reduced-motion: reduce) { .xd-fire, .xd-smoke, .xd-stove { animation: none !important; } }
+
+/* ============ v10.2 丹器 · 天工器阁 ============ */
+.xian-subtabs button { position: relative; }
+.xian-dot { position: absolute; top: 4px; right: 6px; width: 6px; height: 6px; background: var(--cinnabar-bright); box-shadow: 0 0 0 1px #06080e; }
+.xg-hall { background: linear-gradient(180deg, #141a24 0%, var(--ink-1) 65%); border-color: var(--line-strong); }
+.xg-forge {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 0.55rem;
+  padding: 0.35rem 0.5rem 0.35rem 0.35rem; border: 2px solid var(--line); background: var(--ink-0); box-shadow: inset 0 0 0 1px #06080e;
+}
+.xg-forge-art { width: 72px; height: 54px; display: grid; place-items: center; }
+.xg-forge-svg { width: 72px; height: 54px; image-rendering: pixelated; }
+.xg-coal, .xg-spark, .xg-smoke, .xg-blade { opacity: 0; }
+.xg-forge.is-empty .xg-coal { opacity: 0.35; }
+.xg-forge.is-burning { border-color: rgba(240, 118, 96, 0.55); }
+.xg-forge.is-burning .xg-coal { opacity: 1; animation: xd-flicker 0.5s steps(2) infinite; }
+.xg-forge.is-burning .xg-smoke { opacity: 0.8; animation: xd-smoke 1.6s steps(4) infinite; }
+.xg-forge.is-burning .xg-blade { opacity: 1; }
+.xg-forge.is-burning .xg-hammer { animation: xg-hammer 0.8s steps(2) infinite; transform-origin: 27px 10px; }
+.xg-forge.is-burning .xg-spark { animation: xg-spark 0.8s steps(2) infinite; }
+.xg-forge.is-ready { border-color: var(--gold); background: linear-gradient(90deg, rgba(230, 185, 92, 0.14), var(--ink-0) 70%); }
+.xg-forge.is-ready .xg-blade { opacity: 1; animation: xd-glow 1s steps(2) infinite; }
+.xg-forge.is-ready .xd-fmain b { color: var(--gold-bright); }
+.xg-total { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 0.2rem 0.5rem; }
+.xg-total span { font-size: 0.7rem; color: var(--paper-faint); }
+.xg-total b { font-family: var(--font-mono); font-size: 0.9rem; color: var(--gold-bright); font-weight: 500; }
+.xg-total small { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 0.58rem; color: var(--paper-faint); }
+
+.xg-slots { display: flex; flex-direction: column; gap: 4px; }
+.xg-slot {
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; width: 100%;
+  padding: 0.38rem 0.45rem; text-align: left; cursor: pointer; color: inherit; font: inherit;
+  border: 1px solid var(--line); background: var(--ink-1); border-left: 3px solid #3a4258;
+}
+.xg-slot.is-sel { border-color: var(--gold); background: var(--ink-2); box-shadow: inset 0 -2px 0 var(--gold-dim); }
+.xg-icon { width: 38px; height: 38px; display: grid; place-items: center; background: var(--ink-0); border: 2px solid #2a3146; box-shadow: inset 0 0 0 1px #06080e; }
+.xg-icon .px-ico { width: 32px; height: 32px; }
+.xg-smain { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.xg-sname { display: flex; align-items: baseline; gap: 0.35rem; }
+.xg-sname b { font-family: var(--font-kai); font-weight: 400; font-size: 0.95rem; color: var(--paper); letter-spacing: 0.06em; }
+.xg-sname em { font-style: normal; font-size: 0.56rem; padding: 0 4px; border: 1px solid currentColor; line-height: 1.5; }
+.xg-grade { font-size: 0.66rem; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xg-pips { display: grid; grid-template-columns: repeat(15, 5px); gap: 2px; }
+.xg-pips i { height: 5px; background: var(--ink-0); border: 1px solid var(--line); }
+.xg-pips i.is-on { background: var(--gold); border-color: var(--gold); }
+.xg-pips i.is-lock { opacity: 0.25; }
+.xg-bonus { display: flex; flex-direction: column; align-items: flex-end; }
+.xg-bonus b { font-family: var(--font-mono); font-size: 0.84rem; font-weight: 500; color: var(--gold-bright); }
+.xg-bonus small { font-family: var(--font-mono); font-size: 0.54rem; color: var(--paper-faint); }
+.xg-slot.is-none .xg-bonus b { color: var(--paper-faint); }
+.xg-slot.q0 { border-left-color: #8e99ad; } .xg-slot.q0 .xg-sname em { color: #c6bea8; } .xg-slot.q0 .xg-icon { border-color: #5a6272; }
+.xg-slot.q1 { border-left-color: var(--jade); } .xg-slot.q1 .xg-sname em { color: var(--jade); } .xg-slot.q1 .xg-icon { border-color: #2f7a58; }
+.xg-slot.q2 { border-left-color: var(--azure); } .xg-slot.q2 .xg-sname em { color: var(--azure); } .xg-slot.q2 .xg-icon { border-color: #2f6f9a; }
+.xg-slot.q3 { border-left-color: var(--violet); } .xg-slot.q3 .xg-sname em { color: var(--violet); } .xg-slot.q3 .xg-icon { border-color: #6c3cc0; }
+.xg-slot.q4 { border-left-color: var(--gold); } .xg-slot.q4 .xg-sname em { color: var(--gold-bright); } .xg-slot.q4 .xg-icon { border-color: var(--gold-dim); box-shadow: inset 0 0 0 1px #06080e, 0 0 0 1px rgba(230, 185, 92, 0.35); }
+.xg-slot.q5 { border-left-color: var(--cinnabar-bright); } .xg-slot.q5 .xg-sname em { color: var(--cinnabar-bright); } .xg-slot.q5 .xg-icon { border-color: var(--cinnabar); animation: xd-glow 1.2s steps(2) infinite; }
+
+.xg-detail { display: flex; flex-direction: column; gap: 3px; margin: -1px 0 4px; padding: 0.4rem; border: 1px solid var(--gold-dim); border-top: 0; background: var(--ink-0); }
+.xg-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.45rem; align-items: center; padding: 0.32rem 0.4rem; border: 1px dashed var(--line); background: var(--ink-1); }
+.xg-omain { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.xg-omain b { font-size: 0.8rem; font-weight: 500; color: var(--paper); }
+.xg-omain span { font-family: var(--font-mono); font-size: 0.6rem; color: var(--paper-faint); }
+.xg-sub { display: flex; justify-content: space-between; margin-top: 3px; padding: 0 0.15rem; font-family: var(--font-kai); font-size: 0.78rem; color: var(--gold); letter-spacing: 0.12em; }
+.xg-sub em { font-style: normal; font-family: var(--font-mono); font-size: 0.6rem; color: var(--cinnabar-bright); letter-spacing: 0; }
+@keyframes xg-hammer { 0% { transform: rotate(0); } 50% { transform: rotate(-18deg); } }
+@keyframes xg-spark { 0% { opacity: 0; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .xg-hammer, .xg-spark, .xg-coal, .xg-slot.q5 .xg-icon { animation: none !important; } }

@@ -4,7 +4,10 @@
  */
 import * as X from '../engine/xian.js';
 import * as K from '../engine/xianCraft.js';
-import { RES, RECIPES, PILL_GRADES, furnaceSlots, tierOfRealm } from '../data/xianCraft.js';
+import {
+  RES, RECIPES, PILL_GRADES, tierOfRealm,
+  GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, BONUS_CAP, refineCap, refineCost, refineRate,
+} from '../data/xianCraft.js';
 
 const px = (rects, size = 12, cls = '') => `<svg class="px-ico ${cls}" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 const R = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
@@ -146,4 +149,131 @@ export function danHtml(x, t, escapeHtml) {
       <div class="shop-card-top"><b>丹方</b><span class="shop-tag">仙草用${['玄', '地', '天', '混沌'][tier]}阶</span></div>
       <div class="xd-recipes">${recipes}</div>
     </div>`;
+}
+
+// ---------- 器阁 ----------
+
+/** 五个槽的像素小图（16×16）。 */
+const G = '#06080e';
+const SLOT_ICON = {
+  bing: (c) => px(R(12, 1, 2, 1, G) + R(11, 2, 2, 1, c[0]) + R(13, 2, 1, 2, G) + R(10, 3, 2, 1, c[0]) + R(9, 4, 2, 1, c[1]) + R(8, 5, 2, 1, c[1]) + R(7, 6, 2, 1, c[1]) + R(6, 7, 2, 1, c[1]) + R(5, 8, 2, 1, c[2]) + R(3, 8, 1, 1, '#e6b95c') + R(4, 9, 3, 1, '#e6b95c') + R(6, 10, 1, 2, '#e6b95c') + R(3, 10, 2, 2, '#7a4a1c') + R(2, 12, 2, 2, '#d44d38') + R(12, 3, 1, 1, c[0]), 16),
+  yi: (c) => px(R(5, 2, 6, 1, G) + R(4, 3, 8, 1, c[1]) + R(3, 4, 10, 1, c[1]) + R(2, 5, 3, 4, c[1]) + R(11, 5, 3, 4, c[1]) + R(5, 5, 6, 8, c[1]) + R(7, 3, 2, 10, c[2]) + R(5, 8, 6, 1, '#e6b95c') + R(4, 13, 8, 1, c[2]) + R(6, 5, 1, 3, c[0]) + R(9, 5, 1, 3, c[0]), 16),
+  pei: (c) => px(R(7, 1, 2, 3, '#d44d38') + R(5, 4, 6, 1, G) + R(4, 5, 8, 1, c[0]) + R(3, 6, 10, 5, c[1]) + R(4, 11, 8, 1, c[2]) + R(5, 12, 6, 1, c[2]) + R(6, 7, 4, 3, G) + R(7, 8, 2, 1, c[0]) + R(7, 13, 2, 2, '#d44d38'), 16),
+  bao: (c) => px(R(7, 1, 2, 1, '#ffe699') + R(6, 2, 4, 2, c[0]) + R(5, 4, 6, 1, G) + R(4, 5, 8, 3, c[1]) + R(3, 8, 10, 1, G) + R(4, 9, 8, 3, c[1]) + R(3, 12, 10, 1, G) + R(4, 13, 8, 2, c[2]) + R(7, 6, 2, 1, '#ffe699') + R(7, 10, 2, 1, '#ffe699'), 16),
+  yin: (c) => px(R(6, 1, 4, 2, c[0]) + R(7, 3, 2, 3, c[2]) + R(3, 6, 10, 1, G) + R(2, 7, 12, 7, c[1]) + R(2, 14, 12, 1, G) + R(4, 9, 3, 1, '#d44d38') + R(9, 9, 3, 1, '#d44d38') + R(4, 11, 8, 1, '#d44d38') + R(7, 9, 2, 4, '#d44d38'), 16),
+};
+const Q_COLORS = [
+  ['#c6bea8', '#8e99ad', '#5a6272'], // 凡胎
+  ['#bff0d6', '#58b98a', '#2f7a58'], // 灵韵
+  ['#cfeaff', '#6cb4db', '#2f6f9a'], // 宝光
+  ['#e9d5ff', '#b685f0', '#6c3cc0'], // 道纹
+  ['#fff3c4', '#e6b95c', '#9c7c3c'], // 天成
+  ['#ffd0c8', '#f07660', '#a8382a'], // 造化
+];
+const EMPTY_C = ['#3a4258', '#2a3146', '#1c2233'];
+export function slotIcon(id, q = -1) { return SLOT_ICON[id](q >= 0 ? Q_COLORS[q] : EMPTY_C); }
+
+/** 器炉（24×24）：砧台 + 炉膛，锻造时火星飞溅。 */
+const FORGE = (() => {
+  const o = '#06080e';
+  return `<svg class="xg-forge-svg" viewBox="0 0 32 24" shape-rendering="crispEdges" aria-hidden="true">
+    ${R(2, 4, 12, 1, o)}${R(1, 5, 1, 15, o)}${R(14, 5, 1, 15, o)}${R(2, 5, 12, 15, '#3a2f2a')}${R(2, 5, 12, 2, '#5a4a40')}
+    ${R(4, 9, 8, 7, o)}${R(5, 10, 6, 5, '#1a0e06')}
+    <g class="xg-coal">${R(5, 13, 6, 2, '#d44d38')}${R(6, 12, 4, 1, '#f07660')}${R(7, 11, 2, 1, '#ffcf5c')}</g>
+    ${R(2, 20, 13, 1, o)}${R(5, 1, 3, 3, o)}${R(6, 2, 1, 2, '#5a4a40')}
+    <g class="xg-smoke">${R(6, 0, 1, 1, '#8e99ad')}</g>
+    ${R(17, 11, 14, 1, o)}${R(17, 12, 14, 3, '#8e99ad')}${R(17, 12, 14, 1, '#c6bea8')}${R(16, 12, 1, 2, o)}${R(31, 12, 1, 2, o)}
+    ${R(21, 15, 6, 1, o)}${R(22, 16, 4, 3, '#5a6272')}${R(19, 19, 10, 1, o)}${R(19, 20, 10, 1, '#3a4258')}
+    <g class="xg-blade">${R(19, 10, 8, 1, '#ffe699')}${R(18, 10, 1, 1, '#f07660')}</g>
+    <g class="xg-hammer">${R(25, 3, 5, 3, '#5a6272')}${R(25, 3, 5, 1, '#c6bea8')}${R(27, 6, 1, 4, '#7a4a1c')}</g>
+    <g class="xg-spark">${R(23, 7, 1, 1, '#ffe699')}${R(20, 6, 1, 1, '#ffcf5c')}${R(26, 8, 1, 1, '#f07660')}${R(22, 5, 1, 1, '#fff4c4')}</g>
+    ${R(0, 21, 32, 1, '#1c2233')}
+  </svg>`;
+})();
+
+export function gearHtml(x, t, escapeHtml, sel) {
+  const jobs = K.jobsOf(x, 'gear');
+  const j = jobs[0] ? { ...jobs[0], left: Math.max(0, jobs[0].end - t), ready: t >= jobs[0].end } : null;
+  const maxG = K.maxGrade(x);
+  const forgeBox = j
+    ? (() => {
+      const done = Math.max(0, Math.min(1, (t - j.start) / (j.end - j.start)));
+      const sl = GEAR_SLOTS.find((s) => s.id === j.slot);
+      return `<div class="xg-forge ${j.ready ? 'is-ready' : 'is-burning'}">
+        <div class="xg-forge-art">${FORGE}</div>
+        <div class="xd-fmain"><b>${sl.name} · ${GEAR_GRADES[j.g].name}</b><span>${j.ready ? '器成与否，出炉方知' : `还要 ${leftText(j.left)}`}</span><div class="xd-heat"><i style="width:${(done * 100).toFixed(1)}%"></i></div></div>
+        ${j.ready ? `<button type="button" class="btn btn-primary btn-sm" data-act="collect" data-arg="${j.id}">出炉</button>` : ''}
+      </div>`;
+    })()
+    : `<div class="xg-forge is-empty"><div class="xg-forge-art">${FORGE}</div><div class="xd-fmain"><b>器炉空着</b><span>点下面一个槽，挑品阶开锻；一次锻一件</span></div></div>`;
+  const total = X.gearBonus(x);
+  const cap = BONUS_CAP[x.realm];
+  const slots = GEAR_SLOTS.map((s) => {
+    const g = x.craft.gear[s.id];
+    const b = X.slotBonus(g);
+    const on = sel === s.id;
+    const pips = g ? Array.from({ length: 15 }, (_, i) => `<i class="${i < g.r ? 'is-on' : i < refineCap(x.realm) ? '' : 'is-lock'}"></i>`).join('') : '';
+    return `<button type="button" class="xg-slot${on ? ' is-sel' : ''}${g ? ` q${g.q}` : ' is-none'}" data-act="gsel" data-arg="${s.id}">
+      <span class="xg-icon">${slotIcon(s.id, g ? g.q : -1)}</span>
+      <span class="xg-smain">
+        <span class="xg-sname"><b>${s.name}</b>${g ? `<em>${GEAR_QUALITIES[g.q].name}</em>` : ''}</span>
+        <span class="xg-grade">${g ? `${GEAR_GRADES[g.g].name}${g.r ? ` · 祭炼 ${g.r} 重` : ''}` : '空着，还没锻'}</span>
+        ${g ? `<span class="xg-pips">${pips}</span>` : ''}
+      </span>
+      <span class="xg-bonus"><b>+${(b * 100).toFixed(1)}%</b><small>上限 ${(SLOT_CAP * 100).toFixed(0)}%</small></span>
+    </button>${on ? slotDetail(x, s, g, maxG, Boolean(j)) : ''}`;
+  }).join('');
+  return `
+    ${matsStrip(x, ['xianjing', 'xingsha', 'qihun', `jin${GEAR_GRADES[maxG].jin}`])}
+    <div class="shop-card xian-card xg-hall">
+      <div class="shop-card-top"><b>天工器阁</b><span class="shop-tag">能锻到 ${GEAR_GRADES[maxG].name}</span></div>
+      ${forgeBox}
+      <div class="xg-total"><span>仙器加成</span><b>+${(total * 100).toFixed(1)}%</b>${bar(Math.min(total, cap), cap)}<small>本境上限（连永久丹）${(cap * 100).toFixed(0)}%</small></div>
+    </div>
+    <div class="shop-card xian-card">
+      <div class="shop-card-top"><b>五件仙器</b><span class="shop-tag">点一件看锻造、祭炼</span></div>
+      <div class="xg-slots">${slots}</div>
+      <p class="xd-tip">锻成的新器比身上的好就换上，差的自动拆掉退四成主材。祭炼重数换新器时全数带过去；祭炼失败不掉重数，攒祝福下次更容易。</p>
+    </div>`;
+}
+
+function bar(cur, max) {
+  const p = max > 0 ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
+  return `<div class="xian-bar"><i style="width:${p.toFixed(1)}%"></i></div>`;
+}
+
+function costRow(x, cost) {
+  return Object.entries(cost).map(([k, v]) => `<span class="${(x.craft.res[k] || 0) < v ? 'is-lack' : ''}">${matIcon(k)}${v}</span>`).join('');
+}
+
+function slotDetail(x, s, g, maxG, busy) {
+  const forges = [];
+  for (let gi = Math.max(0, g ? g.g : 0); gi <= maxG; gi++) {
+    const gr = GEAR_GRADES[gi];
+    const cost = K.forgeCost(gi);
+    const can = !busy && K.canPay(x, cost);
+    const preview = X.slotBonus({ g: gi, q: 2, r: g ? g.r : 0 });
+    forges.push(`<div class="xg-opt">
+      <div class="xg-omain"><b>${gr.name}</b><span>${gr.hours} 时 · 成 ${Math.round(K.forgeRate(x, gi) * 100)}% · 宝光成色约 +${(preview * 100).toFixed(1)}%</span><div class="xd-cost">${costRow(x, cost)}</div></div>
+      <button type="button" class="btn btn-primary-outline btn-sm" data-act="fstart" data-arg="${s.id}:${gi}" ${can ? '' : 'disabled'}>开锻</button>
+    </div>`);
+  }
+  let refine = '';
+  let recast = '';
+  if (g) {
+    const capR = refineCap(x.realm);
+    const rc = refineCost(g.r);
+    const canR = g.r < capR && K.canPay(x, rc);
+    refine = `<div class="xg-opt">
+      <div class="xg-omain"><b>祭炼 · 第 ${g.r + 1} 重</b><span>${g.r >= capR ? `本境最多 ${capR} 重` : `成 ${Math.round(Math.min(1, refineRate(g.r) + (g.bless || 0)) * 100)}%${g.bless ? `（含祝福 +${Math.round(g.bless * 100)}%）` : ''} · 每重 +0.2%`}</span><div class="xd-cost">${g.r >= capR ? '' : costRow(x, rc)}</div></div>
+      <button type="button" class="btn btn-primary btn-sm" data-act="refine" data-arg="${s.id}" ${canR ? '' : 'disabled'}>祭炼</button>
+    </div>`;
+    const top = g.q >= GEAR_QUALITIES.length - 1;
+    const cc = K.recastCost(g);
+    recast = `<div class="xg-opt">
+      <div class="xg-omain"><b>重铸成色</b><span>${top ? '已是造化，到顶了' : `现在${GEAR_QUALITIES[g.q].name}，重铸只会变好不会变差`}</span><div class="xd-cost">${top ? '' : costRow(x, cc)}</div></div>
+      <button type="button" class="btn btn-primary-outline btn-sm" data-act="recast" data-arg="${s.id}" ${!top && K.canPay(x, cc) ? '' : 'disabled'}>重铸</button>
+    </div>`;
+  }
+  return `<div class="xg-detail">${refine}${recast}<div class="xg-sub">${g ? '锻一件新的（好的才换上）' : '锻造'}${busy ? '<em>器炉正忙</em>' : ''}</div>${forges.join('')}</div>`;
 }

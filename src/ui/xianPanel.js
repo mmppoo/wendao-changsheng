@@ -4,13 +4,13 @@
  */
 import * as X from '../engine/xian.js';
 import * as K from '../engine/xianCraft.js';
-import { danHtml } from './xianCraftUi.js';
+import { danHtml, gearHtml } from './xianCraftUi.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import { onlineEnabled, onlineState, api, apiPublic, xianSnapshot, applyCourtState } from '../engine/online.js';
 import { breadcrumb } from '../engine/report.js';
 
 export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtml, getRunState, getAutoChar, now = () => Date.now() }) {
-  const ui = { tab: 'body', sub: { board: 'board' }, fight: null, timer: null, net: { targets: null, court: null, boards: null, loading: false, error: '' } };
+  const ui = { tab: 'body', sub: { board: 'board', craft: 'dan' }, gsel: null, fight: null, timer: null, net: { targets: null, court: null, boards: null, loading: false, error: '' } };
 
   // ---------- 生成仙身 ----------
   /**
@@ -193,7 +193,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     document.querySelectorAll('#xian-tabs [data-xtab]').forEach((b) => b.classList.toggle('is-on', b.dataset.xtab === ui.tab));
     const box = $('xian-body');
     const fight = ui.fight ? fightHtml(ui.fight) : '';
-    const views = { body: bodyHtml, craft: (xx) => danHtml(xx, now(), escapeHtml), court: courtHtml, trial: trialHtml, law: lawHtml, board: boardTabHtml };
+    const views = { body: bodyHtml, craft: craftTabHtml, court: courtHtml, trial: trialHtml, law: lawHtml, board: boardTabHtml };
     box.innerHTML = fight + (views[ui.tab] || bodyHtml)(x, meta);
   }
 
@@ -421,6 +421,15 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       <p class="xian-foot-note">${onlineEnabled() ? (ui.net.error ? `连不上神庭：${escapeHtml(ui.net.error)}，先看本机的榜` : '正在取全服榜单…') : '眼下神庭由仙界众仙坐镇；联网之后，这些位置和榜单换成全服真人。'}</p>`;
   }
 
+  /** 丹器页：丹房 / 器阁 两个小页签。 */
+  function craftTabHtml(x) {
+    const sub = ui.sub.craft === 'gear' ? 'gear' : 'dan';
+    const t = now();
+    const ready = (kind) => K.jobsOf(x, kind).some((j) => t >= j.end);
+    const nav = `<div class="xian-subtabs"><button type="button" data-sub="craft:dan" class="${sub === 'dan' ? 'is-on' : ''}">太上丹房${ready('pill') ? '<i class="xian-dot"></i>' : ''}</button><button type="button" data-sub="craft:gear" class="${sub === 'gear' ? 'is-on' : ''}">天工器阁${ready('gear') ? '<i class="xian-dot"></i>' : ''}</button></div>`;
+    return nav + (sub === 'gear' ? gearHtml(x, t, escapeHtml, ui.gsel) : danHtml(x, t, escapeHtml));
+  }
+
   /** 天榜页：全服榜单 / 仙史 两个小页签。 */
   function boardTabHtml(x, meta) {
     const sub = ui.sub.board === 'hist' ? 'hist' : 'board';
@@ -468,6 +477,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     breadcrumb(`仙界：${kind}${arg ? ` ${arg}` : ''}`);
     if (kind === 'challenge' && isOnline(readMeta().xian)) { challengeOnline(arg); return; }
     if (kind === 'closefight') { ui.fight = null; render(); return; }
+    if (kind === 'gsel') { ui.gsel = ui.gsel === arg ? null : arg; sfx?.play?.('click'); render(); return; }
     const res = withXian((x) => {
       switch (kind) {
         case 'tianshi': return X.claimTianshi(x, t);
@@ -483,6 +493,9 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
         case 'pstart': return K.startPill(x, arg, t);
         case 'collect': return K.collectJob(x, arg, t);
         case 'puse': return K.usePill(x, arg, t);
+        case 'fstart': { const [sl, g] = String(arg).split(':'); return K.startForge(x, sl, Number(g), t); }
+        case 'refine': return K.refineGear(x, arg, t);
+        case 'recast': return K.recastGear(x, arg, t);
         default: return null;
       }
     });
@@ -503,6 +516,9 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
         else if (res.slot) { sfx?.play?.('chime'); toast(res.kept ? `${res.slot}锻成：${res.name}` : `锻成${res.name}，不如现在这件，拆了退回${res.refundName} ${res.refund}`, 'gold'); }
         else { sfx?.play?.('chime'); toast(`出炉：${res.grade}${res.name}${res.count > 1 ? ' ×2（丹纹双丹）' : ''}`, 'gold'); }
         break;
+      case 'fstart': sfx?.play?.('click'); toast(`${res.name}入炉开锻，${Math.round((res.job.end - res.job.start) / 3600000)} 个时辰后出炉`); break;
+      case 'refine': if (res.success) { sfx?.play?.('chime'); toast(`祭炼成功：第 ${res.level} 重`, 'gold'); } else toast('祭炼没成，重数不掉，祝福 +10%'); break;
+      case 'recast': if (res.success) { sfx?.play?.('chime'); toast(`重铸成色：${res.quality}`, 'gold'); } else toast(`没洗出更好的，仍是${res.quality}`); break;
       case 'puse': {
         const parts = [];
         if (res.dx) parts.push(`道行 +${fmt(res.dx)}`);
