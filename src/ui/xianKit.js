@@ -86,6 +86,14 @@ export function foeRow({ top = '', big = '', name, sub = '', chance = null, chan
   return `<div class="xian-foe ${cls}"><div class="xian-foe-seat"><span>${top}</span><b>${big}</b></div><div class="xian-foe-main"><b>${name}</b><span>${sub}</span></div>${ch}${button}</div>`;
 }
 
+/**
+ * 跳页按钮：点了切到别的页（和小页签），比如「去镇魔天塔」。tab 是页名（body/craft/trial/court/world/law/board），sub 是小页签名。
+ */
+export function gotoBtn(label, tab, sub = '', { style = 'ghost' } = {}) {
+  const cls = style === 'outline' ? 'btn-primary-outline' : style === 'primary' ? 'btn-primary' : 'btn-ghost';
+  return `<button type="button" class="btn ${cls} btn-sm xk-goto" data-goto="${tab}${sub ? `:${sub}` : ''}">${label}</button>`;
+}
+
 /** 页内小页签。items: [[key, 名字, 有红点?]]。 */
 export function subtabs(tab, items, cur) {
   return `<div class="xian-subtabs${items.length > 3 ? ' is-many' : ''}">${items.map(([k, name, dot]) => `<button type="button" data-sub="${tab}:${k}" class="${cur === k ? 'is-on' : ''}">${name}${dot ? '<i class="xian-dot"></i>' : ''}</button>`).join('')}</div>`;

@@ -119,6 +119,8 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     render: () => render(),
     sync: () => syncOnline(),
     refreshEntry: () => refreshEntry(),
+    /** 切页：ctx.goto('trial', 'tower')。按钮上用 xianKit.gotoBtn。 */
+    goto: (tab, sub) => goto(tab, sub),
   };
 
   function open(tab = null) {
@@ -276,6 +278,18 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
     if (isOnline(x) && (kind.endsWith('.break') || res.layers || res.lawUps?.length)) syncOnline();
   }
 
+  /** 切到别的页（和小页签）。 */
+  function goto(tab, sub = '') {
+    if (!PAGE_BY_TAB[tab]) return;
+    ui.tab = tab;
+    if (sub) ui.sub[tab] = sub;
+    ui.fight = null;
+    sfx?.play?.('click');
+    if (isOnline(readMeta().xian)) loadPage();
+    render();
+    $('xian-body').scrollTop = 0;
+  }
+
   function wire() {
     $('btn-xian')?.addEventListener('click', () => { sfx?.play?.('click'); open(); });
     $('menu-xian')?.addEventListener('click', () => { $('menu-overlay').hidden = true; open(); });
@@ -293,6 +307,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
       if (b.dataset.act) { act(b.dataset.act, b.dataset.arg); return; }
+      if (b.dataset.goto) { goto(...b.dataset.goto.split(':')); return; }
       if (b.dataset.sub) {
         const [tab, sub] = b.dataset.sub.split(':');
         ui.sub[tab] = sub;
