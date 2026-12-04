@@ -174,7 +174,7 @@ export const MIJING_EVENTS = [
     a: { kind: 'take', label: '摘裂隙边的', gain: { xianjing: 40, 'cao@': 1 } },
     b: { kind: 'law', label: '定住光阴，伸手进去', law: 'time', need: 5, gain: { 'cao@': 4, xingsha: 6 }, fail: { 'cao@': 1 } } },
   { id: 'spring', text: '石缝里涌出一眼灵泉，泉边长着几株仙草',
-    a: { kind: 'bless', label: '饮泉调息', buff: 0.1 },
+    a: { kind: 'heal', label: '饮泉调息', hp: 0.35, mp: 0.5 },
     b: { kind: 'take', label: '采泉边仙草', gain: { 'cao@': 2, fu_lingquan: 1 } } },
   { id: 'merchant', text: '雾里走出一位游方商人，背着两只匣子',
     a: { kind: 'pay', label: '仙晶换精金', cost: { xianjing: 150 }, gain: { 'jin@': 4 } },
@@ -204,6 +204,20 @@ export const MIJING_EVENTS = [
     a: { kind: 'law', label: '以丹道辨药', law: 'pill', need: 4, gain: { 'cao@': 3, danfang: 1, fu_hanshui: 1 }, fail: { 'cao@': 1 } },
     b: { kind: 'take', label: '刮些炉灰药渣', gain: { 'cao@': 1, xingsha: 2 } } },
 ];
+MIJING_EVENTS.push(
+  { id: 'altar', text: '一座血色祭坛，供着几样宝物，要拿气血去换',
+    a: { kind: 'altar', label: '割一成五气血献祭', hp: 0.15, gain: { 'jin@': 3, qihun: 1 } },
+    b: { kind: 'altar', label: '割三成气血献祭', hp: 0.3, gain: { 'cao@': 3, 'jin@': 3, qitu: 1 } } },
+  { id: 'ambush', text: '林子里一阵腥风，妖兽从四面扑了上来',
+    a: { kind: 'fight', label: '迎战', foe: '伏击妖兽', mult: 0.92, gain: { 'cao@': 2, xianjing: 80 }, lose: {} },
+    b: { kind: 'altar', label: '硬冲出去（伤两成）', hp: 0.2, gain: {} } },
+  { id: 'lawstele', text: '一块法则古碑，碑上刻着一道大道真意', 
+    a: { kind: 'bless', label: '静坐参悟（本趟斗法 +10%）', buff: 0.1 },
+    b: { kind: 'law', label: '以自身法则印证', law: '@main', need: 6, gain: { daoyun: 5 }, buff: 0.15, fail: { daoyun: 1 } } },
+  { id: 'cave', text: '一处洞府，石床上有前人打坐留下的余温',
+    a: { kind: 'heal', label: '打坐回气', hp: 0.25, mp: 0.8 },
+    b: { kind: 'take', label: '搜刮洞府', gain: { xianjing: 90, xingsha: 3 } } },
+);
 export const MIJING_EVENT_BY_ID = Object.fromEntries(MIJING_EVENTS.map((e) => [e.id, e]));
 /** 各重的秘境之主和它的法则属性（用来算克制）。 */
 export const MIJING_BOSSES = [
@@ -211,9 +225,37 @@ export const MIJING_BOSSES = [
   { name: '陨星魔尊', law: 'star' }, { name: '血海魔主', law: 'blood' }, { name: '太虚幻主', law: 'space' },
   { name: '混元剑魔', law: 'sword' }, { name: '鸿蒙道魇', law: 'karma' }, { name: '无极天魔', law: 'time' },
 ];
+/** 一趟：5 个岔口 + 秘境之主；打完首领可以带伤下潜（最多两次，每次 3 个岔口 + 更强的首领）。 */
+export const MIJING_NODES = 5;
+export const MIJING_DIVE_NODES = 3;
+export const MIJING_DIVE_MAX = 2;
+export const MIJING_DIVE_GAIN = 1.4; // 下潜一层收获 ×1.4
+export const MIJING_DIVE_LEVEL = 0.35; // 下潜一层对手强多少（境界）
+export const MIJING_DIVE_LOSE = 0.5; // 下潜后输给首领，这趟收获丢一半
+/** 走一个岔口回一点气（气血 / 法力）。 */
+export const MIJING_STEP_REGEN = { hp: 0.06, mp: 0.25 };
+/** 斗输一个岔口：狼狈逃开，剩这点气血接着走（或者收手）。 */
+export const MIJING_FLEE_HP = 0.15;
+/** 同一重完美通关（不下潜也行，没输过、打赢首领）三次后可以扫荡，拿 85%。 */
+export const MIJING_SWEEP_NEED = 3;
+export const MIJING_SWEEP_RATE = 0.85;
+/** 每周轮换两条秘境词缀（人人一样）。rules 进斗法；heal / gain / foe 是秘境自己的。 */
+export const MIJING_AFFIXES = [
+  { id: 'sha', name: '煞气冲霄', desc: '双方伤害 +30%', rules: { dmgMul: 1.3 } },
+  { id: 'dun', name: '灵盾崩解', desc: '护盾减半', rules: { shieldMul: 0.5 } },
+  { id: 'kuxue', name: '枯血之地', desc: '回复、吸血减半', rules: { healMul: 0.5, lsMul: 0.5 } },
+  { id: 'xiling', name: '灵气稀薄', desc: '神通多耗三成法力', rules: { mpMul: 1.3 } },
+  { id: 'quan', name: '灵泉丰沛', desc: '灵泉、打坐多回一半', heal: 1.5 },
+  { id: 'bao', name: '宝光冲天', desc: '所有收获 +15%', gain: 1.15 },
+  { id: 'chao', name: '妖潮', desc: '妖物强一成，收获 +25%', foe: 1.1, gain: 1.25 },
+];
 /** 秘境之主比同层的普通仙家强一截。 */
 export const MIJING_BOSS_MULT = 1.0;
-export const MIJING_BOSS_GAIN = { 'cao@': 3, 'jin@': 3, xingsha: 6, xianjing: 120, daoyun: 3, danfang: 1, fu_hanshui: 1, qitu: 1 };
+export const MIJING_BOSS_GAIN = { 'cao@': 3, 'jin@': 3, xingsha: 6, xianjing: 120, daoyun: 3 };
+/** 首领稀有掉落：按几率掉（下潜一层几率 ×1.4）。 */
+export const MIJING_BOSS_RARE = { danfang: 0.3, qitu: 0.22, fu_hanshui: 0.35, fu_longxue: 0.12 };
+/** 秘境产出总系数（机器人校准）。 */
+export const MIJING_GAIN_SCALE = 0.6;
 
 // ---------- 镇魔天塔 ----------
 export const TOWER_FLOORS = 500;
@@ -224,6 +266,33 @@ export const TOWER_CLIMB_PER_DAY = 12;
 export function towerLevel(f) { return (f - 1) / 50 + 0.1; }
 export const TOWER_BOSS_MULT = 1.15;
 export const TOWER_DEMONS = ['噬魂魔', '血煞魔将', '九幽鬼王', '天外魔胎', '骨魔', '心魔', '赤炎魔君', '冥河魔将'];
+
+/** 镇守魔将（每 5 层）出一道机制谜题；hint 是给玩家的提示。 */
+export const TOWER_MECHS = [
+  { id: 'dun', name: '玄冥魔盾', desc: '开场一成五气血的护盾，每 4 回合补盾，你吸不了它的血', mech: { shield0: 0.15, shieldEvery: [4, 0.08], noLsFoe: true }, hint: '带破盾的神通（破阵剑罡之类）' },
+  { id: 'lei', name: '灭世雷', desc: '每 4 回合降一道雷，打掉你一成二气血', mech: { nukeEvery: [4, 0.12] }, hint: '虚化、反震能化掉大半' },
+  { id: 'huan', name: '幻身', desc: '闪避 +15%', adj: { eva: 0.15 }, hint: '因果必中，神识高命中也高' },
+  { id: 'sheng', name: '不灭魔躯', desc: '每出一手回 2.5% 气血', mech: { regen: 0.025 }, hint: '重伤、禁疗，或者爆发打穿' },
+  { id: 'fan', name: '反震魔甲', desc: '受的伤反弹一成', mech: { thorns: 0.1 }, hint: '吸血、护盾扛反震' },
+  { id: 'su', name: '疾魔', desc: '遁速 +10%', adj: { spd: 0.1 }, hint: '控制、减速' },
+];
+/** 每 50 层的大首领前，从三张压魔令里挑一张：削它，你也吃一条副作用。 */
+export const TOWER_YAMO = [
+  { id: 'pojia', name: '破甲令', desc: '魔将护体 -25%，你气血 -10%', foe: { def: -0.25 }, me: { hp: -0.1 } },
+  { id: 'duanmai', name: '断脉令', desc: '魔将遁速 -20%，你道攻 -8%', foe: { spd: -0.2 }, me: { atk: -0.08 } },
+  { id: 'suoling', name: '锁灵令', desc: '魔将神识 -30%、韧性 -5%，你遁速 -8%', foe: { spi: -0.3, res: -0.05 }, me: { spd: -0.08 } },
+  { id: 'zhenhun', name: '镇魂令', desc: '魔将道攻 -12%，你护体 -12%', foe: { atk: -0.12 }, me: { def: -0.12 } },
+  { id: 'jinduan', name: '禁断令', desc: '魔将的机制失效，你会心 -5%', foe: {}, mechOff: true, me: { crit: -0.05 } },
+  { id: 'xuemai', name: '血脉令', desc: '魔将气血 -15%，你闪避 -3%', foe: { hp: -0.15 }, me: { eva: -0.03 } },
+];
+/** 十道分塔：每道 50 层，只能用这道当主修；鸿蒙境开放。 */
+export const BRANCH_FLOORS = 50;
+export const BRANCH_MIN_REALM = 5;
+export function branchLevel(f) { return 3 + (f - 1) * 0.13; }
+export const BRANCH_LOSSES_PER_DAY = 3;
+export const BRANCH_CLIMB_PER_DAY = 6;
+/** 免费演武：不计输赢、不给东西，每天 20 次。 */
+export const TOWER_PRACTICE_PER_DAY = 20;
 
 /** 镇守魔将（每 5 层）带一道「法则压制」：你这道法则每低于圆满一重，战力 -4%（最多 -20%），高于圆满每重 +4%。 */
 export const TOWER_SEAL_STEP = 0.04;

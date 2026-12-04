@@ -98,6 +98,15 @@ export function buildFighter(spec) {
     f.arch = arch.id;
     f.archName = arch.name;
   }
+  // 临时增减（压魔令、秘境词缀等）：atk/def/spi/hp/spd 按百分比，其他按加减
+  for (const [k, v] of Object.entries(spec.adj || {})) {
+    if (k === 'hp') f.maxHp *= 1 + num(v); else if (['atk', 'def', 'spi', 'spd'].includes(k)) f[k] *= 1 + num(v); else if (k in f) f[k] = num(f[k]) + num(v);
+  }
+  // 首领机制（镇魔塔谜题）：shield0 开场盾 / shieldEvery [n, pct] / nukeEvery [n, pct] / regen / thorns / noLsFoe
+  f.mech = spec.mech || null;
+  // 带伤上阵（秘境连着算）
+  f.hpPct = Math.max(0.01, Math.min(1, num(spec.hpPct, 1)));
+  f.mpPct = Math.max(0, Math.min(1, num(spec.mpPct, 1)));
   // 能用的神通：1 重开第一门、3 重开第二门、5 重开被动
   const known = [];
   for (const lawId of [main, ...subs]) {
@@ -127,7 +136,7 @@ const BUFFS = ['guard', 'blkUp', 'reflect', 'evaUp', 'spdUp', 'void', 'steal', '
 
 function unit(f, side) {
   return {
-    ...f, side, hp: f.maxHp, mp: f.maxMp, shield: 0, shieldMax: 0, bar: 0, st: {}, cds: {}, stacks: { sword: 0, glow: 0, time: 0, echo: 0 },
+    ...f, side, hp: f.maxHp * num(f.hpPct, 1), mp: f.maxMp * num(f.mpPct, 1), shield: 0, breaks: 0, shieldMax: 0, bar: 0, st: {}, cds: {}, stacks: { sword: 0, glow: 0, time: 0, echo: 0 },
     flags: {}, acts: 0, pillsLeft: f.pills, dealt: 0, healed: 0, shielded: 0, skillCasts: 0, lostTurns: 0,
   };
 }
@@ -138,7 +147,9 @@ function addSt(u, k, turns, extra = {}) {
   return u.st[k];
 }
 
-export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog = true } = {}) {
+export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog = true, rules = null } = {}) {
+  // 场地规则（秘境词缀、擂台周规则）：dmgMul / shieldMul / healMul / lsMul / mpMul，双方都吃
+  const RULE = { dmgMul: 1, shieldMul: 1, healMul: 1, lsMul: 1, mpMul: 1, ...(rules || {}) };
   const rng = rngOf(seedStr);
   const A = unit(specA.maxHp ? specA : buildFighter(specA), 'A');
   const B = unit(specB.maxHp ? specB : buildFighter(specB), 'B');
@@ -207,7 +218,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
   };
   const heal = (u, amt, why = '') => {
     if (u.hp <= 0) return 0;
-    let a = amt * healLate() * (1 + u.reg);
+    let a = amt * healLate() * (1 + u.reg) * RULE.healMul;
     // 血海主修受重伤只吃一半（越残越猛的底子）
     if (stOf(u, 'wound')) a *= 1 - u.st.wound.pct * (u.main === 'blood' ? 0.5 : 1);
     const foe = foeOf(u);
@@ -229,7 +240,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     addSt(def, 'mark', 3, { stacks: Math.min(6, (cur ? cur.stacks : 0) + n) });
   };
   const shieldUp = (u, amt) => {
-    const a = amt * healLate();
+    const a = amt * healLate() * RULE.shieldMul;
     u.shield += a; u.shieldMax = Math.max(u.shieldMax, u.shield); u.shielded += a;
     const foe = foeOf(u);
     if (foe.ru && foe.main === 'karma') markOn(foe, u, 1);
@@ -271,7 +282,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     // 境界压制：每高一大境 +8% 伤 / 对方 -6%
     const gap = clamp(att.realm - def.realm, -3, 3);
     d *= gap >= 0 ? 1 + 0.05 * gap : 1 - 0.04 * -gap;
-    d *= late();
+    d *= late() * RULE.dmgMul;
     // 虚化：下一次主动神通伤害 -60%
     if (opts.skill && att.spirits?.poyue && !att.flags.poyue) { att.flags.poyue = true; d *= 1 + 0.4 * att.spirits.poyue; }
     if (opts.skill && stOf(def, 'void')) { d *= 0.4; delete def.st.void; say(def, `${def.name}虚化，卸去六成`); }
@@ -286,6 +297,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
         const broke = def.shield;
         toHp = (sDmg - def.shield) / vs;
         def.shield = 0;
+        att.breaks += 1;
         say(def, `${def.name}的护盾碎了`);
         if (def.ru && def.main === 'array') hit(def, att, (broke * 0.45) / Math.max(1, atkOf(def)), { trueDmg: true, noBlock: true, tag: '碎盾震荡' });
         if (opts.onBreak) opts.onBreak();
@@ -295,7 +307,9 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     att.dealt += d;
     if (def.spirits?.xuanjia && !def.flags.xuanjia && def.hp > 0 && def.hp < def.maxHp * 0.5) { def.flags.xuanjia = true; shieldUp(def, def.maxHp * 0.2 * def.spirits.xuanjia); say(def, `${def.name}的玄甲器灵护体`); }
     // 吸血
-    const ls = att.ls + num(opts.ls) + (has(att, 'blood_p') ? 0.1 : 0);
+    const ls = def.mech?.noLsFoe ? 0 : (att.ls + num(opts.ls) + (has(att, 'blood_p') ? 0.1 : 0)) * RULE.lsMul;
+    // 反震：魔头受伤反弹一部分（真伤，不再触发别的）
+    if (def.mech?.thorns && toHp > 0 && !opts.thorn) { const t = toHp * def.mech.thorns; att.hp -= t; def.dealt += t; }
     if (ls > 0 && toHp > 0) {
       heal(att, toHp * ls, 'ls');
       if (att.he && att.main === 'blood') def.mp = Math.max(0, def.mp - 80);
@@ -344,6 +358,7 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
   for (const u of [A, B]) {
     if (has(u, 'space_p')) u.bar += 250;
     if (u.spirits?.taxu) u.bar += 300 * u.spirits.taxu;
+    if (u.mech?.shield0) { u.shield += u.maxHp * u.mech.shield0 * RULE.shieldMul; u.shieldMax = u.shield; }
     if (u.he) say(u, `${u.name}展开${LAW_FX[u.main].domain}`);
     if (u.he && u.main === 'array') shieldUp(u, defOf(u) * 2.8);
     if (u.he && u.main === 'star') u.flags.glowCap = 14;
@@ -390,8 +405,8 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     win: winner === A, winner: winner.side, reason, rounds: round(), actions,
     log,
     stats: {
-      A: { dealt: Math.round(A.dealt), healed: Math.round(A.healed), shield: Math.round(A.shielded), hp: Math.max(0, A.hp / A.maxHp), casts: A.skillCasts },
-      B: { dealt: Math.round(B.dealt), healed: Math.round(B.healed), shield: Math.round(B.shielded), hp: Math.max(0, B.hp / B.maxHp), casts: B.skillCasts },
+      A: { dealt: Math.round(A.dealt), healed: Math.round(A.healed), shield: Math.round(A.shielded), hp: Math.max(0, A.hp / A.maxHp), mp: Math.max(0, A.mp / A.maxMp), casts: A.skillCasts, breaks: A.breaks, pillsUsed: A.pills - A.pillsLeft },
+      B: { dealt: Math.round(B.dealt), healed: Math.round(B.healed), shield: Math.round(B.shielded), hp: Math.max(0, B.hp / B.maxHp), mp: Math.max(0, B.mp / B.maxMp), casts: B.skillCasts, breaks: B.breaks, pillsUsed: B.pills - B.pillsLeft },
     },
     loser: loser.side,
   };
@@ -409,6 +424,23 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     }
     // 雷霆合道：天罚雷池
     if (foe.he && foe.main === 'thunder' && u.acts % 2 === 0) { const d = u.maxHp * 0.05 * (foe.flags.domainHalf ? 0.5 : 1); u.hp -= d; foe.dealt += d; lethalCheck(u); if (u.hp <= 0) return; }
+    // 首领机制
+    if (u.mech) {
+      const m = u.mech;
+      if (m.regen) heal(u, u.maxHp * m.regen);
+      if (m.shieldEvery && round() % m.shieldEvery[0] === 0 && u.flags.mShield !== round()) { u.flags.mShield = round(); shieldUp(u, u.maxHp * m.shieldEvery[1]); say(u, `${u.name}魔气凝盾`); }
+      if (m.nukeEvery && round() % m.nukeEvery[0] === 0 && u.flags.mNuke !== round()) {
+        u.flags.mNuke = round();
+        let d = foe.maxHp * m.nukeEvery[1] * late();
+        if (stOf(foe, 'void')) { d *= 0.4; delete foe.st.void; say(foe, `${foe.name}虚化，躲过大半`); }
+        if (stOf(foe, 'reflect')) { const back = d * 0.5; u.hp -= back; foe.dealt += back; d *= 0.7; }
+        if (foe.shield > 0) { const s2 = Math.min(foe.shield, d); foe.shield -= s2; d -= s2; }
+        foe.hp -= d; u.dealt += d;
+        say(u, `${u.name}降下灭世雷`);
+        lethalCheck(foe); if (foe.hp <= 0) return;
+        lethalCheck(u); if (u.hp <= 0) return;
+      }
+    }
     // 回法力
     let regen = u.maxMp * 0.15 * (1 + u.reg) * (stOf(u, 'paralyze') ? 0.5 : 1);
     if (has(u, 'array_p') && u.shield > 0) regen += 120;
@@ -433,12 +465,12 @@ export function fight(specA, specB, seedStr = 'fight', { maxRounds = 20, keepLog
     let cast = null;
     for (const id of u.order) {
       const sk = SKILL_BY_ID[id];
-      if ((u.cds[id] || 0) > 0 || u.mp < sk.mp * tax) continue;
+      if ((u.cds[id] || 0) > 0 || u.mp < sk.mp * tax * RULE.mpMul) continue;
       if (sk.when && !sk.when(ctx, u, foe)) continue;
       cast = sk; break;
     }
     if (cast) {
-      u.mp -= cast.mp * tax;
+      u.mp -= cast.mp * tax * RULE.mpMul;
       u.cds[cast.id] = cast.cd;
       u.skillCasts++;
       say(u, `${u.name}施展「${cast.name}」`);

@@ -118,6 +118,8 @@ export function pickOption(x, run, st) {
     if (pv.kind === 'law') return pv.pass ? W(pv.gain) : W(pv.fail);
     if (pv.kind === 'pay') return W(pv.gain) - W(pv.cost) + 1;
     if (pv.kind === 'bless') return 3 - run.step * 0.5;
+    if (pv.kind === 'heal') return (1 - run.hp) * 12 + pv.mp * 2;
+    if (pv.kind === 'altar') return run.hp - pv.hp > 0.55 ? W(pv.gain) - 2 : -1;
     return 0;
   };
   return score(st.a) >= score(st.b) ? 'a' : 'b';
@@ -127,30 +129,51 @@ export function pickOption(x, run, st) {
 export function adventureSession(x, now, { style = 'normal' } = {}) {
   const fightPill = () => { if (style === 'pvp' && !K.fightBuffLeft(x).fights) K.usePill(x, 'zixiao', now); };
   while (K.mijingStatus(x, now).left > 0) {
+    // 完美通关够了：第二趟扫荡
+    if (K.mijingStatus(x, now).canSweep && K.mijingStatus(x, now).used >= 1 && K.mijingSweep(x, now).ok) continue;
     if (!K.mijingStart(x, now).ok) break;
-    for (let s = 0; s < 6 && x.craft.mijing.run; s++) {
+    for (let s = 0; s < 20 && x.craft.mijing.run; s++) {
       const run = x.craft.mijing.run;
       const st = K.mijingStep(run);
       fightPill();
-      const p = X.playerPower(x, 'challenge', K.fightBuffLeft(x).fights ? K.fightBuffLeft(x).pct : 0);
-      if (!st.boss) {
-        K.mijingChoose(x, pickOption(x, run, st), now);
+      if (st.after) {
+        const deep = style === 'pvp' ? 2 : 1;
+        K.mijingChoose(x, run.hp > 0.6 && run.depth < deep ? 'dive' : 'leave', now);
+      } else if (!st.boss) {
+        if (run.hp < 0.2 && run.step >= run.events.length - 1) { K.mijingChoose(x, 'leave', now); continue; }
+        const r = K.mijingChoose(x, pickOption(x, run, st), now);
+        if (!r.ok) K.mijingChoose(x, 'leave', now);
       } else {
-        const ch = X.winChance(p, K.mijingFoe(x, run, 1));
-        K.mijingChoose(x, ch > 0.3 ? 'fight' : 'leave', now);
+        const ch = X.duelChance(K.mijingMeSpec(x, run), K.mijingFoeSpec(x, run, 1, st.name, st.law));
+        K.mijingChoose(x, ch > (run.depth > 0 ? 0.5 : 0.3) ? 'fight' : 'leave', now);
       }
     }
   }
   const ex = K.examStatus(x, now);
   if (ex.open) for (const it of ex.list) if (!it.done && !it.maxed) K.examTake(x, it.id, now);
   for (let i = 0; i < 20; i++) {
+    // 大首领前：挨个试压魔令，挑胜率最高的
+    const f = x.craft.tower.best + 1;
+    if (f % 50 === 0 && f <= 500 && x.craft.tower.yamo?.f !== f) {
+      let bestId = null, bestCh = -1;
+      for (const q of K.yamoChoices(f)) { K.towerPickYamo(x, q.id); const ch = K.towerStatus(x, now).chance; if (ch > bestCh) { bestCh = ch; bestId = q.id; } }
+      K.towerPickYamo(x, bestId);
+    }
     const st = K.towerStatus(x, now);
     if (!st.canFight) break;
-    if (st.chance < 0.2) break;
+    if (st.chance < 0.08) break;
     fightPill();
     if (!K.towerFight(x, now).ok) break;
   }
   K.towerSweep(x, now);
+  // 十道分塔：挑胜率最高的那道爬
+  for (let i = 0; i < 8; i++) {
+    const bs = K.branchStatus(x, now);
+    if (!bs.canFight) break;
+    const pick = bs.list.filter((q) => q.next).map((q) => ({ id: q.id, ch: K.branchChance(x, q.id) })).sort((a, b) => b.ch - a.ch)[0];
+    if (!pick || pick.ch < 0.15) break;
+    if (!K.branchFight(x, pick.id, now).ok) break;
+  }
 }
 
 /** 凡界那一套（官位、差事、试炼…），和旧模拟一样。 */

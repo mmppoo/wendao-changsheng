@@ -9,7 +9,7 @@
 import {
   HOUR, DAY, FEN, XIAN_REALMS, touch, dayState, addDx, addLawExp, addRes, playerPower, levelPower,
   craftRamp, winChance, LAW_FULL, LAW_HE, normalizeCraft, slotBonus, useFightBuff,
-  playerSpec, levelSpec, duel, duelChance,
+  playerSpec, levelSpec, duel, duelChance, bagTake,
 } from './xian.js';
 import { LAWS, LAW_BY_ID } from '../data/realms.js';
 import { buildFighter } from './xianFight.js';
@@ -17,10 +17,12 @@ import {
   RES, RECIPES, RECIPE_BY_ID, PILL_GRADES, furnaceSlots, PITY_STEP, BASE_RECIPES, FIRES, toxCap, TOX_DECAY_PER_DAY, MASTERY_STEP, GEAR_SLOTS, GEAR_SLOT_BY_ID, GEAR_GRADES,
   GEAR_QUALITIES, FORGE_PITY, refineCap, refineCost, refineRate, tierOfRealm, TIER_NAMES,
   MIJING_PER_DAY, MIJING_FLOORS, MIJING_EVENTS, MIJING_EVENT_BY_ID, MIJING_BOSSES, MIJING_BOSS_MULT, MIJING_BOSS_GAIN,
+  MIJING_NODES, MIJING_DIVE_NODES, MIJING_DIVE_MAX, MIJING_DIVE_GAIN, MIJING_DIVE_LEVEL, MIJING_DIVE_LOSE, MIJING_STEP_REGEN, MIJING_FLEE_HP, MIJING_SWEEP_NEED, MIJING_SWEEP_RATE, MIJING_AFFIXES, MIJING_BOSS_RARE, MIJING_GAIN_SCALE,
   TOWER_SEAL_STEP, LAW_COUNTER, COUNTER_PCT, EXAM_PER_LAW, EXAM_LAW_STEP, EXAM_WIN, EXAM_LOSE, EXAM_MIN_REALM,
   SPIRIT_MIN_GRADE, SPIRIT_MAX, spiritCost, FURNACE_MAX, FURNACE_NAMES, furnaceCost, FURNACE_RATE_STEP, FURNACE_TIME_STEP,
   LINGYIN, AFFIXES, AFFIX_IDS, affixCount, affixValue, rerollCost, REFINE_SAFE_FROM, DAOPU_MAX, SPIRIT_SKILLS,
   TOWER_FLOORS, TOWER_LOSSES_PER_DAY, TOWER_CLIMB_PER_DAY, towerLevel, TOWER_BOSS_MULT, TOWER_DEMONS,
+  TOWER_MECHS, TOWER_YAMO, BRANCH_FLOORS, BRANCH_MIN_REALM, branchLevel, BRANCH_LOSSES_PER_DAY, BRANCH_CLIMB_PER_DAY, TOWER_PRACTICE_PER_DAY,
 } from '../data/xianCraft.js';
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -543,28 +545,58 @@ export function counterText(x, foeLaw) {
 }
 
 // ---------- 九重秘境 ----------
+// 一趟：5 个岔口 + 秘境之主。气血、法力一趟里连着算，护命丹真扣。
+// 收获先记在这趟里，收手（或打完）才入账；下潜后输给首领丢一半。
 export function mijingFloor(x) { return Math.min(MIJING_FLOORS.length - 1, x.realm); }
+/** 本周两条词缀（按周，人人一样）。 */
+export function mijingAffixes(now) {
+  const wk = weekKey(now);
+  const i = hash(`mjaf|${wk}`) % MIJING_AFFIXES.length;
+  let j = hash(`mjaf2|${wk}`) % (MIJING_AFFIXES.length - 1);
+  if (j >= i) j += 1;
+  return [MIJING_AFFIXES[i], MIJING_AFFIXES[j]];
+}
+function affixOf(run) {
+  const list = (run.aff || []).map((id) => MIJING_AFFIXES.find((a) => a.id === id)).filter(Boolean);
+  const rules = {};
+  let heal = 1, gain = 1, foe = 1;
+  for (const a of list) {
+    for (const [k, v] of Object.entries(a.rules || {})) rules[k] = num(rules[k], 1) * v;
+    heal *= num(a.heal, 1); gain *= num(a.gain, 1); foe *= num(a.foe, 1);
+  }
+  return { list, rules, heal, gain, foe };
+}
 export function mijingStatus(x, now) {
   const d = dayState(x, now);
-  const run = C(x).mijing.run || null;
-  return { used: num(d.mj), max: MIJING_PER_DAY, left: d.locked ? 0 : MIJING_PER_DAY - num(d.mj), run, floor: mijingFloor(x), name: MIJING_FLOORS[mijingFloor(x)] };
+  const c = C(x);
+  const run = c.mijing.run || null;
+  const floor = mijingFloor(x);
+  const perfect = num(c.mijing.perfect?.[floor]);
+  return {
+    used: num(d.mj), max: MIJING_PER_DAY, left: d.locked ? 0 : MIJING_PER_DAY - num(d.mj), run, floor, name: MIJING_FLOORS[floor],
+    affixes: mijingAffixes(now), perfect, canSweep: perfect >= MIJING_SWEEP_NEED, sweepGain: gainPreview(mijingSweepGain(), x.realm),
+  };
 }
-function scaleGain(gain, realm) {
+function scaleGain(gain, realm, mul = 1) {
   const out = {};
-  for (const [k, v] of Object.entries(gain)) out[k] = k === 'xianjing' ? Math.round(v * (1 + 0.12 * realm)) : v;
+  for (const [k, v] of Object.entries(gain || {})) {
+    const base = k === 'xianjing' ? v * (1 + 0.12 * realm) : v;
+    out[k] = mul === 1 ? Math.round(base) : Math.floor(base * mul + 0.5);
+  }
   return out;
 }
 /** 界面预览：这一步能拿到什么（材料换成具体那一阶、仙晶按境界放大）。 */
-export function gainPreview(gain, realm) { return resolveCost(scaleGain(gain, realm), tierOfRealm(realm)); }
+export function gainPreview(gain, realm, mul = 1) { return resolveCost(scaleGain(gain, realm, mul), tierOfRealm(realm)); }
 export function safeHalf(gain) { return Object.fromEntries(Object.entries(gain).map(([k, v]) => [k, Math.floor(v / 2)])); }
+function runMul(run) { return Math.pow(MIJING_DIVE_GAIN, num(run.depth)) * affixOf(run).gain * MIJING_GAIN_SCALE; }
 
-/** 按这一重抽 4 个不重样的岔口：本重偏爱的事件多出，别重偏爱的少出。 */
-function pickEvents(x, id, floor) {
+/** 按这一重抽 n 个不重样的岔口：本重偏爱的事件多出，别重偏爱的少出。 */
+function pickEvents(x, id, floor, n = MIJING_NODES, salt = '') {
   const pool = MIJING_EVENTS.map((e) => ({ id: e.id, w: !e.floors ? 1 : e.floors.includes(floor) ? 3 : 0.35 }));
   const out = [];
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < n; k++) {
     const total = pool.reduce((a2, b2) => a2 + b2.w, 0);
-    let r = rand01(`${x.seed}|mj|${id}|ev|${k}`) * total;
+    let r = rand01(`${x.seed}|mj|${id}|ev${salt}|${k}`) * total;
     let i = 0;
     for (; i < pool.length - 1; i++) { r -= pool[i].w; if (r <= 0) break; }
     out.push(pool[i].id);
@@ -582,62 +614,128 @@ export function mijingStart(x, now) {
   d.mj = num(d.mj) + 1;
   const id = newJobId(x);
   const floor = mijingFloor(x);
-  c.mijing.run = { id, floor, realm: x.realm, level: x.realm + 0.5, events: pickEvents(x, id, floor), step: 0, buff: 0, gains: {}, log: [] };
+  c.mijing.run = {
+    id, floor, realm: x.realm, level: x.realm + 0.5, events: pickEvents(x, id, floor), step: 0, buff: 0, gains: {}, log: [],
+    hp: 1, mp: 1, depth: 0, phase: 'walk', lost: false, aff: mijingAffixes(now).map((a) => a.id),
+  };
   return { ok: true, run: c.mijing.run, name: MIJING_FLOORS[floor] };
 }
 
 export function mijingStep(run) {
   if (!run) return null;
-  if (run.step < 4) {
+  if (run.phase === 'after') return { after: true, boss: false, depth: num(run.depth), canDive: num(run.depth) < MIJING_DIVE_MAX };
+  if (run.step < run.events.length) {
     const e = MIJING_EVENT_BY_ID[run.events?.[run.step]] || MIJING_EVENTS[0];
     return { boss: false, ...e };
   }
   const boss = MIJING_BOSSES[run.floor] || MIJING_BOSSES[0];
-  return { boss: true, text: `${MIJING_FLOORS[run.floor]}深处，${boss.name}现身`, name: boss.name, law: boss.law };
+  const deep = num(run.depth) > 0 ? `（下潜第 ${run.depth} 层）` : '';
+  return { boss: true, text: `${MIJING_FLOORS[run.floor]}深处${deep}，${boss.name}现身`, name: boss.name, law: boss.law };
 }
 export function mijingFoeSpec(x, run, mult, name = '秘境妖物', law = null) {
-  return levelSpec(run.level, { ramp: craftRamp(x), mult: Math.pow(Math.max(0.3, mult), 4 / 18), seed: `mj|${run.id}|${name}`, name, main: law });
+  const m = Math.max(0.3, mult) * affixOf(run).foe * (num(run.depth) > 0 ? 1.04 : 1);
+  return levelSpec(run.level, { ramp: craftRamp(x), mult: Math.pow(m, 4 / 18), seed: `mj|${run.id}|${num(run.depth)}|${name}`, name, main: law });
 }
 export function mijingFoe(x, run, mult, name, law) { return buildFighterPower(mijingFoeSpec(x, run, mult, name, law)); }
 function buildFighterPower(spec) { return buildFighter(spec).power; }
+/** 秘境里我的面板：带着这趟的气血、法力和赐福。 */
+export function mijingMeSpec(x, run, use = false) {
+  const m = use ? fightExtra(x) : { pct: fightBuffPreview(x), gear: null };
+  return { ...playerSpec(x, 'challenge', plus(m, run.buff)), hpPct: Math.max(0.01, num(run.hp, 1)), mpPct: num(run.mp, 1) };
+}
+function fightBuffPreview(x) { const b = fightBuffLeft(x); return b.fights ? b.pct : 0; }
 
 function merge(into, add) { for (const [k, v] of Object.entries(add)) into[k] = (into[k] || 0) + v; }
+function lawOf(x, opt) { return opt.law === '@main' ? (x.dao?.main || x.mainLaw || 'sword') : opt.law; }
 
 /** 一个选项现在能不能选、选了大概会怎样（给界面和机器人看）。 */
 export function optionPreview(x, run, opt) {
-  const out = { kind: opt.kind, label: opt.label, gain: opt.gain ? gainPreview(opt.gain, run.realm) : {}, can: true };
+  const mul = runMul(run);
+  const out = { kind: opt.kind, label: opt.label, gain: opt.gain ? gainPreview(opt.gain, run.realm, mul) : {}, can: true };
   if (opt.kind === 'fight') {
-    const me = playerSpec(x, 'challenge', (fightBuffLeft(x).fights ? fightBuffLeft(x).pct : 0) + num(run.buff));
     const fs = mijingFoeSpec(x, run, opt.mult, opt.foe);
-    const foe = buildFighterPower(fs);
-    out.chance = duelChance(me, fs);
+    out.chance = duelChance(mijingMeSpec(x, run), fs, { rules: affixOf(run).rules });
     out.foe = opt.foe;
-    out.power = foe;
-    out.lose = gainPreview(opt.lose || {}, run.realm);
+    out.power = buildFighterPower(fs);
+    out.lose = gainPreview(opt.lose || {}, run.realm, mul);
   } else if (opt.kind === 'law') {
-    const have = num(x.laws?.[opt.law]);
+    const lid = lawOf(x, opt);
+    const have = num(x.laws?.[lid]);
     out.pass = have >= opt.need;
-    out.lawName = LAW_BY_ID[opt.law]?.name || opt.law;
+    out.lawName = LAW_BY_ID[lid]?.name || lid;
     out.need = opt.need;
     out.have = have;
-    out.fail = gainPreview(opt.fail || {}, run.realm);
+    out.buff = opt.buff || 0;
+    out.fail = gainPreview(opt.fail || {}, run.realm, mul);
   } else if (opt.kind === 'pay') {
     out.cost = gainPreview(opt.cost, run.realm);
     out.can = canPay(x, out.cost);
   } else if (opt.kind === 'bless') {
     out.buff = opt.buff;
+  } else if (opt.kind === 'heal') {
+    const h = affixOf(run).heal;
+    out.hp = Math.min(1 - num(run.hp, 1), opt.hp * h);
+    out.mp = Math.min(1 - num(run.mp, 1), opt.mp * h);
+  } else if (opt.kind === 'altar') {
+    out.hp = opt.hp;
+    out.can = num(run.hp, 1) > opt.hp + 0.05;
   }
   return out;
 }
 
-/** choice：'a' / 'b'（四个岔口；旧的 'safe' / 'risk' 当 a / b），'fight' / 'leave'（秘境之主）。 */
+function runFightIn(x, run, fs, seedStr) {
+  const opts = { rules: affixOf(run).rules };
+  const chance = duelChance(mijingMeSpec(x, run), fs, opts);
+  const me = mijingMeSpec(x, run, true);
+  const du = duel(me, fs, seedStr, opts);
+  const used = num(du.stats?.A?.pillsUsed);
+  if (used) bagTake(x, 'humin', used);
+  if (du.win) { run.hp = Math.max(0.01, du.stats.A.hp); run.mp = du.stats.A.mp; }
+  return { du, chance, used };
+}
+/** 收手 / 打完：这趟的收获入账。 */
+function finishRun(x, run, rate = 1) {
+  const c = C(x);
+  const give = rate === 1 ? run.gains : Object.fromEntries(Object.entries(run.gains).map(([k, v]) => [k, Math.floor(v * rate)]));
+  const got = addRes(x, give);
+  c.mijing.run = null;
+  return got;
+}
+
+/**
+ * choice：
+ * - 岔口：'a' / 'b'（旧的 'safe' / 'risk' 当 a / b），或 'leave' 见好就收；
+ * - 秘境之主：'fight' / 'leave'；
+ * - 打完首领：'dive' 带伤下潜 / 'leave' 收手。
+ */
 export function mijingChoose(x, choice0, now) {
   if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
   const c = C(x);
   const run = c.mijing.run;
   if (!run) return { ok: false, reason: '先进秘境' };
+  if (run.hp == null) { run.hp = 1; run.mp = 1; run.depth = 0; run.phase = 'walk'; }
   const st = mijingStep(run);
-  const seedStr = `${x.seed}|mj|${run.id}|${run.step}`;
+  const seedStr = `${x.seed}|mj|${run.id}|${num(run.depth)}|${run.step}`;
+  const tier = tierOfRealm(run.realm);
+  const mul = runMul(run);
+  const pend = (gain) => { const g = resolveCost(scaleGain(gain, run.realm, mul), tier); merge(run.gains, g); return g; };
+  // 收手
+  if (choice0 === 'leave') {
+    const total = { ...run.gains };
+    const got = finishRun(x, run);
+    return { ok: true, done: true, left: true, got, total };
+  }
+  // 打完首领：下潜
+  if (st.after) {
+    if (choice0 !== 'dive') return { ok: false, reason: '选下潜或收手' };
+    if (!st.canDive) return { ok: false, reason: '已经潜到最深了' };
+    run.depth = num(run.depth) + 1;
+    run.level += MIJING_DIVE_LEVEL;
+    run.events = pickEvents(x, run.id, run.floor, MIJING_DIVE_NODES, `d${run.depth}`);
+    run.step = 0;
+    run.phase = 'walk';
+    return { ok: true, dive: run.depth, done: false };
+  }
   let fight = null;
   let got = {};
   if (!st.boss) {
@@ -645,58 +743,114 @@ export function mijingChoose(x, choice0, now) {
     const opt = st[choice];
     if (!opt) return { ok: false, reason: '没有这个选项' };
     let pass = null;
-    if (opt.kind === 'take') got = addRes(x, scaleGain(opt.gain, run.realm), run.realm);
+    if (opt.kind === 'take') got = pend(opt.gain);
     else if (opt.kind === 'fight') {
       const fs = mijingFoeSpec(x, run, opt.mult, opt.foe);
-      const me = playerSpec(x, 'challenge', plus(fightExtra(x), run.buff));
-      const chance = duelChance(me, fs);
-      const du = duel(me, fs, seedStr);
-      const win = du.win;
-      fight = { foe: opt.foe, power: du.foe.power, me: du.me.power, win, chance, log: du.log };
-      got = addRes(x, scaleGain(win ? opt.gain : (opt.lose || {}), run.realm), run.realm);
+      const { du, chance, used } = runFightIn(x, run, fs, seedStr);
+      fight = { foe: opt.foe, power: du.foe.power, me: du.me.power, win: du.win, chance, log: du.log, pills: used };
+      got = pend(du.win ? opt.gain : (opt.lose || {}));
+      if (!du.win) { run.hp = MIJING_FLEE_HP; run.mp = Math.min(num(run.mp), 0.3); run.lost = true; }
     } else if (opt.kind === 'law') {
-      pass = num(x.laws?.[opt.law]) >= opt.need;
-      got = addRes(x, scaleGain(pass ? opt.gain : (opt.fail || {}), run.realm), run.realm);
+      pass = num(x.laws?.[lawOf(x, opt)]) >= opt.need;
+      got = pend(pass ? opt.gain : (opt.fail || {}));
+      if (pass && opt.buff) run.buff = num(run.buff) + opt.buff;
     } else if (opt.kind === 'pay') {
       const cost = gainPreview(opt.cost, run.realm);
       if (!canPay(x, cost)) return { ok: false, reason: lackText(x, cost) };
       pay(x, cost);
-      got = addRes(x, scaleGain(opt.gain, run.realm), run.realm);
+      got = pend(opt.gain);
     } else if (opt.kind === 'bless') {
       run.buff = num(run.buff) + opt.buff;
+    } else if (opt.kind === 'heal') {
+      const h = affixOf(run).heal;
+      run.hp = Math.min(1, num(run.hp) + opt.hp * h);
+      run.mp = Math.min(1, num(run.mp) + opt.mp * h);
+    } else if (opt.kind === 'altar') {
+      if (num(run.hp) <= opt.hp + 0.05) return { ok: false, reason: '气血不够献祭' };
+      run.hp -= opt.hp;
+      got = pend(opt.gain || {});
     }
-    run.log.push({ step: run.step, choice, kind: opt.kind, win: fight ? fight.win : pass });
+    run.log.push({ step: run.step, depth: num(run.depth), choice, kind: opt.kind, win: fight ? fight.win : pass });
     run.step += 1;
-    merge(run.gains, got);
-    return { ok: true, got, fight, pass, kind: opt.kind, done: false };
+    // 走一步回一点气
+    run.hp = Math.min(1, num(run.hp) + MIJING_STEP_REGEN.hp);
+    run.mp = Math.min(1, num(run.mp) + MIJING_STEP_REGEN.mp);
+    return { ok: true, got, fight, pass, kind: opt.kind, done: false, hp: run.hp, mp: run.mp };
   }
-  let win = false;
-  if (choice0 === 'fight') {
-    const fs = mijingFoeSpec(x, run, MIJING_BOSS_MULT, st.name, st.law);
-    const me = playerSpec(x, 'challenge', plus(fightExtra(x), run.buff));
-    const chance = duelChance(me, fs);
-    const du = duel(me, fs, seedStr);
-    win = du.win;
-    fight = { foe: st.name, power: du.foe.power, me: du.me.power, win, chance, log: du.log };
-    if (win) got = addRes(x, scaleGain(MIJING_BOSS_GAIN, run.realm), run.realm);
+  // 秘境之主
+  if (choice0 !== 'fight') return { ok: false, reason: '选斗法或收手' };
+  const fs = mijingFoeSpec(x, run, MIJING_BOSS_MULT, st.name, st.law);
+  const { du, chance, used } = runFightIn(x, run, fs, seedStr);
+  const win = du.win;
+  fight = { foe: st.name, power: du.foe.power, me: du.me.power, win, chance, log: du.log, pills: used };
+  if (win) {
+    got = pend(MIJING_BOSS_GAIN);
+    const rare = {};
+    for (const [k, p] of Object.entries(MIJING_BOSS_RARE)) if (rand01(`${seedStr}|rare|${k}`) < p * Math.pow(MIJING_DIVE_GAIN, num(run.depth))) rare[k] = 1;
+    merge(run.gains, rare); merge(got, rare);
+    c.mijing.clears = num(c.mijing.clears) + 1;
+    if (num(run.depth) === 0 && !run.lost) {
+      c.mijing.perfect = c.mijing.perfect && typeof c.mijing.perfect === 'object' ? c.mijing.perfect : {};
+      c.mijing.perfect[run.floor] = num(c.mijing.perfect[run.floor]) + 1;
+    }
+    c.mijing.deepest = Math.max(num(c.mijing.deepest), num(run.depth));
+    if (num(run.depth) < MIJING_DIVE_MAX) { run.phase = 'after'; return { ok: true, got, fight, done: false, after: true, hp: run.hp }; }
+    const total = { ...run.gains };
+    return { ok: true, got: finishRun(x, run), fight, done: true, total };
   }
-  merge(run.gains, got);
-  const total = run.gains;
-  c.mijing.run = null;
-  c.mijing.clears = num(c.mijing.clears) + (win ? 1 : 0);
-  return { ok: true, got, fight, done: true, total };
+  // 输给首领：没下潜就带走路上的收获；下潜了丢一半
+  const rate = num(run.depth) > 0 ? MIJING_DIVE_LOSE : 1;
+  const total = Object.fromEntries(Object.entries(run.gains).map(([k, v]) => [k, Math.floor(v * rate)]));
+  return { ok: true, got: finishRun(x, run, rate), fight, done: true, total, lostHalf: rate < 1 };
+}
+
+/** 扫荡：同一重完美通关三次后，花一次秘境次数直接拿 85%。 */
+export function mijingSweepGain() {
+  const g = { ...MIJING_BOSS_GAIN };
+  merge(g, { 'cao@': 4, 'jin@': 3, xingsha: 6, xianjing: 200, daoyun: 2 });
+  return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.max(1, Math.floor(v * MIJING_SWEEP_RATE * MIJING_GAIN_SCALE))]));
+}
+export function mijingSweep(x, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const st = mijingStatus(x, now);
+  if (st.run) return { ok: false, reason: '先把这一趟走完' };
+  if (!st.canSweep) return { ok: false, reason: `这一重完美通关 ${MIJING_SWEEP_NEED} 次才能扫荡` };
+  if (st.left <= 0) return { ok: false, reason: '今天的秘境次数用完了' };
+  const d = dayState(x, now);
+  d.mj = num(d.mj) + 1;
+  return { ok: true, got: addRes(x, scaleGain(mijingSweepGain(), x.realm), x.realm) };
 }
 
 // ---------- 镇魔天塔 ----------
-export function towerFoe(x, f) {
+// 主塔 500 层：每 5 层镇守魔将出一道机制谜题、带法则压制；每 50 层大首领前挑一张压魔令。
+// 十道分塔各 50 层，只能用那道当主修。输了不耗东西；每天 20 次免费演武试打。
+function mechOf(key) { return TOWER_MECHS[hash(`mech|${key}`) % TOWER_MECHS.length]; }
+/** 这一层的大首领能挑哪三张压魔令。 */
+export function yamoChoices(f) {
+  const pool = TOWER_YAMO.slice();
+  const out = [];
+  for (let k = 0; k < 3; k++) out.push(pool.splice(hash(`yamo|${f}|${k}`) % pool.length, 1)[0]);
+  return out;
+}
+export function towerFoe(x, f, yamoId = null) {
   const boss = f % 5 === 0;
+  const big = f % 50 === 0;
   const h = hash(`tower|${f}`);
-  const name = `${boss ? '镇守' : ''}${TOWER_DEMONS[h % TOWER_DEMONS.length]}`;
+  const name = `${big ? '镇狱' : boss ? '镇守' : ''}${TOWER_DEMONS[h % TOWER_DEMONS.length]}`;
   const law = LAWS[(h >>> 7) % LAWS.length].id;
   // 镇守魔将带法则压制：考的是法则广度，不是只修一道
   const seal = boss ? LAWS[(h >>> 13) % LAWS.length].id : null;
-  const spec = levelSpec(towerLevel(f), { ramp: craftRamp(x), mult: Math.pow(boss ? TOWER_BOSS_MULT : 1, 4 / 18), seed: `tower|${f}`, name, main: law });
-  return { floor: f, boss, name, law, seal, spec, power: buildFighterPower(spec), tier: tierOfRealm(Math.min(9, Math.floor(towerLevel(f)))) };
+  const mech = boss ? mechOf(`t${f}`) : null;
+  const ym = big && yamoId ? TOWER_YAMO.find((q) => q.id === yamoId) : null;
+  // 有机制的镇守魔将不再额外加强（机制本身就是难度）；大首领强一成半
+  const base = levelSpec(towerLevel(f), { ramp: craftRamp(x), mult: Math.pow(big ? TOWER_BOSS_MULT : 1, 4 / 18), seed: `tower|${f}`, name, main: law });
+  const spec = { ...base, ...(mech && !ym?.mechOff ? { mech: mech.mech || null, adj: { ...(mech.adj || {}) } } : {}) };
+  if (ym) { spec.adj = { ...(spec.adj || {}) }; for (const [k, v] of Object.entries(ym.foe)) spec.adj[k] = num(spec.adj[k]) + v; }
+  return {
+    floor: f, boss, big, name, law, seal, spec, power: buildFighterPower(spec), tier: tierOfRealm(Math.min(9, Math.floor(towerLevel(f)))),
+    mech: mech ? { id: mech.id, name: mech.name, desc: mech.desc, hint: mech.hint, off: Boolean(ym?.mechOff) } : null,
+    yamo: big ? { choices: yamoChoices(f), picked: ym ? ym.id : null } : null,
+  };
 }
 /** 压制和克制合在一起，打这一层时战力加减多少。 */
 export function towerMod(x, foe) {
@@ -705,18 +859,34 @@ export function towerMod(x, foe) {
   if (foe.seal) m += Math.max(-0.2, Math.min(0.08, TOWER_SEAL_STEP * (num(x.laws?.[foe.seal]) - LAW_FULL)));
   return m;
 }
+function towerMeSpec(x, foe, use = false) {
+  const extra = use ? fightExtra(x) : { pct: fightBuffPreview(x), gear: null };
+  const s = playerSpec(x, 'challenge', plus(extra, towerMod(x, foe)));
+  const ym = foe.yamo?.picked ? TOWER_YAMO.find((q) => q.id === foe.yamo.picked) : null;
+  return ym ? { ...s, adj: { ...ym.me } } : s;
+}
+function pickedYamo(x, f) { const y = C(x).tower.yamo; return y && y.f === f ? y.id : null; }
+/** 大首领前挑压魔令（挑了就记着，换一张也行）。 */
+export function towerPickYamo(x, id) {
+  const f = C(x).tower.best + 1;
+  if (f % 50 !== 0) return { ok: false, reason: '只有每五十层的大首领前能挑压魔令' };
+  if (id && !yamoChoices(f).some((q) => q.id === id)) return { ok: false, reason: '这一层没有这张令' };
+  C(x).tower.yamo = id ? { f, id } : null;
+  return { ok: true };
+}
 export function towerStatus(x, now) {
   const d = dayState(x, now);
   const best = C(x).tower.best;
-  const next = best >= TOWER_FLOORS ? null : towerFoe(x, best + 1);
+  const next = best >= TOWER_FLOORS ? null : towerFoe(x, best + 1, pickedYamo(x, best + 1));
   return {
     best, next,
-    chance: next ? duelChance(playerSpec(x, 'challenge', (fightBuffLeft(x).fights ? fightBuffLeft(x).pct : 0) + towerMod(x, next)), next.spec) : 0,
+    chance: next ? duelChance(towerMeSpec(x, next), next.spec) : 0,
     mod: next ? towerMod(x, next) : 0,
     losses: num(d.twLoss), climbs: num(d.twClimb),
     canFight: !d.locked && next && num(d.twLoss) < TOWER_LOSSES_PER_DAY && num(d.twClimb) < TOWER_CLIMB_PER_DAY,
     swept: Boolean(d.twSweep) || d.locked,
     sweep: towerSweepGain(best),
+    practiceLeft: d.locked ? 0 : TOWER_PRACTICE_PER_DAY - num(d.twPrac),
   };
 }
 export function towerFirstGain(f) {
@@ -735,21 +905,43 @@ export function towerFight(x, now) {
   if (!st.canFight) return { ok: false, reason: st.losses >= TOWER_LOSSES_PER_DAY ? '今天输了三次，明天再来' : '今天爬得够多了，明天再来' };
   const d = dayState(x, now);
   const foe = st.next;
-  const me = playerSpec(x, 'challenge', plus(fightExtra(x), towerMod(x, foe)));
+  const me = towerMeSpec(x, foe, true);
   const seedStr = `${x.seed}|tw|${d.date}|${num(d.twClimb)}|${num(d.twLoss)}|${foe.floor}`;
-  const chance = duelChance(me, foe.spec);
+  const chance = st.chance;
   const du = duel(me, foe.spec, seedStr);
   const win = du.win;
   const p = du.me.power;
   let got = {};
   if (win) {
-    C(x).tower.best = foe.floor;
+    const c = C(x);
+    c.tower.best = foe.floor;
+    if (foe.big) { c.tower.pow[foe.floor] = p; c.tower.yamo = null; }
     d.twClimb = num(d.twClimb) + 1;
     got = addRes(x, towerFirstGain(foe.floor), Math.min(9, Math.floor(towerLevel(foe.floor))));
   } else {
     d.twLoss = num(d.twLoss) + 1;
   }
   return { ok: true, win, floor: foe.floor, foe, chance, me: p, got, log: du.log };
+}
+
+/** 免费演武：打下一层（或某道分塔下一层）试试，不计输赢、不给东西。 */
+export function towerPractice(x, now, lawId = null) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  const d = dayState(x, now);
+  if (d.locked || num(d.twPrac) >= TOWER_PRACTICE_PER_DAY) return { ok: false, reason: '今天的演武次数用完了' };
+  let me, foe;
+  if (lawId) {
+    const f = num(C(x).tower.br[lawId]) + 1;
+    if (f > BRANCH_FLOORS) return { ok: false, reason: '这道分塔已经登顶' };
+    foe = branchFoe(x, lawId, f); me = branchMeSpec(x, lawId);
+  } else {
+    const st = towerStatus(x, now);
+    if (!st.next) return { ok: false, reason: '镇魔天塔已经登顶' };
+    foe = st.next; me = towerMeSpec(x, foe);
+  }
+  d.twPrac = num(d.twPrac) + 1;
+  const du = duel(me, foe.spec, `${x.seed}|prac|${d.date}|${d.twPrac}`);
+  return { ok: true, win: du.win, foe, log: du.log, stats: du.stats, left: TOWER_PRACTICE_PER_DAY - d.twPrac };
 }
 
 /** 每天一次：按最高层领镇魔所得。 */
@@ -761,6 +953,65 @@ export function towerSweep(x, now) {
   if (best < 1) return { ok: false, reason: '先爬过第一层' };
   d.twSweep = true;
   return { ok: true, got: addRes(x, towerSweepGain(best), Math.min(9, Math.floor(towerLevel(best)))) };
+}
+
+// ---------- 十道分塔 ----------
+export function branchMeSpec(x, lawId) {
+  const s = playerSpec(x, 'challenge');
+  return { ...s, main: lawId, subs: s.subs.filter((q) => q !== lawId), order: [] };
+}
+export function branchFoe(x, lawId, f) {
+  const boss = f % 10 === 0;
+  const h = hash(`br|${lawId}|${f}`);
+  const name = `${LAW_BY_ID[lawId].name}${boss ? '道魔' : '心魔'}`;
+  const main = LAWS[(h >>> 5) % LAWS.length].id;
+  const mech = boss ? mechOf(`b${lawId}${f}`) : null;
+  const base = levelSpec(branchLevel(f), { ramp: craftRamp(x), seed: `br|${lawId}|${f}`, name, main });
+  const spec = mech ? { ...base, mech: mech.mech || null, adj: { ...(mech.adj || {}) } } : base;
+  return { floor: f, boss, name, law: main, spec, power: buildFighterPower(spec), mech: mech ? { id: mech.id, name: mech.name, desc: mech.desc, hint: mech.hint } : null };
+}
+export function branchFirstGain(f) {
+  return { daoyun: 3 + Math.floor(f / 5), ...(f % 10 === 0 ? { qihun: 2 } : {}) };
+}
+export function branchStatus(x, now) {
+  const d = dayState(x, now);
+  const open = x.realm >= BRANCH_MIN_REALM;
+  return {
+    open, losses: num(d.brLoss), climbs: num(d.brClimb),
+    canFight: open && !d.locked && num(d.brLoss) < BRANCH_LOSSES_PER_DAY && num(d.brClimb) < BRANCH_CLIMB_PER_DAY,
+    list: LAWS.map((l) => {
+      const best = num(C(x).tower.br[l.id]);
+      const next = open && best < BRANCH_FLOORS ? branchFoe(x, l.id, best + 1) : null;
+      return { id: l.id, name: l.name, best, next, level: num(x.laws?.[l.id]) };
+    }),
+  };
+}
+export function branchChance(x, lawId) {
+  const f = num(C(x).tower.br[lawId]) + 1;
+  if (f > BRANCH_FLOORS) return 0;
+  return duelChance(branchMeSpec(x, lawId), branchFoe(x, lawId, f).spec);
+}
+export function branchFight(x, lawId, now) {
+  if (!touch(x, now)) return { ok: false, reason: '手机时间不对' };
+  if (!LAW_BY_ID[lawId]) return { ok: false, reason: '没有这道法则' };
+  const st = branchStatus(x, now);
+  if (!st.open) return { ok: false, reason: `${XIAN_REALMS[BRANCH_MIN_REALM].name}境才开十道分塔` };
+  if (!st.canFight) return { ok: false, reason: '今天的分塔次数用完了' };
+  const c = C(x);
+  const f = num(c.tower.br[lawId]) + 1;
+  if (f > BRANCH_FLOORS) return { ok: false, reason: '这道分塔已经登顶' };
+  const d = dayState(x, now);
+  const foe = branchFoe(x, lawId, f);
+  const du = duel(branchMeSpec(x, lawId), foe.spec, `${x.seed}|br|${d.date}|${lawId}|${f}|${num(d.brLoss)}`);
+  let got = {};
+  let law = null;
+  if (du.win) {
+    c.tower.br[lawId] = f;
+    d.brClimb = num(d.brClimb) + 1;
+    got = addRes(x, branchFirstGain(f));
+    law = addLawExp(x, 120 + 4 * f, lawId);
+  } else d.brLoss = num(d.brLoss) + 1;
+  return { ok: true, win: du.win, floor: f, foe, got, law: law?.gained || 0, lawUps: law?.ups || [], log: du.log };
 }
 
 // ---------- 上古法则秘考 ----------

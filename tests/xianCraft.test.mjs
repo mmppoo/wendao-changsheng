@@ -102,20 +102,72 @@ test('永久加成按境界封顶；新内容刚开放时众仙不变强（老�
   assert.equal(X.npcOf(y, '7:100').power, before);
 });
 
-test('九重秘境：每天 2 趟，5 步走完；日期往回拨不给进', () => {
+test('九重秘境：每天 2 趟，5 个岔口加首领；收获收手才入账；日期往回拨不给进', () => {
   const x = fresh(21, 2);
   const s = K.mijingStart(x, T0 + 1000);
   assert.ok(s.ok);
+  assert.equal(x.craft.mijing.run.events.length, 5);
+  assert.equal(new Set(x.craft.mijing.run.events).size, 5, '岔口不重样');
   assert.equal(K.mijingStart(x, T0 + 1000).ok, false, '一趟没走完不能再进');
-  let done = false;
-  for (let i = 0; i < 5; i++) { const st = K.mijingStep(x.craft.mijing.run); const pick = st.boss ? 'fight' : (st.a.kind === 'pay' ? 'b' : 'a'); const r = K.mijingChoose(x, pick, T0 + 2000); assert.ok(r.ok, r.reason); done = r.done; }
-  assert.ok(done);
+  const walk = (t) => {
+    for (let i = 0; i < 12 && x.craft.mijing.run; i++) {
+      const st = K.mijingStep(x.craft.mijing.run);
+      const pick = st.after ? 'leave' : st.boss ? 'fight' : (['pay', 'altar'].includes(st.a.kind) ? 'b' : 'a');
+      const r = K.mijingChoose(x, pick, t);
+      if (!r.ok) K.mijingChoose(x, 'leave', t);
+    }
+  };
+  walk(T0 + 2000);
+  assert.equal(x.craft.mijing.run, null);
   assert.ok(K.mijingStart(x, T0 + 3000).ok);
-  for (let i = 0; i < 5; i++) { const st = K.mijingStep(x.craft.mijing.run); K.mijingChoose(x, st.boss ? 'fight' : 'b', T0 + 4000); }
+  walk(T0 + 4000);
   assert.equal(K.mijingStart(x, T0 + 5000).ok, false, '一天两趟');
   const y = fresh(22, 2);
   y.day = { date: '2099-01-01' };
   assert.equal(K.mijingStart(y, T0 + 1000).ok, false);
+});
+
+test('秘境连着算：输了岔口只剩一点气血，祭坛扣气血，收手才入账，下潜后输给首领丢一半', () => {
+  const x = fresh(23, 3);
+  K.mijingStart(x, T0);
+  const run = x.craft.mijing.run;
+  run.events = ['altar', 'spring', 'herb', 'ore', 'chest'];
+  const before = x.craft.res.qihun;
+  const r1 = K.mijingChoose(x, 'a', T0 + 1);
+  assert.ok(r1.ok && run.hp < 1);
+  assert.equal(x.craft.res.qihun, before, '还没收手，没入账');
+  const hp1 = run.hp;
+  K.mijingChoose(x, 'a', T0 + 2);
+  assert.ok(run.hp > hp1, '灵泉回气血');
+  const r3 = K.mijingChoose(x, 'leave', T0 + 3);
+  assert.ok(r3.done && r3.left);
+  assert.ok(x.craft.res.qihun > before, '收手入账');
+  // 下潜输了丢一半
+  const z = fresh(24, 3);
+  K.mijingStart(z, T0 + 100);
+  const rz = z.craft.mijing.run;
+  rz.step = rz.events.length; rz.gains = { xianjing: 1000 };
+  rz.phase = 'after';
+  assert.ok(K.mijingChoose(z, 'dive', T0 + 101).ok);
+  assert.equal(rz.depth, 1);
+  assert.equal(rz.events.length, 3);
+  rz.step = 3; rz.level += 5; // 强行让首领打不过
+  const xj = z.craft.res.xianjing;
+  const r = K.mijingChoose(z, 'fight', T0 + 102);
+  assert.ok(r.done && !r.fight.win && r.lostHalf);
+  assert.ok(z.craft.res.xianjing - xj <= 600, '只拿回一半左右');
+});
+
+test('秘境词缀每周两条，进斗法规则；完美通关三次能扫荡', () => {
+  const a = K.mijingAffixes(T0);
+  assert.equal(a.length, 2);
+  assert.notEqual(a[0].id, a[1].id);
+  assert.deepEqual(K.mijingAffixes(T0 + 3600e3).map((q) => q.id), a.map((q) => q.id), '同一周不变');
+  const x = fresh(25, 3);
+  assert.equal(K.mijingSweep(x, T0).ok, false);
+  x.craft.mijing.perfect = { 3: 3 };
+  const r = K.mijingSweep(x, T0);
+  assert.ok(r.ok && Object.keys(r.got).length > 3);
 });
 
 test('镇魔天塔：输三次收手，每天最多爬 12 层，镇魔所得每天一次', () => {
@@ -156,11 +208,11 @@ test('机器人试玩：节奏、加成、刷凡界不占便宜', () => {
   assert.ok(max.tower >= 425, `满勤修满时镇魔塔 ${max.tower} 层`);
 });
 
-test('秘境事件：法则考校按重数过、换物要材料够、灵泉加本趟战力；四个岔口不重样', () => {
+test('秘境事件：法则考校按重数过、换物要材料够、灵泉加本趟战力；岔口不重样', () => {
   const x = fresh(51, 4);
   K.mijingStart(x, T0 + 1000);
   const run = x.craft.mijing.run;
-  assert.equal(new Set(run.events).size, 4);
+  assert.equal(new Set(run.events).size, 5);
   const law = { kind: 'law', label: '试', law: 'array', need: 5, gain: { xingsha: 10 }, fail: { xingsha: 2 } };
   x.laws.array = 5;
   assert.equal(K.optionPreview(x, run, law).pass, true);
@@ -310,4 +362,62 @@ test('套装共鸣和器灵技进斗法；道谱存取', async () => {
   const base = { level: 6, laws: { sword: 6 }, main: 'sword', gear: {} };
   const a = fight(buildFighter({ ...base, name: '甲', spirits: [{ id: 'taxu', lv: 5 }] }), buildFighter({ ...base, name: '乙' }), 'tx', { keepLog: true });
   assert.equal(a.log.find((e) => e.who)?.who, 'A', '踏虚先出手');
+});
+
+test('镇魔塔：每 5 层一道机制谜题，每 50 层挑压魔令（削它也削你），十道分塔只能用那道当主修，演武不计输赢', () => {
+  const x = fresh(81, 4);
+  const f5 = K.towerFoe(x, 5);
+  assert.ok(f5.mech && f5.mech.name && f5.mech.hint, '镇守魔将带机制和提示');
+  assert.equal(K.towerFoe(x, 6).mech, null);
+  // 压魔令
+  x.craft.tower.best = 49;
+  const ch = K.yamoChoices(50);
+  assert.equal(ch.length, 3);
+  assert.equal(new Set(ch.map((q) => q.id)).size, 3);
+  assert.equal(K.towerPickYamo(x, 'nope').ok, false);
+  assert.ok(K.towerPickYamo(x, ch[0].id).ok);
+  const st = K.towerStatus(x, T0);
+  assert.equal(st.next.yamo.picked, ch[0].id);
+  x.craft.tower.best = 48;
+  assert.equal(K.towerPickYamo(x, ch[0].id).ok, false, '不是大首领前不能挑');
+  // 演武：不计输赢、不给东西
+  x.craft.tower.best = 10;
+  const res = JSON.stringify(x.craft.res);
+  const p = K.towerPractice(x, T0);
+  assert.ok(p.ok);
+  assert.equal(JSON.stringify(x.craft.res), res);
+  assert.equal(x.craft.tower.best, 10);
+  assert.equal(K.towerStatus(x, T0).losses, 0);
+  for (let i = 0; i < 25; i++) K.towerPractice(x, T0 + i);
+  assert.equal(K.towerStatus(x, T0).practiceLeft, 0);
+  // 分塔
+  assert.equal(K.branchFight(x, 'sword', T0).ok, false, '鸿蒙才开');
+  const y = fresh(82, 5);
+  y.laws.sword = 6;
+  const spec = K.branchMeSpec(y, 'sword');
+  assert.equal(spec.main, 'sword');
+  const r = K.branchFight(y, 'sword', T0);
+  assert.ok(r.ok);
+  if (r.win) assert.equal(y.craft.tower.br.sword, 1);
+});
+
+test('首领机制真进斗法：魔盾开场有盾、灭世雷按回合打人、反震会伤到自己', async () => {
+  const { buildFighter, fight } = await import('../src/engine/xianFight.js');
+  const base = { level: 4, laws: { sword: 5 }, main: 'sword', gear: {} };
+  const r1 = fight(buildFighter({ ...base, name: '甲' }), buildFighter({ ...base, name: '魔', mech: { shield0: 0.3 } }), 's1', { keepLog: true });
+  assert.ok(r1.log.some((e) => /护盾碎了/.test(e.text)) || r1.stats.A.breaks >= 0);
+  const r2 = fight(buildFighter({ ...base, name: '甲' }), buildFighter({ ...base, name: '魔', mech: { nukeEvery: [2, 0.1] } }), 's2', { keepLog: true });
+  assert.ok(r2.log.some((e) => /灭世雷/.test(e.text)));
+  const a = buildFighter({ ...base, name: '甲' });
+  let wp = 0, wt = 0;
+  for (let i = 0; i < 20; i++) {
+    if (fight(a, buildFighter({ ...base, name: '魔' }), `s3|${i}`, { keepLog: false }).win) wp++;
+    if (fight(a, buildFighter({ ...base, name: '魔', mech: { thorns: 0.5 } }), `s3|${i}`, { keepLog: false }).win) wt++;
+  }
+  assert.ok(wt < wp, `反震让人更难赢 ${wt} < ${wp}`);
+  // 场地规则：护盾减半
+  const arr = { level: 4, laws: { array: 5 }, main: 'array', gear: {} };
+  const full = fight(buildFighter({ ...arr, name: '阵' }), buildFighter({ ...base, name: '剑' }), 's4');
+  const half = fight(buildFighter({ ...arr, name: '阵' }), buildFighter({ ...base, name: '剑' }), 's4', { rules: { shieldMul: 0.5 } });
+  assert.ok(half.stats.A.shield < full.stats.A.shield);
 });

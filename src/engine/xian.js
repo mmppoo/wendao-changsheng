@@ -281,7 +281,12 @@ export function normalizeCraft(c, now) {
     week: obj(src.week),
     buff: obj(src.buff),
     gear,
-    tower: { best: Math.max(0, Math.min(500, Math.floor(num(src.tower?.best)))) },
+    tower: {
+      best: Math.max(0, Math.min(500, Math.floor(num(src.tower?.best)))),
+      br: Object.fromEntries(Object.entries(obj(src.tower?.br)).filter(([k]) => LAW_BY_ID[k]).map(([k, v]) => [k, Math.max(0, Math.min(50, Math.floor(num(v))))])),
+      yamo: src.tower?.yamo && typeof src.tower.yamo === 'object' ? { f: Math.floor(num(src.tower.yamo.f)), id: String(src.tower.yamo.id || '') } : null,
+      pow: obj(src.tower?.pow),
+    },
     furnace: Math.max(1, Math.min(9, Math.floor(num(src.furnace, 1)))),
     known: obj(src.known),
     mastery: obj(src.mastery),
@@ -720,10 +725,10 @@ export function winChance(p, q) {
  * v10.3 真打一场：两边都是斗法面板说明（spec），返回胜负和给界面用的战报（气血按百分比）。
  * 同一个种子结果永远一样，读档重来也一样。
  */
-export function duel(meSpec, foeSpec, seedStr) {
+export function duel(meSpec, foeSpec, seedStr, opts = {}) {
   const fa = buildFighter(meSpec);
   const fb = buildFighter(foeSpec);
-  const r = runFight(fa, fb, seedStr);
+  const r = runFight(fa, fb, seedStr, opts);
   const pctA = (v) => Math.max(0, Math.round((v / fa.maxHp) * 100));
   const pctB = (v) => Math.max(0, Math.round((v / fb.maxHp) * 100));
   const log = r.log.filter((l) => l.who).map((l) => ({ text: l.text, a: pctA(l.a), b: pctB(l.b), r: l.r }));
@@ -731,15 +736,15 @@ export function duel(meSpec, foeSpec, seedStr) {
 }
 /** 估胜率：两边各先手打 6 场（共 12 场）数一数，结果按面板缓存。只用来显示和机器人做决定，真打另算。 */
 const CHANCE_CACHE = new Map();
-export function duelChance(meSpec, foeSpec) {
-  const key = JSON.stringify([meSpec, foeSpec]);
+export function duelChance(meSpec, foeSpec, opts = {}) {
+  const key = JSON.stringify([meSpec, foeSpec, opts]);
   if (CHANCE_CACHE.has(key)) return CHANCE_CACHE.get(key);
   const fa = buildFighter(meSpec);
   const fb = buildFighter(foeSpec);
   let w = 0;
   for (let i = 0; i < 6; i++) {
-    if (runFight(fa, fb, `est|${i}`, { keepLog: false }).win) w++;
-    if (!runFight(fb, fa, `est2|${i}`, { keepLog: false }).win) w++;
+    if (runFight(fa, fb, `est|${i}`, { ...opts, keepLog: false }).win) w++;
+    if (!runFight(fb, fa, `est2|${i}`, { ...opts, keepLog: false }).win) w++;
   }
   const p = (w + 0.5) / 13;
   if (CHANCE_CACHE.size > 4000) CHANCE_CACHE.clear();
@@ -985,7 +990,7 @@ export function dailyTrial(x, now) {
 export function bagCount(x, id) {
   return Object.entries(x.craft?.bag || {}).filter(([k, n]) => k.startsWith(`${id}:`) && num(n) > 0).reduce((a2, [, n]) => a2 + num(n), 0);
 }
-function bagTake(x, id, n = 1) {
+export function bagTake(x, id, n = 1) {
   let left = n;
   const keys = Object.keys(x.craft?.bag || {}).filter((k) => k.startsWith(`${id}:`) && num(x.craft.bag[k]) > 0).sort((a2, b2) => num(a2.split(':')[1]) - num(b2.split(':')[1]));
   for (const k of keys) {
@@ -1150,7 +1155,13 @@ function mergeCraft(ca, cb, hiKey) {
   out.since = Math.min(num(ca.since, Infinity), num(cb.since, Infinity));
   out.used = { ...(out.used || {}) };
   for (const k of new Set([...Object.keys(ca.used || {}), ...Object.keys(cb.used || {})])) out.used[k] = Math.max(num(ca.used?.[k]), num(cb.used?.[k]));
-  out.tower = { best: Math.max(num(ca.tower?.best), num(cb.tower?.best)) };
+  const brKeys = new Set([...Object.keys(ca.tower?.br || {}), ...Object.keys(cb.tower?.br || {})]);
+  out.tower = {
+    best: Math.max(num(ca.tower?.best), num(cb.tower?.best)),
+    br: Object.fromEntries([...brKeys].map((k) => [k, Math.max(num(ca.tower?.br?.[k]), num(cb.tower?.br?.[k]))])),
+    yamo: (hi.tower?.yamo) || null,
+    pow: { ...(ca.tower?.pow || {}), ...(cb.tower?.pow || {}) },
+  };
   out.furnace = Math.max(num(ca.furnace, 1), num(cb.furnace, 1));
   return out;
 }
