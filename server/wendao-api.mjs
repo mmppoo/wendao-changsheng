@@ -91,6 +91,28 @@ function cleanName(s) {
   return t || null;
 }
 
+function parseJson(t) { try { return t ? JSON.parse(t) : null; } catch { return null; } }
+/** 游戏报上来的进度摘要（只留几样数字，防止塞大东西）。 */
+function cleanSummary(sm) {
+  if (!sm || typeof sm !== 'object') return {};
+  const n = (v) => Math.max(0, Math.min(1e12, Math.floor(Number(v) || 0)));
+  return { runs: n(sm.runs), karma: n(sm.karma), cycle: n(sm.cycle), n: n(sm.n), ...(sm.xd ? { xd: n(sm.xd) } : {}), ...(sm.s && typeof sm.s === 'object' ? { s: Object.fromEntries(Object.entries(sm.s).slice(0, 8).map(([k, v]) => [String(k).slice(0, 8), n(v)])) } : {}) };
+}
+/** 服务器自己从存档里摘的进度（管理一览用）：第几世、历代最高境界、仙身、自动存档那一世到哪了。 */
+export function briefFromBundle(bundle) {
+  const m = bundle && typeof bundle.meta === 'object' && bundle.meta ? bundle.meta : {};
+  const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  const life = bundle?.slots?.['0']?.state || bundle?.slots?.[0]?.state || null;
+  const c = life?.char || null;
+  const x = m.xian && typeof m.xian === 'object' ? m.xian : null;
+  return {
+    maxRealm: n(m.maxRealm), runsDone: n(m.runs), karmaEarned: n(m.karmaEarned), cycle: n(m.cycle) || 1,
+    ...(x ? { xian: { realm: n(x.realm), layer: n(x.layer), name: String(x.name || '').slice(0, 20) } } : {}),
+    ...(c ? { life: { name: String(c.name || '').slice(0, 20), realm: n(c.realm), layer: n(c.layer), age: Math.floor(n(c.age) / 12), turn: n(life.turn), place: String(c.location || '').slice(0, 20), dead: Boolean(life.dead || c.dead) } } : {}),
+    v: String(bundle?.ver || '').slice(0, 20),
+  };
+}
+
 /** 从存档包里算排行用的成绩（服务器自己算，不信游戏单独报的数）。 */
 export function rankFromBundle(bundle) {
   const m = bundle && typeof bundle.meta === 'object' && bundle.meta ? bundle.meta : {};
@@ -152,6 +174,8 @@ function limiter(perMin, clock = () => Date.now()) {
 }
 
 export function createApp(db, { exchange = exchangeCode, now = () => Date.now(), randomFn = undefined, adminKey = undefined } = {}) {
+  // v10.0.4：存档带一份进度摘要（列表里不用解开整份存档）
+  try { db.exec('ALTER TABLE saves ADD COLUMN summary TEXT'); } catch { /* 已有 */ }
   const st = {
     playerByOpenid: db.prepare('SELECT * FROM players WHERE openid = ?'),
     playerByNo: db.prepare('SELECT * FROM players WHERE no = ?'),
@@ -161,8 +185,16 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now(),
     insertToken: db.prepare('INSERT INTO tokens(hash, player_no, expires_at) VALUES (?, ?, ?)'),
     tokenGet: db.prepare('SELECT * FROM tokens WHERE hash = ?'),
     tokenPurge: db.prepare('DELETE FROM tokens WHERE expires_at < ?'),
-    insertSave: db.prepare('INSERT INTO saves(player_no, saved_at, size, data) VALUES (?, ?, ?, ?)'),
-    latestSave: db.prepare('SELECT id, saved_at, size, data FROM saves WHERE player_no = ? ORDER BY id DESC LIMIT 1'),
+    insertSave: db.prepare('INSERT INTO saves(player_no, saved_at, size, data, summary) VALUES (?, ?, ?, ?, ?)'),
+    latestSave: db.prepare('SELECT id, saved_at, size, data, summary FROM saves WHERE player_no = ? ORDER BY id DESC LIMIT 1'),
+    latestSaveMeta: db.prepare('SELECT id, saved_at, size, summary FROM saves WHERE player_no = ? ORDER BY id DESC LIMIT 1'),
+    adminPlayers: db.prepare(`SELECT p.no, p.openid, p.name, p.created_at, p.last_login, p.banned,
+      (SELECT COUNT(*) FROM saves s WHERE s.player_no = p.no) AS n_saves,
+      (SELECT saved_at FROM saves s WHERE s.player_no = p.no ORDER BY id DESC LIMIT 1) AS saved_at,
+      (SELECT size FROM saves s WHERE s.player_no = p.no ORDER BY id DESC LIMIT 1) AS size,
+      (SELECT summary FROM saves s WHERE s.player_no = p.no ORDER BY id DESC LIMIT 1) AS summary
+      FROM players p ORDER BY p.last_login DESC LIMIT ?`),
+    adminSave: db.prepare('SELECT id, saved_at, size, data FROM saves WHERE player_no = ? ORDER BY id DESC LIMIT 1'),
     saveList: db.prepare('SELECT id, saved_at, size FROM saves WHERE player_no = ? ORDER BY id DESC LIMIT ?'),
     saveById: db.prepare('SELECT id, saved_at, size, data FROM saves WHERE player_no = ? AND id = ?'),
     trimSaves: db.prepare('DELETE FROM saves WHERE player_no = ? AND id NOT IN (SELECT id FROM saves WHERE player_no = ? ORDER BY id DESC LIMIT ?)'),
@@ -197,6 +229,11 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now(),
     return p;
   }
 
+  const ADMIN = adminKey !== undefined ? adminKey : (process.env.WENDAO_ADMIN_KEY || '');
+  function adminOnly(url) {
+    if (!ADMIN || url.searchParams.get('key') !== ADMIN) throw httpErr(403, '没有权限');
+  }
+
   function me(p) {
     return { no: p.no, name: p.name || null, createdAt: p.created_at };
   }
@@ -212,7 +249,9 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now(),
   const routes = {
     'POST /v1/login': async (req, body, ip) => {
       if (!loginLimit(ip)) throw httpErr(429, '登录太频繁，稍后再试');
-      const { openid, unionid = null } = await exchange(body.code);
+      // 拿不到 TapTap 登录码时用设备号（只做存档备份；不进排行、不进联网玩法）
+      const anon = typeof body.code === 'string' && /^anon:[A-Za-z0-9_-]{8,64}$/.test(body.code) ? { openid: `anon_${sha(body.code).slice(0, 24)}` } : null;
+      const { openid, unionid = null } = anon || await exchange(body.code);
       const t = now();
       let p = st.playerByOpenid.get(openid);
       let isNew = false;
@@ -236,8 +275,8 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now(),
     'GET /v1/me': async (req) => {
       const p = auth(req);
       if (!readLimit(`r${p.no}`)) throw httpErr(429, '请求太频繁');
-      const save = st.latestSave.get(p.no);
-      return { player: me(p), save: save ? { id: save.id, savedAt: save.saved_at, size: save.size } : null, rank: rankOf(p) };
+      const save = st.latestSaveMeta.get(p.no);
+      return { player: me(p), save: save ? { id: save.id, savedAt: save.saved_at, size: save.size, summary: parseJson(save.summary) } : null, rank: rankOf(p) };
     },
 
     'POST /v1/name': async (req, body) => {
@@ -261,8 +300,10 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now(),
       if (latest && body.baseId != null && Number(body.baseId) !== latest.id) {
         throw httpErr(409, '云端有更新的存档，请先合并');
       }
-      const r = st.insertSave.run(p.no, t, data.length, data);
+      const summary = JSON.stringify({ ...cleanSummary(body.summary), ...briefFromBundle(bundle) });
+      const r = st.insertSave.run(p.no, t, data.length, data, summary);
       st.trimSaves.run(p.no, p.no, KEEP_SAVES);
+      if (String(p.openid).startsWith('anon_')) return { id: Number(r.lastInsertRowid), savedAt: t, rank: null };
       const rk = rankFromBundle(bundle);
       const old = st.rankGet.get(p.no);
       // 排行只升不降（取历史最好）
@@ -310,6 +351,22 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now(),
     },
 
     'GET /v1/health': async () => ({ ok: true, secret: Boolean(SECRET), dev: DEV }),
+
+    // 管理：所有玩家的进度一览（口令 WENDAO_ADMIN_KEY，只在服务器上）
+    'GET /v1/admin/players': async (req, body, ip, url) => {
+      adminOnly(url);
+      const limit = Math.max(1, Math.min(2000, Number(url.searchParams.get('limit')) || 500));
+      const rows = st.adminPlayers.all(limit).map((r) => ({
+        no: r.no, name: r.name, kind: String(r.openid).startsWith('anon_') ? '设备号' : String(r.openid).startsWith('dev_') ? '测试' : 'TapTap',
+        createdAt: r.created_at, lastLogin: r.last_login, banned: Boolean(r.banned), saves: r.n_saves, savedAt: r.saved_at, size: r.size, summary: parseJson(r.summary),
+      }));
+      return { total: rows.length, players: rows };
+    },
+    'GET /v1/admin/save': async (req, body, ip, url) => {
+      adminOnly(url);
+      const row = st.adminSave.get(Number(url.searchParams.get('no')) || 0);
+      return { save: row ? { id: row.id, savedAt: row.saved_at, size: row.size, bundle: JSON.parse(row.data) } : null };
+    },
   };
   // v10.1 仙界联网：神庭官位、真人挑战、共享榜单
   installXian(db, routes, { auth, now, httpErr, limiter, ...(randomFn ? { randomFn } : {}) });
