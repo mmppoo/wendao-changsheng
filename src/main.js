@@ -300,8 +300,11 @@ function setTapUser(u) {
 
 function setLobbyMode(entered) {
   lobby.entered = entered;
-  $('login-box').hidden = entered || !server.enabled();
+  const login = !entered && server.enabled();
+  $('login-box').hidden = !login;
   $('title-actions').hidden = !entered;
+  $('title-screen').classList.toggle('is-login', login);
+  if ($('title-version')) $('title-version').textContent = `版本 ${document.querySelector('meta[name="wendao-version"]')?.content || ''}`;
   updateAccountUi();
 }
 
@@ -388,11 +391,14 @@ function updateAccountUi() {
   const av = $('login-avatar');
   if (av) { av.hidden = !u?.avatarUrl; if (u?.avatarUrl && av.src !== u.avatarUrl) av.src = u.avatarUrl; }
   if ($('login-name')) $('login-name').textContent = s.phase === 'ready' ? `${name}${no ? ` · ${no}` : ''}` : 'TapTap 账号';
-  const status = s.phase === 'ready' ? '已登录，存档已同步'
-    : s.phase === 'connecting' || s.phase === 'idle' ? '正在登录、同步存档……'
-      : s.phase === 'notap' ? '请先在 TapTap 里登录账号，再点重试'
-        : '网络连接失败，请检查网络后重试';
-  if ($('login-status')) { $('login-status').textContent = status; $('login-status').classList.toggle('is-err', ['error', 'notap'].includes(s.phase)); }
+  const busy = s.phase === 'connecting' || s.phase === 'idle';
+  const err = s.phase === 'error' || s.phase === 'notap';
+  if ($('login-status')) $('login-status').textContent = s.phase === 'ready' ? '已同步' : busy ? '登录中' : '未连接';
+  const acc = $('login-account');
+  if (acc) { acc.classList.toggle('is-busy', busy); acc.classList.toggle('is-err', err); acc.classList.toggle('is-ok', s.phase === 'ready'); }
+  const hint = $('login-hint');
+  if (hint) { hint.hidden = !err; hint.textContent = s.phase === 'notap' ? '请先在 TapTap 里登录账号' : '网络连接失败，请检查网络'; }
+  if ($('btn-enter')) $('btn-enter').hidden = err;
   const line = $('title-account');
   if (line) {
     if (!server.enabled() || !lobby.entered) { line.hidden = true; return; }

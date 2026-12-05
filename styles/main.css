@@ -3275,3 +3275,59 @@ body.is-ad-loading #ad-loading-overlay {
 .role-cur { margin-left: 0.4rem; font-style: normal; font-size: 0.66rem; color: var(--jade, #8fd3b0); }
 .slot-actions .mini.ghost { background: transparent; color: var(--paper-faint); border-color: var(--line); box-shadow: none; }
 .roles-tip { margin: 0.4rem 1.1rem 1rem; font-size: 0.7rem; line-height: 1.7; color: var(--paper-faint); }
+
+/* ===== v10.0.6 登录页（像网游的开屏：山水做底，下方账号条 + 进入游戏） ===== */
+:root .title-screen.is-login { place-items: stretch center; padding: 0 5vw; }
+:root .title-screen.is-login .title-inner {
+  display: flex; flex-direction: column; width: 100%; max-width: 420px;
+  min-height: var(--app-vh, 100vh); min-height: 100dvh;
+  padding: 13vh 0 4.5vh; background: none; border: 0; outline: 0; box-shadow: none; background-image: none; clip-path: none;
+}
+:root .title-screen.is-login .title-bg-vignette {
+  background:
+    linear-gradient(180deg, rgba(6, 9, 15, 0.55) 0%, rgba(6, 9, 15, 0.05) 30%, rgba(6, 9, 15, 0.05) 52%, rgba(6, 9, 15, 0.82) 78%, rgba(6, 9, 15, 0.95) 100%);
+}
+:root .title-screen.is-login .title-seal { margin-bottom: 1.1rem; }
+:root .title-screen.is-login .game-title {
+  font-size: clamp(2.9rem, 13vw, 5.2rem); letter-spacing: 0.14em; white-space: nowrap;
+  text-shadow: 0 4px 0 #05070c, 3px 4px 0 #05070c, 0 0 18px rgba(5, 7, 12, 0.85);
+}
+:root .title-screen.is-login .eyebrow { text-shadow: 0 2px 0 #05070c; }
+:root .title-screen.is-login .title-sub { margin: 1.2rem auto 0; font-size: 0.82rem; color: var(--paper); text-shadow: 0 2px 0 #05070c, 0 0 10px rgba(5, 7, 12, 0.9); max-width: 21em; }
+:root .title-screen.is-login .title-sub span { display: block; white-space: nowrap; line-height: 2; }
+:root .title-screen.is-login .title-highlights,
+:root .title-screen.is-login .title-meta,
+:root .title-screen.is-login .title-account { display: none; }
+:root .title-screen.is-login .login-box { margin: auto 0 0; width: 100%; gap: 0.85rem; }
+:root .title-screen.is-login .title-sub-links { margin-top: 1.3rem; gap: 0 1.1rem; }
+:root .title-screen.is-login .title-sub-links .ui-switch { font-size: 0.72rem; color: var(--paper-faint); text-shadow: 0 1px 0 #05070c; }
+.title-version { display: none; }
+:root .title-screen.is-login .title-version { display: block; margin: 0.7rem 0 0; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.18em; color: rgba(200, 190, 170, 0.38); }
+:root .title-screen.is-login .title-vertical { opacity: 0.55; }
+
+/* 账号条：一行，左边一盏小灯表示状态 */
+.login-account {
+  display: flex; align-items: center; gap: 0.6rem; padding: 0.62rem 0.85rem;
+  background: rgba(8, 11, 18, 0.82); border: 2px solid rgba(230, 185, 92, 0.38);
+  box-shadow: inset 0 0 0 2px rgba(5, 7, 12, 0.9), 3px 3px 0 #05070c;
+}
+.login-lamp { width: 8px; height: 8px; flex: none; background: var(--paper-faint); box-shadow: 0 0 0 2px #05070c; }
+.login-account.is-ok .login-lamp { background: #7fd6a2; box-shadow: 0 0 0 2px #05070c, 0 0 8px rgba(127, 214, 162, 0.7); }
+.login-account.is-busy .login-lamp { background: var(--gold); animation: login-blink 0.9s steps(2) infinite; }
+.login-account.is-err .login-lamp { background: #e8735e; }
+.login-account.is-err { border-color: rgba(232, 115, 94, 0.55); }
+@keyframes login-blink { 50% { opacity: 0.25; } }
+.login-name { flex: 1; min-width: 0; text-align: left; font-weight: 500; font-size: 0.86rem; color: var(--paper); letter-spacing: 0.06em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.login-status { flex: none; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.12em; color: var(--paper-faint); }
+.login-account.is-ok .login-status { color: #9fdcb8; }
+.login-account.is-err .login-status { color: #f0a08a; }
+.login-hint { margin: -0.2rem 0 0; font-size: 0.72rem; color: #f0a08a; letter-spacing: 0.08em; text-shadow: 0 1px 0 #05070c; }
+
+/* 进入游戏：整条宽的大按钮，亮起后轻轻呼吸 */
+:root .title-screen .login-box .login-enter {
+  width: 100%; min-height: 58px; padding: 0.9rem 1rem;
+  font-family: var(--font-kai); font-size: 1.35rem; letter-spacing: 0.62em; text-indent: 0.62em;
+}
+:root .title-screen .login-box .login-enter:not(:disabled) { animation: login-breathe 2.4s steps(6) infinite; }
+:root .title-screen .login-box .login-enter:disabled { opacity: 0.5; filter: saturate(0.4); }
+@keyframes login-breathe { 0%, 100% { box-shadow: inset 2px 2px 0 rgba(255, 240, 200, 0.12), inset -2px -2px 0 rgba(0, 0, 0, 0.4), 0 3px 0 #05070c, 0 0 0 rgba(230, 185, 92, 0); } 50% { box-shadow: inset 2px 2px 0 rgba(255, 240, 200, 0.12), inset -2px -2px 0 rgba(0, 0, 0, 0.4), 0 3px 0 #05070c, 0 0 18px rgba(230, 185, 92, 0.45); } }

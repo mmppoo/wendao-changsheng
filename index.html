@@ -69,15 +69,18 @@
       <div class="title-seal" aria-hidden="true">修<br>仙</div>
       <p class="eyebrow">凡人修仙 · 轮回重修</p>
       <h1 class="game-title">这仙我修定了</h1>
-      <p class="title-sub">自一介凡躯踏入仙途。身陨之后魂识不散，带着轮回手札与机缘回到第一年，再走一遍。</p>
+      <p class="title-sub"><span>自一介凡躯踏入仙途。</span><span>身陨之后魂识不散，</span><span>带着轮回手札与机缘回到第一年，再走一遍。</span></p>
       <!-- v10.0.6 登录：TapTap 账号，必须联网 -->
       <div class="login-box" id="login-box" hidden>
-        <div class="login-account">
+        <div class="login-account" id="login-account">
+          <i class="login-lamp" aria-hidden="true"></i>
           <img class="login-avatar" id="login-avatar" alt="" hidden />
-          <div class="login-who"><b id="login-name">TapTap 账号</b><span id="login-status">正在连接服务器……</span></div>
+          <b class="login-name" id="login-name">TapTap 账号</b>
+          <span class="login-status" id="login-status">登录中</span>
         </div>
         <button id="btn-enter" class="btn btn-primary login-enter" type="button" disabled>进入游戏</button>
-        <button id="btn-login-retry" class="btn btn-ghost btn-sm" type="button" hidden>重试</button>
+        <button id="btn-login-retry" class="btn btn-primary login-enter" type="button" hidden>重新连接</button>
+        <p class="login-hint" id="login-hint" hidden></p>
       </div>
       <div class="title-actions" id="title-actions">
         <button id="btn-roles" class="btn btn-primary">选择角色</button>
@@ -101,6 +104,7 @@
         <span>十一种随身机缘</span>
       </div>
       <p class="title-meta" id="title-meta"></p>
+      <p class="title-version" id="title-version"></p>
     </div>
     <div class="title-vertical" aria-hidden="true">世事如奔流之水，日夜不息</div>
   </section>
