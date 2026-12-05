@@ -34,7 +34,7 @@ function srv({ hook = null } = {}) {
     if (path === '/v1/me') return ok({ player: { no }, save: meta(latest) });
     if (path === '/v1/save' && opt.method === 'GET') return ok({ save: latest ? { id: latest.id, bundle: latest.bundle } : null });
     if (path === '/v1/save' && opt.method === 'PUT') {
-      if (latest && body.baseId != null && Number(body.baseId) !== latest.id) return err(409, '云端有更新的存档，请先合并');
+      if (body.baseId != null && (!latest || Number(body.baseId) !== latest.id)) return err(409, '云端有更新的存档，请先合并');
       const nid = id++;
       list.push({ id: nid, bundle: body.bundle, summary: body.summary });
       db.set(no, list);
@@ -240,7 +240,8 @@ test('【复审10】服务器关掉快速进入：这次打开就生效（不用
   const st = mem();
   await seedA(sv, st);
   const real = sv.fetchFn;
-  const fetchFn = async (u, o) => (u.endsWith('/v1/config') ? { ok: true, status: 200, json: async () => ({ fast: false, notice: '' }) } : real(u, o));
+  // 服务器开关在取进度的回包里
+  const fetchFn = async (u, o) => { const r = await real(u, o); if (!u.endsWith('/v1/me')) return r; const j = await r.json(); return { ok: r.ok, status: r.status, json: async () => ({ ...j, cfg: { fast: false, notice: '' } }) }; };
   const b = mk(sv, st, { fetchFn });
   const s = await b.connect();
   assert.equal(s.verified, true, '直接走了 TapTap 登录确认身份');
@@ -294,4 +295,102 @@ test('【10.0.8 线上】上传撞 409 时问服务器也失败（网不好）�
   await settle(100);
   assert.equal(replaced, 0);
   assert.equal(sv.db.get(7).at(-1).bundle.meta.karmaEarned, 6, '最新进度传上去了');
+});
+
+
+test('【三审1】存储快满 + 容器晚到：补写时网页存储里没有的键，不去删容器里那份好进度', () => {
+  const web = mem();
+  const realSet = web.setItem;
+  let full = true;
+  web.setItem = (k, v) => { if (full && String(k).startsWith('wendao.v3.slot')) throw new DOMException('QuotaExceededError', 'QuotaExceededError'); realSet(k, v); };
+  const kvMap = new Map([['wendao.v3.slot.0', 'GOOD']]);
+  let ready = false;
+  const kv = { setStorageSync: (k, v) => kvMap.set(k, v), getStorageSync: (k) => kvMap.get(k) || '', removeStorageSync: (k) => kvMap.delete(k) };
+  const s = createMirroredStorage(web, () => (ready ? kv : null), { flushDelayMs: 0 });
+  try { s.setItem('wendao.v3.slot.0', 'NEW'); } catch { /* 网页存储写不进、容器没到：这次写失败 */ }
+  ready = true;
+  s.getItem('x');
+  assert.equal(kvMap.get('wendao.v3.slot.0'), 'GOOD', '容器那份还在');
+});
+
+test('【三审2】同步过以后凭证过期、重连又失败：大厅照样能开局，一分钟后自动再连', async () => {
+  let expire = false;
+  let loginFail = false;
+  const sv = srv({ hook: (p, o) => {
+    if (expire && p === '/v1/save' && o.method === 'PUT') return { ok: false, status: 401, json: async () => ({ error: '登录已过期' }) };
+    if (loginFail && p === '/v1/login') return Promise.reject(new TypeError('network'));
+    return null;
+  } });
+  const st = mem();
+  const timers = [];
+  const a = mk(sv, st, { setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
+  await a.connect();
+  await a.whenIdle();
+  expire = true; loginFail = true;
+  st.setItem('wendao.v3.meta', metaOf(9));
+  a.markDirty(true);
+  await a.upload(0);
+  await settle(200);
+  assert.equal(await a.whenVerified(10), false, '照样能开局');
+  const retry = timers.find((t) => t.ms === 60000);
+  assert.ok(retry, '一分钟后自动再连');
+});
+
+test('【三审3】老版本升上来、正在玩今日一世（主角色收起来了）：收起的主角色并进来，今日一世不变成角色', async () => {
+  const sv = srv();
+  sv.db.set(7, [{ id: 1, bundle: { kind: 'wendao-cloud', v: 2, meta: { karmaEarned: 10 }, slots: { 0: life('新手机角色', 3) } }, summary: {} }]);
+  const st = mem();
+  st.setItem('wendao.v3.meta', metaOf(50));
+  const daily = life('今日一世', 9); daily.state.flags.dailyLife = true;
+  st.setItem('wendao.v3.slot.0', JSON.stringify(daily));
+  st.setItem('wendao.v3.slot.park', JSON.stringify(life('收起的主角', 8)));
+  const b = mk(sv, st);
+  await b.connect();
+  await b.whenIdle();
+  const names = ['0', 'r1', 'r2', 'r3'].map((k) => JSON.parse(st.getItem(`wendao.v3.slot.${k}`) || 'null')?.state?.char?.name).filter(Boolean);
+  assert.deepEqual(names, ['新手机角色', '收起的主角']);
+});
+
+test('【三审5】切换账号时断网（上一个账号没传上、新账号也没取下）：网好后先替上一个账号传完，再换新账号', async () => {
+  let down = false;
+  const sv = srv();
+  const real = sv.fetchFn;
+  const fetchFn = (u, o) => (down && u.endsWith('/v1/save') ? Promise.reject(new TypeError('network')) : real(u, o));
+  const st = mem();
+  await seedA(sv, st, 50);
+  st.setItem('wendao.v3.meta', metaOf(66));
+  st.setItem('wendao.v3.dirty', '1');
+  sv.setCode(8);
+  down = true;
+  let failed = 0;
+  const b = mk(sv, st, { fetchFn, onAccountSwitchFailed: () => { failed++; } });
+  await b.connect();
+  await b.whenIdle();
+  assert.equal(failed, 1, '上一个账号的进度没保存上：先不切换，回登录页');
+  assert.equal(b.status().synced, false);
+  assert.equal(JSON.parse(st.getItem('wendao.v3.meta')).karmaEarned, 66, '本机还是上一个账号的进度，没被清');
+  down = false;
+  const s = await b.connect();
+  await b.whenIdle();
+  assert.equal(s.phase, 'ready');
+  assert.equal(sv.db.get(7).at(-1).bundle.meta.karmaEarned, 66, '上一个账号没传的进度传给了他自己');
+  assert.ok(!sv.db.get(8)?.at(-1)?.bundle?.meta, '新账号没拿到');
+});
+
+test('【三审7】服务器上这个账号的存档没了（换备用库），本机记着旧存档号：当首份存档重新传上去', async () => {
+  const sv = srv();
+  const st = mem();
+  const timers = [];
+  const a = mk(sv, st, { setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
+  await a.connect();
+  await a.whenIdle();
+  sv.db.delete(7); // 服务器存档没了
+  st.setItem('wendao.v3.meta', metaOf(12));
+  a.markDirty(true);
+  await a.upload(0);
+  const again = timers.filter((t) => t.ms === 1000).at(-1);
+  assert.ok(again);
+  again.fn();
+  await settle(100);
+  assert.equal(sv.db.get(7)?.at(-1)?.bundle?.meta?.karmaEarned, 12);
 });

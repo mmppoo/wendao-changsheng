@@ -359,9 +359,8 @@ async function migrateOldProgress(kind) {
       changed = store.legacyChangedSince(before);
     }
   } catch (e) { err = e; }
-  // 第一次升级：本机老玉简不管云端读没读到都要变成角色；以后补并：只转新从云端并进来的
-  if (first) store.migrateLegacySlots();
-  else if (changed.length) store.migrateLegacySlots(changed);
+  // 本机老玉简开头已经转过了；这里只转新从云端并进来的（不把玩家这几秒里删掉的角色变回来）
+  if (changed.length) store.migrateLegacySlots(changed);
   if (!game.state) game.meta = store.meta() || game.meta || {};
   seedTitleMeta();
   if (err) throw err;

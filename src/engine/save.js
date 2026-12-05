@@ -211,18 +211,23 @@ export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 6
   const missed = new Set();
   try { for (const k of JSON.parse(primary?.getItem(MISSED_KEY) || '[]')) missed.add(String(k)); } catch { /* ignore */ }
   const saveMissed = () => { try { if (missed.size) primary?.setItem(MISSED_KEY, JSON.stringify([...missed].slice(0, 200))); else primary?.removeItem(MISSED_KEY); } catch { /* ignore */ } };
+  const tried = new Set(); // 这次打开已经补写失败过的键：不再反复试（免得每次读写都卡一下）
   const backfill = (kv) => {
     if (!missed.size || !kv) return;
+    let changed = false;
     for (const k of [...missed]) {
+      if (tried.has(k)) continue;
       let v = null;
       try { v = primary?.getItem(k) ?? null; } catch { v = null; }
       try {
-        if (v === TOMBSTONE || v == null) { if (typeof kv.removeStorageSync === 'function') kv.removeStorageSync(k); else kv.setStorageSync(k, ''); }
-        else kv.setStorageSync(k, v);
+        // 只有明确的删除记号才去删容器那份；网页存储里没有（比如当时写不进去）就别动容器，那里可能是唯一一份好进度
+        if (v === TOMBSTONE) { if (typeof kv.removeStorageSync === 'function') kv.removeStorageSync(k); else kv.setStorageSync(k, ''); }
+        else if (v != null) kv.setStorageSync(k, v);
         missed.delete(k);
-      } catch { /* 下次再补 */ }
+        changed = true;
+      } catch { tried.add(k); }
     }
-    saveMissed();
+    if (changed) saveMissed();
   };
   const flush = () => {
     timer = null;
@@ -450,7 +455,8 @@ export class SaveStore {
     if (isPlainObject(local.meta)) this.storage.setItem(META_KEY, JSON.stringify(mergeMeta(this.meta() || {}, local.meta)));
     const finger = (d) => `${d?.state?.char?.name || ''}|${d?.state?.char?.rootId || ''}|${d?.state?.seed ?? d?.state?.char?.seed ?? ''}`;
     const have = new Set(this.roles().filter((x) => x.data).map((x) => finger(x.data)));
-    const persons = ['0', ...LEGACY_SLOTS].map((k) => local.slots?.[k]).filter((d) => isPlainObject(d) && isValidCharState(d.state)).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    // 自动存档、收起的那一世、老玉简；正在玩的「今日一世」是临时的，不变成角色
+    const persons = ['0', 'park', ...LEGACY_SLOTS].map((k) => local.slots?.[k]).filter((d) => isPlainObject(d) && isValidCharState(d.state) && !d.state.flags?.dailyLife).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
     let n = 0;
     for (const d of persons) {
       const f = finger(d);

@@ -106,8 +106,9 @@ try {
     localStorage.setItem(k, JSON.stringify(d)); localStorage.setItem('wendao.v3.dirty', '1');
   });
   await A.page.reload(); w = await waitPhase(A.page);
-  await A.page.waitForTimeout(2000); // v10.0.8 补传在进游戏后后台做
-  const after = await apiAs('A', 'GET', '/v1/save');
+  // 补传在进游戏后后台做：最多等 8 秒
+  let after = null;
+  for (let i = 0; i < 32; i++) { after = await apiAs('A', 'GET', '/v1/save'); if (after.j.save?.id > before) break; await A.page.waitForTimeout(250); }
   ok('没传上去就被杀：下次打开补传', after.j.save?.id > before && after.j.save?.bundle?.slots?.r1?.state?.char?.name === '补传测试', `存档号 ${before} → ${after.j.save?.id}`);
 
   // 4 第二台手机登同一账号：下载同样的角色
