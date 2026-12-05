@@ -93,7 +93,7 @@ test('v10.0.4 存档双备份：只认 TapTap 账号，存档带进度摘要，�
   assert.equal((await call('POST', '/v1/login', { code: 'anon:dabc12345678' })).status, 401, '不接受设备号登录');
   const a = await call('POST', '/v1/login', { code: 'ok:韩立的账号' });
   assert.equal(a.status, 200);
-  const life = { kind: 'wendao-cloud', v: 1, savedAt: 1, ver: '10.0.4', meta: { runs: 4, karmaEarned: 300, maxRealm: 6, cycle: 2, xian: { realm: 1, layer: 2, name: '韩立' } }, slots: { 0: { savedAt: 5, state: { turn: 88, char: { name: '韩立', realm: 3, layer: 1, age: 600, location: '天南' } } } } };
+  const life = { kind: 'wendao-cloud', v: 2, savedAt: 1, ver: '10.0.4', meta: { runs: 4, karmaEarned: 300, maxRealm: 6, cycle: 2, xian: { realm: 1, layer: 2, name: '韩立' } }, slots: { 0: { savedAt: 5, state: { turn: 88, char: { name: '韩立', realm: 3, layer: 1, age: 600, location: '天南' } } }, r2: { savedAt: 6, state: { turn: 3, flags: { finished: true }, char: { name: '厉飞雨', realm: 1, layer: 0, age: 240, location: '嘉元' } } } } };
   tick(1000);
   const up = await call('PUT', '/v1/save', { bundle: life, summary: { runs: 4, karma: 300, cycle: 2, n: 1, s: { 0: 5 }, junk: 'x'.repeat(9999) } }, a.json.token);
   assert.equal(up.status, 200);
@@ -108,6 +108,8 @@ test('v10.0.4 存档双备份：只认 TapTap 账号，存档带进度摘要，�
   assert.equal(row.summary.xian.realm, 1);
   assert.equal(row.summary.life.name, '韩立');
   assert.equal(row.summary.v, '10.0.4');
+  assert.deepEqual(row.summary.roles.map((r) => r.name), ['韩立', '厉飞雨'], '玩家一览列出所有角色');
+  assert.equal(row.summary.roles[1].done, true);
   const one = await call('GET', `/v1/admin/save?key=adm&no=${a.json.player.no}`);
   assert.equal(one.json.save.bundle.meta.runs, 4);
   srv.close();

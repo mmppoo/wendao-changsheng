@@ -102,6 +102,11 @@ function cleanSummary(sm) {
 export function briefFromBundle(bundle) {
   const m = bundle && typeof bundle.meta === 'object' && bundle.meta ? bundle.meta : {};
   const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  // v10.0.6 一个账号最多 4 个角色：0 / r1 / r2 / r3
+  const roles = ['0', 'r1', 'r2', 'r3'].map((k) => bundle?.slots?.[k]?.state).filter((st) => st && st.char).map((st) => ({
+    name: String(st.char.name || '').slice(0, 20), realm: n(st.char.realm), layer: n(st.char.layer), age: Math.floor(n(st.char.age) / 12),
+    turn: n(st.turn), place: String(st.char.location || '').slice(0, 20), done: Boolean(st.flags?.finished),
+  }));
   const life = bundle?.slots?.['0']?.state || bundle?.slots?.[0]?.state || null;
   const c = life?.char || null;
   const x = m.xian && typeof m.xian === 'object' ? m.xian : null;
@@ -109,6 +114,7 @@ export function briefFromBundle(bundle) {
     maxRealm: n(m.maxRealm), runsDone: n(m.runs), karmaEarned: n(m.karmaEarned), cycle: n(m.cycle) || 1,
     ...(x ? { xian: { realm: n(x.realm), layer: n(x.layer), name: String(x.name || '').slice(0, 20) } } : {}),
     ...(c ? { life: { name: String(c.name || '').slice(0, 20), realm: n(c.realm), layer: n(c.layer), age: Math.floor(n(c.age) / 12), turn: n(life.turn), place: String(c.location || '').slice(0, 20), dead: Boolean(life.dead || c.dead) } } : {}),
+    roles,
     v: String(bundle?.ver || '').slice(0, 20),
   };
 }
