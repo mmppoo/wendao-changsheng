@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+const settle = (sync) => { const c = sync.connect; sync.connect = async () => { const r = await c(); await sync.whenIdle(); return sync.status(); }; return sync; };
 const { createServerSync } = await import('../src/engine/serverSave.js');
 const { SaveStore } = await import('../src/engine/save.js');
 const cloudMod = await import('../src/engine/cloud.js');
@@ -23,7 +24,7 @@ function fakeServer(fail = () => null) {
     const f = fail(path, opt, seen);
     if (f === 'net') throw new TypeError('Failed to fetch');
     if (f) return err(f.status, f.error);
-    if (path === '/v1/login') { codes++; return ok({ token: 'tok7', player: { no: 7 } }); }
+    if (path === '/v1/login') { codes++; const l = db.get(7) || []; const z = l[l.length - 1]; return ok({ token: 'tok7', player: { no: 7 }, save: z ? { id: z.id } : null }); }
     const no = Number(String(opt.headers.Authorization || '').replace('Bearer tok', ''));
     if (!no) return err(401, '没有登录');
     const list = db.get(no) || [];
@@ -38,7 +39,7 @@ function fakeServer(fail = () => null) {
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
 const tap = { login: ({ success }) => success({ code: 'c' }) };
 const quick = { setTimer: () => 0, clearTimer: () => {}, sleep: async () => {} };
-const boot = (sv, more = {}) => createServerSync({ store: new SaveStore(mem()), base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...quick, ...more });
+const boot = (sv, more = {}) => settle(createServerSync({ store: more.store || new SaveStore(mem()), base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...quick, ...more }));
 
 test('TapTap 一次性码校验没过（今天真出过 5 次）：自动换个码再登，玩家不用点重试', async () => {
   let n = 0;
@@ -63,15 +64,15 @@ test('服务器忙（500 / 429）：自动再试', async () => {
 });
 
 test('一直连不上：试 3 次后停下显示重试，并把卡在哪一步、什么原因报给服务器', async () => {
-  const sv = fakeServer((p) => (p === '/v1/me' ? 'net' : null));
+  const sv = fakeServer((p) => (p === '/v1/login' ? 'net' : null));
   const s = await boot(sv).connect();
   assert.equal(s.phase, 'error');
   assert.equal(s.error, '网络连接失败');
   const f = sv.events.find((e) => e.k === 'login' && e.n === 'fail');
   assert.ok(f, '报了失败');
-  assert.equal(f.d.step, 'me');
+  assert.equal(f.d.step, 'login');
   assert.equal(f.d.tries, 3);
-  assert.equal(sv.seen.filter((x) => x === 'GET /v1/me').length, 3);
+  assert.equal(sv.seen.filter((x) => x === 'POST /v1/login').length, 3);
 });
 
 test('不是临时性的错（比如 400）：不白试，马上停下并显示真实原因', async () => {
@@ -144,4 +145,56 @@ test('TapTap 容器晚几秒才准备好：等它，照样进得去', async () =
   setTimeout(() => { ready = true; }, 1200);
   const s = await boot(sv, { getTap: () => (ready ? tap : null) }).connect();
   assert.equal(s.phase, 'ready', s.error);
+});
+
+test('老玩家再次打开：不等 TapTap 换号，凭证直接问进度就进；后台再核对账号', async () => {
+  const sv = fakeServer();
+  const st = mem();
+  const a = createServerSync({ store: new SaveStore(st), base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...quick });
+  assert.equal((await a.connect()).phase, 'ready');
+  await a.whenIdle();
+  let loginsBefore = sv.codes();
+  // 第二次打开：TapTap 登录很慢（3 秒），也不该等它
+  let slowCb = null;
+  const slowTap = { login: ({ success }) => { slowCb = () => success({ code: 'c' }); } };
+  const b = createServerSync({ store: new SaveStore(st), base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => slowTap, ...quick });
+  const s = await b.connect();
+  assert.equal(s.phase, 'ready', s.error);
+  assert.equal(sv.codes(), loginsBefore, '进游戏前没走 TapTap 换号');
+  assert.equal(sv.events.at(-1).d.fast, true);
+  slowCb();
+  await b.whenIdle();
+  assert.equal(sv.codes(), loginsBefore + 1, '进去以后后台核对了一次');
+});
+
+test('老玩家凭证过期（401）：自动改走 TapTap 登录，照样进', async () => {
+  let expired = true;
+  const sv = fakeServer((p, opt) => (p === '/v1/me' && expired && opt.headers.Authorization === 'Bearer tokOLD' ? { status: 401, error: '登录已过期' } : null));
+  const st = mem();
+  st.setItem('wendao.v3.token', 'tokOLD');
+  st.setItem('wendao.v3.player', JSON.stringify({ no: 7 }));
+  st.setItem('wendao.v3.owner', '7');
+  const s = await boot(sv, { store: new SaveStore(st) }).connect();
+  assert.equal(s.phase, 'ready', s.error);
+});
+
+test('本机就是服务器那份：不重复下载；本机存档被系统清掉了：照样下载回来', async () => {
+  const sv = fakeServer();
+  const st = mem();
+  const a = createServerSync({ store: new SaveStore(st), base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...quick });
+  await a.connect(); await a.whenIdle();
+  st.setItem('wendao.v3.meta', JSON.stringify({ karma: 5 }));
+  st.setItem('wendao.v3.dirty', '1');
+  const a2 = createServerSync({ store: new SaveStore(st), base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...quick });
+  await a2.connect(); await a2.whenIdle();
+  const before = sv.seen.filter((x) => x === 'GET /v1/save').length;
+  const b = createServerSync({ store: new SaveStore(st), base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...quick });
+  const s = await b.connect();
+  assert.equal(s.launch, 'same');
+  assert.equal(sv.seen.filter((x) => x === 'GET /v1/save').length, before, '没再下载');
+  st.removeItem('wendao.v3.meta');
+  const c = createServerSync({ store: new SaveStore(st), base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...quick });
+  const s2 = await c.connect();
+  assert.equal(s2.launch, 'download');
+  assert.equal(JSON.parse(st.getItem('wendao.v3.meta')).karma, 5, '下载回来了');
 });

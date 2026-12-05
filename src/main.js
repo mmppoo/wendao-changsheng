@@ -78,7 +78,7 @@ const store = new SaveStore();
 // v9.14 TapTap 云存档：跟着 TapTap 账号走；查清云端之前不上传，云端进度更多时停住等玩家找回
 const cloud = createCloudSync({ store, onStatus: () => { if (cloud.status().phase === 'ahead' && server.status().phase === 'ready') cloud.useLocal(); } });
 // v10.0.6 账号存档（照网游做法）：必须登录 TapTap 账号、联网才能玩；进度以自家服务器为准；TapTap 云存档只在后台多备一份
-const server = createServerSync({ store, onStatus: () => updateAccountUi(), onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => seedTitleMeta() });
+const server = createServerSync({ store, onStatus: () => updateAccountUi(), onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => seedTitleMeta(), onAccountSwitched: () => { try { location.reload(); } catch { /* ignore */ } } });
 store.onChange = (kind) => { server.markDirty(kind !== 'auto'); cloud.markDirty(kind !== 'auto'); };
 const game = new Game({ meta: store.meta() || {} });
 // v10 仙界篇
@@ -339,7 +339,7 @@ async function doLogin() {
 async function migrateOldProgress() {
   try {
     let c = await cloud.init();
-    if (c.phase === 'off') { await wait(1500); c = await cloud.init(); }
+    if (c.phase === 'off') { await wait(500); c = await cloud.init(); }
     if (c.phase === 'ahead') await cloud.restore(async (slot, local, remote) => ((Number(remote?.savedAt) || 0) > (Number(local?.savedAt) || 0) ? 'cloud' : 'local'));
   } catch (err) {
     console.warn('并入 TapTap 云存档失败', err);

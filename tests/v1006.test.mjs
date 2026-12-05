@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 const mem = new Map();
 const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k), key: (i) => [...mem.keys()][i], get length() { return mem.size; } };
 globalThis.localStorage = storage;
+const settle = (sync) => { const c = sync.connect; sync.connect = async () => { const r = await c(); await sync.whenIdle(); return sync.status(); }; return sync; };
 const { createServerSync, decideLaunch, SERVER_MIN_GAP_MS } = await import('../src/engine/serverSave.js');
 const { SaveStore, ROLE_MAX } = await import('../src/engine/save.js');
 
@@ -24,7 +25,7 @@ function fakeServer() {
     const body = opt.body ? JSON.parse(opt.body) : null;
     const ok = (j) => ({ ok: true, status: 200, json: async () => j });
     const err = (status, error) => ({ ok: false, status, json: async () => ({ error }) });
-    if (path === '/v1/login') return ok({ token: `tok${who}`, player: { no: who } });
+    if (path === '/v1/login') { const l = db.get(who) || []; const z = l[l.length - 1]; return ok({ token: `tok${who}`, player: { no: who }, save: z ? { id: z.id } : null }); }
     const no = Number(String(opt.headers.Authorization || '').replace('Bearer tok', ''));
     if (!no) return err(401, '没有登录');
     const list = db.get(no) || [];
@@ -55,7 +56,7 @@ function clock() {
 const tap = { login: ({ success }) => success({ code: 'c' }) };
 function boot(sv, { onMigrate } = {}) {
   const store = new SaveStore(storage);
-  const sync = createServerSync({ store, base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, onMigrate: onMigrate || (async () => { store.migrateLegacySlots(); }), ...clock() });
+  const sync = settle(createServerSync({ store, base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, onMigrate: onMigrate || (async () => { store.migrateLegacySlots(); }), ...clock() }));
   store.onChange = (k) => sync.markDirty(k !== 'auto');
   return { store, sync };
 }
@@ -65,6 +66,8 @@ test('打开游戏以谁为准：规则表', () => {
   assert.equal(decideLaunch({ me: 1, remote: { id: 5 }, owner: null, dirty: false, baseId: null }), 'download', '新手机');
   assert.equal(decideLaunch({ me: 1, remote: { id: 5 }, owner: '1', dirty: true, baseId: '5' }), 'upload', '杀进程没传上');
   assert.equal(decideLaunch({ me: 1, remote: { id: 6 }, owner: '1', dirty: true, baseId: '5' }), 'download', '别的手机后来存过');
+  assert.equal(decideLaunch({ me: 1, remote: { id: 5 }, owner: '1', dirty: false, baseId: '5' }), 'same', '本机就是服务器那份：不用再下载');
+  assert.equal(decideLaunch({ me: 1, remote: { id: 6 }, owner: '1', dirty: false, baseId: '5' }), 'download', '别的手机存过、本机没改');
   assert.equal(decideLaunch({ me: 2, remote: { id: 6 }, owner: '1', dirty: true, baseId: '6' }), 'download', '换了账号');
   assert.equal(decideLaunch({ me: 1, remote: null, owner: null, dirty: false, baseId: null }), 'migrate', '老玩家首次升级');
   assert.equal(decideLaunch({ me: 2, remote: null, owner: '1', dirty: false, baseId: null }), 'fresh', '换了账号、服务器没有');
@@ -119,6 +122,15 @@ test('同一台手机换账号：不会拿到上一个账号的角色', async ()
   put(0, life('甲的角色', 50));
   await boot(sv).sync.connect();
   sv.as(100002);
+  // v10.0.8 老玩家先用上次的凭证进（快），后台核对 TapTap 账号，发现换了人就切过去（游戏里会重开页面）
+  let switched = null;
+  const s1 = new SaveStore(storage);
+  const sync1 = settle(createServerSync({ store: s1, base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, onAccountSwitched: (p) => { switched = p; }, ...clock() }));
+  await sync1.connect();
+  assert.equal(switched?.no, 100002, '后台核对发现换了账号');
+  assert.equal(sync1.status().phase, 'switching', '切换时停住上传');
+  assert.equal(sv.db.get(100002), undefined, '没把上一个账号的进度传给新账号');
+  // 重开之后
   const { store, sync } = boot(sv);
   const st = await sync.connect();
   assert.equal(st.launch, 'fresh');
@@ -126,6 +138,9 @@ test('同一台手机换账号：不会拿到上一个账号的角色', async ()
   assert.equal(Object.keys(sv.latest(100002).bundle.slots).length, 0);
   // 换回甲：甲的角色还在服务器上
   sv.as(100001);
+  const a2 = boot(sv);
+  await a2.sync.connect(); // 先用乙的凭证进，后台核对发现换回了甲 → 重开
+  assert.equal(a2.sync.status().phase, 'switching');
   const b = boot(sv);
   await b.sync.connect();
   assert.equal(b.store.roles()[0].info.name, '甲的角色');
@@ -188,7 +203,7 @@ test('删掉一个角色再打开：角色不会被补回来', async () => {
   await a.sync.upload().catch(() => {});
   // 间隔没到：强制等过间隔再传
   const c = clock();
-  const b = { store: a.store, sync: createServerSync({ store: a.store, base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...c }) };
+  const b = { store: a.store, sync: settle(createServerSync({ store: a.store, base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...c })) };
   await b.sync.connect();
   resetPhone();
   const d = boot(sv);
@@ -219,7 +234,7 @@ test('上传间隔：一分钟内不重复传，过了自动补传', async () =>
   put(0, life('许松年', 50));
   const c = clock();
   const store = new SaveStore(storage);
-  const sync = createServerSync({ store, base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...c });
+  const sync = settle(createServerSync({ store, base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...c }));
   await sync.connect();
   const n0 = sv.db.get(100001).length;
   sync.markDirty(true);
