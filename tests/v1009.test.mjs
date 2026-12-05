@@ -258,3 +258,40 @@ test('【复审11】手机浏览器没有 AbortController、请求一直不回�
     assert.equal(s.phase, 'error');
   } finally { globalThis.AbortController = AC; globalThis.setTimeout = real; }
 });
+
+test('【10.0.8 线上】上传撞 409 时问服务器也失败（网不好）：不下载覆盖本机，过一会儿再试；网好了认出是自己传的就接着传', async () => {
+  let down = false;
+  let lose = false;
+  let replaced = 0;
+  const sv = srv({ hook: async (p, o, body, db) => {
+    if (p === '/v1/me' && down) throw new TypeError('network');
+    if (lose && p === '/v1/save' && o.method === 'PUT') { lose = false; db.get(7).push({ id: 4242, bundle: body.bundle, summary: body.summary }); throw new TypeError('network'); }
+    return null;
+  } });
+  const st = mem();
+  const timers = [];
+  const a = mk(sv, st, { setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, onReplaced: () => { replaced++; } });
+  await a.connect();
+  await a.whenIdle();
+  st.setItem('wendao.v3.meta', metaOf(5));
+  lose = true; // 服务器存进去了，回包丢了
+  a.markDirty(true);
+  await a.upload(0);
+  st.setItem('wendao.v3.meta', metaOf(6));
+  a.markDirty(true);
+  down = true; // 再传撞 409，问服务器也问不到
+  const r = await a.upload(0);
+  assert.equal(r.ok, false);
+  assert.equal(replaced, 0, '没有下载覆盖本机');
+  down = false;
+  const retry = timers.filter((t) => t.ms === 30000).at(-1);
+  assert.ok(retry, '过一会儿再试');
+  retry.fn();
+  await settle(100);
+  const again = timers.filter((t) => t.ms === 1000).at(-1);
+  assert.ok(again, '认出是自己传的，1 秒后接着传');
+  again.fn();
+  await settle(100);
+  assert.equal(replaced, 0);
+  assert.equal(sv.db.get(7).at(-1).bundle.meta.karmaEarned, 6, '最新进度传上去了');
+});

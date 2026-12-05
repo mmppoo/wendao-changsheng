@@ -347,6 +347,8 @@ async function migrateOldProgress(kind) {
   const first = kind !== 'retry';
   let err = null;
   let changed = [];
+  // 第一次升级：本机老玉简先马上变成角色（大厅立刻能看到），TapTap 云端那部分读到了再补
+  if (first) { store.migrateLegacySlots(); if (!game.state) game.meta = store.meta() || game.meta || {}; seedTitleMeta(); }
   try {
     let c = await cloud.init();
     if (c.phase === 'off') { await wait(500); c = await cloud.init(); }

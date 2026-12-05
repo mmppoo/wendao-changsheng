@@ -24,7 +24,7 @@ export const CONNECT_WAITS_MS = [500, 1500];
 /** TapTap 登录、读老云存档最多等多久。 */
 export const TAP_LOGIN_TIMEOUT_MS = 15000;
 /** 新玩家 / 老玩家首次升级：等 TapTap 老云存档最多多久（等不到先进游戏，后台继续、以后每次打开再试）。 */
-export const LEGACY_LIST_WAIT_MS = 3000;
+export const LEGACY_LIST_WAIT_MS = 800;
 /** 快速进入后核对账号：TapTap 登录拿不到时最多试几次、每次隔多久。 */
 export const VERIFY_TRIES = 6;
 export const VERIFY_WAITS_MS = [3000, 10000, 30000, 30000, 60000];
@@ -356,7 +356,7 @@ export function createServerSync({
   /**
    * 找回 TapTap 老云存档（10.0.3 以前只存在 TapTap 云端的进度）。新版本从不往 TapTap 云端写，老存档永远不会被盖掉，没并完可以一直重试。
    * onMigrate 返回 'none'（没有老存档或不用找回）/ 'done'（找回并合并了）；抛错 = 这次没成功。
-   * 打开游戏时最多等 waitMs：等到了就进；没等到先进游戏，后台接着找回，并记下「没并完」，以后每次打开再试，直到成功。
+   * 打开游戏时最多等 waitMs（0.8 秒，新玩家本来就没有老存档，不让他们干等）：等到了就进；没等到先进游戏，后台接着找回，并记下「没并完」，以后每次打开再试，直到成功。
    */
   async function legacyMerge(action, waitMs) {
     st.legacy = 'wait';
@@ -563,8 +563,11 @@ export function createServerSync({
       if (e.status === 409) {
         // 服务器那份比我新：先看是不是我自己上次传的（回包丢了），是就认下再传；否则是别的手机存过，以服务器为准
         let mine = false;
-        try { const me = await request('GET', '/v1/me'); mine = adoptOwnPush(me.save); } catch { /* ignore */ }
+        let known = false;
+        try { const me = await request('GET', '/v1/me'); known = true; mine = adoptOwnPush(me.save); } catch { /* 网不好，问不到 */ }
         if (mine) retryIn = 1000;
+        // 问不到服务器那份是谁传的（网不好）：先别下载覆盖本机，过一会儿再试（v10.0.8 线上见过：回包丢了又问不到，就把自己的进度当成别人的下载下来）
+        else if (!known) retryIn = FAIL_GAP;
         else { try { await download(); st.error = ''; } catch (e2) { st.error = e2.message; retryIn = FAIL_GAP; } }
       } else if (e.status === 401) {
         // 凭证过期：重新连接（会按这台手机的进度属于谁来判断，不会传错人）
