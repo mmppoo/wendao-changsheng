@@ -128,19 +128,24 @@ test('同一台手机换账号：不会拿到上一个账号的角色', async ()
   const sync1 = settle(createServerSync({ store: s1, base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, onAccountSwitched: (p) => { switched = p; }, ...clock() }));
   await sync1.connect();
   assert.equal(switched?.no, 100002, '后台核对发现换了账号');
-  assert.equal(sync1.status().phase, 'switching', '切换时停住上传');
-  assert.equal(sv.db.get(100002), undefined, '没把上一个账号的进度传给新账号');
-  // 重开之后
+  // v10.0.8 在本页里直接切过去（不刷新）：本机换成新账号的（空的），新账号服务器上也没有上一个人的东西
+  assert.equal(sync1.status().phase, 'ready');
+  assert.equal(sync1.status().player.no, 100002);
+  assert.equal(s1.roles().filter((r) => r.data).length, 0, '本机已经没有上一个账号的角色');
+  assert.equal(s1.meta(), null, '本机已经没有上一个账号的跨世进度');
+  assert.equal(Object.keys(sv.latest(100002)?.bundle?.slots || {}).length, 0, '没把上一个账号的角色传给新账号');
+  // 重开之后：已经是乙的（服务器上乙那份空存档就是本机这份）
   const { store, sync } = boot(sv);
   const st = await sync.connect();
-  assert.equal(st.launch, 'fresh');
+  assert.ok(['same', 'download'].includes(st.launch), st.launch);
   assert.equal(store.roles().filter((r) => r.data).length, 0);
   assert.equal(Object.keys(sv.latest(100002).bundle.slots).length, 0);
   // 换回甲：甲的角色还在服务器上
   sv.as(100001);
   const a2 = boot(sv);
-  await a2.sync.connect(); // 先用乙的凭证进，后台核对发现换回了甲 → 重开
-  assert.equal(a2.sync.status().phase, 'switching');
+  await a2.sync.connect(); // 先用乙的凭证进，后台核对发现换回了甲 → 本页切回甲
+  assert.equal(a2.sync.status().player.no, 100001);
+  assert.equal(a2.store.roles()[0].info.name, '甲的角色', '切回来马上就是甲的角色');
   const b = boot(sv);
   await b.sync.connect();
   assert.equal(b.store.roles()[0].info.name, '甲的角色');

@@ -3384,6 +3384,17 @@ body.is-ad-loading #ad-loading-overlay {
   font-size: 16px; letter-spacing: 0.3em; text-indent: 0.3em; color: #ffe3d6;
 }
 :root .title-screen.is-login .login-retry[hidden], :root .title-screen.is-login .login-enter[hidden], :root .title-screen.is-login .login-hint[hidden] { display: none; }
+/* v10.0.8 修复登录（清掉本机登录信息重新登录，进度不动）、服务器公告 */
+:root .title-screen.is-login .login-fix {
+  position: absolute; left: 50%; bottom: calc(96px + var(--safe-bottom, 0px)); transform: translateX(-50%);
+  margin: 0; padding: 6px 14px; border: 0; background: none; cursor: pointer;
+  font-size: 13px; letter-spacing: 0.2em; color: #d8c9a8; text-decoration: underline; text-underline-offset: 3px; text-shadow: 0 1px 0 var(--k-ink);
+}
+:root .title-screen.is-login .login-notice {
+  position: absolute; left: 24px; right: 24px; bottom: calc(214px + var(--safe-bottom, 0px)); margin: 0;
+  text-align: center; font-size: 12px; line-height: 1.6; color: #f1d58f; text-shadow: 0 1px 0 var(--k-ink);
+}
+:root .title-screen.is-login .login-fix[hidden], :root .title-screen.is-login .login-notice[hidden] { display: none; }
 
 /* ---------- 右侧竖排小工具（登录页） ---------- */
 :root .title-screen.is-login .title-sub-links {
@@ -3541,6 +3552,8 @@ body.is-ad-loading #ad-loading-overlay {
   :root .title-screen.is-login .login-enter, :root .title-screen.is-login .login-retry { bottom: calc(196px + var(--safe-bottom, 0px)); }
   :root .title-screen.is-login .login-progress { bottom: calc(184px + var(--safe-bottom, 0px)); }
   :root .title-screen.is-login .login-hint { bottom: calc(250px + var(--safe-bottom, 0px)); }
+  :root .title-screen.is-login .login-fix { bottom: calc(160px + var(--safe-bottom, 0px)); }
+  :root .title-screen.is-login .login-notice { bottom: calc(272px + var(--safe-bottom, 0px)); }
   :root .title-screen.is-login .title-health { bottom: calc(34px + var(--safe-bottom, 0px)); }
   :root .title-screen.is-login .title-sub-links { top: calc(25% + var(--tap-safe-top, 0px)); gap: 8px; }
   :root .title-screen.is-lobby .lobby-bottom { bottom: calc(36px + var(--safe-bottom, 0px)); }

@@ -200,6 +200,8 @@ function tapKv() {
  * 双写存储：网页 localStorage 为主，同时镜像一份到 TapTap 容器存储。
  * 若游戏更新后网页存储被清空（容器按版本换了存储空间），读档时自动从容器存储找回并回填，保证老存档不丢。
  */
+/** v10.0.8 删除记号：TapTap 容器还没准备好时删掉的东西，先在网页存储里记一笔，免得之后从容器那份「复活」。 */
+export const TOMBSTONE = '\u0000wendao-deleted';
 export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 600 } = {}) {
   // 镜像写入合并延后执行：每步自动存档时不阻塞点击；网页存储仍是同步写入，进度不会因此变慢或丢失
   const pending = new Map();
@@ -229,8 +231,17 @@ export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 6
     getItem(k) {
       let v = null;
       try { v = primary ? primary.getItem(k) : null; } catch { v = null; }
-      if (v != null) return v;
       const key = String(k);
+      if (v === TOMBSTONE) {
+        // 删过：容器准备好了就把容器那份也删掉，然后去掉记号
+        const kv = getKv();
+        if (kv) {
+          try { if (typeof kv.removeStorageSync === 'function') kv.removeStorageSync(key); else kv.setStorageSync(key, ''); } catch { /* ignore */ }
+          try { primary?.removeItem(k); } catch { /* ignore */ }
+        }
+        return null;
+      }
+      if (v != null) return v;
       if (pending.has(key)) return pending.get(key) || null;
       try {
         const kv = getKv();
@@ -247,6 +258,8 @@ export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 6
       try { primary?.setItem(k, v); } catch (e) { primaryErr = e; }
       const kv = getKv();
       if (kv) {
+        // v10.0.8 网页存储写不进（比如快满了）：把网页存储里的旧值删掉，读的时候才会读到容器里的新值，不会回档
+        if (primaryErr) { try { primary?.removeItem(k); } catch { /* ignore */ } }
         pending.set(String(k), String(v));
         // 网页存储写不进去时，镜像立即写，保证至少有一份
         if (primaryErr) flush(); else schedule();
@@ -260,7 +273,11 @@ export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 6
       const key = String(k);
       pending.delete(key);
       const kv = getKv();
-      if (!kv) return;
+      if (!kv) {
+        // 容器还没准备好：记个删除记号，等容器好了再删容器那份（不然换号后上个账号的东西会复活）
+        try { primary?.setItem(k, TOMBSTONE); } catch { /* ignore */ }
+        return;
+      }
       try {
         if (typeof kv.removeStorageSync === 'function') kv.removeStorageSync(key);
         else kv.setStorageSync(key, '');
@@ -345,10 +362,18 @@ export class SaveStore {
    * 老版本升级：把手动玉简里「不是同一个人」的存档复制成角色（原玉简不动）。
    * 同一个人看名字 + 出生回合指纹；只填空着的角色位。返回复制了几个。
    */
-  migrateLegacySlots() {
+  /** 老玉简各位置现在的原文（找回老云存档前后对比，看哪些是新并进来的）。 */
+  legacyPrints() { const o = {}; for (const k of LEGACY_SLOTS) o[k] = this.rawGet(k); return o; }
+  legacyChangedSince(before) { return LEGACY_SLOTS.filter((k) => this.rawGet(k) && this.rawGet(k) !== before?.[k]); }
+
+  /**
+   * 老玉简里不同的人物变成角色。only：只转这几个位置（v10.0.8 以后补并 TapTap 老云存档时只转新并进来的，
+   * 免得把玩家自己删掉的角色从老玉简里又变回来）。
+   */
+  migrateLegacySlots(only = null) {
     const finger = (d) => `${d?.state?.char?.name || ''}|${d?.state?.char?.rootId || ''}|${d?.state?.seed ?? d?.state?.char?.seed ?? ''}`;
     const have = new Set(this.roles().filter((x) => x.data).map((x) => finger(x.data)));
-    const legacy = LEGACY_SLOTS.map((k) => this.rawLoad(k)).filter(Boolean).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    const legacy = LEGACY_SLOTS.filter((k) => !only || only.includes(k)).map((k) => this.rawLoad(k)).filter(Boolean).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
     let n = 0;
     for (const d of legacy) {
       const f = finger(d);
@@ -372,11 +397,16 @@ export class SaveStore {
   replaceWithBundle(bundle) {
     if (!this.storage || !isPlainObject(bundle) || bundle.kind !== 'wendao-cloud') throw new Error('存档格式不对');
     for (const k of this.allSlotNames()) { try { this.storage.removeItem(SLOT_KEY(k)); } catch { /* ignore */ } }
+    // v10.0.8 服务器那份没有跨世进度（新账号）：本机的也要删掉，不能把上一个账号的轮回点、天赋带过去
     if (isPlainObject(bundle.meta)) this.storage.setItem(META_KEY, JSON.stringify(bundle.meta));
+    else { try { this.storage.removeItem(META_KEY); } catch { /* ignore */ } }
+    try { this.storage.removeItem(CREATE_DRAFT_KEY); } catch { /* ignore */ }
     for (const [k, v] of Object.entries(bundle.slots || {})) {
       if (!this.allSlotNames().includes(String(k)) || !isPlainObject(v)) continue;
       this.storage.setItem(SLOT_KEY(k), JSON.stringify(v));
     }
+    // 当前选的角色在新存档里没有了（换号、角色被别的手机删了）：回到第一个
+    if (!isPlainObject(bundle.slots?.[roleSlot(this.role)])) { this.role = 0; try { this.storage.removeItem(ROLE_KEY); } catch { /* ignore */ } }
   }
 
   changed(kind) {

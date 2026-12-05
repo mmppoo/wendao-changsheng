@@ -198,3 +198,33 @@ test('本机就是服务器那份：不重复下载；本机存档被系统清�
   assert.equal(s2.launch, 'download');
   assert.equal(JSON.parse(st.getItem('wendao.v3.meta')).karma, 5, '下载回来了');
 });
+
+test('服务器关掉快速进入：老玩家也改走 TapTap 登录；公告能带到登录页', async () => {
+  const sv = fakeServer();
+  const f0 = sv.fetchFn;
+  const fetchFn = async (u, o) => { const r = await f0(u, o); if (!/\/v1\/(login|me)$/.test(u)) return r; const j = await r.json(); return { ok: r.ok, status: r.status, json: async () => ({ ...j, cfg: { fast: false, notice: '今晚 2 点维护 10 分钟' } }) }; };
+  const st = mem();
+  const a = createServerSync({ store: new SaveStore(st), base: () => 'https://srv', fetchFn, getTap: () => tap, ...quick });
+  const s1 = await a.connect(); await a.whenIdle();
+  assert.equal(s1.notice, '今晚 2 点维护 10 分钟');
+  const n = sv.codes();
+  const b = createServerSync({ store: new SaveStore(st), base: () => 'https://srv', fetchFn, getTap: () => tap, ...quick });
+  assert.equal((await b.connect()).phase, 'ready');
+  assert.equal(sv.codes(), n + 1, '关掉后老玩家也走了 TapTap 登录');
+});
+
+test('修复登录：只清登录信息，没传上去的进度还在、下次照样补传', async () => {
+  const sv = fakeServer();
+  const st = mem();
+  const a = createServerSync({ store: new SaveStore(st), base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...quick });
+  await a.connect(); await a.whenIdle();
+  st.setItem('wendao.v3.meta', JSON.stringify({ karma: 9 }));
+  st.setItem('wendao.v3.dirty', '1');
+  a.repair();
+  assert.equal(st.getItem('wendao.v3.token'), null);
+  assert.equal(st.getItem('wendao.v3.dirty'), '1', '没传的改动标记还在');
+  const b = createServerSync({ store: new SaveStore(st), base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...quick });
+  const s = await b.connect(); await b.whenIdle();
+  assert.equal(s.launch, 'upload');
+  assert.equal(sv.db.get(7).at(-1).bundle.meta.karma, 9, '补传上去了');
+});

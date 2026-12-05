@@ -100,7 +100,7 @@ export function cloudAhead(cloud, local) {
  * 云存档同步器。store 是 SaveStore；getTap 每次调用时再取（tap 可能稍晚注入）。
  * 状态 phase：off 不支持 / checking 查云端中 / ready 正常同步 / ahead 云端进度更多（停住上传）/ error 出错（稍后重试）
  */
-export function createCloudSync({ store, getTap = () => globalThis.tap || globalThis.TapTapH5 || null, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, onStatus = null } = {}) {
+export function createCloudSync({ store, getTap = () => globalThis.tap || globalThis.TapTapH5 || null, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, onStatus = null, readOnly = false } = {}) {
   const st = {
     phase: 'off',
     listed: false,
@@ -167,6 +167,8 @@ export function createCloudSync({ store, getTap = () => globalThis.tap || global
   }
 
   async function upload({ force = false } = {}) {
+    // v10.0.8 只读：进度以自家服务器为准，TapTap 云端只用来找回老存档，绝不写（免得盖掉唯一一份老存档）
+    if (readOnly) return { ok: false, reason: '只读' };
     const api = cloudApi(getTap());
     if (!api || !st.listed) return { ok: false, reason: '云端还没连上' };
     if (st.phase !== 'ready' && !force) return { ok: false, reason: st.phase === 'ahead' ? '云端进度更多，先找回' : '云端暂不可用' };

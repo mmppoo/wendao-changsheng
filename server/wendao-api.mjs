@@ -175,7 +175,8 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now() 
     myScoreRank: db.prepare('SELECT COUNT(*) AS n FROM ranks r JOIN players p ON p.no = r.player_no WHERE p.banned = 0 AND r.best_score > ?'),
     countRanks: db.prepare('SELECT COUNT(*) AS n FROM ranks'),
   };
-  const loginLimit = limiter(20, now);
+  // 按 IP 限：国内手机网络很多人共用一个出口 IP（和线上东京2号一致）
+  const loginLimit = limiter(300, now);
   const saveLimit = limiter(12, now);
   const readLimit = limiter(60, now);
 

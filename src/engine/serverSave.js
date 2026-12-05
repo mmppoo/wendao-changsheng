@@ -23,13 +23,25 @@ export const CONNECT_TRIES = 3;
 export const CONNECT_WAITS_MS = [500, 1500];
 /** TapTap 登录、读老云存档最多等多久。 */
 export const TAP_LOGIN_TIMEOUT_MS = 15000;
-export const MIGRATE_TIMEOUT_MS = 2000;
+/** 新玩家 / 老玩家首次升级：等 TapTap 老云存档最多多久（等不到先进游戏，后台继续、以后每次打开再试）。 */
+export const LEGACY_LIST_WAIT_MS = 3000;
+/** 快速进入后核对账号：TapTap 登录拿不到时最多试几次、每次隔多久。 */
+export const VERIFY_TRIES = 6;
+export const VERIFY_WAITS_MS = [3000, 10000, 30000, 30000, 60000];
 
 const TOKEN_KEY = 'wendao.v3.token';
 const PLAYER_KEY = 'wendao.v3.player';
 const OWNER_KEY = 'wendao.v3.owner';
 const DIRTY_KEY = 'wendao.v3.dirty';
 const BASE_KEY = 'wendao.v3.baseId';
+/** v10.0.8 服务器开关和公告（登录、取进度时服务器带回来）：{ fast, notice } */
+const CFG_KEY = 'wendao.v3.cfg';
+/** v10.0.8 上次上传的编号（回包丢了时认得出服务器那份是自己传的）、TapTap 老云存档没并完、快速进入切换账号记录 */
+const PUSH_KEY = 'wendao.v3.pushId';
+const LEGACY_KEY = 'wendao.v3.legacyPending';
+const SWITCH_KEY = 'wendao.v3.switches';
+function readCfg() { try { const c = JSON.parse(ls(CFG_KEY) || 'null'); return c && typeof c === 'object' ? c : {}; } catch { return {}; } }
+function saveCfg(c) { if (c && typeof c === 'object') ls(CFG_KEY, JSON.stringify({ fast: c.fast !== false, notice: String(c.notice || '').slice(0, 200) })); }
 
 function meta(name) {
   try { return document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') || ''; } catch { return ''; }
@@ -118,8 +130,10 @@ export function createServerSync({
   const volatile = Boolean(store?.ephemeral);
   const MIN_GAP = volatile ? SERVER_VOLATILE_GAP_MS : SERVER_MIN_GAP_MS;
   const IDLE_GAP = volatile ? SERVER_VOLATILE_GAP_MS : SERVER_IDLE_GAP_MS;
+  // 上传失败（断网、服务器忙）后多久自动再传
+  const FAIL_GAP = volatile ? SERVER_VOLATILE_GAP_MS : 30 * 1000;
   const st = {
-    phase: base() ? 'idle' : 'off', // off 没配服务器 / idle / connecting / ready / notap 没登录 TapTap / error 连不上
+    phase: base() ? 'idle' : 'off', // off 没配服务器 / idle / connecting / ready / notap 没登录 TapTap / error 连不上 / switching 正在切账号
     player: currentPlayer(),
     lastUploadAt: 0,
     lastSyncAt: 0,
@@ -127,18 +141,23 @@ export function createServerSync({
     error: '',
     busy: false,
     launch: '', // 这次打开是怎么同步的
+    synced: false, // 这次打开有没有同步成功过（成功过就一直能进游戏，后台上传出错不挡人）
+    verified: true, // 账号核对过没有（快速进入时先进、后核对）
+    legacy: '', // TapTap 老云存档：'' 不用管 / 'wait' 正在找回 / 'pending' 没并完下次再试
   };
   let timer = null;
   let connecting = null;
   let bg = null; // 进游戏后后台那次上传
   let bgVerify = null; // 老玩家后台核对账号
+  let bgLegacy = null; // 后台找回 TapTap 老云存档
   const emit = () => { try { onStatus?.(status()); } catch { /* ignore */ } };
-  const status = () => ({ phase: st.phase, player: st.player, lastSyncAt: st.lastSyncAt, error: st.error, busy: st.busy, dirty: ls(DIRTY_KEY) === '1', launch: st.launch });
+  const status = () => ({ phase: st.phase, player: st.player, lastSyncAt: st.lastSyncAt, error: st.error, busy: st.busy, dirty: ls(DIRTY_KEY) === '1', launch: st.launch, notice: String(readCfg().notice || ''), synced: st.synced, verified: st.verified, legacy: st.legacy });
 
+  /** 发一个请求。回包读不出来（断在半路）一律当网络失败，绝不当成成功。 */
   async function request(method, path, body, token = ls(TOKEN_KEY)) {
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    // 上传整份存档（最大的五六百 KB）慢网要久一点
-    const t = setTimer(() => ctl?.abort(), method === 'PUT' ? 45000 : 20000);
+    // 存档上传、下载（最大的五六百 KB）慢网要久一点
+    const t = setTimer(() => ctl?.abort(), path === '/v1/save' ? 45000 : 20000);
     try {
       const res = await fetchFn(base() + path, {
         method,
@@ -146,8 +165,10 @@ export function createServerSync({
         body: body ? JSON.stringify(body) : undefined,
         signal: ctl?.signal,
       });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw Object.assign(new Error(j.error || `服务器返回 ${res.status}`), { status: res.status });
+      let j = null;
+      try { j = await res.json(); } catch { j = null; }
+      if (!res.ok) throw Object.assign(new Error(j?.error || `服务器返回 ${res.status}`), { status: res.status });
+      if (!j || typeof j !== 'object') throw Object.assign(new Error('网络连接失败'), { status: 0 });
       return j;
     } catch (e) {
       if (e.status) throw e;
@@ -156,132 +177,244 @@ export function createServerSync({
       clearTimer(t);
     }
   }
+  const bad = (msg) => Object.assign(new Error(msg), { status: 0 });
 
-  async function login() {
+  /** 用当前手机上的 TapTap 账号登录，返回 { token, player, save, cfg }（不写本机）。 */
+  async function tapLogin() {
     const code = await tapLoginCode(getTap);
     if (!code) throw Object.assign(new Error('没有登录 TapTap'), { status: 0, noTap: true });
     const r = await request('POST', '/v1/login', { code }, null);
+    if (!r.token || !r.player?.no) throw bad('登录结果不对');
+    return r;
+  }
+  function adopt(r) {
     ls(TOKEN_KEY, r.token);
     ls(PLAYER_KEY, JSON.stringify(r.player));
     st.player = r.player;
-    return r;
   }
 
-  async function api(method, path, body) {
-    if (!ls(TOKEN_KEY)) await login();
-    try {
-      return await request(method, path, body);
-    } catch (e) {
-      if (e.status !== 401) throw e;
-      ls(TOKEN_KEY, null);
-      await login();
-      return request(method, path, body);
-    }
-  }
-
-  async function download() {
-    const r = await api('GET', '/v1/save');
+  /** 下载服务器那份替换本机（服务器为准）。token 固定用调用时的那个，中途不换账号。 */
+  async function download(token = ls(TOKEN_KEY), who = st.player?.no) {
+    const r = await request('GET', '/v1/save', null, token);
     const bundle = r.save?.bundle;
-    if (!bundle || bundle.kind !== 'wendao-cloud') throw new Error('服务器上的存档读不出来');
+    if (!bundle || bundle.kind !== 'wendao-cloud' || !Number.isFinite(Number(r.save?.id))) throw bad('服务器上的存档读不出来');
     store.replaceWithBundle(bundle);
     // 10.0.6 以前传上去的老格式（只有自动存档 + 玉简）：把玉简里不同的人物变成角色，只做这一次
     if ((Number(bundle.v) || 1) < 2) store.migrateLegacySlots();
     ls(BASE_KEY, String(r.save.id));
     ls(DIRTY_KEY, null);
-    ls(OWNER_KEY, String(st.player?.no ?? ''));
+    ls(OWNER_KEY, String(who ?? ''));
     st.lastSyncAt = now();
     try { onReplaced(); } catch { /* ignore */ }
   }
 
   // 每次本机存档变了加一；上传期间又存过（号变了）就不能清「有未传改动」，否则最后那一步没传上去
   let rev = 0;
+  const newPid = () => `${now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24);
+  /**
+   * 上传本机进度。凭证和玩家号固定用开始时的那个（上传途中换了账号也不会写错人）；
+   * 凭证过期（401）不在这里换号重登，交给重新连接（会按「这台手机的进度属于谁」判断）。
+   */
   async function pushNow() {
     const rev0 = rev;
+    const token = ls(TOKEN_KEY);
+    const who = st.player?.no;
+    if (!token || who == null) throw Object.assign(new Error('没有登录'), { status: 401 });
     const bundle = { ...store.exportBundle(now()), ver: gameVersion() };
     const baseId = ls(BASE_KEY);
-    const r = await api('PUT', '/v1/save', { bundle, summary: store.summary(bundle), ...(baseId ? { baseId: Number(baseId) } : {}) });
+    const pid = newPid();
+    rememberPid(pid);
+    const r = await request('PUT', '/v1/save', { bundle, summary: { ...store.summary(bundle), pid, ...(st.legacy === 'pending' ? { lp: 1 } : {}) }, ...(baseId ? { baseId: Number(baseId) } : {}) }, token);
+    if (!Number.isFinite(Number(r.id))) throw bad('上传结果不对');
+    if (String(st.player?.no) !== String(who)) return; // 上传途中切了账号：这次结果不再写进本机
     ls(BASE_KEY, String(r.id));
-    ls(OWNER_KEY, String(st.player?.no ?? ''));
+    ls(OWNER_KEY, String(who));
     if (rev === rev0) ls(DIRTY_KEY, null);
     st.lastSyncAt = now();
     st.lastUploadAt = now();
   }
 
+  /** 记住最近几次上传的编号（回包丢了以后可能又传过几次）。 */
+  function recentPids() { try { const a = JSON.parse(ls(PUSH_KEY) || '[]'); return Array.isArray(a) ? a : [String(a)]; } catch { return ls(PUSH_KEY) ? [ls(PUSH_KEY)] : []; } }
+  function rememberPid(pid) { ls(PUSH_KEY, JSON.stringify([pid, ...recentPids()].slice(0, 8))); }
+  /** 服务器最新那份是不是我自己传的（回包丢了的情况）：是的话认下它的存档号。 */
+  function adoptOwnPush(save) {
+    const pid = save?.summary?.pid;
+    if (pid && recentPids().includes(pid) && String(ls(OWNER_KEY)) === String(st.player?.no)) { ls(BASE_KEY, String(save.id)); return true; }
+    return false;
+  }
+
   /**
-   * 打开游戏这一趟（v10.0.8 提速：正常 1～2 秒进大厅）。出错抛出，带上卡在哪一步。返回进游戏后要不要在后台上传。
-   * - 老玩家（本机有上次的登录凭证）：直接拿凭证问服务器进度（服务器 1 毫秒回），不等 TapTap 换号（中位 0.5 秒、慢的 2～7 秒）；
-   *   进去以后后台再用 TapTap 登录核对一次账号，换了账号才切过去（verifyAccount）。
-   * - 新玩家：TapTap 登录换号，登录结果里已经带了服务器进度，不再多问一次。
+   * 打开游戏这一趟（v10.0.8：正常 1～2 秒进大厅）。出错抛出，带上卡在哪一步。返回进游戏后要不要在后台上传。
+   * - 老玩家（本机有上次的登录凭证、服务器上有他的存档）：直接拿凭证问服务器进度，不等 TapTap 换号；进去后后台用 TapTap 核对账号（verifyAccount），
+   *   开始一世之前一定等核对完（whenVerified）。照成熟网游「缓存登录 + 异账号检测」的做法。
+   * - 服务器上还没有存档（新玩家、老玩家首次升级）：必须先用 TapTap 登录确认是谁，绝不在没确认的账号上建档、合并老存档。
    * - 上传一律放到进游戏之后在后台做；只有「服务器上的更新」必须先下载下来才能进。
    */
   async function syncOnce(stepRef) {
     let me = null;
     stepRef.fast = false;
-    if (ls(TOKEN_KEY) && currentPlayer()?.no) {
+    // 服务器可以关掉快速进入（出问题时不等审核就能退回老办法）
+    if (ls(TOKEN_KEY) && currentPlayer()?.no && readCfg().fast !== false && !fastBlocked()) {
       stepRef.step = 'me';
       try {
         me = await request('GET', '/v1/me');
-        stepRef.fast = true;
+        if (!me.player?.no) throw bad('取进度结果不对');
+        // 服务器上没有这个账号的存档：不走快速进入（要先确认是谁）
+        if (!me.save) me = null; else stepRef.fast = true;
       } catch (e) {
         if (e.status !== 401) throw e;
         ls(TOKEN_KEY, null); // 凭证过期：走正常登录
+        me = null;
       }
     }
     if (!me) {
-      // 每次没凭证都用当前的 TapTap 账号登录（手机上换了 TapTap 账号，不能沿用上一个人的）
+      // 用当前的 TapTap 账号登录（手机上换了 TapTap 账号，不能沿用上一个人的）
       stepRef.step = 'login';
-      const r = await login();
-      me = { player: r.player, save: r.save };
+      const r = await tapLogin();
+      adopt(r);
+      me = r;
     }
+    saveCfg(me.cfg);
     st.player = me.player || st.player;
+    st.verified = !stepRef.fast;
+    return applyLaunch(me, stepRef, ls(TOKEN_KEY));
+  }
+
+  /** 按服务器进度和本机情况决定以谁为准并执行。返回进游戏后要不要后台上传。 */
+  async function applyLaunch(me, stepRef, token) {
+    adoptOwnPush(me.save);
     const action = decideLaunch({ me: st.player?.no, remote: me.save, owner: ls(OWNER_KEY), dirty: ls(DIRTY_KEY) === '1', baseId: ls(BASE_KEY) });
     st.launch = action;
     stepRef.step = action;
-    if (action === 'download') { await download(); return false; }
+    if (me.save?.summary?.lp) st.legacy = 'pending';
+    if (action === 'download') { await download(token, st.player?.no); return false; }
     // 本机就是服务器那份：不用再下载。保险起见本机得真有存档（被系统清过就照样下载）
     if (action === 'same') {
       let has = false;
       try { has = Boolean(store.storage?.getItem('wendao.v3.meta')); } catch { /* ignore */ }
       if (has) { st.lastSyncAt = now(); return false; }
       st.launch = 'download';
-      await download();
+      await download(token, st.player?.no);
       return false;
     }
     if (action === 'upload') return true;
-    if (action === 'fresh') store.replaceWithBundle({ kind: 'wendao-cloud', meta: null, slots: {} });
+    // 服务器上还没有存档：新玩家 / 老玩家首次升级 / 换了个没玩过的账号
+    if (action === 'fresh') { store.replaceWithBundle({ kind: 'wendao-cloud', meta: null, slots: {} }); try { onReplaced(); } catch { /* ignore */ } }
     ls(BASE_KEY, null);
     ls(OWNER_KEY, String(st.player?.no ?? ''));
     ls(DIRTY_KEY, '1');
-    // 读 TapTap 老云存档：最多等 2 秒；没读完也先进游戏，读到了后台并进来再传（新玩家本来就没有）
-    let mt = null;
-    await Promise.race([
-      Promise.resolve().then(() => onMigrate(action)).catch(() => {}),
-      new Promise((r) => { mt = setTimeout(r, MIGRATE_TIMEOUT_MS); }),
-    ]);
-    clearTimeout(mt);
+    await legacyMerge(action, LEGACY_LIST_WAIT_MS);
     return true;
   }
 
-  /** 老玩家先进了游戏：后台用 TapTap 登录核对账号。是同一个人就换个新凭证；换了 TapTap 账号就切过去（重开）。 */
+  /**
+   * 找回 TapTap 老云存档（10.0.3 以前只存在 TapTap 云端的进度）。新版本从不往 TapTap 云端写，老存档永远不会被盖掉，没并完可以一直重试。
+   * onMigrate 返回 'none'（没有老存档或不用找回）/ 'done'（找回并合并了）；抛错 = 这次没成功。
+   * 打开游戏时最多等 waitMs：等到了就进；没等到先进游戏，后台接着找回，并记下「没并完」，以后每次打开再试，直到成功。
+   */
+  async function legacyMerge(action, waitMs) {
+    st.legacy = 'wait';
+    emit();
+    const done = () => { st.legacy = ''; ls(LEGACY_KEY, null); emit(); };
+    const inner = Promise.resolve().then(() => onMigrate(action));
+    // 超过总上限以后才找回成功，也照样算并完了
+    inner.then(done, () => {});
+    // 找回本身最多给 60 秒（TapTap 一直不回话也会结束，记成「没并完」下次再试）
+    let hard = null;
+    const capped = Promise.race([inner, new Promise((_, rej) => { hard = setTimeout(() => rej(new Error('找回超时')), 60000); })]).finally(() => clearTimeout(hard));
+    const job = capped.then(done, () => {
+      st.legacy = 'pending';
+      ls(LEGACY_KEY, '1');
+      emit();
+    });
+    let tm = null;
+    const timedOut = await Promise.race([job.then(() => false), new Promise((r) => { tm = setTimeout(() => r(true), waitMs); })]);
+    clearTimeout(tm);
+    if (timedOut) {
+      // 先进游戏，后台继续；记下没并完，万一这次关掉了，下次打开再试
+      st.legacy = 'pending';
+      ls(LEGACY_KEY, '1');
+      bgLegacy = job;
+    }
+  }
+
+  /** 快速进入出过问题（短时间内连着切换账号）：这台手机先停用快速进入。 */
+  function fastBlocked() {
+    try { const j = JSON.parse(ls(SWITCH_KEY) || 'null'); return Boolean(j && j.n >= 2 && now() - j.t < 10 * 60 * 1000); } catch { return false; }
+  }
+  function noteSwitch() {
+    let j = null;
+    try { j = JSON.parse(ls(SWITCH_KEY) || 'null'); } catch { j = null; }
+    const n = j && now() - j.t < 10 * 60 * 1000 ? j.n + 1 : 1;
+    ls(SWITCH_KEY, JSON.stringify({ n, t: now() }));
+  }
+
+  /**
+   * 快速进入后：后台用 TapTap 登录核对账号（成熟网游叫「异账号检测」）。
+   * - 同一个人：换上新凭证，核对完成。
+   * - 换了人：在本页里切过去（不刷新页面，不会来回刷）：先把上一个账号没传的进度用他自己的凭证传完，再按新账号的服务器进度替换本机。
+   * - TapTap 登录拿不到 / 断网：过一会儿再试；没核对完之前照常用上一个账号的凭证传上一个账号自己的进度（不会写到别人那里）。
+   */
   async function verifyAccount() {
-    try {
-      const code = await tapLoginCode(getTap);
-      if (!code) return;
-      const r = await request('POST', '/v1/login', { code }, null);
-      if (!r?.token || !r.player) return;
-      if (String(r.player.no) !== String(st.player?.no)) {
-        st.phase = 'switching'; // 停住上传：不能把上一个账号的进度传给新账号
-        if (timer) { clearTimer(timer); timer = null; }
-        ls(TOKEN_KEY, r.token);
-        ls(PLAYER_KEY, JSON.stringify(r.player));
-        st.player = r.player;
-        emit();
-        try { onAccountSwitched(r.player); } catch { /* ignore */ }
+    for (let i = 0; i < VERIFY_TRIES; i++) {
+      if (st.verified || st.phase === 'off') return;
+      let r = null;
+      try { r = await tapLogin(); } catch { r = null; }
+      if (r) {
+        if (String(r.player.no) === String(st.player?.no)) {
+          adopt(r);
+          st.verified = true;
+          emit();
+          return;
+        }
+        await switchAccount(r);
         return;
       }
-      ls(TOKEN_KEY, r.token);
-      ls(PLAYER_KEY, JSON.stringify(r.player));
-    } catch { /* 核对失败不影响游戏：下次打开再核对 */ }
+      await sleep(VERIFY_WAITS_MS[i] ?? 30000);
+    }
+  }
+
+  async function switchAccount(r) {
+    st.phase = 'switching';
+    if (timer) { clearTimer(timer); timer = null; }
+    emit();
+    noteSwitch();
+    // 1 等正在路上的上传结束；上一个账号还有没传的进度：用他自己的凭证传一次（传不上也不往新账号写）
+    try { await bg; } catch { /* ignore */ }
+    if (ls(DIRTY_KEY) === '1' && String(ls(OWNER_KEY)) === String(st.player?.no)) {
+      try { await pushNow(); } catch { /* 传不上就算了：绝不能传给新账号 */ }
+    }
+    // 2 换成新账号，按新账号的服务器进度来（本机属于上一个人：有就下载，没有就清空从头开始）
+    adopt(r);
+    saveCfg(r.cfg);
+    st.verified = true;
+    const stepRef = { step: 'switch' };
+    let push = false;
+    try {
+      push = await applyLaunch(r, stepRef, r.token);
+      st.phase = 'ready';
+      st.error = '';
+      report('login', 'switch', { launch: st.launch });
+    } catch (e) {
+      // 新账号的进度没取下来：本机已经不能当上一个人的用了，停在出错，让玩家重连
+      st.phase = 'error';
+      st.synced = false;
+      st.error = e.message || '切换账号失败';
+    }
+    try { onAccountSwitched(r.player); } catch { /* ignore */ }
+    emit();
+    if (st.phase === 'ready' && (push || ls(DIRTY_KEY) === '1')) { st.lastUploadAt = 0; bg = Promise.resolve().then(() => upload(0)).catch(() => {}); }
+  }
+
+  /** 开始一世之前调用：等账号核对完（最多 waitMs）。核对中切了账号返回 true（这时本机进度已经换了，调用方别再接着开局）。 */
+  async function whenVerified(waitMs = 5000) {
+    if (st.verified || !bgVerify) return false;
+    const who = st.player?.no;
+    let tm = null;
+    await Promise.race([bgVerify, new Promise((r) => { tm = setTimeout(r, waitMs); })]);
+    clearTimeout(tm);
+    return String(st.player?.no) !== String(who);
   }
 
   /** 临时性的错误（断网、超时、服务器忙、TapTap 一次性码校验没过）：自动再试。 */
@@ -317,10 +450,15 @@ export function createServerSync({
       if (!lastErr) {
         st.error = '';
         st.phase = 'ready';
-        report('login', 'ok', { ms: now() - t0, tries, launch: st.launch, fast: stepRef.fast });
+        st.synced = true;
+        report('login', 'ok', { ms: now() - t0, tries, launch: st.launch, fast: stepRef.fast, legacy: st.legacy || undefined });
         // 进游戏之后后台上传（补传、老玩家首次升级、新玩家第一份），不让玩家等
         if (push || ls(DIRTY_KEY) === '1') { st.lastUploadAt = 0; bg = Promise.resolve().then(() => upload(0)).catch(() => {}); }
         if (stepRef.fast) bgVerify = verifyAccount();
+        // 上次没并完的 TapTap 老云存档：后台再试（账号核对完再做，免得并进别人的账号）
+        if (!bgLegacy && (ls(LEGACY_KEY) === '1' || st.legacy === 'pending') && st.launch !== 'migrate' && st.launch !== 'fresh') {
+          bgLegacy = Promise.resolve(bgVerify).then(() => { if (st.phase === 'ready' && st.verified) return legacyMerge('retry', 0); return null; }).catch(() => {});
+        }
       } else {
         st.error = lastErr.message || '未知错误';
         st.phase = lastErr.noTap ? 'notap' : 'error';
@@ -357,6 +495,7 @@ export function createServerSync({
     if (now() - st.lastUploadAt < gap) { schedule(MIN_GAP); return { ok: false, reason: '稍后自动上传' }; }
     st.busy = true;
     emit();
+    let retryIn = 0;
     try {
       await pushNow();
       st.error = '';
@@ -365,16 +504,28 @@ export function createServerSync({
       st.lastUploadAt = now();
       st.error = e.message || '未知错误';
       if (e.status === 409) {
-        // 别的手机抢先存过：以服务器为准
-        try { await download(); st.error = ''; } catch (e2) { st.error = e2.message; }
-      } else if (e.status === 0 || e.status >= 500) {
+        // 服务器那份比我新：先看是不是我自己上次传的（回包丢了），是就认下再传；否则是别的手机存过，以服务器为准
+        let mine = false;
+        try { const me = await request('GET', '/v1/me'); mine = adoptOwnPush(me.save); } catch { /* ignore */ }
+        if (mine) retryIn = 1000;
+        else { try { await download(); st.error = ''; } catch (e2) { st.error = e2.message; retryIn = FAIL_GAP; } }
+      } else if (e.status === 401) {
+        // 凭证过期：重新连接（会按这台手机的进度属于谁来判断，不会传错人）
         st.phase = 'error';
+        st.lastTryAt = 0;
+        Promise.resolve().then(() => connect()).catch(() => {});
+      } else {
+        // 断网、服务器忙：留在已连接状态，过一会儿自动再传（不挡玩家，不用等下一次存档）
+        retryIn = FAIL_GAP;
       }
       return { ok: false, reason: st.error };
     } finally {
       st.busy = false;
       emit();
-      if (ls(DIRTY_KEY) === '1' && st.phase === 'ready' && !timer) schedule(IDLE_GAP);
+      if (st.phase === 'ready' && ls(DIRTY_KEY) === '1') {
+        if (retryIn) { if (timer) clearTimer(timer); timer = setTimer(() => { timer = null; upload(0).catch(() => {}); }, retryIn); }
+        else if (!timer) schedule(IDLE_GAP);
+      }
     }
   }
 
@@ -395,7 +546,9 @@ export function createServerSync({
     if (st.phase === 'ready' && ls(DIRTY_KEY) === '1' && !st.busy && now() - st.lastUploadAt >= gap) upload(gap).catch(() => {});
   }
 
-  /** 等后台上传、账号核对做完（测试和切后台用）。 */
-  const whenIdle = async () => { await bg; await bgVerify; };
-  return { connect, upload, markDirty, flushSoon, status, api, whenIdle, enabled: () => Boolean(base()) };
+  /** 等后台上传、账号核对、老云存档找回做完（测试用）。 */
+  const whenIdle = async () => { for (let i = 0; i < 3; i++) { await bg; await bgVerify; await bgLegacy; await bg; } };
+  /** 修复登录：只清掉本机登录信息（凭证、玩家号、开关、快速进入停用记录），下次打开重新用 TapTap 登录。存档和「有没有没传的改动」都不动，不会丢进度。 */
+  function repair() { for (const k of [TOKEN_KEY, PLAYER_KEY, CFG_KEY, SWITCH_KEY]) ls(k, null); st.player = null; }
+  return { connect, upload, markDirty, flushSoon, status, api: (m, p, b) => request(m, p, b), whenIdle, whenVerified, repair, enabled: () => Boolean(base()) };
 }
