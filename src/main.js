@@ -1,5 +1,5 @@
 import { Game } from './engine/game.js';
-import { SaveStore, mergeMeta, describeSave } from './engine/save.js';
+import { SaveStore, mergeMeta, describeSave, ROLE_MAX } from './engine/save.js';
 import { createCloudSync } from './engine/cloud.js';
 import { createServerSync } from './engine/serverSave.js';
 import { breadcrumb, sendFeedback, installErrorReporting } from './engine/report.js';
@@ -75,10 +75,9 @@ function formatHudNum(n) {
 const $ = (id) => document.getElementById(id);
 const store = new SaveStore();
 // v9.14 TapTap 云存档：跟着 TapTap 账号走；查清云端之前不上传，云端进度更多时停住等玩家找回
-const cloud = createCloudSync({ store, onStatus: () => onSyncStatus(cloud) });
-// v10.0.5 账号存档：TapTap 账号登录，进度以自家服务器为准（留最近 10 份）；TapTap 云存档在后台多备一份
-const server = createServerSync({ store, onStatus: () => onSyncStatus(server) });
-const sync = { booting: true, merging: false };
+const cloud = createCloudSync({ store, onStatus: () => { if (cloud.status().phase === 'ahead' && server.status().phase === 'ready') cloud.useLocal(); } });
+// v10.0.6 账号存档（照网游做法）：必须登录 TapTap 账号、联网才能玩；进度以自家服务器为准；TapTap 云存档只在后台多备一份
+const server = createServerSync({ store, onStatus: () => updateAccountUi(), onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => seedTitleMeta() });
 store.onChange = (kind) => { server.markDirty(kind !== 'auto'); cloud.markDirty(kind !== 'auto'); };
 const game = new Game({ meta: store.meta() || {} });
 // v10 仙界篇
@@ -286,102 +285,187 @@ function boot() {
 }
 
 /**
- * v10.0.5 账号存档（照正规游戏的做法）：打开游戏用 TapTap 账号登录 → 从我们的服务器拿进度 → 同步完才能进游戏。
- * 服务器是主存档；TapTap 云存档只在后台多备一份，并把老玩家以前存在那里的进度自动并过来。
- * 两边进度不一致时自动处理：跨世进度取多的那份，同一个存档位留更新的那份；不弹任何选择。
+ * v10.0.6 登录（照王者荣耀、原神、明日方舟的做法）：
+ * 打开游戏 → TapTap 账号登录、从服务器同步 → 「进入游戏」→ 大厅 → 选择角色。连不上就停在登录页，提示重试。
+ * 本地预览（没配服务器地址）跳过登录。
  */
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const lobby = { entered: false, userBtn: null };
+function tapUser() { try { return JSON.parse(localStorage.getItem('wendao.v3.tapUser') || 'null'); } catch { return null; } }
+function setTapUser(u) {
+  if (!u) return;
+  try { localStorage.setItem('wendao.v3.tapUser', JSON.stringify({ nickName: String(u.nickName || '').slice(0, 24), avatarUrl: String(u.avatarUrl || '') })); } catch { /* ignore */ }
+  updateAccountUi();
+}
+
+function setLobbyMode(entered) {
+  lobby.entered = entered;
+  $('login-box').hidden = entered || !server.enabled();
+  $('title-actions').hidden = !entered;
+  updateAccountUi();
+}
+
 async function startCloud() {
-  setTitleSyncing(true);
-  const run = (async () => {
-    // 容器可能稍晚注入 tap：没拿到就等一会儿再试一次
-    let s = await server.init();
-    if (s.phase === 'notap' && !(globalThis.tap || globalThis.TapTapH5)) { await wait(1500); s = await server.init(); }
-    if (s.phase === 'ahead') await autoMerge(server);
+  if (!server.enabled()) { setLobbyMode(true); return; }
+  setLobbyMode(false);
+  await doLogin();
+}
+
+async function doLogin() {
+  $('btn-enter').disabled = true;
+  $('btn-login-retry').hidden = true;
+  let s = await server.connect();
+  // 容器可能稍晚注入 tap：没拿到就等一会儿再试一次
+  if (s.phase === 'notap' && !(globalThis.tap || globalThis.TapTapH5)) { await wait(1500); s = await server.connect(); }
+  if (s.phase === 'ready') {
+    seedTitleMeta();
+    xianPanel.ensure();
+    $('btn-enter').disabled = false;
+    // 头像昵称：要先在 TapTap 后台开通小游戏隐私接口权限，开通前 TapTap 返回 1027，这里先不取
+  } else {
+    $('btn-login-retry').hidden = false;
+  }
+  updateAccountUi();
+}
+
+/** 老玩家第一次升级：TapTap 云存档里的老进度并进来一次，再把老玉简里不同的人物变成角色。 */
+async function migrateOldProgress() {
+  try {
     let c = await cloud.init();
     if (c.phase === 'off') { await wait(1500); c = await cloud.init(); }
-    if (c.phase === 'ahead') await autoMerge(cloud);
-  })().catch((e) => console.warn('存档同步出错', e));
-  // 最多等 6 秒：没网、没登录也不把玩家挡在门外（进度先存本机，恢复后自动同步）
-  await Promise.race([run, wait(6000)]);
-  setTitleSyncing(false);
-  run.then(() => updateAccountLine());
-}
-
-/** 自动合并另一边的进度（不弹窗）。 */
-async function autoMerge(src) {
-  if (sync.merging) return;
-  sync.merging = true;
-  updateAccountLine();
-  try {
-    const res = await src.restore(async (slot, local, remote) => ((Number(remote?.savedAt) || 0) > (Number(local?.savedAt) || 0) ? 'cloud' : 'local'));
-    // 正在玩的那一世被换成更新的那份：回卷首，免得马上被当前这一世的自动存档盖回去
-    if (res.replaced.map(String).includes('0') && game.state && !$('game-screen').hidden) {
-      game.state = null;
-      showScreen('title');
-    }
-    if (game.state) game.state.meta = mergeMeta(store.meta(), game.state.meta);
-    seedTitleMeta();
-    xianPanel.ensure(); // 并进来的存档里修成过大罗、但还没有仙身：现在补上
-    if (!$('save-overlay').hidden) renderSlots();
-    // 合并后的结果两边都要传
-    server.markDirty(true);
-    cloud.markDirty(true);
+    if (c.phase === 'ahead') await cloud.restore(async (slot, local, remote) => ((Number(remote?.savedAt) || 0) > (Number(local?.savedAt) || 0) ? 'cloud' : 'local'));
   } catch (err) {
-    console.warn('存档同步失败', err);
-  } finally {
-    sync.merging = false;
-    renderCloudBox();
-    updateAccountLine();
+    console.warn('并入 TapTap 云存档失败', err);
   }
+  store.migrateLegacySlots();
+  seedTitleMeta();
 }
 
-/** 同步状态变了：更新显示；启动之后某一边才发现进度更多（比如网络恢复），也自动并过来。 */
-function onSyncStatus(src) {
-  if (!$('save-overlay')?.hidden) renderCloudBox();
-  updateAccountLine();
-  if (!sync.booting && !sync.merging && src.status().phase === 'ahead') autoMerge(src);
+/** 「进入游戏」做成 TapTap 的授权按钮：第一次点会弹 TapTap 授权（头像、昵称），同意或拒绝都进游戏。 */
+async function prepareUserInfoButton() {
+  const tap = globalThis.tap || globalThis.TapTapH5;
+  if (!tap || typeof tap.getSetting !== 'function') return;
+  const auth = await new Promise((r) => { try { tap.getSetting({ success: (x) => r(x?.authSetting || {}), fail: () => r({}) }); } catch { r({}); } setTimeout(() => r({}), 3000); });
+  if (auth['scope.userInfo']) {
+    try { tap.getUserInfo({ success: (x) => setTapUser(x?.userInfo) }); } catch { /* ignore */ }
+    return;
+  }
+  if (typeof tap.createUserInfoButton !== 'function' || lobby.userBtn || lobby.entered) return;
+  const el = $('btn-enter');
+  const b = el.getBoundingClientRect();
+  // TapTap 的授权按钮不支持透明：照游戏里这个按钮当前的配色画一个一样的
+  const cs = getComputedStyle(el);
+  const hex = (c, fb) => { const m = String(c).match(/\d+(\.\d+)?/g); if (!m || m.length < 3) return fb; return `#${m.slice(0, 3).map((v) => Math.round(Number(v)).toString(16).padStart(2, '0')).join('')}`; };
+  try {
+    lobby.userBtn = tap.createUserInfoButton({
+      type: 'text', text: el.textContent.trim() || '进入游戏',
+      style: {
+        left: b.left, top: b.top, width: b.width, height: b.height, lineHeight: b.height,
+        backgroundColor: hex(cs.backgroundColor, '#3b2d12'), borderColor: hex(cs.borderTopColor, '#e6b95c'),
+        borderWidth: Math.max(1, Math.round(parseFloat(cs.borderTopWidth) || 3)), borderRadius: 0,
+        color: hex(cs.color, '#f5d27a'), fontSize: Math.round(parseFloat(cs.fontSize) || 18), textAlign: 'center',
+      },
+    });
+    lobby.userBtn.onTap((res) => { if (res?.userInfo) setTapUser(res.userInfo); enterLobby(); });
+  } catch { lobby.userBtn = null; }
 }
 
-/** 首页：同步完之前「继续 / 踏入仙途」先等一等。 */
-function setTitleSyncing(on) {
-  sync.booting = on;
-  for (const id of ['btn-continue', 'btn-new']) { const b = $(id); if (b) b.disabled = on; }
-  updateAccountLine();
+function enterLobby() {
+  if (lobby.entered) return;
+  try { lobby.userBtn?.destroy?.(); } catch { /* ignore */ }
+  lobby.userBtn = null;
+  sfx.play('chime');
+  setLobbyMode(true);
+  seedTitleMeta();
 }
 
-/** 账号一行字（首页底下和存档面板里用）。 */
-function accountText() {
+/** 账号显示：登录页的头像昵称和状态；大厅底下一行。 */
+function updateAccountUi() {
   const s = server.status();
-  const c = cloud.status();
-  const inTap = Boolean(globalThis.tap || globalThis.TapTapH5);
-  if (s.phase === 'off') return c.phase === 'ready' ? 'TapTap 云存档已开启' : '';
-  if (sync.merging || s.phase === 'connecting' || (sync.booting && !['notap', 'error'].includes(s.phase))) return '正在登录 TapTap、同步存档……';
-  if (s.phase === 'ready' || s.phase === 'ahead') {
-    const no = s.player?.no ? ` · 玩家号 ${s.player.no}` : '';
-    const when = s.busy ? '正在同步……' : s.lastSyncAt ? `存档已同步 ${new Date(s.lastSyncAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '存档已同步';
-    return `TapTap 账号已登录${no} · ${when}`;
+  const u = tapUser();
+  const no = s.player?.no ? `玩家号 ${s.player.no}` : '';
+  const name = u?.nickName || 'TapTap 账号';
+  const av = $('login-avatar');
+  if (av) { av.hidden = !u?.avatarUrl; if (u?.avatarUrl && av.src !== u.avatarUrl) av.src = u.avatarUrl; }
+  if ($('login-name')) $('login-name').textContent = s.phase === 'ready' ? `${name}${no ? ` · ${no}` : ''}` : 'TapTap 账号';
+  const status = s.phase === 'ready' ? '已登录，存档已同步'
+    : s.phase === 'connecting' || s.phase === 'idle' ? '正在登录、同步存档……'
+      : s.phase === 'notap' ? '请先在 TapTap 里登录账号，再点重试'
+        : '网络连接失败，请检查网络后重试';
+  if ($('login-status')) { $('login-status').textContent = status; $('login-status').classList.toggle('is-err', ['error', 'notap'].includes(s.phase)); }
+  const line = $('title-account');
+  if (line) {
+    if (!server.enabled() || !lobby.entered) { line.hidden = true; return; }
+    const sync = s.phase === 'ready' ? (s.busy ? '正在同步……' : s.dirty ? '有改动，稍后自动同步' : '存档已同步') : s.phase === 'connecting' ? '正在重连……' : '网络断开，恢复后自动同步';
+    line.hidden = false;
+    line.innerHTML = `${u?.avatarUrl ? `<img class="title-avatar" src="${escapeHtml(u.avatarUrl)}" alt="" />` : ''}<span>${escapeHtml(name)}${no ? ` · ${no}` : ''} · ${escapeHtml(sync)}</span>`;
   }
-  if (s.phase === 'notap') return inTap ? '没有登录 TapTap 账号，进度先存在本机，登录后自动同步' : '';
-  return '暂时连不上服务器，进度先存在本机，恢复后自动同步';
-}
-function updateAccountLine() {
-  const el = $('title-account');
-  if (el) { const t = accountText(); el.textContent = t; el.hidden = !t; }
 }
 
-/** 存档面板里的账号一行（只看状态，不需要玩家操作）。 */
-function renderCloudBox() {
-  const box = $('cloud-box');
-  if (!box) return;
-  const text = accountText();
-  box.innerHTML = text ? `
-    <div class="slot cloud-slot">
-      <div class="slot-info"><b>账号存档</b><span>${escapeHtml(text)}</span></div>
-    </div>` : '';
+/* ---------------- v10.0.6 选择角色（最多 ROLE_MAX 个） ---------------- */
+function openRoles() {
+  if (ui.adBusy) return;
+  renderRoles();
+  $('roles-overlay').hidden = false;
+}
+function renderRoles() {
+  const list = store.roles();
+  const used = list.filter((r) => r.data || r.parked).length;
+  $('roles-title').textContent = `选择角色（${used}/${ROLE_MAX}）`;
+  $('roles-list').innerHTML = list.map((r) => {
+    const n = r.role + 1;
+    if (!r.data) {
+      return `<div class="slot role-slot is-empty"><div class="slot-info"><b>角色 ${n} · 空</b><span>还没有角色</span></div><div class="slot-actions"><button class="mini" data-role-new="${r.role}">创建角色</button></div></div>`;
+    }
+    const d = r.info;
+    const line = r.finished ? `此世已终 · ${d.realm} · ${d.age}岁` : `${d.realm} · ${d.age}岁 · ${d.location}`;
+    const cur = r.role === store.role && game.state ? '<i class="role-cur">当前</i>' : '';
+    return `<div class="slot role-slot${r.role === store.role ? ' is-current' : ''}"><div class="slot-info"><b>角色 ${n} · ${escapeHtml(d.name)}${cur}</b><span>${escapeHtml(line)}</span></div><div class="slot-actions"><button class="mini" data-role-enter="${r.role}">进入</button><button class="mini ghost" data-role-del="${r.role}">删除</button></div></div>`;
+  }).join('');
+}
+/** 离开当前这一世（切角色、回大厅前）先存好。 */
+function leaveCurrentLife() {
+  if (game.state && !$('game-screen').hidden) { game.markSeen(Date.now()); store.save(0, game); }
+}
+function wireRoles() {
+  $('btn-roles')?.addEventListener('click', () => { sfx.play('click'); openRoles(); });
+  $('btn-enter')?.addEventListener('click', () => { if (!$('btn-enter').disabled) enterLobby(); });
+  $('btn-login-retry')?.addEventListener('click', () => { sfx.play('click'); doLogin(); });
+  $('roles-list')?.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b || ui.adBusy) return;
+    if (b.dataset.roleEnter != null) {
+      leaveCurrentLife();
+      store.setRole(Number(b.dataset.roleEnter));
+      game.state = null;
+      $('roles-overlay').hidden = true;
+      continueGame();
+    } else if (b.dataset.roleNew != null) {
+      leaveCurrentLife();
+      store.setRole(Number(b.dataset.roleNew));
+      game.state = null;
+      $('roles-overlay').hidden = true;
+      sfx.play('click');
+      restoreCreateDraft();
+      renderTalents();
+      renderCreateChoices();
+      showScreen('create');
+    } else if (b.dataset.roleDel != null) {
+      const r = Number(b.dataset.roleDel);
+      const d = store.roles()[r];
+      const ok = await confirmInGame(`删除角色「${d?.info?.name || ''}」？\n这个角色的这一世会永久消失，删除后找不回来。轮回点、解锁的出身和机缘、仙身这些账号进度不受影响。`, '删除角色', '取消');
+      if (!ok) return;
+      if (r === store.role && game.state) game.state = null;
+      store.removeRole(r);
+      renderRoles();
+      seedTitleMeta();
+      toast('角色已删除');
+    }
+  });
 }
 
-function wireCloudBox() { /* v10.0.5：存档面板只显示状态，没有按钮 */ }
+function renderCloudBox() { /* v10.0.6：没有存档面板了 */ }
+function wireCloudBox() { wireRoles(); }
 
 function initAdSimulator() {
   registerAdSimulator((placement, signal) => new Promise((resolve) => {
@@ -515,13 +599,11 @@ function seedTitleMeta() {
   try {
     const rawMeta = store.meta();
     const meta = rawMeta ? migrateMeta({ ...rawMeta }) : null;
-    const auto = store.load(0);
-    if (auto) {
-      $('btn-continue').hidden = false;
-      $('btn-continue').textContent = `${auto.state.flags?.finished ? '继续终章' : '继续今生'} · ${auto.state.char.name}`;
-    } else {
-      $('btn-continue').hidden = true;
-    }
+    // v10.0.6：大厅只有「选择角色」，继续 / 新建都在角色列表里
+    $('btn-continue').hidden = true;
+    $('btn-new').hidden = true;
+    const used = store.roles().filter((r) => r.data || r.parked).length;
+    if ($('btn-roles')) $('btn-roles').textContent = used ? `选择角色 · ${used}/${ROLE_MAX}` : '创建角色';
     const dailyBtn = $('btn-daily');
     if (dailyBtn) {
       const st = checkinStatus(meta || {});
@@ -544,7 +626,7 @@ function seedTitleMeta() {
   } catch (err) {
     console.warn('读取卷首存档摘要异常', err);
     $('btn-continue').hidden = true;
-    $('title-meta').textContent = '本地存档读取异常，可直接踏入新世或导入备份存档。';
+    $('title-meta').textContent = '存档读取异常，请重新进入游戏。';
   }
 }
 
@@ -1350,7 +1432,7 @@ function continueGame() {
     const data = store.load(0);
     if (!data) {
       $('btn-continue').hidden = true;
-      toast('自动存档不存在或已损坏，请踏入新世或读取手动玉简');
+      toast('这个角色的存档读不出来，可以删除后重新创建');
       return;
     }
     data.state.meta = mergeMeta(store.meta(), data.state.meta);
@@ -2826,10 +2908,9 @@ function wireTopbar() {
     syncPreferenceButtons();
     toast(on ? '音效已开' : '音效已关');
   });
-  $('btn-save').addEventListener('click', () => openSave('save'));
+  $('btn-save').addEventListener('click', () => {});
   // 手机顶栏只留年份和菜单；存读档、音效收进菜单
-  $('menu-save').addEventListener('click', () => { $('menu-overlay').hidden = true; openSave('save'); });
-  $('menu-load').addEventListener('click', () => { $('menu-overlay').hidden = true; openSave('load'); });
+  $('menu-load').addEventListener('click', () => { $('menu-overlay').hidden = true; leaveCurrentLife(); seedTitleMeta(); showScreen('title'); openRoles(); });
   $('menu-sound').addEventListener('click', () => $('btn-sound').click());
   const toggleMusic = () => {
     const on = sfx.toggleMusic();
@@ -2842,7 +2923,7 @@ function wireTopbar() {
   $('menu-ui').addEventListener('click', () => cycleUiStyle());
   $('btn-ui-title')?.addEventListener('click', () => cycleUiStyle());
   syncUiStyleLabels();
-  $('btn-load').addEventListener('click', () => openSave('load'));
+  $('btn-load').addEventListener('click', () => { if (ui.adBusy) return; leaveCurrentLife(); seedTitleMeta(); showScreen('title'); openRoles(); });
   $('btn-codex').addEventListener('click', () => openCodex());
   $('btn-menu').addEventListener('click', () => {
     if (ui.adBusy) return;
@@ -3024,7 +3105,7 @@ function wireOverlays() {
       return;
     }
     // 不用浏览器原生 confirm：TapTap 容器里原生弹窗可能不显示，导致按钮点了没反应
-    if (await confirmInGame('重开一世？当前进度会自动存入自动存档槽。', '重开一世')) {
+    if (await confirmInGame('重开一世？这个角色当前这一世会被放弃，重新投胎（轮回点、解锁等账号进度保留）。', '重开一世')) {
       if (game.state && !game.state.flags.finished) store.save(0, game);
       store.clearCreateDraft();
       game.state = null;
@@ -3427,8 +3508,6 @@ function wireKeyboard() {
     if ($('game-screen').hidden) return;
     if (document.querySelector('.overlay:not([hidden])')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 's' || e.key === 'S') { e.preventDefault(); openSave('save'); return; }
-    if (e.key === 'l' || e.key === 'L') { e.preventDefault(); openSave('load'); return; }
     if (e.key === 'c' || e.key === 'C') { e.preventDefault(); openCodex(); return; }
     if (e.key >= '1' && e.key <= '9') {
       const idx = Number(e.key) - 1;

@@ -70,9 +70,19 @@
       <p class="eyebrow">凡人修仙 · 轮回重修</p>
       <h1 class="game-title">这仙我修定了</h1>
       <p class="title-sub">自一介凡躯踏入仙途。身陨之后魂识不散，带着轮回手札与机缘回到第一年，再走一遍。</p>
-      <div class="title-actions">
+      <!-- v10.0.6 登录：TapTap 账号，必须联网 -->
+      <div class="login-box" id="login-box" hidden>
+        <div class="login-account">
+          <img class="login-avatar" id="login-avatar" alt="" hidden />
+          <div class="login-who"><b id="login-name">TapTap 账号</b><span id="login-status">正在连接服务器……</span></div>
+        </div>
+        <button id="btn-enter" class="btn btn-primary login-enter" type="button" disabled>进入游戏</button>
+        <button id="btn-login-retry" class="btn btn-ghost btn-sm" type="button" hidden>重试</button>
+      </div>
+      <div class="title-actions" id="title-actions">
+        <button id="btn-roles" class="btn btn-primary">选择角色</button>
         <button id="btn-continue" class="btn btn-primary" hidden>继续今生</button>
-        <button id="btn-new" class="btn btn-primary-outline">踏入仙途</button>
+        <button id="btn-new" class="btn btn-primary-outline" hidden>踏入仙途</button>
         <button id="btn-shop" class="btn btn-ghost">轮回宝阁</button>
         <button id="btn-daily" class="btn btn-ghost">每日机缘</button>
         <button id="btn-xian" class="btn btn-primary-outline btn-xian" hidden>仙界</button>
@@ -176,8 +186,8 @@
       </div>
       <div class="topbar-actions">
         <button id="btn-sound" class="icon-btn" title="音效开关">静</button>
-        <button id="btn-save" class="icon-btn" title="存档 (S)">存</button>
-        <button id="btn-load" class="icon-btn" title="读档 (L)">读</button>
+        <button id="btn-save" class="icon-btn" title="存档" hidden>存</button>
+        <button id="btn-load" class="icon-btn" title="切换角色">角</button>
         <button id="btn-codex" class="icon-btn" title="图鉴 (C)">鉴</button>
         <button id="btn-menu" class="icon-btn" title="菜单">≡</button>
       </div>
@@ -290,7 +300,19 @@
     </div>
   </div>
 
-  <!-- 存档 -->
+  <!-- v10.0.6 选择角色 -->
+  <div class="overlay" id="roles-overlay" hidden>
+    <div class="modal px-frame">
+      <header class="modal-head">
+        <h3 id="roles-title">选择角色</h3>
+        <button class="icon-btn" data-close="roles-overlay" aria-label="关闭">×</button>
+      </header>
+      <div class="slots" id="roles-list"></div>
+      <p class="roles-tip">每个角色各走各的一世，进度自动保存在你的账号下。轮回点、解锁的出身和机缘、仙身是账号共用的。</p>
+    </div>
+  </div>
+
+  <!-- 存档（v10.0.6 起不再打开：没有手动存读档） -->
   <div class="overlay" id="save-overlay" hidden>
     <div class="modal px-frame">
       <header class="modal-head">
@@ -300,8 +322,8 @@
       <div class="cloud-box" id="cloud-box"></div>
       <div class="slots" id="slot-list"></div>
       <footer class="modal-foot">
-        <button class="btn btn-ghost btn-sm" id="btn-export">导出存档文件</button>
-        <label class="btn btn-ghost btn-sm file-btn">导入存档文件<input type="file" id="import-file" accept="application/json" hidden /></label>
+        <button class="btn btn-ghost btn-sm" id="btn-export" hidden>导出存档文件</button>
+        <label class="btn btn-ghost btn-sm file-btn" hidden>导入存档文件<input type="file" id="import-file" accept="application/json" hidden /></label>
       </footer>
     </div>
   </div>
@@ -355,8 +377,8 @@
         <button class="icon-btn" data-close="menu-overlay" aria-label="关闭">×</button>
       </header>
       <div class="menu-list">
-        <button class="menu-item menu-mobile-only" id="menu-save">存档</button>
-        <button class="menu-item menu-mobile-only" id="menu-load">读档</button>
+        <button class="menu-item" id="menu-save" hidden>存档</button>
+        <button class="menu-item" id="menu-load">切换角色</button>
         <button class="menu-item menu-mobile-only" id="menu-sound">音效开关</button>
         <button class="menu-item" id="menu-xian" hidden>仙界</button>
         <button class="menu-item" id="menu-music">背景音乐：开</button>
@@ -431,9 +453,9 @@
       </header>
       <div class="codex-body privacy-body">
         <p><b>开发者：</b>浩然游戏工作室</p>
-        <p><b>1. 本地存档与基础数据</b>：本游戏为像素文字修仙游戏，您的角色进度、轮回手札、轮回积分与设置保存在设备本地存储（localStorage），不强制要求注册账号，不会上传您的个人敏感信息。</p>
-        <p><b>1.1 存档备份（开发者服务器 + TapTap 云存档）</b>：为防止清理数据、更换设备后丢档，游戏会把上述游戏进度做两份备份：一份上传到开发者自己的存档服务器（境外服务器，只保存每位玩家最近 10 份存档），一份通过 TapTap 官方云存档功能保存在您的 TapTap 账号下。上传开发者服务器时，会用 TapTap 登录换取的匿名玩家编号（无法获取时用本机随机生成的设备编号）区分不同玩家，不收集姓名、手机号等个人身份信息。开发者可以查看这些存档，仅用于找回存档、排查问题和改进游戏，不会出售或提供给第三方。</p>
-        <p><b>1.2 问题反馈与错误报告</b>：游戏出错时会自动把错误信息、最近几步操作、游戏版本和设备型号（不含个人身份信息）发送到开发者服务器，便于修复问题；您在「问题反馈」里主动发送的文字和勾选附上的存档也会发送到该服务器。如需删除您的服务器存档，可通过下方方式联系开发者。</p>
+        <p><b>1. 账号与游戏进度</b>：本游戏需使用 TapTap 账号登录并联网游玩。登录时，游戏通过 TapTap 官方登录接口取得一个只代表本游戏的匿名玩家编号，用来区分不同玩家；不收集您的手机号、姓名等个人身份信息。您的角色、轮回进度和设置保存在开发者自己的游戏服务器上（境外服务器，每位玩家保留最近 10 份），手机上只保留临时缓存，因此更换设备或清理数据后登录即可继续游戏。开发者可以查看这些游戏进度，仅用于保存和同步存档、排查问题和改进游戏，不会出售或提供给第三方。</p>
+        <p><b>1.1 TapTap 云存档</b>：游戏同时会通过 TapTap 官方云存档功能，把游戏进度在您的 TapTap 账号下多备份一份。</p>
+        <p><b>1.2 问题反馈与错误报告</b>：游戏出错时会自动把错误信息、最近几步操作、游戏版本和设备型号（不含个人身份信息）发送到开发者服务器，便于修复问题；您在「问题反馈」里主动发送的文字和勾选附上的存档也会发送到该服务器。如需删除您在服务器上的游戏数据，可通过下方方式联系开发者。</p>
         <p><b>2. 激励视频广告说明</b>：在 TapTap 平台游玩时，游戏内提供完全自愿的激励视频功能（如逆天改命原地复活、锁定出身/金手指本世免费试用、额外测灵、终局轮回积分加领与每日赐福）。仅当您主动点击观看按钮时，才会调用 TapTap 官方广告组件（TapADN / TapTap 小游戏激励视频）加载并播放广告；不观看广告完全不影响正常免费通关。</p>
         <p><b>3. 权限与未成年人保护</b>：本游戏不申请通讯录、相册、定位或麦克风等无关系统权限。如您为未成年人，请在监护人指导下合理安排游玩时间。</p>
         <p><b>4. 联系与反馈</b>：如对隐私或游戏内容有任何疑问，欢迎通过 TapTap 游戏详情页「浩然游戏工作室」官方入口联系反馈。</p>

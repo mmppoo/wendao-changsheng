@@ -3255,3 +3255,23 @@ body.is-ad-loading #ad-loading-overlay {
 /* v10.0.5 首页账号一行 */
 .title-account { margin: 0.4rem 0 0; font-size: 0.72rem; line-height: 1.6; color: var(--paper-faint); text-align: center; letter-spacing: 0.04em; }
 .title-actions .btn:disabled { opacity: 0.55; cursor: wait; }
+
+/* v10.0.6 登录页 */
+.login-box { display: flex; flex-direction: column; align-items: stretch; gap: 0.7rem; margin: 1.2rem auto 0.4rem; width: min(100%, 22rem); }
+.login-account { display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 0.85rem; border: 2px solid var(--line-strong); background: var(--ink-0); }
+.login-avatar { width: 42px; height: 42px; flex: none; border: 2px solid var(--gold-dim); image-rendering: auto; object-fit: cover; }
+.login-who { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; text-align: left; }
+.login-who b { font-weight: 500; font-size: 0.92rem; color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.login-who span { font-size: 0.72rem; color: var(--paper-faint); line-height: 1.5; }
+.login-who span.is-err { color: #f0a08a; }
+.login-enter { font-size: 1.05rem; padding: 0.85rem 1rem; }
+.login-enter:disabled { opacity: 0.55; cursor: wait; }
+.title-account { display: flex; align-items: center; justify-content: center; gap: 0.45rem; }
+.title-avatar { width: 20px; height: 20px; border: 1px solid var(--gold-dim); object-fit: cover; }
+
+/* v10.0.6 选择角色 */
+.role-slot.is-empty { border-style: dashed; opacity: 0.85; }
+.role-slot.is-current { border-color: var(--gold-dim); }
+.role-cur { margin-left: 0.4rem; font-style: normal; font-size: 0.66rem; color: var(--jade, #8fd3b0); }
+.slot-actions .mini.ghost { background: transparent; color: var(--paper-faint); border-color: var(--line); box-shadow: none; }
+.roles-tip { margin: 0.4rem 1.1rem 1rem; font-size: 0.7rem; line-height: 1.7; color: var(--paper-faint); }
