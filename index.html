@@ -7,6 +7,8 @@
 <meta name="wendao-taptap-rewarded-ad-unit" content="" />
 <meta name="wendao-taptap-rewarded-ad-unit-landscape" content="" />
 <meta name="wendao-privacy-url" content="" />
+<meta name="wendao-api-base" content="" />
+<meta name="wendao-version" content="" />
 <title>这仙我修定了 · 像素修仙 RPG</title>
 <meta name="description" content="像素国风修仙模拟：十一种出身、十一种金手指，从凡人修起，身死之后带着记忆轮回重修。" />
 <script>
@@ -80,6 +82,7 @@
         <button id="btn-ui-title" class="ui-switch" type="button">界面风格</button>
         <button id="btn-music-title" class="ui-switch" type="button">背景音乐：开</button>
         <button id="btn-privacy-title" class="ui-switch" type="button">隐私政策</button>
+        <button id="btn-feedback-title" class="ui-switch" type="button" hidden>问题反馈</button>
       </div>
       <div class="title-highlights" aria-label="游戏特性">
         <span>十一种出身</span>
@@ -359,6 +362,7 @@
         <button class="menu-item" id="menu-ui">界面风格</button>
         <button class="menu-item" id="menu-restart">重入轮回</button>
         <button class="menu-item" id="menu-title">返回卷首</button>
+        <button class="menu-item" id="menu-feedback" hidden>问题反馈</button>
         <button class="menu-item" id="menu-help">修行指引</button>
         <button class="menu-item" id="menu-privacy">隐私政策</button>
         <button class="menu-item" id="menu-about">关于本作</button>
@@ -368,6 +372,24 @@
   </div>
 
   <!-- 隐私政策（TapTap 合规内置声明） -->
+  <!-- v10.0.4 问题反馈 -->
+  <div class="overlay" id="feedback-overlay" hidden>
+    <div class="modal px-frame modal-narrow">
+      <header class="modal-head">
+        <h3>问题反馈</h3>
+        <button class="icon-btn" data-close="feedback-overlay" aria-label="关闭">×</button>
+      </header>
+      <div class="codex-body feedback-body">
+        <p class="feedback-tip">遇到卡住、丢档、看不懂的地方，或者有想法，都可以写在这里，会直接送到开发者手里。</p>
+        <textarea id="feedback-text" maxlength="2000" rows="6" placeholder="比如：第几世、在做什么、出了什么问题"></textarea>
+        <label class="feedback-check"><input type="checkbox" id="feedback-save" checked /> 附上我的存档（方便复现问题，只用于查问题）</label>
+        <div class="shop-foot">
+          <span class="shop-mile" id="feedback-status"></span>
+          <button type="button" class="btn btn-primary btn-sm" id="feedback-send">发送</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <!-- v10 仙界篇 -->
   <div class="overlay" id="xian-overlay" hidden>
     <div class="modal px-frame xian-modal">
@@ -408,8 +430,9 @@
       </header>
       <div class="codex-body privacy-body">
         <p><b>开发者：</b>浩然游戏工作室</p>
-        <p><b>1. 本地存档与基础数据</b>：本游戏为单机像素文字修仙游戏，您的角色进度、轮回手札、轮回积分与设置均保存在设备本地存储（localStorage），不强制要求注册账号，亦不会在未经许可时上传您的个人敏感信息。</p>
-        <p><b>1.1 TapTap 云存档</b>：在 TapTap 内游玩时，游戏会通过 TapTap 官方云存档功能，把上述游戏进度（不含任何个人身份信息）备份到您的 TapTap 账号下，用于清理数据或更换设备后找回存档。备份由 TapTap 平台保存，开发者不运营任何服务器、无法查看他人存档。</p>
+        <p><b>1. 本地存档与基础数据</b>：本游戏为像素文字修仙游戏，您的角色进度、轮回手札、轮回积分与设置保存在设备本地存储（localStorage），不强制要求注册账号，不会上传您的个人敏感信息。</p>
+        <p><b>1.1 存档备份（开发者服务器 + TapTap 云存档）</b>：为防止清理数据、更换设备后丢档，游戏会把上述游戏进度做两份备份：一份上传到开发者自己的存档服务器（境外服务器，只保存每位玩家最近 10 份存档），一份通过 TapTap 官方云存档功能保存在您的 TapTap 账号下。上传开发者服务器时，会用 TapTap 登录换取的匿名玩家编号（无法获取时用本机随机生成的设备编号）区分不同玩家，不收集姓名、手机号等个人身份信息。开发者可以查看这些存档，仅用于找回存档、排查问题和改进游戏，不会出售或提供给第三方。</p>
+        <p><b>1.2 问题反馈与错误报告</b>：游戏出错时会自动把错误信息、最近几步操作、游戏版本和设备型号（不含个人身份信息）发送到开发者服务器，便于修复问题；您在「问题反馈」里主动发送的文字和勾选附上的存档也会发送到该服务器。如需删除您的服务器存档，可通过下方方式联系开发者。</p>
         <p><b>2. 激励视频广告说明</b>：在 TapTap 平台游玩时，游戏内提供完全自愿的激励视频功能（如逆天改命原地复活、锁定出身/金手指本世免费试用、额外测灵、终局轮回积分加领与每日赐福）。仅当您主动点击观看按钮时，才会调用 TapTap 官方广告组件（TapADN / TapTap 小游戏激励视频）加载并播放广告；不观看广告完全不影响正常免费通关。</p>
         <p><b>3. 权限与未成年人保护</b>：本游戏不申请通讯录、相册、定位或麦克风等无关系统权限。如您为未成年人，请在监护人指导下合理安排游玩时间。</p>
         <p><b>4. 联系与反馈</b>：如对隐私或游戏内容有任何疑问，欢迎通过 TapTap 游戏详情页「浩然游戏工作室」官方入口联系反馈。</p>
