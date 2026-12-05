@@ -75,9 +75,10 @@ function formatHudNum(n) {
 const $ = (id) => document.getElementById(id);
 const store = new SaveStore();
 // v9.14 TapTap 云存档：跟着 TapTap 账号走；查清云端之前不上传，云端进度更多时停住等玩家找回
-const cloud = createCloudSync({ store, onStatus: () => { if (!$('save-overlay')?.hidden) renderCloudBox(); } });
-// v10.0.4 存档双备份：先传自家服务器（留最近 10 份，能看到问题），再传 TapTap 云存档
-const server = createServerSync({ store, onStatus: () => { if (!$('save-overlay')?.hidden) renderCloudBox(); } });
+const cloud = createCloudSync({ store, onStatus: () => onSyncStatus(cloud) });
+// v10.0.5 账号存档：TapTap 账号登录，进度以自家服务器为准（留最近 10 份）；TapTap 云存档在后台多备一份
+const server = createServerSync({ store, onStatus: () => onSyncStatus(server) });
+const sync = { booting: true, merging: false };
 store.onChange = (kind) => { server.markDirty(kind !== 'auto'); cloud.markDirty(kind !== 'auto'); };
 const game = new Game({ meta: store.meta() || {} });
 // v10 仙界篇
@@ -284,193 +285,103 @@ function boot() {
   startCloud();
 }
 
-/** v9.14 启动云存档：容器可能稍晚注入 tap，没拿到就过一会儿再试两次。 */
-function startCloud() {
-  let prompted = false;
-  const tryInit = async () => {
-    const st = await cloud.init();
-    if (st.phase === 'ahead' && !prompted) {
-      prompted = true;
-      offerCloudRestore();
-    }
-    return st.phase;
-  };
-  tryInit().then((phase) => {
-    if (phase !== 'off') return;
-    setTimeout(() => { if (cloud.status().phase === 'off') tryInit(); }, 1500);
-    setTimeout(() => { if (cloud.status().phase === 'off') tryInit(); }, 5000);
-  });
-  // 自家服务器备份：稍等 tap 注入（登录要用），云端已在提示找回时不重复提示
-  setTimeout(async () => {
-    const st = await server.init();
-    if (st.phase === 'ahead' && cloud.status().phase !== 'ahead' && !prompted) {
-      prompted = true;
-      offerServerRestore();
-    }
-  }, 2000);
+/**
+ * v10.0.5 账号存档（照正规游戏的做法）：打开游戏用 TapTap 账号登录 → 从我们的服务器拿进度 → 同步完才能进游戏。
+ * 服务器是主存档；TapTap 云存档只在后台多备一份，并把老玩家以前存在那里的进度自动并过来。
+ * 两边进度不一致时自动处理：跨世进度取多的那份，同一个存档位留更新的那份；不弹任何选择。
+ */
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function startCloud() {
+  setTitleSyncing(true);
+  const run = (async () => {
+    // 容器可能稍晚注入 tap：没拿到就等一会儿再试一次
+    let s = await server.init();
+    if (s.phase === 'notap' && !(globalThis.tap || globalThis.TapTapH5)) { await wait(1500); s = await server.init(); }
+    if (s.phase === 'ahead') await autoMerge(server);
+    let c = await cloud.init();
+    if (c.phase === 'off') { await wait(1500); c = await cloud.init(); }
+    if (c.phase === 'ahead') await autoMerge(cloud);
+  })().catch((e) => console.warn('存档同步出错', e));
+  // 最多等 6 秒：没网、没登录也不把玩家挡在门外（进度先存本机，恢复后自动同步）
+  await Promise.race([run, wait(6000)]);
+  setTitleSyncing(false);
+  run.then(() => updateAccountLine());
 }
 
-async function offerServerRestore() {
-  if (ui.adBusy || document.getElementById('confirm-overlay')) return;
-  const c = server.status().remote?.summary;
-  const ok = await confirmInGame(`存档服务器上找到你的存档（${cloudSummaryText({ ...c, t: server.status().remote?.savedAt })}），比这台手机上的进度多。要找回吗？找回会和本机合并，已有的不会丢。`, '找回', '暂不');
-  if (ok) await doCloudRestore(server, '存档服务器');
-  else toast('可以随时在「读档」里找回。');
-}
-
-function cloudSummaryText(c) {
-  if (!c) return '';
-  const when = c.t ? new Date(c.t).toLocaleString('zh-CN', { hour12: false }) : '';
-  return `第 ${c.cycle || 1} 世 · 轮回点 ${c.karma || 0} · 玉简 ${c.n || 0} 份${when ? ` · ${when}` : ''}`;
-}
-
-async function offerCloudRestore() {
-  if (ui.adBusy || document.getElementById('confirm-overlay')) return;
-  const c = cloud.status().cloud;
-  const ok = await confirmInGame(`TapTap 云端找到你的存档（${cloudSummaryText(c)}），比这台手机上的进度多。要找回吗？找回会和本机合并，已有的不会丢。`, '找回', '暂不');
-  if (ok) await doCloudRestore();
-  else toast('可以随时在「读档」里找回。找回之前不会上传，云端那份不会被覆盖。');
-}
-
-function cloudSlotName(slot) {
-  if (String(slot) === '0') return '自动存档';
-  if (slot === 'park') return '收着的那一世';
-  return `第 ${slot} 号玉简`;
-}
-
-function saveLineText(data) {
-  const d = describeSave(data);
-  if (!d) return '空';
-  const when = data.savedAt ? new Date(data.savedAt).toLocaleString('zh-CN', { hour12: false }) : '';
-  return `${d.name} · ${d.realm} · ${d.age}岁${when ? ` · ${when}` : ''}`;
-}
-
-async function doCloudRestore(src = cloud, label = 'TapTap 云端') {
-  if (ui.adBusy) return;
+/** 自动合并另一边的进度（不弹窗）。 */
+async function autoMerge(src) {
+  if (sync.merging) return;
+  sync.merging = true;
+  updateAccountLine();
   try {
-    toast(`正在从${label}取回存档……`);
-    const res = await src.restore(async (slot, local, remote) => {
-      const pick = await confirmInGame(`${cloudSlotName(slot)}两边不一样：\n本机：${saveLineText(local)}\n${label}：${saveLineText(remote)}\n留哪一份？`, `用${label === 'TapTap 云端' ? '云端' : '服务器'}的`, '留本机的');
-      return pick ? 'cloud' : 'local';
-    });
-    // 正在玩的那一世被换成云端的：回卷首，免得马上被当前这一世的自动存档盖回去
+    const res = await src.restore(async (slot, local, remote) => ((Number(remote?.savedAt) || 0) > (Number(local?.savedAt) || 0) ? 'cloud' : 'local'));
+    // 正在玩的那一世被换成更新的那份：回卷首，免得马上被当前这一世的自动存档盖回去
     if (res.replaced.map(String).includes('0') && game.state && !$('game-screen').hidden) {
       game.state = null;
       showScreen('title');
     }
     if (game.state) game.state.meta = mergeMeta(store.meta(), game.state.meta);
     seedTitleMeta();
-    xianPanel.ensure(); // 找回的存档里修成过大罗、但还没有仙身：现在补上
+    xianPanel.ensure(); // 并进来的存档里修成过大罗、但还没有仙身：现在补上
     if (!$('save-overlay').hidden) renderSlots();
-    sfx.play('chime');
-    const got = res.filled.length + res.replaced.length;
-    toast(got ? `已找回 ${got} 份玉简，跨世进度已合并` : '跨世进度已合并，玉简都已是最新', 'gold');
+    // 合并后的结果两边都要传
+    server.markDirty(true);
+    cloud.markDirty(true);
   } catch (err) {
-    console.warn('存档找回失败', err);
-    toast(`找回失败：${err?.errMsg || err?.message || '请稍后再试'}`);
+    console.warn('存档同步失败', err);
+  } finally {
+    sync.merging = false;
+    renderCloudBox();
+    updateAccountLine();
   }
-  renderCloudBox();
 }
 
+/** 同步状态变了：更新显示；启动之后某一边才发现进度更多（比如网络恢复），也自动并过来。 */
+function onSyncStatus(src) {
+  if (!$('save-overlay')?.hidden) renderCloudBox();
+  updateAccountLine();
+  if (!sync.booting && !sync.merging && src.status().phase === 'ahead') autoMerge(src);
+}
+
+/** 首页：同步完之前「继续 / 踏入仙途」先等一等。 */
+function setTitleSyncing(on) {
+  sync.booting = on;
+  for (const id of ['btn-continue', 'btn-new']) { const b = $(id); if (b) b.disabled = on; }
+  updateAccountLine();
+}
+
+/** 账号一行字（首页底下和存档面板里用）。 */
+function accountText() {
+  const s = server.status();
+  const c = cloud.status();
+  const inTap = Boolean(globalThis.tap || globalThis.TapTapH5);
+  if (s.phase === 'off') return c.phase === 'ready' ? 'TapTap 云存档已开启' : '';
+  if (sync.merging || s.phase === 'connecting' || (sync.booting && !['notap', 'error'].includes(s.phase))) return '正在登录 TapTap、同步存档……';
+  if (s.phase === 'ready' || s.phase === 'ahead') {
+    const no = s.player?.no ? ` · 玩家号 ${s.player.no}` : '';
+    const when = s.busy ? '正在同步……' : s.lastSyncAt ? `存档已同步 ${new Date(s.lastSyncAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '存档已同步';
+    return `TapTap 账号已登录${no} · ${when}`;
+  }
+  if (s.phase === 'notap') return inTap ? '没有登录 TapTap 账号，进度先存在本机，登录后自动同步' : '';
+  return '暂时连不上服务器，进度先存在本机，恢复后自动同步';
+}
+function updateAccountLine() {
+  const el = $('title-account');
+  if (el) { const t = accountText(); el.textContent = t; el.hidden = !t; }
+}
+
+/** 存档面板里的账号一行（只看状态，不需要玩家操作）。 */
 function renderCloudBox() {
   const box = $('cloud-box');
   if (!box) return;
-  const s = cloud.status();
-  let text = '';
-  let btns = '';
-  if (s.phase === 'off') {
-    // 普通网页里不显示；在 TapTap 里却拿不到接口时照实说明，方便排查
-    text = (globalThis.tap || globalThis.TapTapH5) ? '当前 TapTap 版本不支持云存档' : '';
-  } else if (s.phase === 'checking') {
-    text = '正在连接 TapTap 云端……';
-  } else if (s.phase === 'ready') {
-    const when = s.lastSyncAt ? `上次同步 ${new Date(s.lastSyncAt).toLocaleTimeString('zh-CN', { hour12: false })}` : (s.cloud ? `云端：${cloudSummaryText(s.cloud)}` : '云端还没有存档');
-    text = `已开启，跟着 TapTap 账号走 · ${s.busy ? '正在上传……' : when}${s.error ? ` · ${s.error}` : ''}`;
-    btns = `<button class="mini" data-cloud="sync"${s.busy ? ' disabled' : ''}>立即同步</button>`;
-  } else if (s.phase === 'ahead') {
-    text = `云端进度比本机多：${cloudSummaryText(s.cloud)}`;
-    btns = '<button class="mini" data-cloud="restore">从云端找回</button><button class="mini" data-cloud="local">以本机为准</button>';
-  } else {
-    text = `连不上云端：${s.error || '未知原因'}，稍后自动重试`;
-    btns = '<button class="mini" data-cloud="retry">重试</button>';
-  }
-  box.innerHTML = `${serverBoxHtml()}${text ? `
+  const text = accountText();
+  box.innerHTML = text ? `
     <div class="slot cloud-slot">
-      <div class="slot-info"><b>TapTap 云端玉简</b><span>${escapeHtml(text)}</span></div>
-      <div class="slot-actions">${btns}</div>
-    </div>` : ''}`;
+      <div class="slot-info"><b>账号存档</b><span>${escapeHtml(text)}</span></div>
+    </div>` : '';
 }
 
-/** v10.0.4 自家服务器备份那一行。 */
-function serverBoxHtml() {
-  const s = server.status();
-  if (s.phase === 'off' || (s.phase === 'notap' && !(globalThis.tap || globalThis.TapTapH5))) return '';
-  let text = '';
-  let btns = '';
-  const no = s.player?.no ? `TapTap 账号 · 玩家号 ${s.player.no} · ` : '';
-  if (s.phase === 'connecting') text = '正在连接存档服务器……';
-  else if (s.phase === 'ready') {
-    const when = s.lastSyncAt ? `上次备份 ${new Date(s.lastSyncAt).toLocaleTimeString('zh-CN', { hour12: false })}` : (s.remote ? `服务器上：${cloudSummaryText({ ...s.remote.summary, t: s.remote.savedAt })}` : '服务器上还没有存档');
-    text = `${no}已开启 · ${s.busy ? '正在备份……' : when}${s.error ? ` · ${s.error}` : ''}`;
-    btns = `<button class="mini" data-server="sync"${s.busy ? ' disabled' : ''}>立即备份</button>`;
-  } else if (s.phase === 'notap') {
-    text = '没有登录 TapTap 账号，服务器备份暂停（TapTap 云存档照常，登录后自动补传）';
-    btns = '<button class="mini" data-server="retry">重新登录</button>';
-  } else if (s.phase === 'ahead') {
-    text = `服务器上的进度比本机多：${cloudSummaryText({ ...s.remote?.summary, t: s.remote?.savedAt })}`;
-    btns = '<button class="mini" data-server="restore">从服务器找回</button><button class="mini" data-server="local">以本机为准</button>';
-  } else {
-    text = `连不上存档服务器：${s.error || '未知原因'}，稍后自动重试`;
-    btns = '<button class="mini" data-server="retry">重试</button>';
-  }
-  return `
-    <div class="slot cloud-slot">
-      <div class="slot-info"><b>服务器备份</b><span>${escapeHtml(text)}</span></div>
-      <div class="slot-actions">${btns}</div>
-    </div>`;
-}
-
-function wireCloudBox() {
-  $('cloud-box')?.addEventListener('click', async (e) => {
-    const sb = e.target.closest('button[data-server]');
-    if (sb && !ui.adBusy) {
-      const act = sb.dataset.server;
-      if (act === 'sync') {
-        if (game.state) store.save(0, game);
-        const r = await server.upload();
-        toast(r.ok ? '已备份到存档服务器' : `暂未备份：${r.reason}`, r.ok ? 'gold' : '');
-      } else if (act === 'restore') {
-        await doCloudRestore(server, '存档服务器');
-      } else if (act === 'local') {
-        const ok = await confirmInGame('以本机为准：之后备份的都是这台手机上的进度（服务器上之前的几份仍会保留一阵）。确定吗？', '以本机为准', '取消');
-        if (ok) { server.useLocal(); toast('已改为以本机为准，稍后备份'); }
-      } else if (act === 'retry') {
-        toast('正在重新连接存档服务器……');
-        await server.init();
-      }
-      renderCloudBox();
-      return;
-    }
-    const btn = e.target.closest('button[data-cloud]');
-    if (!btn || ui.adBusy) return;
-    const act = btn.dataset.cloud;
-    if (act === 'sync') {
-      if (game.state) store.save(0, game);
-      const r = await cloud.upload();
-      toast(r.ok ? '已同步到 TapTap 云端' : `暂未同步：${r.reason}`, r.ok ? 'gold' : '');
-    } else if (act === 'restore') {
-      await doCloudRestore();
-    } else if (act === 'local') {
-      const ok = await confirmInGame('以本机为准，云端那份会被这台手机上的进度覆盖，覆盖后找不回来。确定吗？', '覆盖云端', '取消');
-      if (ok && cloud.useLocal()) toast('已改为以本机为准，稍后上传');
-    } else if (act === 'retry') {
-      toast('正在重新连接云端……');
-      const st = await cloud.init();
-      if (st.phase === 'ahead') offerCloudRestore();
-    }
-    renderCloudBox();
-  });
-}
+function wireCloudBox() { /* v10.0.5：存档面板只显示状态，没有按钮 */ }
 
 function initAdSimulator() {
   registerAdSimulator((placement, signal) => new Promise((resolve) => {

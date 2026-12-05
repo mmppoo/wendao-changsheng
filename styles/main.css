@@ -3251,3 +3251,7 @@ body.is-ad-loading #ad-loading-overlay {
 #feedback-text:focus { border-color: var(--gold); }
 .feedback-check { display: flex; align-items: center; gap: 0.45rem; font-size: 0.74rem; color: var(--paper-faint); }
 .feedback-check input { width: 16px; height: 16px; accent-color: var(--gold); }
+
+/* v10.0.5 首页账号一行 */
+.title-account { margin: 0.4rem 0 0; font-size: 0.72rem; line-height: 1.6; color: var(--paper-faint); text-align: center; letter-spacing: 0.04em; }
+.title-actions .btn:disabled { opacity: 0.55; cursor: wait; }
