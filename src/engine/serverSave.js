@@ -40,6 +40,8 @@ const CFG_KEY = 'wendao.v3.cfg';
 const PUSH_KEY = 'wendao.v3.pushId';
 const LEGACY_KEY = 'wendao.v3.legacyPending';
 const SWITCH_KEY = 'wendao.v3.switches';
+/** v10.0.9 修复登录时把旧凭证挪到这里：万一修复后发现换了账号，还能先把上一个账号没传的进度传给他自己。 */
+const PREV_TOKEN_KEY = 'wendao.v3.prevToken';
 function readCfg() { try { const c = JSON.parse(ls(CFG_KEY) || 'null'); return c && typeof c === 'object' ? c : {}; } catch { return {}; } }
 function saveCfg(c) { if (c && typeof c === 'object') ls(CFG_KEY, JSON.stringify({ fast: c.fast !== false, notice: String(c.notice || '').slice(0, 200) })); }
 
@@ -121,7 +123,7 @@ async function tapLoginCode(getTap) {
 export function createServerSync({
   store, getTap = () => globalThis.tap || globalThis.TapTapH5 || null, fetchFn = (...a) => fetch(...a),
   now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, onStatus = null, base = apiBase,
-  onMigrate = async () => {}, onReplaced = () => {}, onAccountSwitched = () => {},
+  onMigrate = async () => {}, onReplaced = () => {}, onAccountSwitched = () => {}, onAccountSwitchFailed = () => {},
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
 } = {}) {
   // 一次打开只建一个；建的时候从手机存储重新读（内存那份只管这次打开）
@@ -150,6 +152,7 @@ export function createServerSync({
   let bg = null; // 进游戏后后台那次上传
   let bgVerify = null; // 老玩家后台核对账号
   let bgLegacy = null; // 后台找回 TapTap 老云存档
+  let inflight = null; // 正在进行的那次上传（含遇到 409 后的下载）
   const emit = () => { try { onStatus?.(status()); } catch { /* ignore */ } };
   const status = () => ({ phase: st.phase, player: st.player, lastSyncAt: st.lastSyncAt, error: st.error, busy: st.busy, dirty: ls(DIRTY_KEY) === '1', launch: st.launch, notice: String(readCfg().notice || ''), synced: st.synced, verified: st.verified, legacy: st.legacy });
 
@@ -157,16 +160,21 @@ export function createServerSync({
   async function request(method, path, body, token = ls(TOKEN_KEY)) {
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     // 存档上传、下载（最大的五六百 KB）慢网要久一点
-    const t = setTimer(() => ctl?.abort(), path === '/v1/save' ? 45000 : 20000);
+    const limit = path === '/v1/save' ? 45000 : 20000;
+    const t = setTimer(() => ctl?.abort(), limit);
+    // 老手机没有 AbortController：另起一个计时，到点按网络失败算（不会永远等）
+    let t2 = null;
+    const late = new Promise((_, rej) => { t2 = setTimeout(() => rej(Object.assign(new Error('网络连接失败'), { status: 0 })), limit + 1000); });
+    late.catch(() => {});
     try {
-      const res = await fetchFn(base() + path, {
+      const res = await Promise.race([late, fetchFn(base() + path, {
         method,
         headers: { 'Content-Type': 'application/json', 'X-Wendao-Ver': gameVersion(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: body ? JSON.stringify(body) : undefined,
         signal: ctl?.signal,
-      });
+      })]);
       let j = null;
-      try { j = await res.json(); } catch { j = null; }
+      try { j = await Promise.race([late, res.json()]); } catch { j = null; }
       if (!res.ok) throw Object.assign(new Error(j?.error || `服务器返回 ${res.status}`), { status: res.status });
       if (!j || typeof j !== 'object') throw Object.assign(new Error('网络连接失败'), { status: 0 });
       return j;
@@ -175,6 +183,7 @@ export function createServerSync({
       throw Object.assign(new Error('网络连接失败'), { status: 0 });
     } finally {
       clearTimer(t);
+      clearTimeout(t2);
     }
   }
   const bad = (msg) => Object.assign(new Error(msg), { status: 0 });
@@ -196,6 +205,8 @@ export function createServerSync({
   /** 下载服务器那份替换本机（服务器为准）。token 固定用调用时的那个，中途不换账号。 */
   async function download(token = ls(TOKEN_KEY), who = st.player?.no) {
     const r = await request('GET', '/v1/save', null, token);
+    // 下载途中换了账号：这份是上一个人的，丢掉（绝不能写进本机记成新账号的）
+    if (String(st.player?.no) !== String(who)) throw bad('账号已切换');
     const bundle = r.save?.bundle;
     if (!bundle || bundle.kind !== 'wendao-cloud' || !Number.isFinite(Number(r.save?.id))) throw bad('服务器上的存档读不出来');
     store.replaceWithBundle(bundle);
@@ -215,10 +226,8 @@ export function createServerSync({
    * 上传本机进度。凭证和玩家号固定用开始时的那个（上传途中换了账号也不会写错人）；
    * 凭证过期（401）不在这里换号重登，交给重新连接（会按「这台手机的进度属于谁」判断）。
    */
-  async function pushNow() {
+  async function pushNow(token = ls(TOKEN_KEY), who = st.player?.no) {
     const rev0 = rev;
-    const token = ls(TOKEN_KEY);
-    const who = st.player?.no;
     if (!token || who == null) throw Object.assign(new Error('没有登录'), { status: 401 });
     const bundle = { ...store.exportBundle(now()), ver: gameVersion() };
     const baseId = ls(BASE_KEY);
@@ -254,24 +263,41 @@ export function createServerSync({
   async function syncOnce(stepRef) {
     let me = null;
     stepRef.fast = false;
+    const oldToken = ls(TOKEN_KEY) || ls(PREV_TOKEN_KEY);
+    const oldPlayer = currentPlayer();
+    const mineDirty = () => ls(DIRTY_KEY) === '1' && oldPlayer?.no != null && String(ls(OWNER_KEY)) === String(oldPlayer.no);
     // 服务器可以关掉快速进入（出问题时不等审核就能退回老办法）
-    if (ls(TOKEN_KEY) && currentPlayer()?.no && readCfg().fast !== false && !fastBlocked()) {
+    if (ls(TOKEN_KEY) && oldPlayer?.no && readCfg().fast !== false && !fastBlocked()) {
       stepRef.step = 'me';
+      // 同时问一下服务器开关（不用登录，和取进度一起发，不多花时间）：关了就当场生效
+      const cfgP = request('GET', '/v1/config', null, null).catch(() => null);
       try {
         me = await request('GET', '/v1/me');
         if (!me.player?.no) throw bad('取进度结果不对');
-        // 服务器上没有这个账号的存档：不走快速进入（要先确认是谁）
-        if (!me.save) me = null; else stepRef.fast = true;
       } catch (e) {
         if (e.status !== 401) throw e;
         ls(TOKEN_KEY, null); // 凭证过期：走正常登录
         me = null;
+      }
+      if (me && !me.save) {
+        // 服务器上还没有这个账号的存档：要先确认是谁。确认之前，本机这个账号自己没传的进度先用他自己的凭证传上去（不然换了人就清掉了）
+        if (mineDirty()) { try { await pushNow(ls(TOKEN_KEY), oldPlayer.no); } catch { /* 传不上也不往别人那里写 */ } }
+        me = null;
+      }
+      if (me) {
+        const c = await cfgP;
+        if (c && c.fast === false) { saveCfg({ ...readCfg(), ...c }); me = null; } else stepRef.fast = true;
       }
     }
     if (!me) {
       // 用当前的 TapTap 账号登录（手机上换了 TapTap 账号，不能沿用上一个人的）
       stepRef.step = 'login';
       const r = await tapLogin();
+      // 换了账号：上一个账号没传的进度，先用他自己的凭证传给他自己（服务器开关关了、快速进入停用、修复登录之后都一样）
+      if (oldToken && oldPlayer?.no != null && String(r.player.no) !== String(oldPlayer.no) && mineDirty()) {
+        try { await pushNow(oldToken, oldPlayer.no); } catch { /* 传不上也不往新账号写 */ }
+      }
+      ls(PREV_TOKEN_KEY, null);
       adopt(r);
       me = r;
     }
@@ -281,6 +307,15 @@ export function createServerSync({
     return applyLaunch(me, stepRef, ls(TOKEN_KEY));
   }
 
+  /** 这台手机有没有任何本机进度（跨世进度或任何存档位）。 */
+  function localHasData() {
+    try {
+      if (store.storage?.getItem('wendao.v3.meta')) return true;
+      const b = store.exportBundle(now());
+      return Object.keys(b?.slots || {}).length > 0;
+    } catch { return false; }
+  }
+
   /** 按服务器进度和本机情况决定以谁为准并执行。返回进游戏后要不要后台上传。 */
   async function applyLaunch(me, stepRef, token) {
     adoptOwnPush(me.save);
@@ -288,6 +323,16 @@ export function createServerSync({
     st.launch = action;
     stepRef.step = action;
     if (me.save?.summary?.lp) st.legacy = 'pending';
+    // 这台手机从没跟服务器同步过（10.0.3 / 10.0.5 升上来），本机有老进度，而这个账号已经在别的手机上传过：
+    // 下载服务器那份，再把本机老进度并进来（角色只添不覆盖，跨世进度取大），不能整份删掉
+    if (action === 'download' && !ls(OWNER_KEY) && localHasData()) {
+      let local = null;
+      try { local = store.exportBundle(now()); } catch { local = null; }
+      st.launch = 'absorb';
+      await download(token, st.player?.no);
+      if (local) { try { store.absorbLocal(local); } catch { /* 并不进来也不挡登录 */ } }
+      return true;
+    }
     if (action === 'download') { await download(token, st.player?.no); return false; }
     // 本机就是服务器那份：不用再下载。保险起见本机得真有存档（被系统清过就照样下载）
     if (action === 'same') {
@@ -380,40 +425,50 @@ export function createServerSync({
     if (timer) { clearTimer(timer); timer = null; }
     emit();
     noteSwitch();
-    // 1 等正在路上的上传结束；上一个账号还有没传的进度：用他自己的凭证传一次（传不上也不往新账号写）
+    // 1 等所有正在路上的上传（开局那次、定时的、切后台的）结束；上一个账号还有没传的进度：用他自己的凭证传一次（传不上也不往新账号写）
     try { await bg; } catch { /* ignore */ }
+    try { await inflight; } catch { /* ignore */ }
     if (ls(DIRTY_KEY) === '1' && String(ls(OWNER_KEY)) === String(st.player?.no)) {
       try { await pushNow(); } catch { /* 传不上就算了：绝不能传给新账号 */ }
     }
     // 2 换成新账号，按新账号的服务器进度来（本机属于上一个人：有就下载，没有就清空从头开始）
     adopt(r);
     saveCfg(r.cfg);
-    st.verified = true;
+    st.legacy = '';
+    ls(LEGACY_KEY, null); // 上一个账号的「老云存档没并完」不带给新账号
     const stepRef = { step: 'switch' };
     let push = false;
     try {
       push = await applyLaunch(r, stepRef, r.token);
       st.phase = 'ready';
       st.error = '';
+      st.verified = true; // 切换真正成功了才算核对完
       report('login', 'switch', { launch: st.launch });
+      try { onAccountSwitched(r.player); } catch { /* ignore */ }
     } catch (e) {
-      // 新账号的进度没取下来：本机已经不能当上一个人的用了，停在出错，让玩家重连
+      // 新账号的进度没取下来：本机已经不能当上一个人的用了，停在出错、回登录页让玩家重连
       st.phase = 'error';
       st.synced = false;
       st.error = e.message || '切换账号失败';
+      report('login', 'switchfail', { err: st.error });
+      try { onAccountSwitchFailed(r.player); } catch { /* ignore */ }
     }
-    try { onAccountSwitched(r.player); } catch { /* ignore */ }
     emit();
     if (st.phase === 'ready' && (push || ls(DIRTY_KEY) === '1')) { st.lastUploadAt = 0; bg = Promise.resolve().then(() => upload(0)).catch(() => {}); }
   }
 
-  /** 开始一世之前调用：等账号核对完（最多 waitMs）。核对中切了账号返回 true（这时本机进度已经换了，调用方别再接着开局）。 */
+  /**
+   * 开始一世之前调用：等账号核对完（最多 waitMs）。返回 true = 别接着开局
+   * （核对中切了账号，本机进度已经换了；或者正在切换 / 切换失败）。核对因为 TapTap 不回话没做完：照常开局（用的是本机这个账号自己的凭证和进度，不会写错人）。
+   */
   async function whenVerified(waitMs = 5000) {
-    if (st.verified || !bgVerify) return false;
     const who = st.player?.no;
-    let tm = null;
-    await Promise.race([bgVerify, new Promise((r) => { tm = setTimeout(r, waitMs); })]);
-    clearTimeout(tm);
+    if (!st.verified && bgVerify) {
+      let tm = null;
+      await Promise.race([bgVerify, new Promise((r) => { tm = setTimeout(r, waitMs); })]);
+      clearTimeout(tm);
+    }
+    if (st.phase === 'switching' || st.phase === 'error' || st.phase === 'connecting') return true;
     return String(st.player?.no) !== String(who);
   }
 
@@ -496,6 +551,8 @@ export function createServerSync({
     st.busy = true;
     emit();
     let retryIn = 0;
+    let finish = null;
+    inflight = new Promise((r) => { finish = r; });
     try {
       await pushNow();
       st.error = '';
@@ -521,6 +578,7 @@ export function createServerSync({
       return { ok: false, reason: st.error };
     } finally {
       st.busy = false;
+      finish?.();
       emit();
       if (st.phase === 'ready' && ls(DIRTY_KEY) === '1') {
         if (retryIn) { if (timer) clearTimer(timer); timer = setTimer(() => { timer = null; upload(0).catch(() => {}); }, retryIn); }
@@ -549,6 +607,11 @@ export function createServerSync({
   /** 等后台上传、账号核对、老云存档找回做完（测试用）。 */
   const whenIdle = async () => { for (let i = 0; i < 3; i++) { await bg; await bgVerify; await bgLegacy; await bg; } };
   /** 修复登录：只清掉本机登录信息（凭证、玩家号、开关、快速进入停用记录），下次打开重新用 TapTap 登录。存档和「有没有没传的改动」都不动，不会丢进度。 */
-  function repair() { for (const k of [TOKEN_KEY, PLAYER_KEY, CFG_KEY, SWITCH_KEY]) ls(k, null); st.player = null; }
+  function repair() {
+    const t = ls(TOKEN_KEY);
+    if (t) ls(PREV_TOKEN_KEY, t); // 修复后万一发现换了账号，还能先把上一个账号没传的进度传给他自己
+    for (const k of [TOKEN_KEY, CFG_KEY, SWITCH_KEY]) ls(k, null);
+    // 玩家号留着：用来判断「本机进度属于谁」，修复后换了号也能先替上一个人补传
+  }
   return { connect, upload, markDirty, flushSoon, status, api: (m, p, b) => request(m, p, b), whenIdle, whenVerified, repair, enabled: () => Boolean(base()) };
 }

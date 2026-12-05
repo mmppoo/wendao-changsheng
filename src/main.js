@@ -78,7 +78,7 @@ const store = new SaveStore();
 // TapTap 云存档：v10.0.8 起只读（只用来找回 10.0.3 以前的老进度），新版本从不往里写，老存档永远不会被盖掉
 const cloud = createCloudSync({ store, readOnly: true });
 // v10.0.6 账号存档（照网游做法）：必须登录 TapTap 账号、联网才能玩；进度以自家服务器为准；TapTap 云存档只在后台多备一份
-const server = createServerSync({ store, onStatus: () => updateAccountUi(), onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched() });
+const server = createServerSync({ store, onStatus: () => updateAccountUi(), onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
 store.onChange = (kind) => { server.markDirty(kind !== 'auto'); };
 const game = new Game({ meta: store.meta() || {} });
 // v10 仙界篇
@@ -373,6 +373,8 @@ function onSaveReplaced() {
   lobby.pick = null;
   if ($('roles-overlay')) $('roles-overlay').hidden = true;
   if ($('xian-overlay')) $('xian-overlay').hidden = true; // 仙界面板里显示的是旧进度：关掉
+  // 开着的确认框（删除角色、今日一世……）是针对旧进度的：按「取消」关掉
+  try { document.getElementById('confirm-overlay')?.__done?.(false); } catch { /* ignore */ }
   if (inLife || !$('create-screen').hidden) { showScreen('title'); toast('存档已按服务器上最新的同步，回到大厅', 'gold'); }
   seedTitleMeta();
 }
@@ -383,11 +385,25 @@ function onAccountSwitched() {
   toast('TapTap 账号已切换，已换成这个账号的进度', 'gold');
   updateAccountUi();
 }
-/** 开始一世之前：快速进入的老玩家等账号核对完（通常早就完了；最多等 5 秒）。核对中切了账号就不接着开局。 */
+/** 后台核对发现换了账号，但新账号的进度没取下来：回登录页，让玩家重新连接（这时本机进度已经不能当上一个账号的用了）。 */
+function onAccountSwitchFailed() {
+  onSaveReplaced();
+  try { localStorage.removeItem('wendao.v3.tapUser'); } catch { /* ignore */ }
+  setLobbyMode(false);
+  showScreen('title');
+  toast('TapTap 账号已切换，但新账号的进度没取下来，请点「重新连接」', 'warn');
+  updateAccountUi();
+}
+/** 开始一世之前：快速进入的老玩家等账号核对完（通常早就完了；最多等 5 秒）。核对中切了账号、正在切换或切换失败都不接着开局。 */
 async function accountReady() {
-  if (!server.enabled() || server.status().verified) return true;
-  toast('正在核对 TapTap 账号…');
-  return !(await server.whenVerified(5000));
+  if (!server.enabled()) return true;
+  const s = server.status();
+  if (s.verified && s.phase === 'ready') return true;
+  if (!s.verified) toast('正在核对 TapTap 账号…');
+  const blocked = await server.whenVerified(5000);
+  const p = server.status().phase;
+  if (blocked && (p === 'connecting' || p === 'error')) toast('正在重新连接服务器，请稍候再试');
+  return !blocked;
 }
 
 /** 「进入游戏」做成 TapTap 的授权按钮：第一次点会弹 TapTap 授权（头像、昵称），同意或拒绝都进游戏。 */
@@ -3785,6 +3801,7 @@ function confirmInGame(text, okText = '确定', cancelText = '取消') {
     ov.querySelector('[data-v="0"]').textContent = cancelText;
     ov.querySelector('[data-v="1"]').textContent = okText;
     const done = (v) => { ov.remove(); resolve(v); };
+    ov.__done = done; // 进度被替换时自动按「取消」关掉
     ov.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-v]');
       if (b) done(b.dataset.v === '1');

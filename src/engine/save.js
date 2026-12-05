@@ -202,10 +202,28 @@ function tapKv() {
  */
 /** v10.0.8 删除记号：TapTap 容器还没准备好时删掉的东西，先在网页存储里记一笔，免得之后从容器那份「复活」。 */
 export const TOMBSTONE = '\u0000wendao-deleted';
+const MISSED_KEY = '__wendao_kv_missed';
 export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 600 } = {}) {
   // 镜像写入合并延后执行：每步自动存档时不阻塞点击；网页存储仍是同步写入，进度不会因此变慢或丢失
   const pending = new Map();
   let timer = null;
+  // v10.0.9 容器还没准备好时写下的键：容器好了以后补写进去（不然之后网页存储被清，会读到容器里的旧东西）
+  const missed = new Set();
+  try { for (const k of JSON.parse(primary?.getItem(MISSED_KEY) || '[]')) missed.add(String(k)); } catch { /* ignore */ }
+  const saveMissed = () => { try { if (missed.size) primary?.setItem(MISSED_KEY, JSON.stringify([...missed].slice(0, 200))); else primary?.removeItem(MISSED_KEY); } catch { /* ignore */ } };
+  const backfill = (kv) => {
+    if (!missed.size || !kv) return;
+    for (const k of [...missed]) {
+      let v = null;
+      try { v = primary?.getItem(k) ?? null; } catch { v = null; }
+      try {
+        if (v === TOMBSTONE || v == null) { if (typeof kv.removeStorageSync === 'function') kv.removeStorageSync(k); else kv.setStorageSync(k, ''); }
+        else kv.setStorageSync(k, v);
+        missed.delete(k);
+      } catch { /* 下次再补 */ }
+    }
+    saveMissed();
+  };
   const flush = () => {
     timer = null;
     const kv = getKv();
@@ -228,7 +246,10 @@ export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 6
     document?.addEventListener?.('visibilitychange', () => { if (document.hidden && pending.size) flush(); });
   }
   return {
+    get __ephemeral() { return Boolean(primary?.__ephemeral) && !getKv(); },
     getItem(k) {
+      const kv0 = getKv();
+      if (kv0 && missed.size) backfill(kv0);
       let v = null;
       try { v = primary ? primary.getItem(k) : null; } catch { v = null; }
       const key = String(k);
@@ -257,6 +278,8 @@ export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 6
       let primaryErr = null;
       try { primary?.setItem(k, v); } catch (e) { primaryErr = e; }
       const kv = getKv();
+      if (kv && missed.size) backfill(kv);
+      if (!kv && String(k) !== MISSED_KEY && !missed.has(String(k))) { missed.add(String(k)); saveMissed(); }
       if (kv) {
         // v10.0.8 网页存储写不进（比如快满了）：把网页存储里的旧值删掉，读的时候才会读到容器里的新值，不会回档
         if (primaryErr) { try { primary?.removeItem(k); } catch { /* ignore */ } }
@@ -276,6 +299,7 @@ export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 6
       if (!kv) {
         // 容器还没准备好：记个删除记号，等容器好了再删容器那份（不然换号后上个账号的东西会复活）
         try { primary?.setItem(k, TOMBSTONE); } catch { /* ignore */ }
+        if (!missed.has(key)) { missed.add(key); saveMissed(); }
         return;
       }
       try {
@@ -301,7 +325,8 @@ function safeStorage() {
   } catch {
     ls = null;
   }
-  if (!ls && !tapKv()) return null;
+  // v10.0.9 网页存储不能用、TapTap 容器又晚到：先存内存，容器一到就写进容器（以前会一直只存内存，杀进程就丢）
+  if (!ls) return createMirroredStorage(createMemoryStorage());
   return createMirroredStorage(ls);
 }
 
@@ -309,10 +334,10 @@ export class SaveStore {
   constructor(storage = safeStorage()) {
     if (storage) {
       this.storage = storage;
-      this.ephemeral = Boolean(storage.__ephemeral);
+      // ephemeral 现查（容器晚到时会从「只在内存」变成能存）
     } else {
       this.storage = createMemoryStorage();
-      this.ephemeral = true;
+      // 只在内存
     }
     this.slots = [0, 1, 2, 3, 4];
     /** v9.14 云存档：本机存档有变动时通知（云端按节奏上传）。 */
@@ -413,7 +438,30 @@ export class SaveStore {
     try { this.onChange?.(kind); } catch { /* 通知失败不影响存档 */ }
   }
 
+  get ephemeral() { return Boolean(this.storage?.__ephemeral); }
   available() { return Boolean(this.storage) && !this.ephemeral; }
+
+  /**
+   * v10.0.9 这台手机从没跟服务器同步过（老版本升上来），服务器上已经有别的手机传的进度：下载之后把本机老进度并进来。
+   * 跨世进度两边取大；本机的人物（自动存档、老玉简）不在服务器角色里的，放进空着的角色位。只添不覆盖。
+   */
+  absorbLocal(local) {
+    if (!isPlainObject(local)) return 0;
+    if (isPlainObject(local.meta)) this.storage.setItem(META_KEY, JSON.stringify(mergeMeta(this.meta() || {}, local.meta)));
+    const finger = (d) => `${d?.state?.char?.name || ''}|${d?.state?.char?.rootId || ''}|${d?.state?.seed ?? d?.state?.char?.seed ?? ''}`;
+    const have = new Set(this.roles().filter((x) => x.data).map((x) => finger(x.data)));
+    const persons = ['0', ...LEGACY_SLOTS].map((k) => local.slots?.[k]).filter((d) => isPlainObject(d) && isValidCharState(d.state)).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    let n = 0;
+    for (const d of persons) {
+      const f = finger(d);
+      if (have.has(f)) continue;
+      const r = this.firstEmptyRole();
+      if (r < 0) break;
+      try { this.storage.setItem(SLOT_KEY(roleSlot(r)), JSON.stringify(d)); have.add(f); n++; } catch { break; }
+    }
+    this.changed('merge');
+    return n;
+  }
 
   /** 0 = 当前角色这一世；'park' = 当前角色收起的那一世；其他按原名。 */
   key(slot) {
