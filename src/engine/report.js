@@ -4,7 +4,7 @@
  * - 自动报错：同一个错一次只报一回，一次打开最多报 5 个，不打扰玩家。
  * - 手动反馈：玩家写几句，可以勾选附上存档。
  */
-import { apiBase, currentPlayer, gameVersion as metaVersion } from './serverSave.js';
+import { apiBase, currentPlayer, authToken, gameVersion as metaVersion } from './serverSave.js';
 
 const steps = [];
 const sentSigs = new Set();
@@ -33,7 +33,7 @@ async function post(body) {
   const base = apiBase();
   if (!base) return { ok: false, reason: '没有开联网，反馈发不出去' };
   let token = null;
-  try { token = localStorage.getItem('wendao.v3.token'); } catch { /* ignore */ }
+  try { token = authToken(); } catch { /* ignore */ }
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = setTimeout(() => ctl?.abort(), 12000);
   try {

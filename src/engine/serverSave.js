@@ -24,13 +24,37 @@ const BASE_KEY = 'wendao.v3.baseId';
 function meta(name) {
   try { return document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') || ''; } catch { return ''; }
 }
+/*
+ * v10.0.7 登录凭证、玩家号、同步标记的存取：
+ * - 先写进内存（这次打开期间一定读得到），再写手机存储；读的时候内存优先。
+ * - 手机存储用存档同一套（网页存储 + TapTap 容器存储双写，见 save.js）：有的手机游戏内浏览器根本存不了东西，
+ *   以前凭证只写网页存储，一存就丢，登录成功了下一步却被当成没登录，玩家怎么都进不去。
+ */
+const mem = new Map();
+let backing = null;
+/** 用存档的存储（网页存储 + TapTap 容器存储）来存凭证；createServerSync 时自动接上。 */
+export function useSaveBacking(storage) { backing = storage && typeof storage.getItem === 'function' ? storage : null; }
+function store0() {
+  if (backing) return backing;
+  try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }
+}
 function ls(k, v) {
+  const key = String(k);
+  if (v === undefined) {
+    if (mem.has(key)) return mem.get(key);
+    try { return store0()?.getItem(key) ?? null; } catch { return null; }
+  }
+  mem.set(key, v === null ? null : String(v));
   try {
-    if (v === undefined) return localStorage.getItem(k);
-    if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
-  } catch { /* ignore */ }
+    const st = store0();
+    if (v === null) st?.removeItem(key); else st?.setItem(key, String(v));
+  } catch { /* 手机存不了：内存里那份照样能用 */ }
   return null;
 }
+/** 当前登录凭证（报错、反馈带上）。 */
+export function authToken() { return ls(TOKEN_KEY); }
+/** 测试用：清掉内存里的那份。 */
+export function _resetMem() { mem.clear(); backing = null; }
 
 export function apiBase() {
   return String(ls('wendao.v3.apiBase') || meta('wendao-api-base') || '').replace(/\/+$/, '');
@@ -69,6 +93,9 @@ export function createServerSync({
   now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, onStatus = null, base = apiBase,
   onMigrate = async () => {}, onReplaced = () => {},
 } = {}) {
+  // 一次打开只建一个；建的时候从手机存储重新读（内存那份只管这次打开）
+  mem.clear();
+  useSaveBacking(store?.storage || null);
   const st = {
     phase: base() ? 'idle' : 'off', // off 没配服务器 / idle / connecting / ready / notap 没登录 TapTap / error 连不上
     player: currentPlayer(),
