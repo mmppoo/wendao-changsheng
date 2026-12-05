@@ -221,18 +221,18 @@ test('v10.3 神庭众仙够强（真打斗法）：刚入圣人打天将末位�
   assert.ok(p < 0.05, `普通无极圆满挑神庭之主胜率 ${p}`);
 });
 
-test('v10.2.2 神庭之主、四御比理论满配还强：满配吃满药、挑最克它的道来打，也只是偶尔能赢', async () => {
+test('v10.2.2 神庭之主、四御比理论满配还强（众仙也吃满药）：满配吃满药、挑最克它的道来打，也只是偶尔能赢', async () => {
   const { bestVs, apexTable } = await import('../scripts/apex-check.mjs');
   // 八道主修的神庭之主各打一遍：最好打的那位也压在三成半以下，最难的也不是零
   const lord = await apexTable('lord', { n: 120 });
-  for (const [mn, r] of Object.entries(lord)) assert.ok(r <= 0.36 && r >= 0.1, `理论满配（吃满药）打${mn}道神庭之主 ${r}`);
+  for (const [mn, r] of Object.entries(lord)) assert.ok(r <= 0.3 && r >= 0.06, `理论满配（吃满药）打${mn}道神庭之主 ${r}`);
   const head = await apexTable('head', { n: 80 });
-  for (const [mn, r] of Object.entries(head)) assert.ok(r <= 0.56, `理论满配打${mn}道四御首席 ${r}`);
+  for (const [mn, r] of Object.entries(head)) assert.ok(r <= 0.42, `理论满配打${mn}道四御首席 ${r}`);
   const tail = await apexTable('tail', { n: 80 });
-  for (const [mn, r] of Object.entries(tail)) assert.ok(r <= 0.62, `理论满配打${mn}道四御末席 ${r}`);
+  for (const [mn, r] of Object.entries(tail)) assert.ok(r <= 0.56, `理论满配打${mn}道四御末席 ${r}`);
   // 不吃药的满配更难
   const w = { seed: 20261204, craft: { since: 0 }, lastSeen: 45 * X.DAY };
-  assert.ok(bestVs(X.npcOf(w, '1:0').spec, { n: 120 }).rate <= 0.25, '理论满配（不吃药）打神庭之主');
+  assert.ok(bestVs(X.npcOf(w, '1:0').spec, { n: 120 }).rate <= 0.2, '理论满配（不吃药）打神庭之主');
 });
 
 // ---------- v10.1 规则漏洞修补 ----------

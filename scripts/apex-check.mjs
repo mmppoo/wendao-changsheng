@@ -7,13 +7,13 @@ import { npcOf, levelSpec, playerSpec, ceilingSpec, apexSpec, LAW_HE } from '../
 import { winRate } from '../src/engine/xianFight.js';
 import { towerFoe } from '../src/engine/xianCraft.js';
 import { LAWS } from '../src/data/realms.js';
-import { MENTOR } from '../src/data/xianCraft.js';
 
 const ids = LAWS.map((l) => l.id);
 const SPIRITS = ['poyue', 'xuanjia', 'jingxin', 'gongming', 'taxu'];
 const pairs = (a) => a.flatMap((p, i) => a.slice(i + 1).map((q) => [p, q]));
 /** 吃满临时药力：极品紫霄战灵丹 + 引路人助战。 */
-export const EAT = 0.12 * 1.3 + MENTOR.pct;
+export { FIGHT_EAT_MAX as EAT } from '../src/engine/xian.js';
+import { FIGHT_EAT_MAX as EAT } from '../src/engine/xian.js';
 
 let base = null; // null = 理论满配；否则是机器人面板（主修、辅修、器灵照样让它挑）
 function me(main, subs, sp, eat) {
@@ -52,7 +52,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const { APEX_MAINS } = await import('../src/engine/xian.js');
     const out = {};
     for (const mn of APEX_MAINS) {
-      out[mn] = [0.5, 0.4, 0.25].map((target) => {
+      out[mn] = [0.4, 0.3, 0.2].map((target) => {
         let lo = 0.6; let hi = 2.2;
         for (let i = 0; i < 11; i++) { const mid = (lo + hi) / 2; if (bestVs(apexSpec({ main: mn, mult: mid }), { eat: true, n: 160 }).rate > target) lo = mid; else hi = mid; }
         return +((lo + hi) / 2).toFixed(3);

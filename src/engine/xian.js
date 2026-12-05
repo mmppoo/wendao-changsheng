@@ -26,7 +26,7 @@ import { NPC_ARCHES } from '../data/xianSkills.js';
 import {
   RES_IDS, BONUS_CAP, BONUS_TOTAL_CAP, TYPICAL_BONUS, TYPICAL_RAMP_DAYS, tierOfRealm,
   RECIPE_BY_ID, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, REFINE_STEP, SPIRIT_STEP,
-  LINGYIN, AFFIXES, SET_BONUS, SPIRIT_SKILLS, WANFA_BONUS, wonderBonus, GEAR_LIM, APEX_MULT,
+  LINGYIN, AFFIXES, SET_BONUS, SPIRIT_SKILLS, WANFA_BONUS, wonderBonus, GEAR_LIM, APEX_MULT, MENTOR,
 } from '../data/xianCraft.js';
 
 export const HOUR = 3600 * 1000;
@@ -508,6 +508,8 @@ export function ceilingSpec({ main = 'sword', subs = ['pill', 'array'], spirits 
   // 永久丹每种吃到上限 + 万法圆满 + 雷部挑战加成
   return { name, level: 9.75, laws, main, subs, order: [], gear: { ...GEAR_LIM }, perm: Math.min(BONUS_CAP[9], PERM_PILL_MAX) + WANFA_BONUS + 0.08 + num(extra), pills: 2, spirits: spirits.map((id) => ({ id, lv: 5 })) };
 }
+/** 一场斗法能吃到的临时药力上限：极品紫霄战灵丹 + 引路人助战。 */
+export const FIGHT_EAT_MAX = (RECIPE_BY_ID.zixiao?.buff ?? 0.12) * 1.3 + MENTOR.pct;
 /** 永久丹全部吃到上限的加成合计。 */
 export const PERM_PILL_MAX = Object.values(RECIPE_BY_ID).filter((r) => r.kind === 'perm').reduce((a, r) => a + r.bonus * r.life, 0);
 /**
@@ -523,7 +525,8 @@ export function apexSpec({ seed = 'apex', name = '仙家', pos = 1, lord = false
   const archObj = NPC_ARCHES.find((a) => a.mains && a.mains.includes(mn)) || NPC_ARCHES[4];
   const t = APEX_MULT[mn] || [1.4, 1.5, 1.6];
   const m = mult ?? (lord ? t[2] : t[0] + (t[1] - t[0]) * Math.max(0, Math.min(1, pos)));
-  return { ...ceilingSpec({ main: mn, subs: ['blood', 'chaos'], spirits: ['gongming', 'taxu'], name }), arch: archObj.id, archName: archObj.name, mult: m };
+  // 众仙也吃药：和玩家一样吃满极品战灵丹、带引路人助战
+  return { ...ceilingSpec({ main: mn, subs: ['blood', 'chaos'], spirits: ['gongming', 'taxu'], name, extra: FIGHT_EAT_MAX }), arch: archObj.id, archName: archObj.name, mult: m };
 }
 /** 某个强度的普通仙家的面板战力（数字，显示和粗估用）。 */
 export function levelPower(level, ramp = 1, mult = 1) {
