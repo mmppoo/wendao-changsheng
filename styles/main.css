@@ -3552,3 +3552,134 @@ body.is-ad-loading #ad-loading-overlay {
 @media (prefers-reduced-motion: reduce) {
   :root .title-screen :is(.login-enter, .login-progress::after, .lobby-play::after, .title-brand) { animation: none; }
 }
+
+/* ===== v10.0.6 角色列表《宗门命牌观星殿》：全屏殿内实时像素画 + 2×2 命牌 + 底部操作 ===== */
+:root #roles-overlay.roles-page {
+  display: block; padding: 0; background: #080b16; place-items: initial; overflow: hidden;
+  --k-ink: #05070c; --tab-h: clamp(190px, calc((100dvh - 330px) / 2), 262px); --niche: 3;
+}
+:root #roles-overlay.roles-page[hidden] { display: none; }
+.roles-canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.roles-inner {
+  position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column;
+  padding: calc(10px + var(--tap-safe-top, 0px)) 16px calc(14px + var(--safe-bottom, 0px));
+  overflow-y: auto;
+}
+.roles-top { display: grid; grid-template-columns: 76px 1fr 76px; align-items: center; gap: 8px; padding-right: var(--tap-capsule-right, 0px); }
+.roles-back {
+  height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; margin: 0;
+  background: rgba(11,15,26,0.78); border: 1px solid #6e5a35; border-radius: 0; box-shadow: inset 0 0 0 1px #090c16;
+  font-family: inherit; font-size: 13px; color: #e8dec8; cursor: pointer;
+}
+.roles-back i { font-style: normal; font-size: 18px; line-height: 1; color: #d9af5b; }
+.roles-head { text-align: center; }
+:root #roles-overlay .roles-head h3 {
+  display: inline-flex; align-items: center; gap: 10px; margin: 0; font-weight: 400; font-size: 18px; letter-spacing: 0.24em; text-indent: 0.24em;
+  background: linear-gradient(180deg, #fff3cc 0 52%, #e3b861 52% 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 0 #090c16);
+}
+.roles-head p { margin: 4px 0 0; font-size: 10px; color: #8e9ab0; letter-spacing: 0.06em; }
+.roles-karma { justify-self: end; margin: 0; height: 30px; display: inline-flex; align-items: center; padding: 0 10px; background: rgba(11,15,26,0.76); border: 1px solid #8c703b; font-size: 12px; color: #f5d68e; white-space: nowrap; }
+.roles-karma:empty { visibility: hidden; }
+.roles-rule { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; }
+.roles-rule::before, .roles-rule::after { content: ""; flex: 1; height: 1px; }
+.roles-rule::before { background: linear-gradient(90deg, transparent, #5c4a2b); }
+.roles-rule::after { background: linear-gradient(270deg, transparent, #5c4a2b); }
+.roles-rule i { width: 5px; height: 5px; background: #b83b2a; box-shadow: 0 0 0 1px #d9af5b; transform: rotate(45deg); }
+
+.roles-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; row-gap: 18px; margin-top: 20px; }
+.role-tab {
+  position: relative; height: var(--tab-h); margin: 0; padding: 8px 8px 10px; display: flex; flex-direction: column; align-items: center;
+  font-family: inherit; text-align: center; cursor: pointer; border-radius: 0;
+  background: linear-gradient(180deg, #11182b, #0b101e); border: 1px solid #4f422b;
+  box-shadow: inset 0 0 0 1px #070a12, 0 3px 0 var(--k-ink);
+  transition: transform 0.14s steps(2);
+}
+/* 牌首悬扣 + 魂灯晶核 */
+.role-tab::before {
+  content: ""; position: absolute; top: -7px; left: 50%; width: 34px; height: 6px; margin-left: -17px;
+  background: #3a3020; box-shadow: inset 0 1px 0 #6e5a35, 0 0 0 1px #090c16;
+}
+.role-tab::after { content: ""; position: absolute; top: -6px; left: 50%; width: 4px; height: 4px; margin-left: -2px; background: #f2a84b; }
+.role-tab.is-cur { background: linear-gradient(180deg, #121e29, #0b121d); border-color: #3c7866; }
+.role-tab.is-cur::after { background: #5ac8a0; box-shadow: 0 0 0 1px #bff5df; }
+.role-tab.is-end { background: linear-gradient(180deg, #0f121b, #090b12); border-color: #3b4254; }
+.role-tab.is-end::after { background: #384052; }
+.role-tab.is-empty { background: rgba(9,13,24,0.58); border-color: #222e44; box-shadow: inset 0 0 0 1px #070a12; }
+.role-tab.is-empty::before { background: #2b3447; box-shadow: 0 0 0 1px #090c16; }
+.role-tab.is-empty::after { background: #090c16; }
+.role-tab.is-sel { transform: translateY(-2px); background: linear-gradient(180deg, #1a243e, #10172b); border-color: #f2ce74; box-shadow: inset 0 0 0 1px #070a12, inset 0 1px 0 #fff2c2, 0 0 0 1px rgba(242,206,116,0.18), 0 5px 0 var(--k-ink); }
+.role-tab.is-sel.is-empty { border-color: #5ac8a0; background: rgba(14,30,32,0.72); }
+.role-tab.is-sel.is-end { border-color: #a89a7e; }
+.role-corner { position: absolute; width: 3px; height: 3px; background: #6e5a35; }
+.role-corner.tl { top: 2px; left: 2px; } .role-corner.tr { top: 2px; right: 2px; } .role-corner.bl { bottom: 2px; left: 2px; } .role-corner.br { bottom: 2px; right: 2px; }
+.role-tab.is-sel .role-corner { background: #fff2c2; }
+.role-tab.is-empty .role-corner { width: 6px; height: 6px; background: none; border: 0 solid #3b4f6e; }
+.role-tab.is-empty .role-corner.tl { border-width: 1px 0 0 1px; } .role-tab.is-empty .role-corner.tr { border-width: 1px 1px 0 0; }
+.role-tab.is-empty .role-corner.bl { border-width: 0 0 1px 1px; } .role-tab.is-empty .role-corner.br { border-width: 0 1px 1px 0; }
+.role-tab.is-sel.is-empty .role-corner { border-color: #5ac8a0; }
+.role-no { position: absolute; top: 8px; left: 9px; z-index: 1; font-size: 10px; color: #4d576e; font-style: normal; }
+.role-no.is-cur { padding: 1px 5px; background: #163830; border: 1px solid #5ac8a0; color: #a8fce0; }
+.role-endmark { position: absolute; top: 8px; right: 8px; z-index: 1; padding: 1px 5px; font-size: 10px; font-style: normal; background: #24161a; border: 1px solid #753b36; color: #cc8780; }
+.role-niche { width: calc(52px * var(--niche)); height: calc(39px * var(--niche)); image-rendering: pixelated; display: block; flex: none; box-shadow: 0 0 0 1px #070a12; }
+.role-line { width: 80%; height: 1px; margin: 9px 0 0; background: linear-gradient(90deg, transparent, #5c4a2b, transparent); flex: none; }
+.role-tab.is-empty .role-line { background: linear-gradient(90deg, transparent, #243045, transparent); }
+.role-name { margin: 9px 0 0; max-width: 100%; font-size: 16px; color: #cfc8b8; letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 var(--k-ink); }
+.role-tab.is-cur .role-name { color: #e6f2ec; }
+.role-tab.is-sel .role-name { color: #fff5d6; }
+.role-tab.is-end .role-name { color: #848c9e; }
+.role-seal { margin-top: 7px; padding: 2px 8px; font-size: 11px; font-style: normal; white-space: nowrap; background: #152e2b; border: 1px solid #4aa888; color: #9bf0d2; }
+.role-seal.t2 { background: #2b2212; border-color: #c99e48; color: #ffe29e; }
+.role-seal.t3 { background: #211a33; border-color: #886bc2; color: #d6c4ff; }
+.role-seal.t4 { background: #301815; border-color: #d46646; color: #ffd5b8; }
+.role-tab.is-end .role-seal { background: #191d28; border-color: #485063; color: #8c95a8; }
+.role-meta { margin-top: 7px; font-size: 11px; color: #a8b2c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.role-tab.is-empty .role-name { font-size: 14px; color: #6b7e94; }
+.role-tab.is-empty .role-meta { color: #4d5f75; }
+.role-tab.is-sel.is-empty .role-name, .role-tab.is-sel.is-empty .role-meta { color: #b5ede0; }
+.role-mark { margin-top: auto; height: 2px; width: 0; flex: none; }
+.role-tab.is-cur .role-mark { width: 24px; background: #3b7a66; }
+.role-tab.is-sel .role-mark { width: 40px; background: #f2ce74; }
+.role-tab.is-sel.is-cur .role-mark { background: #5ac8a0; }
+.role-tab.is-end .role-mark { width: auto; height: auto; background: none; font-size: 9px; color: #6d768a; }
+
+.roles-bar { display: flex; gap: 12px; align-items: stretch; margin-top: auto; padding-top: 16px; }
+.roles-del {
+  flex: 0 0 78px; height: 56px; align-self: flex-end; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: #171015; border: 1px solid #6e302a; border-radius: 0; font-family: inherit; font-size: 11px; color: #c2746b; cursor: pointer;
+}
+.roles-del i { width: 14px; height: 14px; background:
+  linear-gradient(#b5584e, #b5584e) 2px 1px / 10px 1px no-repeat, linear-gradient(#b5584e, #b5584e) 2px 12px / 10px 1px no-repeat,
+  linear-gradient(#b5584e, #b5584e) 2px 1px / 1px 12px no-repeat, linear-gradient(#b5584e, #b5584e) 11px 1px / 1px 12px no-repeat,
+  linear-gradient(#b5584e, #b5584e) 7px 3px / 1px 3px no-repeat, linear-gradient(#b5584e, #b5584e) 6px 6px / 1px 3px no-repeat, linear-gradient(#b5584e, #b5584e) 7px 9px / 1px 2px no-repeat; }
+.roles-del[hidden] { display: none; }
+.roles-go {
+  position: relative; flex: 1 1 auto; height: 60px; margin: 0; padding: 0 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
+  background: linear-gradient(180deg, #5c431c 0 50%, #43300f 50% 100%); border: 1px solid #f2ce74; border-radius: 0; cursor: pointer; overflow: hidden;
+  box-shadow: inset 0 0 0 1px #8a6528, inset 0 2px 0 rgba(255,242,194,0.35), 0 3px 0 var(--k-ink); font-family: inherit;
+}
+.roles-go b { font-weight: 400; font-size: 18px; letter-spacing: 0.3em; text-indent: 0.3em; color: #fff6d6; text-shadow: 0 2px 0 #2a1d08; }
+.roles-go span { font-size: 10px; color: #dfc280; }
+.roles-go span:empty { display: none; }
+.roles-go.is-new { background: linear-gradient(180deg, #183530 0 50%, #0e1f1e 50% 100%); border-color: #5ac8a0; box-shadow: inset 0 0 0 1px #2c6b5b, 0 3px 0 var(--k-ink); }
+.roles-go.is-new b { color: #e8fff7; text-shadow: 0 2px 0 #06120f; }
+.roles-go.is-new span { color: #8cd6bc; }
+.roles-go::after { content: ""; position: absolute; top: -20px; bottom: -20px; left: -40px; width: 18px; background: rgba(255,242,194,0.16); transform: skewX(-30deg); animation: k-sweep 5s steps(30) infinite; }
+.roles-tip { margin: 14px 4px 0; font-size: 11px; line-height: 18px; color: #7e89a0; text-align: center; }
+
+@media (max-height: 800px) {
+  :root #roles-overlay.roles-page { --niche: 2; }
+}
+@media (max-height: 700px) {
+  .roles-inner { padding-top: calc(8px + var(--tap-safe-top, 0px)); }
+  .roles-rule { margin-top: 8px; }
+  .roles-grid { margin-top: 14px; row-gap: 14px; column-gap: 10px; }
+  .role-name { font-size: 15px; margin-top: 7px; }
+  .role-seal { margin-top: 5px; }
+  .role-meta { margin-top: 5px; font-size: 10px; }
+  .role-tab.is-end .role-mark { display: none; }
+  .roles-bar { padding-top: 12px; }
+  .roles-go { height: 52px; }
+  .roles-del { height: 48px; flex-basis: 68px; }
+  .roles-tip { font-size: 10px; line-height: 15px; margin-top: 10px; }
+}

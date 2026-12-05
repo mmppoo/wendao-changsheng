@@ -960,3 +960,169 @@ export function drawLobbyArt(canvas, t, hero) {
   pine(158, 162, 22, 7, 0);
   ctx.restore();
 }
+
+/* ======================================================================
+ * 角色列表：《宗门命牌观星殿》——推开洞府石门，殿内天窗星穹、壁刻浑天星盘、两道横梁悬着四块命牌。
+ * rows：两排命牌顶沿在画布上的 y（由页面实际排版算出），横梁就画在那里，命牌像挂在梁上。
+ * ==================================================================== */
+function drawHallStatic(ctx, W, H, rows) {
+  const [b1, b2] = rows;
+  R(ctx, 0, 0, W, H, '#101629');
+  // 石壁砌缝
+  for (let y = 0; y < H; y += 12) {
+    R(ctx, 0, y, W, 1, '#0d1222');
+    for (let x = (y / 12) % 2 ? 0 : 11; x < W; x += 22) R(ctx, x, y, 1, 12, '#0d1222');
+  }
+  // 天窗：圆窗透出星穹，暗木格栅
+  const cx = 90;
+  const cy = 18;
+  for (let y = 0; y < cy + 58; y++) {
+    const dy = y - cy;
+    const hw = Math.round(Math.sqrt(Math.max(0, 58 * 58 - dy * dy)));
+    if (hw <= 0) continue;
+    R(ctx, cx - hw, y, hw * 2, 1, '#242e4a');
+    const iw = Math.round(Math.sqrt(Math.max(0, 54 * 54 - dy * dy)));
+    if (iw > 0) R(ctx, cx - iw, y, iw * 2, 1, y < 30 ? '#141b33' : '#1d2745');
+  }
+  const s = rng(41);
+  for (let i = 0; i < 20; i++) {
+    const a = s() * Math.PI;
+    const r = s() * 52;
+    R(ctx, cx + Math.cos(a) * r * (s() < 0.5 ? -1 : 1), cy + Math.sin(a) * r * 0.9, 1, 1, s() < 0.3 ? '#d8e4f8' : '#7d8db4');
+  }
+  for (let x = cx - 54; x <= cx + 54; x += 13) R(ctx, x, 0, 1, cy + 54, '#0b0f1d');
+  for (let y = 8; y < cy + 54; y += 14) R(ctx, cx - 54, y, 108, 1, '#0b0f1d');
+  for (let a = 0; a < Math.PI; a += 0.02) R(ctx, cx + Math.cos(a) * 56, cy + Math.sin(a) * 56, 1, 2, '#435275');
+  // 月华斜光
+  for (let i = 0; i < 3; i++) {
+    for (let y = cy + 50; y < 300; y++) {
+      const x = Math.round(70 + i * 16 + (y - cy) * 0.22);
+      R(ctx, x, y, 6, 1, 'rgba(150,170,220,0.035)');
+    }
+  }
+  // 浑天星盘（壁刻，低对比）
+  const sx = 90;
+  const sy = Math.round((b1 + b2) / 2 + 52);
+  const ring = (r, col, step) => { for (let a = 0; a < Math.PI * 2; a += step) R(ctx, sx + Math.cos(a) * r, sy + Math.sin(a) * r, 1, 1, col); };
+  ring(68, '#283352', 0.012);
+  ring(66, '#1a233d', 0.03);
+  ring(48, '#283352', 0.016);
+  ring(24, '#283352', 0.03);
+  for (let k = 0; k < 12; k++) {
+    const a = (k * Math.PI) / 6;
+    for (let r = 26; r < 66; r += 2) R(ctx, sx + Math.cos(a) * r, sy + Math.sin(a) * r, 1, 1, '#1a233d');
+  }
+  // 横梁
+  [b1, b2].forEach((y) => {
+    R(ctx, 0, y - 4, W, 6, '#161d33');
+    R(ctx, 0, y - 4, W, 1, '#435275');
+    R(ctx, 0, y + 2, W, 2, '#0b0f1d');
+    for (let x = 6; x < W; x += 24) R(ctx, x, y - 3, 1, 4, '#0b0f1d');
+  });
+  // 朱漆殿柱
+  [[0, 1], [169, -1]].forEach(([x0, dir]) => {
+    R(ctx, x0, 0, 11, H, '#261013');
+    R(ctx, dir > 0 ? x0 + 7 : x0 + 1, 0, 3, H, '#4a1d1b');
+    R(ctx, dir > 0 ? x0 + 10 : x0, 0, 1, H, '#6e4e33');
+    R(ctx, x0, H - 30, 11, 4, '#3a2a22');
+    R(ctx, x0, H - 30, 11, 1, '#6e4e33');
+  });
+  // 地砖
+  const fy = Math.min(H - 40, b2 + 120);
+  for (let y = fy; y < H; y++) R(ctx, 0, y, W, 1, y < fy + 20 ? '#1d2540' : '#161d33');
+  R(ctx, 0, fy, W, 1, '#435275');
+  [fy + 6, fy + 14, fy + 26, fy + 44].forEach((y) => R(ctx, 0, y, W, 1, '#0b0f1d'));
+  for (let i = -8; i <= 8; i++) for (let y = fy + 1; y < H; y++) {
+    const x = Math.round(90 + (i * 14 * (y - fy + 30)) / 40);
+    if (x >= 0 && x < W) R(ctx, x, y, 1, 1, '#0b0f1d');
+  }
+  // 香炉
+  R(ctx, 84, fy - 2, 12, 6, '#2a3a3c');
+  R(ctx, 83, fy - 3, 14, 1, '#4f6a66');
+  R(ctx, 85, fy + 4, 2, 2, '#1a2426'); R(ctx, 93, fy + 4, 2, 2, '#1a2426');
+  R(ctx, 87, fy - 1, 6, 1, '#8c4726');
+  // 底部沉暗
+  for (let y = fy + 30; y < H; y++) for (let x = y % 2; x < W; x += y > fy + 50 ? 1 : 2) R(ctx, x, y, 1, 1, '#080b16');
+}
+
+function drawHallDynamic(ctx, W, H, t, rows) {
+  const [b1, b2] = rows;
+  // 壁灯
+  [[12, b1 + 30], [168, b1 + 30], [12, b2 + 34], [168, b2 + 34]].forEach(([x, y], i) => {
+    const f = Math.floor(t * 4 + i) % 3;
+    R(ctx, x - 1, y + 3, 3, 1, '#3a2a22');
+    R(ctx, x - 4, y - 5, 9, 10, 'rgba(242,168,75,0.06)');
+    R(ctx, x - 2, y - 3, 5, 6, 'rgba(242,168,75,0.08)');
+    R(ctx, x - 1, y, 3, 3, '#8c4726');
+    R(ctx, x, y - 1 - (f === 1 ? 1 : 0), 1, 3, '#f2a84b');
+    R(ctx, x, y, 1, 1, '#fff0b8');
+  });
+  // 星盘外环刻度慢转、星宿呼吸
+  const sx = 90;
+  const sy = Math.round((b1 + b2) / 2 + 52);
+  const rot = Math.floor(t / 4) * 0.05;
+  for (let k = 0; k < 28; k++) {
+    const a = rot + (k * Math.PI * 2) / 28;
+    const lit = k % 5 === 0 && Math.sin(t * 0.8 + k) > 0.2;
+    R(ctx, sx + Math.cos(a) * 58, sy + Math.sin(a) * 58, 1, 1, lit ? '#6b5b3a' : '#283352');
+  }
+  // 香炉青烟（沿中缝上升）
+  const fy = Math.min(H - 40, b2 + 120);
+  for (let i = 0; i < 26; i++) {
+    const y = fy - 4 - i * 2;
+    const x = 90 + Math.round(Math.sin(t * 2 + i * 0.35) * (i / 14));
+    R(ctx, x, y, 1, 2, i < 10 ? 'rgba(61,91,102,0.7)' : 'rgba(30,44,59,0.6)');
+  }
+}
+
+export function drawHallArt(canvas, t, rows) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.imageSmoothingEnabled = false;
+  const r = rows && rows.length === 2 ? rows.map((v) => Math.round(v)) : [52, 170];
+  const back = cached(`hall-${r[0]}-${r[1]}`, W, H, (x) => drawHallStatic(x, W, H, r));
+  ctx.drawImage(back, 0, 0);
+  drawHallDynamic(ctx, W, H, t, r);
+}
+
+/** 命牌里的小景：52 × 39 逻辑像素，按整数倍放大。state：sel / cur / idle / end / empty */
+export function drawRoleNiche(canvas, t, hero, state) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.imageSmoothingEnabled = false;
+  R(ctx, 0, 0, W, H, '#090e1c');
+  [[6, 4], [44, 6], [14, 11], [38, 15], [27, 3]].forEach(([x, y]) => R(ctx, x, y, 1, 1, '#3a496e'));
+  const cx = Math.floor(W / 2);
+  const fy = H - 5;
+  const empty = state === 'empty' || state === 'empty-sel';
+  const active = state === 'sel' || state === 'cur' || state === 'empty-sel';
+  // 小聚灵阵
+  for (let a = 0; a < Math.PI * 2; a += 0.12) {
+    R(ctx, cx + Math.cos(a) * 16, fy + Math.sin(a) * 3.5, 1, 1, (state === 'empty' || state === 'end') ? '#1d283b' : active ? (Math.sin(t * 1.6) > 0 ? '#5ac8a0' : '#3e9a7c') : '#24423c');
+  }
+  if (empty) {
+    // 无字碑
+    R(ctx, cx - 5, fy - 20, 10, 20, '#1a2438');
+    R(ctx, cx - 4, fy - 22, 8, 2, '#1a2438');
+    R(ctx, cx - 2, fy - 23, 4, 1, '#1a2438');
+    R(ctx, cx - 5, fy - 20, 1, 20, '#3a4d6b');
+    R(ctx, cx - 4, fy - 22, 1, 2, '#3a4d6b');
+    const glow = t ? 0.55 + (Math.sin(t * 1.75) + 1) * 0.2 : 0.7;
+    const col = active ? '#9bf0d2' : `rgba(67,120,110,${glow.toFixed(2)})`;
+    R(ctx, cx - 1, fy - 15, 2, 6, col);
+    R(ctx, cx - 3, fy - 13, 6, 2, col);
+    if (active) for (let i = 0; i < 2; i++) { const p = (t * 0.4 + i / 2) % 1; R(ctx, cx + (i ? 4 : -4), fy - 6 - p * 20, 1, 1, '#9bf0d2'); }
+    return;
+  }
+  if (!hero) return;
+  pxDrawCultivator(ctx, cx, fy - 1, { noHalo: true, realm: hero.realm || 0, rootId: hero.rootId || 'wuling', sectId: hero.sectId || null, pose: 'stand', t: active ? t : 1.2 });
+  if (state === 'end') {
+    R(ctx, 0, 0, W, H, 'rgba(18,26,34,0.55)');
+    for (let i = 0; i < 8; i++) R(ctx, W - 4 - i, 2 + i * 1.4, 1, 1, '#4a5263');
+  }
+  if (state === 'sel' && (hero.realm || 0) >= 2) {
+    for (let i = 0; i < 3; i++) { const p = (t * 0.35 + i / 3) % 1; R(ctx, cx + Math.cos(i * 2.1 + p * 6) * 9, fy - 2 - p * 26, 1, 1, i % 2 ? '#9bf0d2' : '#f2ce74'); }
+  }
+}

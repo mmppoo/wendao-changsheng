@@ -337,14 +337,25 @@
   </div>
 
   <!-- v10.0.6 选择角色 -->
-  <div class="overlay" id="roles-overlay" hidden>
-    <div class="modal px-frame">
-      <header class="modal-head">
-        <h3 id="roles-title">选择角色</h3>
-        <button class="icon-btn" data-close="roles-overlay" aria-label="关闭">×</button>
+  <!-- 角色列表：《宗门命牌观星殿》全屏页，四块命牌挂在殿梁上 -->
+  <div class="overlay roles-page" id="roles-overlay" hidden>
+    <canvas id="roles-canvas" class="roles-canvas" width="180" height="390" aria-hidden="true"></canvas>
+    <div class="roles-inner">
+      <header class="roles-top">
+        <button class="roles-back" type="button" data-close="roles-overlay" aria-label="返回"><i aria-hidden="true">‹</i>返回</button>
+        <div class="roles-head">
+          <h3 id="roles-title">宗门命牌</h3>
+          <p id="roles-sub"></p>
+        </div>
+        <p class="roles-karma" id="roles-karma"></p>
       </header>
-      <div class="slots" id="roles-list"></div>
-      <p class="roles-tip">每个角色各走各的一世，进度自动保存在你的账号下。轮回点、解锁的出身和机缘、仙身是账号共用的。</p>
+      <div class="roles-rule" aria-hidden="true"><i></i></div>
+      <div class="roles-grid" id="roles-list"></div>
+      <div class="roles-bar">
+        <button class="roles-del" id="roles-del" type="button"><i aria-hidden="true"></i>删除</button>
+        <button class="roles-go" id="roles-go" type="button"><b id="roles-go-label">继续今生</b><span id="roles-go-sub"></span></button>
+      </div>
+      <p class="roles-tip">每个角色各走各的一世，进度自动保存于当前账号下；轮回点、已解锁的出身与机缘、仙身为全账号共用。</p>
     </div>
   </div>
 

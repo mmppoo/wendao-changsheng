@@ -43,7 +43,7 @@ import { SpiritCanvas, SoundFX, triggerScreenFx } from './ui/fx.js';
 import { handbookEntries, worldYear, DOMAIN_NAMES } from './engine/history.js';
 import { PixelStage, sceneThemeFor, renderPixelPortrait, PIXEL_ICONS } from './ui/pixelScene.js';
 import { initTapTapHost } from './ui/taptapHost.js';
-import { artOffset, LOBBY_BIAS } from './ui/keyArt.js';
+import { artOffset, LOBBY_BIAS, drawHallArt, drawRoleNiche } from './ui/keyArt.js';
 import {
   isAdAvailable, watchRewardedAd, registerAdSimulator, preloadRewardedAd,
   AD_REROLL_MAX_PER_CREATE, AD_DAILY_KARMA_LIMIT, AD_DAILY_KARMA_AMOUNT,
@@ -419,26 +419,117 @@ function updateAccountUi() {
   }
 }
 
-/* ---------------- v10.0.6 选择角色（最多 ROLE_MAX 个） ---------------- */
+/* ---------------- v10.0.6 角色列表《宗门命牌》（最多 ROLE_MAX 个）：先选中命牌，再点底部按钮 ---------------- */
+const NUM_CN = ['壹', '贰', '叁', '肆'];
+const rolesUi = { sel: 0, raf: 0 };
+function realmTier(realm) { const r = Number(realm) || 0; return r <= 1 ? 1 : r <= 3 ? 2 : r <= 6 ? 3 : 4; }
 function openRoles() {
   if (ui.adBusy) return;
-  renderRoles();
+  const list = store.roles();
+  const pick = lobbyPickRole();
+  rolesUi.sel = pick >= 0 ? pick : Math.max(0, store.firstEmptyRole());
+  if (!list[rolesUi.sel]) rolesUi.sel = 0;
   $('roles-overlay').hidden = false;
+  renderRoles();
+  startRolesLoop();
 }
 function renderRoles() {
   const list = store.roles();
-  const used = list.filter((r) => r.data || r.parked).length;
-  $('roles-title').textContent = `选择角色（${used}/${ROLE_MAX}）`;
+  const used = list.filter((r) => r.data).length;
+  const meta = store.meta() || {};
+  $('roles-sub').textContent = `已立命牌 ${used}/${ROLE_MAX}${meta.cycle ? ` · 第 ${meta.cycle} 世` : ''}`;
+  $('roles-karma').textContent = `轮回点 ${meta.karmaPoints || 0}`;
+  const playing = game.state ? store.role : lobby.pick;
   $('roles-list').innerHTML = list.map((r) => {
-    const n = r.role + 1;
+    const n = r.role;
+    const sel = n === rolesUi.sel;
     if (!r.data) {
-      return `<div class="slot role-slot is-empty"><div class="slot-info"><b>角色 ${n} · 空</b><span>还没有角色</span></div><div class="slot-actions"><button class="mini" data-role-new="${r.role}">创建角色</button></div></div>`;
+      return `<button class="role-tab is-empty${sel ? ' is-sel' : ''}" type="button" data-role-tab="${n}" aria-label="空位 ${n + 1}，创建角色">`
+        + '<i class="role-corner tl"></i><i class="role-corner tr"></i><i class="role-corner bl"></i><i class="role-corner br"></i>'
+        + `<i class="role-no">${NUM_CN[n]}</i><canvas class="role-niche" width="52" height="39" data-niche="${n}"></canvas><i class="role-line"></i>`
+        + '<b class="role-name">无字命碑</b><span class="role-meta">轻触开启新一世</span><i class="role-mark"></i></button>';
     }
     const d = r.info;
-    const line = r.finished ? `此世已终 · ${d.realm} · ${d.age}岁` : `${d.realm} · ${d.age}岁 · ${d.location}`;
-    const cur = r.role === store.role && game.state ? '<i class="role-cur">当前</i>' : '';
-    return `<div class="slot role-slot${r.role === store.role ? ' is-current' : ''}"><div class="slot-info"><b>角色 ${n} · ${escapeHtml(d.name)}${cur}</b><span>${escapeHtml(line)}</span></div><div class="slot-actions"><button class="mini" data-role-enter="${r.role}">进入</button><button class="mini ghost" data-role-del="${r.role}">删除</button></div></div>`;
+    const cur = n === playing;
+    const c = r.data.state?.char || {};
+    return `<button class="role-tab${cur ? ' is-cur' : ''}${r.finished ? ' is-end' : ''}${sel ? ' is-sel' : ''}" type="button" data-role-tab="${n}" aria-label="${escapeHtml(d.name)}，${escapeHtml(d.realm)}">`
+      + '<i class="role-corner tl"></i><i class="role-corner tr"></i><i class="role-corner bl"></i><i class="role-corner br"></i>'
+      + (cur ? '<i class="role-no is-cur">当前</i>' : `<i class="role-no">${NUM_CN[n]}</i>`)
+      + (r.finished ? '<i class="role-endmark">此世已终</i>' : '')
+      + `<canvas class="role-niche" width="52" height="39" data-niche="${n}"></canvas><i class="role-line"></i>`
+      + `<b class="role-name">${escapeHtml(d.name)}</b><i class="role-seal t${realmTier(c.realm)}">${escapeHtml(d.realm)}</i>`
+      + `<span class="role-meta">${d.age} 岁 · ${escapeHtml(d.location)}</span><i class="role-mark">${r.finished ? '尘缘已了' : ''}</i></button>`;
   }).join('');
+  const cur = list[rolesUi.sel];
+  const go = $('roles-go');
+  $('roles-del').hidden = !cur?.data;
+  go.classList.toggle('is-new', !cur?.data);
+  if (!cur?.data) {
+    $('roles-go-label').textContent = '开启新世';
+    $('roles-go-sub').textContent = `在第 ${rolesUi.sel + 1} 位创建新角色`;
+  } else {
+    const d = cur.info;
+    const isCur = rolesUi.sel === playing && !cur.finished;
+    $('roles-go-label').textContent = isCur ? '继续今生' : '进入此世';
+    $('roles-go-sub').textContent = `${d.name} · ${cur.finished ? '此世已终' : d.realm}${isCur ? ' · 当前' : ''}`;
+  }
+  drawRolesArt(performance.now() / 1000, true);
+}
+/** 殿内背景 + 四块命牌小景（选中的那块会动） */
+function drawRolesArt(t, all = false) {
+  const ov = $('roles-overlay');
+  const cv = $('roles-canvas');
+  if (!ov || ov.hidden || !cv) return;
+  const w = cv.clientWidth;
+  const h = cv.clientHeight;
+  if (w && h) {
+    const H = Math.max(300, Math.min(560, Math.round((180 * h) / w)));
+    if (cv.width !== 180) cv.width = 180;
+    if (cv.height !== H) cv.height = H;
+    const tabs = [...document.querySelectorAll('#roles-list .role-tab')];
+    const rows = tabs.length >= 3 ? [tabs[0], tabs[2]].map((el) => (el.getBoundingClientRect().top / h) * H - 2) : null;
+    drawHallArt(cv, t, rows);
+  }
+  const list = store.roles();
+  const playing = game.state ? store.role : lobby.pick;
+  document.querySelectorAll('#roles-list canvas[data-niche]').forEach((c) => {
+    const n = Number(c.dataset.niche);
+    const r = list[n];
+    const sel = n === rolesUi.sel;
+    if (!all && !sel) return;
+    const ch = r?.data?.state?.char;
+    const state = !r?.data ? (sel ? 'sel' : 'empty') : r.finished ? 'end' : sel ? 'sel' : n === playing ? 'cur' : 'idle';
+    drawRoleNiche(c, t, ch ? { realm: Number(ch.realm) || 0, rootId: ch.rootId, sectId: ch.sectId } : null, !r?.data ? (sel ? 'empty-sel' : 'empty') : state);
+  });
+}
+function startRolesLoop() {
+  cancelAnimationFrame(rolesUi.raf);
+  let last = 0;
+  const tick = (now) => {
+    if ($('roles-overlay').hidden) return;
+    if (now - last >= 60) { last = now; rolesUi.frame = (rolesUi.frame || 0) + 1; drawRolesArt(now / 1000, rolesUi.frame % 20 === 1); }
+    rolesUi.raf = requestAnimationFrame(tick);
+  };
+  rolesUi.raf = requestAnimationFrame(tick);
+}
+function rolesAct() {
+  const r = rolesUi.sel;
+  const d = store.roles()[r];
+  sfx.play('click');
+  if (d?.data) enterRole(r); else startNewRole(r);
+}
+async function rolesDelete() {
+  const r = rolesUi.sel;
+  const d = store.roles()[r];
+  if (!d?.data || ui.adBusy) return;
+  const ok = await confirmInGame(`删除角色「${d.info?.name || ''}」？\n这个角色的这一世会永久消失，删除后找不回来。轮回点、解锁的出身和机缘、仙身这些账号进度不受影响。`, '删除角色', '取消');
+  if (!ok) return;
+  if (r === store.role && game.state) game.state = null;
+  store.removeRole(r);
+  if (lobby.pick === r) lobby.pick = null;
+  renderRoles();
+  seedTitleMeta();
+  toast('角色已删除');
 }
 /** 离开当前这一世（切角色、回大厅前）先存好。 */
 function leaveCurrentLife() {
@@ -554,26 +645,17 @@ function wireRoles() {
   $('btn-roles')?.addEventListener('click', () => { sfx.play('click'); openRoles(); });
   $('btn-enter')?.addEventListener('click', () => { if (!$('btn-enter').disabled) enterLobby(); });
   $('btn-login-retry')?.addEventListener('click', () => { sfx.play('click'); doLogin(); });
-  $('roles-list')?.addEventListener('click', async (e) => {
-    const b = e.target.closest('button');
+  $('roles-list')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-role-tab]');
     if (!b || ui.adBusy) return;
-    if (b.dataset.roleEnter != null) {
-      enterRole(Number(b.dataset.roleEnter));
-    } else if (b.dataset.roleNew != null) {
-      sfx.play('click');
-      startNewRole(Number(b.dataset.roleNew));
-    } else if (b.dataset.roleDel != null) {
-      const r = Number(b.dataset.roleDel);
-      const d = store.roles()[r];
-      const ok = await confirmInGame(`删除角色「${d?.info?.name || ''}」？\n这个角色的这一世会永久消失，删除后找不回来。轮回点、解锁的出身和机缘、仙身这些账号进度不受影响。`, '删除角色', '取消');
-      if (!ok) return;
-      if (r === store.role && game.state) game.state = null;
-      store.removeRole(r);
-      renderRoles();
-      seedTitleMeta();
-      toast('角色已删除');
-    }
+    const r = Number(b.dataset.roleTab);
+    if (r === rolesUi.sel) { rolesAct(); return; }
+    rolesUi.sel = r;
+    sfx.play('click');
+    renderRoles();
   });
+  $('roles-go')?.addEventListener('click', () => { if (!ui.adBusy) rolesAct(); });
+  $('roles-del')?.addEventListener('click', () => rolesDelete());
 }
 
 function renderCloudBox() { /* v10.0.6：没有存档面板了 */ }
