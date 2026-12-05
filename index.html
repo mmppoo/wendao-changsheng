@@ -59,30 +59,75 @@
   <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
   <div id="fx-flash" class="fx-flash" aria-hidden="true"></div>
 
-  <!-- 标题 / 启动（全屏实时像素山水） -->
+  <!-- 标题 / 启动：登录页（月照天门）与大厅（洞府观星台），背景都是实时像素画 -->
   <section id="title-screen" class="screen title-screen">
     <div class="title-bg" aria-hidden="true">
-      <canvas id="title-pixel-canvas" class="pixel-bg-canvas" width="320" height="180"></canvas>
+      <canvas id="title-pixel-canvas" class="pixel-bg-canvas" width="180" height="390"></canvas>
       <div class="title-bg-vignette"></div>
     </div>
     <div class="title-inner px-frame">
-      <div class="title-seal" aria-hidden="true">修<br>仙</div>
-      <p class="eyebrow">凡人修仙 · 轮回重修</p>
-      <h1 class="game-title">这仙我修定了</h1>
-      <p class="title-sub">自一介凡躯踏入仙途。身陨之后魂识不散，带着轮回手札与机缘回到第一年，再走一遍。</p>
-      <div class="title-actions">
-        <button id="btn-continue" class="btn btn-primary" hidden>继续今生</button>
-        <button id="btn-new" class="btn btn-primary-outline">踏入仙途</button>
-        <button id="btn-shop" class="btn btn-ghost">轮回宝阁</button>
-        <button id="btn-daily" class="btn btn-ghost">每日机缘</button>
-        <button id="btn-xian" class="btn btn-primary-outline btn-xian" hidden>仙界</button>
-        <button id="btn-gallery" class="btn btn-ghost">命途图鉴</button>
+      <div class="title-brand">
+        <p class="eyebrow">凡人修仙 · 轮回重修</p>
+        <div class="title-logo">
+          <h1 class="game-title">这仙我修定了</h1>
+          <div class="title-seal" aria-hidden="true">修<br>仙</div>
+        </div>
+        <div class="title-ornament" aria-hidden="true"><i></i></div>
       </div>
-      <div class="title-sub-links">
-        <button id="btn-ui-title" class="ui-switch" type="button">界面风格</button>
-        <button id="btn-music-title" class="ui-switch" type="button">背景音乐：开</button>
-        <button id="btn-privacy-title" class="ui-switch" type="button">隐私政策</button>
-        <button id="btn-feedback-title" class="ui-switch" type="button" hidden>问题反馈</button>
+      <p class="title-sub"><span>自一介凡躯踏入仙途。</span><span>身陨之后魂识不散，</span><span>带着轮回手札与机缘回到第一年，再走一遍。</span></p>
+
+      <!-- 登录：TapTap 账号，必须联网 -->
+      <div class="login-box" id="login-box" hidden>
+        <div class="login-account" id="login-account">
+          <i class="login-lamp" aria-hidden="true"></i>
+          <img class="login-avatar" id="login-avatar" alt="" hidden />
+          <b class="login-name" id="login-name">TapTap</b>
+          <span class="login-status" id="login-status">登录中</span>
+        </div>
+        <p class="login-hint" id="login-hint" hidden></p>
+        <button id="btn-enter" class="login-enter" type="button" disabled>点击进入游戏</button>
+        <i class="login-progress" id="login-progress" aria-hidden="true"></i>
+        <button id="btn-login-retry" class="login-retry" type="button" hidden>重新连接</button>
+      </div>
+
+      <!-- 大厅：自己的修士站在观星台上，入口退到四周 -->
+      <div class="lobby" id="lobby" hidden>
+        <div class="lobby-top">
+          <p class="title-account" id="title-account" hidden></p>
+          <button id="btn-karma" class="lobby-chip lobby-karma" type="button" aria-label="轮回点，打开轮回宝阁"><svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="0" width="4" height="1" fill="#e6b95c"/><rect x="2" y="1" width="8" height="1" fill="#e6b95c"/><rect x="1" y="2" width="2" height="8" fill="#e6b95c"/><rect x="9" y="2" width="2" height="8" fill="#e6b95c"/><rect x="2" y="10" width="8" height="1" fill="#e6b95c"/><rect x="4" y="11" width="4" height="1" fill="#e6b95c"/><rect x="5" y="3" width="2" height="6" fill="#d44d38"/><rect x="3" y="5" width="6" height="2" fill="#fff0b8"/></svg><b id="lobby-karma">0</b></button>
+          <button id="btn-music-quick" class="lobby-ico" type="button" aria-label="背景音乐"><svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="1" width="1" height="8" fill="currentColor"/><rect x="6" y="1" width="4" height="1" fill="currentColor"/><rect x="9" y="1" width="1" height="7" fill="currentColor"/><rect x="2" y="8" width="4" height="3" fill="currentColor"/><rect x="7" y="7" width="3" height="3" fill="currentColor"/></svg></button>
+          <button id="btn-settings" class="lobby-ico" type="button" aria-label="设置"><svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="0" width="2" height="2" fill="currentColor"/><rect x="5" y="10" width="2" height="2" fill="currentColor"/><rect x="0" y="5" width="2" height="2" fill="currentColor"/><rect x="10" y="5" width="2" height="2" fill="currentColor"/><rect x="2" y="2" width="8" height="8" fill="currentColor"/><rect x="4" y="4" width="4" height="4" fill="#0b0f1a"/></svg></button>
+        </div>
+        <button id="btn-xian" class="lobby-token" type="button" hidden>仙界</button>
+        <div class="lobby-dock">
+          <button id="btn-daily" class="lobby-dock-btn" type="button"><i><svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="3" width="10" height="2" fill="#e6b95c"/><rect x="2" y="5" width="8" height="6" fill="#58b98a"/><rect x="3" y="6" width="2" height="4" fill="#9ef0c8"/><rect x="5" y="1" width="2" height="10" fill="#d44d38"/><rect x="4" y="2" width="4" height="1" fill="#fff0b8"/></svg></i><span>机缘</span><em class="lobby-dot" hidden></em></button>
+          <button id="btn-shop" class="lobby-dock-btn" type="button"><i><svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="0" width="2" height="2" fill="#e6b95c"/><rect x="1" y="2" width="10" height="2" fill="#d44d38"/><rect x="0" y="3" width="1" height="1" fill="#e6b95c"/><rect x="11" y="3" width="1" height="1" fill="#e6b95c"/><rect x="2" y="4" width="8" height="1" fill="#e6b95c"/><rect x="2" y="5" width="2" height="6" fill="#a88743"/><rect x="8" y="5" width="2" height="6" fill="#a88743"/><rect x="4" y="6" width="4" height="5" fill="#fff0b8"/><rect x="1" y="11" width="10" height="1" fill="#e6b95c"/></svg></i><span>宝阁</span></button>
+          <button id="btn-gallery" class="lobby-dock-btn" type="button"><i><svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="1" width="10" height="1" fill="#e6b95c"/><rect x="2" y="2" width="8" height="8" fill="#efe6cf"/><rect x="3" y="3" width="5" height="1" fill="#3d495c"/><rect x="3" y="5" width="4" height="1" fill="#3d495c"/><rect x="3" y="7" width="5" height="1" fill="#3d495c"/><rect x="8" y="6" width="2" height="2" fill="#d44d38"/><rect x="1" y="10" width="10" height="1" fill="#e6b95c"/></svg></i><span>图鉴</span></button>
+        </div>
+        <button id="lobby-prev" class="lobby-arrow is-prev" type="button" aria-label="上一个角色" hidden>‹</button>
+        <button id="lobby-next" class="lobby-arrow is-next" type="button" aria-label="下一个角色" hidden>›</button>
+        <div class="lobby-hero" id="lobby-hero">
+          <p class="lobby-hero-name"><b id="lobby-hero-name"></b><i id="lobby-hero-realm"></i></p>
+          <p class="lobby-hero-line" id="lobby-hero-line"></p>
+        </div>
+        <div class="lobby-bottom">
+          <button id="btn-roles" class="lobby-roles" type="button"><b>切换角色</b><span id="lobby-roles-count"></span><i class="lobby-dots" id="lobby-dots"></i></button>
+          <button id="btn-play" class="lobby-play" type="button"><b id="lobby-play-label">继续今生</b><span id="lobby-play-sub"></span></button>
+        </div>
+      </div>
+
+      <!-- 旧大厅按钮：逻辑还引用，始终隐藏 -->
+      <div class="title-actions" id="title-actions" hidden>
+        <button id="btn-continue" class="btn btn-primary" hidden>继续今生</button>
+        <button id="btn-new" class="btn btn-primary-outline" hidden>踏入仙途</button>
+      </div>
+
+      <!-- 小工具：登录页竖排在右侧；大厅收进「设置」 -->
+      <div class="title-sub-links" id="title-tools">
+        <button id="btn-music-title" class="ui-switch" type="button" data-short="音乐">背景音乐：开</button>
+        <button id="btn-ui-title" class="ui-switch" type="button" data-short="风格">界面风格</button>
+        <button id="btn-feedback-title" class="ui-switch" type="button" data-short="反馈" hidden>问题反馈</button>
+        <button id="btn-privacy-title" class="ui-switch" type="button" data-short="隐私">隐私政策</button>
       </div>
       <div class="title-highlights" aria-label="游戏特性">
         <span>十一种出身</span>
@@ -90,6 +135,8 @@
         <span>十一种随身机缘</span>
       </div>
       <p class="title-meta" id="title-meta"></p>
+      <p class="title-health" id="title-health">抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。<br>适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
+      <p class="title-version" id="title-version"></p>
     </div>
     <div class="title-vertical" aria-hidden="true">世事如奔流之水，日夜不息</div>
   </section>
@@ -175,8 +222,8 @@
       </div>
       <div class="topbar-actions">
         <button id="btn-sound" class="icon-btn" title="音效开关">静</button>
-        <button id="btn-save" class="icon-btn" title="存档 (S)">存</button>
-        <button id="btn-load" class="icon-btn" title="读档 (L)">读</button>
+        <button id="btn-save" class="icon-btn" title="存档" hidden>存</button>
+        <button id="btn-load" class="icon-btn" title="切换角色">角</button>
         <button id="btn-codex" class="icon-btn" title="图鉴 (C)">鉴</button>
         <button id="btn-menu" class="icon-btn" title="菜单">≡</button>
       </div>
@@ -289,7 +336,30 @@
     </div>
   </div>
 
-  <!-- 存档 -->
+  <!-- v10.0.6 选择角色 -->
+  <!-- 角色列表：《宗门命牌观星殿》全屏页，四块命牌挂在殿梁上 -->
+  <div class="overlay roles-page" id="roles-overlay" hidden>
+    <canvas id="roles-canvas" class="roles-canvas" width="180" height="390" aria-hidden="true"></canvas>
+    <div class="roles-inner">
+      <header class="roles-top">
+        <button class="roles-back" type="button" data-close="roles-overlay" aria-label="返回"><i aria-hidden="true">‹</i>返回</button>
+        <div class="roles-head">
+          <h3 id="roles-title">宗门命牌</h3>
+          <p id="roles-sub"></p>
+        </div>
+        <p class="roles-karma" id="roles-karma"></p>
+      </header>
+      <div class="roles-rule" aria-hidden="true"><i></i></div>
+      <div class="roles-grid" id="roles-list"></div>
+      <div class="roles-bar">
+        <button class="roles-del" id="roles-del" type="button"><i aria-hidden="true"></i>删除</button>
+        <button class="roles-go" id="roles-go" type="button"><b id="roles-go-label">继续今生</b><span id="roles-go-sub"></span></button>
+      </div>
+      <p class="roles-tip">每个角色各走各的一世，进度自动保存于当前账号下；轮回点、已解锁的出身与机缘、仙身为全账号共用。</p>
+    </div>
+  </div>
+
+  <!-- 存档（v10.0.6 起不再打开：没有手动存读档） -->
   <div class="overlay" id="save-overlay" hidden>
     <div class="modal px-frame">
       <header class="modal-head">
@@ -299,8 +369,8 @@
       <div class="cloud-box" id="cloud-box"></div>
       <div class="slots" id="slot-list"></div>
       <footer class="modal-foot">
-        <button class="btn btn-ghost btn-sm" id="btn-export">导出存档文件</button>
-        <label class="btn btn-ghost btn-sm file-btn">导入存档文件<input type="file" id="import-file" accept="application/json" hidden /></label>
+        <button class="btn btn-ghost btn-sm" id="btn-export" hidden>导出存档文件</button>
+        <label class="btn btn-ghost btn-sm file-btn" hidden>导入存档文件<input type="file" id="import-file" accept="application/json" hidden /></label>
       </footer>
     </div>
   </div>
@@ -354,8 +424,8 @@
         <button class="icon-btn" data-close="menu-overlay" aria-label="关闭">×</button>
       </header>
       <div class="menu-list">
-        <button class="menu-item menu-mobile-only" id="menu-save">存档</button>
-        <button class="menu-item menu-mobile-only" id="menu-load">读档</button>
+        <button class="menu-item" id="menu-save" hidden>存档</button>
+        <button class="menu-item" id="menu-load">切换角色</button>
         <button class="menu-item menu-mobile-only" id="menu-sound">音效开关</button>
         <button class="menu-item" id="menu-xian" hidden>仙界</button>
         <button class="menu-item" id="menu-music">背景音乐：开</button>
@@ -430,9 +500,9 @@
       </header>
       <div class="codex-body privacy-body">
         <p><b>开发者：</b>浩然游戏工作室</p>
-        <p><b>1. 本地存档与基础数据</b>：本游戏为像素文字修仙游戏，您的角色进度、轮回手札、轮回积分与设置保存在设备本地存储（localStorage），不强制要求注册账号，不会上传您的个人敏感信息。</p>
-        <p><b>1.1 存档备份（开发者服务器 + TapTap 云存档）</b>：为防止清理数据、更换设备后丢档，游戏会把上述游戏进度做两份备份：一份上传到开发者自己的存档服务器（境外服务器，只保存每位玩家最近 10 份存档），一份通过 TapTap 官方云存档功能保存在您的 TapTap 账号下。上传开发者服务器时，会用 TapTap 登录换取的匿名玩家编号（无法获取时用本机随机生成的设备编号）区分不同玩家，不收集姓名、手机号等个人身份信息。开发者可以查看这些存档，仅用于找回存档、排查问题和改进游戏，不会出售或提供给第三方。</p>
-        <p><b>1.2 问题反馈与错误报告</b>：游戏出错时会自动把错误信息、最近几步操作、游戏版本和设备型号（不含个人身份信息）发送到开发者服务器，便于修复问题；您在「问题反馈」里主动发送的文字和勾选附上的存档也会发送到该服务器。如需删除您的服务器存档，可通过下方方式联系开发者。</p>
+        <p><b>1. 账号与游戏进度</b>：本游戏需使用 TapTap 账号登录并联网游玩。登录时，游戏通过 TapTap 官方登录接口取得一个只代表本游戏的匿名玩家编号，用来区分不同玩家；不收集您的手机号、姓名等个人身份信息。您的角色、轮回进度和设置保存在开发者自己的游戏服务器上（境外服务器，每位玩家保留最近 10 份），手机上只保留临时缓存，因此更换设备或清理数据后登录即可继续游戏。开发者可以查看这些游戏进度，仅用于保存和同步存档、排查问题和改进游戏，不会出售或提供给第三方。</p>
+        <p><b>1.1 TapTap 云存档</b>：游戏同时会通过 TapTap 官方云存档功能，把游戏进度在您的 TapTap 账号下多备份一份。</p>
+        <p><b>1.2 问题反馈与错误报告</b>：游戏出错时会自动把错误信息、最近几步操作、游戏版本和设备型号（不含个人身份信息）发送到开发者服务器，便于修复问题；您在「问题反馈」里主动发送的文字和勾选附上的存档也会发送到该服务器。如需删除您在服务器上的游戏数据，可通过下方方式联系开发者。</p>
         <p><b>2. 激励视频广告说明</b>：在 TapTap 平台游玩时，游戏内提供完全自愿的激励视频功能（如逆天改命原地复活、锁定出身/金手指本世免费试用、额外测灵、终局轮回积分加领与每日赐福）。仅当您主动点击观看按钮时，才会调用 TapTap 官方广告组件（TapADN / TapTap 小游戏激励视频）加载并播放广告；不观看广告完全不影响正常免费通关。</p>
         <p><b>3. 权限与未成年人保护</b>：本游戏不申请通讯录、相册、定位或麦克风等无关系统权限。如您为未成年人，请在监护人指导下合理安排游玩时间。</p>
         <p><b>4. 联系与反馈</b>：如对隐私或游戏内容有任何疑问，欢迎通过 TapTap 游戏详情页「浩然游戏工作室」官方入口联系反馈。</p>

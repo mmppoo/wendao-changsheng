@@ -3,7 +3,18 @@ import { SAVE_VERSION } from './state.js';
 import { realmLabel } from '../data/realms.js';
 import { spentTotalKarma, migrateMeta, META_VERSION } from './meta.js';
 
-/** 存档：localStorage 四个手动槽 + 自动槽；支持导入导出 JSON；无痕模式自动回退内存 Map。 */
+/**
+ * 存档：v10.0.6 起照网游做法——一个账号最多 ROLE_MAX 个角色，每个角色一条命自动保存（没有手动存读档）。
+ * 角色 0 用老的自动存档位（slot.0），其余角色用 slot.r1 / slot.r2 / slot.r3；每个角色各自的「收起的一世」用 slot.park / slot.park.rN。
+ * 老版本的四个手动玉简（slot.1~4）原样留着不删（不再显示），升级时把其中不同的人物复制成角色。
+ * 跨世进度（meta）是账号的，所有角色共用。
+ */
+export const ROLE_MAX = 4;
+/** 角色 r 的存档位原名（打包、上传都用原名，不随「当前角色」变）。 */
+export const roleSlot = (r) => (r === 0 ? '0' : `r${r}`);
+export const roleParkSlot = (r) => (r === 0 ? 'park' : `park.r${r}`);
+const LEGACY_SLOTS = ['1', '2', '3', '4'];
+const ROLE_KEY = 'wendao.v3.role';
 const PREFIX = 'wendao.v3.';
 const META_KEY = `${PREFIX}meta`;
 const CREATE_DRAFT_KEY = `${PREFIX}create_draft`;
@@ -289,6 +300,83 @@ export class SaveStore {
     this.slots = [0, 1, 2, 3, 4];
     /** v9.14 云存档：本机存档有变动时通知（云端按节奏上传）。 */
     this.onChange = null;
+    /** v10.0.6 当前角色（0 ~ ROLE_MAX-1）：save(0) / load(0) / park 都指向它。 */
+    this.role = 0;
+    try { const r = Number(this.storage.getItem(ROLE_KEY)); if (Number.isInteger(r) && r >= 0 && r < ROLE_MAX) this.role = r; } catch { /* ignore */ }
+  }
+
+  /** 切换当前角色。 */
+  setRole(r) {
+    const n = Math.max(0, Math.min(ROLE_MAX - 1, Math.floor(Number(r) || 0)));
+    this.role = n;
+    try { this.storage.setItem(ROLE_KEY, String(n)); } catch { /* ignore */ }
+    return n;
+  }
+
+  /** 按原名读写（不经过「当前角色」换算）。 */
+  rawGet(name) { try { return this.storage.getItem(SLOT_KEY(name)); } catch { return null; } }
+  rawLoad(name) {
+    const raw = this.rawGet(name);
+    if (!raw) return null;
+    try {
+      const data = JSON.parse(raw);
+      if (!isPlainObject(data) || !isValidCharState(data.state)) return null;
+      if ((data.version || data.state.version || 0) < SAVE_VERSION) return null;
+      return data;
+    } catch { return null; }
+  }
+
+  /** 所有角色（给角色列表用）。 */
+  roles() {
+    return Array.from({ length: ROLE_MAX }, (_, r) => {
+      const data = this.rawLoad(roleSlot(r));
+      return { role: r, data, info: data ? describe(data.state) : null, savedAt: data?.savedAt || 0, finished: Boolean(data?.state?.flags?.finished), parked: Boolean(this.rawLoad(roleParkSlot(r))) };
+    });
+  }
+  firstEmptyRole() { return this.roles().find((x) => !x.data && !x.parked)?.role ?? -1; }
+
+  /** 删除一个角色（连同它收起的那一世）。 */
+  removeRole(r) {
+    try { this.storage.removeItem(SLOT_KEY(roleSlot(r))); this.storage.removeItem(SLOT_KEY(roleParkSlot(r))); } catch { /* ignore */ }
+    this.changed('remove');
+  }
+
+  /**
+   * 老版本升级：把手动玉简里「不是同一个人」的存档复制成角色（原玉简不动）。
+   * 同一个人看名字 + 出生回合指纹；只填空着的角色位。返回复制了几个。
+   */
+  migrateLegacySlots() {
+    const finger = (d) => `${d?.state?.char?.name || ''}|${d?.state?.char?.rootId || ''}|${d?.state?.seed ?? d?.state?.char?.seed ?? ''}`;
+    const have = new Set(this.roles().filter((x) => x.data).map((x) => finger(x.data)));
+    const legacy = LEGACY_SLOTS.map((k) => this.rawLoad(k)).filter(Boolean).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    let n = 0;
+    for (const d of legacy) {
+      const f = finger(d);
+      if (have.has(f)) continue;
+      const r = this.firstEmptyRole();
+      if (r < 0) break;
+      try { this.storage.setItem(SLOT_KEY(roleSlot(r)), JSON.stringify(d)); have.add(f); n++; } catch { break; }
+    }
+    if (n) this.changed('merge');
+    return n;
+  }
+
+  /** 账号下所有存档位的原名（打包上传用）：角色、角色收起的一世、老玉简。 */
+  allSlotNames() {
+    const out = [];
+    for (let r = 0; r < ROLE_MAX; r++) out.push(roleSlot(r), roleParkSlot(r));
+    return [...out, ...LEGACY_SLOTS];
+  }
+
+  /** 用服务器上的整份存档替换本机（服务器为准）。 */
+  replaceWithBundle(bundle) {
+    if (!this.storage || !isPlainObject(bundle) || bundle.kind !== 'wendao-cloud') throw new Error('存档格式不对');
+    for (const k of this.allSlotNames()) { try { this.storage.removeItem(SLOT_KEY(k)); } catch { /* ignore */ } }
+    if (isPlainObject(bundle.meta)) this.storage.setItem(META_KEY, JSON.stringify(bundle.meta));
+    for (const [k, v] of Object.entries(bundle.slots || {})) {
+      if (!this.allSlotNames().includes(String(k)) || !isPlainObject(v)) continue;
+      this.storage.setItem(SLOT_KEY(k), JSON.stringify(v));
+    }
   }
 
   changed(kind) {
@@ -297,7 +385,12 @@ export class SaveStore {
 
   available() { return Boolean(this.storage) && !this.ephemeral; }
 
-  key(slot) { return SLOT_KEY(slot); }
+  /** 0 = 当前角色这一世；'park' = 当前角色收起的那一世；其他按原名。 */
+  key(slot) {
+    if (slot === 0) return SLOT_KEY(roleSlot(this.role));
+    if (slot === 'park') return SLOT_KEY(roleParkSlot(this.role));
+    return SLOT_KEY(slot);
+  }
 
   save(slot, game) {
     if (!this.storage || !game?.state) return false;
@@ -403,23 +496,23 @@ export class SaveStore {
   /** v9.14 云存档：本机全部进度打成一个包（跨世进度 + 自动存档 + 四个手动玉简 + 收着的那一世）。 */
   exportBundle(now = Date.now()) {
     const slots = {};
-    for (const slot of [...this.slots, 'park']) {
-      const data = this.load(slot);
-      if (data) slots[slot] = data;
+    for (const name of this.allSlotNames()) {
+      const data = this.rawLoad(name);
+      if (data) slots[name] = data;
     }
-    return { kind: 'wendao-cloud', v: 1, savedAt: now, meta: this.meta() || null, slots };
+    return { kind: 'wendao-cloud', v: 2, savedAt: now, meta: this.meta() || null, slots };
   }
 
   /** 进度摘要：用来比较本机和云端谁的进度多（不用下载整份存档）。 */
   summary(bundle = null) {
     const meta = bundle ? bundle.meta : this.meta();
-    const slots = bundle ? Object.keys(bundle.slots || {}).filter((k) => k !== 'park') : this.slots.filter((n) => this.load(n));
+    const slots = bundle ? Object.keys(bundle.slots || {}).filter((k) => !String(k).startsWith('park')) : this.allSlotNames().filter((k) => !k.startsWith('park') && this.rawLoad(k));
     const m = isPlainObject(meta) ? meta : {};
     const karma = Math.max(Number(m.karmaEarned) || 0, (Number(m.karmaPoints) || 0) + spentTotalKarma(m));
     // 每个位置的存档时间（秒）：云端有本机没有的位置、或云端那份更新时，算「云端进度更多」
     const s = {};
     for (const k of slots) {
-      const d = bundle ? bundle.slots[k] : this.load(k);
+      const d = bundle ? bundle.slots[k] : this.rawLoad(k);
       s[String(k)] = Math.floor((Number(d?.savedAt) || 0) / 1000);
     }
     // v10 仙身累计道行：只在仙界修行时也能看出云端进度更多
@@ -439,20 +532,20 @@ export class SaveStore {
       const merged = mergeMeta(this.meta() || {}, cloudMeta);
       this.storage.setItem(META_KEY, JSON.stringify(merged));
     }
-    for (const slot of [...this.slots, 'park']) {
+    for (const slot of this.allSlotNames()) {
       const cloud = bundle.slots?.[slot];
       if (!isPlainObject(cloud) || !isValidCharState(cloud.state)) continue;
       if ((cloud.version || cloud.state.version || 0) < SAVE_VERSION) continue;
-      const local = this.load(slot);
+      const local = this.rawLoad(slot);
       if (!local) {
-        this.storage.setItem(this.key(slot), JSON.stringify(cloud));
+        this.storage.setItem(SLOT_KEY(slot), JSON.stringify(cloud));
         result.filled.push(slot);
         continue;
       }
       if ((local.savedAt || 0) === (cloud.savedAt || 0)) { result.kept.push(slot); continue; }
       const pick = decide ? await decide(slot, local, cloud) : 'local';
       if (pick === 'cloud') {
-        this.storage.setItem(this.key(slot), JSON.stringify(cloud));
+        this.storage.setItem(SLOT_KEY(slot), JSON.stringify(cloud));
         result.replaced.push(slot);
       } else {
         result.kept.push(slot);
