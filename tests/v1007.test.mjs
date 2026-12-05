@@ -73,3 +73,50 @@ test('网页存储不能用、TapTap 容器存储能用：凭证存进容器，�
     delete globalThis.tap;
   }
 });
+
+test('什么都存不了（存档只在内存）：15 秒自动传一次；切后台离上次上传超过 10 秒马上传', async () => {
+  const sv = fakeServer();
+  let t = 1_800_000_000_000;
+  const timers = [];
+  const c = { now: () => t, setTimer: (fn, ms) => { const h = { fn, at: t + ms }; timers.push(h); return h; }, clearTimer: (h) => { const i = timers.indexOf(h); if (i >= 0) timers.splice(i, 1); } };
+  const advance = async (ms) => { t += ms; for (const h of timers.filter((q) => q.at <= t)) { timers.splice(timers.indexOf(h), 1); await h.fn(); } };
+  const store = new SaveStore();
+  assert.equal(store.ephemeral, true);
+  const sync = createServerSync({ store, base: () => 'https://srv', fetchFn: sv.fetchFn, getTap: () => tap, ...c });
+  store.onChange = (k) => sync.markDirty(k !== 'auto');
+  assert.equal((await sync.connect()).phase, 'ready');
+  const n0 = sv.db.get(100054).length;
+  store.saveMeta({ runs: 1 });
+  await advance(16_000);
+  assert.equal(sv.db.get(100054).length, n0 + 1, '15 秒内自动传了');
+  await new Promise((r) => setTimeout(r, 30)); // 等第一次上传真正结束
+  store.saveMeta({ runs: 2 });
+  await advance(11_000);
+  sync.flushSoon();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(sv.db.get(100054).length, n0 + 2, '切后台马上传了');
+  assert.equal(sv.db.get(100054).at(-1).bundle.meta.runs, 2);
+});
+
+test('上传途中又存了一次：不能当成已经传过（最后一步不丢）', async () => {
+  const sv = fakeServer();
+  let release;
+  const slowFetch = async (url, opt) => {
+    if (opt.method === 'PUT' && release === undefined) { await new Promise((r) => { release = r; }); }
+    return sv.fetchFn(url, opt);
+  };
+  let t = 1_800_000_000_000;
+  const store = new SaveStore();
+  const sync = createServerSync({ store, base: () => 'https://srv', fetchFn: slowFetch, getTap: () => tap, now: () => t, setTimer: () => 0, clearTimer: () => {} });
+  store.onChange = (k) => sync.markDirty(k !== 'auto');
+  const p = sync.connect(); // 首次进来会上传一次（被卡住）
+  await new Promise((r) => setTimeout(r, 20));
+  store.saveMeta({ runs: 9 }); // 上传途中又存了
+  release();
+  await p;
+  assert.equal(sync.status().dirty, true, '途中的改动还标着没传');
+  t += 20_000;
+  await sync.upload();
+  assert.equal(sv.db.get(100054).at(-1).bundle.meta.runs, 9);
+  assert.equal(sync.status().dirty, false);
+});

@@ -13,6 +13,10 @@
 
 export const SERVER_MIN_GAP_MS = 70 * 1000;
 export const SERVER_IDLE_GAP_MS = 3 * 60 * 1000;
+/** v10.0.7 手机存不了东西（存档只在内存里）时：15 秒传一次，关掉前没传的就真丢了。 */
+export const SERVER_VOLATILE_GAP_MS = 15 * 1000;
+/** 切后台时：离上次上传超过 10 秒就马上传。 */
+export const SERVER_FLUSH_GAP_MS = 10 * 1000;
 export const SERVER_RETRY_MS = 60 * 1000;
 
 const TOKEN_KEY = 'wendao.v3.token';
@@ -96,6 +100,9 @@ export function createServerSync({
   // 一次打开只建一个；建的时候从手机存储重新读（内存那份只管这次打开）
   mem.clear();
   useSaveBacking(store?.storage || null);
+  const volatile = Boolean(store?.ephemeral);
+  const MIN_GAP = volatile ? SERVER_VOLATILE_GAP_MS : SERVER_MIN_GAP_MS;
+  const IDLE_GAP = volatile ? SERVER_VOLATILE_GAP_MS : SERVER_IDLE_GAP_MS;
   const st = {
     phase: base() ? 'idle' : 'off', // off 没配服务器 / idle / connecting / ready / notap 没登录 TapTap / error 连不上
     player: currentPlayer(),
@@ -168,13 +175,16 @@ export function createServerSync({
     try { onReplaced(); } catch { /* ignore */ }
   }
 
+  // 每次本机存档变了加一；上传期间又存过（号变了）就不能清「有未传改动」，否则最后那一步没传上去
+  let rev = 0;
   async function pushNow() {
+    const rev0 = rev;
     const bundle = { ...store.exportBundle(now()), ver: gameVersion() };
     const baseId = ls(BASE_KEY);
     const r = await api('PUT', '/v1/save', { bundle, summary: store.summary(bundle), ...(baseId ? { baseId: Number(baseId) } : {}) });
     ls(BASE_KEY, String(r.id));
     ls(OWNER_KEY, String(st.player?.no ?? ''));
-    ls(DIRTY_KEY, null);
+    if (rev === rev0) ls(DIRTY_KEY, null);
     st.lastSyncAt = now();
     st.lastUploadAt = now();
   }
@@ -205,7 +215,7 @@ export function createServerSync({
         st.error = '';
         st.phase = 'ready';
         // 同步时顺手改动过（比如老存档转换成角色）：连上就补传
-        if (ls(DIRTY_KEY) === '1') schedule(SERVER_MIN_GAP_MS);
+        if (ls(DIRTY_KEY) === '1') schedule(MIN_GAP);
       } catch (e) {
         st.error = e.message || '未知错误';
         st.phase = e.noTap ? 'notap' : 'error';
@@ -223,10 +233,10 @@ export function createServerSync({
     timer = setTimer(() => { timer = null; upload().catch(() => {}); }, wait);
   }
 
-  async function upload() {
+  async function upload(gap = MIN_GAP) {
     if (st.phase !== 'ready') return { ok: false, reason: '还没连上服务器' };
     if (st.busy) return { ok: false, reason: '正在上传' };
-    if (now() - st.lastUploadAt < SERVER_MIN_GAP_MS) { schedule(SERVER_MIN_GAP_MS); return { ok: false, reason: '稍后自动上传' }; }
+    if (now() - st.lastUploadAt < gap) { schedule(MIN_GAP); return { ok: false, reason: '稍后自动上传' }; }
     st.busy = true;
     emit();
     try {
@@ -246,23 +256,25 @@ export function createServerSync({
     } finally {
       st.busy = false;
       emit();
-      if (ls(DIRTY_KEY) === '1' && st.phase === 'ready' && !timer) schedule(SERVER_IDLE_GAP_MS);
+      if (ls(DIRTY_KEY) === '1' && st.phase === 'ready' && !timer) schedule(IDLE_GAP);
     }
   }
 
   /** 本机存档变了：记下「有未传改动」，按节奏上传。urgent：一世结束、突破这类，尽快。 */
   function markDirty(urgent = false) {
     if (!base()) return;
+    rev++;
     ls(DIRTY_KEY, '1');
     if (st.phase === 'error' && now() - st.lastTryAt > SERVER_RETRY_MS) { connect().catch(() => {}); return; }
     if (st.phase !== 'ready') return;
-    if (urgent) schedule(SERVER_MIN_GAP_MS);
-    else if (!timer) schedule(SERVER_IDLE_GAP_MS);
+    if (urgent) schedule(MIN_GAP);
+    else if (!timer) schedule(IDLE_GAP);
   }
 
   /** 切后台：能传就马上传。 */
   function flushSoon() {
-    if (st.phase === 'ready' && ls(DIRTY_KEY) === '1' && !st.busy && now() - st.lastUploadAt >= SERVER_MIN_GAP_MS) upload().catch(() => {});
+    const gap = volatile ? 0 : SERVER_FLUSH_GAP_MS; // 存不了东西的手机：切后台一律马上传
+    if (st.phase === 'ready' && ls(DIRTY_KEY) === '1' && !st.busy && now() - st.lastUploadAt >= gap) upload(gap).catch(() => {});
   }
 
   return { connect, upload, markDirty, flushSoon, status, api, enabled: () => Boolean(base()) };
