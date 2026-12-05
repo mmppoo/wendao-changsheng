@@ -402,7 +402,7 @@ function updateAccountUi() {
   if (acc) { acc.classList.toggle('is-busy', busy); acc.classList.toggle('is-err', err); acc.classList.toggle('is-ok', s.phase === 'ready'); }
   $('login-box')?.classList.toggle('is-busy', busy);
   const hint = $('login-hint');
-  if (hint) { hint.hidden = !err; hint.textContent = s.phase === 'notap' ? '请先在 TapTap 里登录账号' : '网络连接失败，请检查网络后重试'; }
+  if (hint) { hint.hidden = !err; hint.textContent = s.phase === 'notap' ? '请先在 TapTap 里登录账号，再点重试' : !s.error || s.error === '网络连接失败' ? '网络连接失败，请检查网络后重试' : `登录没成功（${s.error}），请点重试`; }
   const enter = $('btn-enter');
   if (enter) {
     enter.hidden = err;

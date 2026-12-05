@@ -18,6 +18,12 @@ export const SERVER_VOLATILE_GAP_MS = 15 * 1000;
 /** 切后台时：离上次上传超过 10 秒就马上传。 */
 export const SERVER_FLUSH_GAP_MS = 10 * 1000;
 export const SERVER_RETRY_MS = 60 * 1000;
+/** v10.0.8 打开游戏登录同步：临时出错自动再试，最多 3 次。 */
+export const CONNECT_TRIES = 3;
+export const CONNECT_WAITS_MS = [1500, 4000];
+/** TapTap 登录、读老云存档最多等多久。 */
+export const TAP_LOGIN_TIMEOUT_MS = 15000;
+export const MIGRATE_TIMEOUT_MS = 25000;
 
 const TOKEN_KEY = 'wendao.v3.token';
 const PLAYER_KEY = 'wendao.v3.player';
@@ -81,14 +87,22 @@ export function decideLaunch({ me, remote, owner, dirty, baseId }) {
   return 'fresh';
 }
 
-function tapLoginCode(getTap) {
-  const tap = getTap();
-  if (!tap || typeof tap.login !== 'function') return Promise.resolve(null);
+/** v10.0.8 容器有时晚几秒才把 tap 准备好：最多等 8 秒。 */
+export const TAP_WAIT_MS = 8000;
+async function waitTap(getTap) {
+  const has = () => { const t = getTap(); return t && typeof t.login === 'function' ? t : null; };
+  for (let waited = 0; !has() && waited < TAP_WAIT_MS; waited += 250) await new Promise((r) => setTimeout(r, 250));
+  return has();
+}
+async function tapLoginCode(getTap) {
+  const tap = await waitTap(getTap);
+  if (!tap) return null;
   return new Promise((resolve) => {
     let done = false;
     const fin = (v) => { if (!done) { done = true; resolve(v); } };
     try { tap.login({ success: (r) => fin(r?.code || null), fail: () => fin(null) }); } catch { fin(null); }
-    setTimeout(() => fin(null), 8000);
+    const tm = setTimeout(() => fin(null), TAP_LOGIN_TIMEOUT_MS);
+    tm?.unref?.();
   });
 }
 
@@ -96,6 +110,7 @@ export function createServerSync({
   store, getTap = () => globalThis.tap || globalThis.TapTapH5 || null, fetchFn = (...a) => fetch(...a),
   now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, onStatus = null, base = apiBase,
   onMigrate = async () => {}, onReplaced = () => {},
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
 } = {}) {
   // 一次打开只建一个；建的时候从手机存储重新读（内存那份只管这次打开）
   mem.clear();
@@ -120,11 +135,12 @@ export function createServerSync({
 
   async function request(method, path, body, token = ls(TOKEN_KEY)) {
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const t = setTimer(() => ctl?.abort(), 15000);
+    // 上传整份存档（最大的五六百 KB）慢网要久一点
+    const t = setTimer(() => ctl?.abort(), method === 'PUT' ? 45000 : 20000);
     try {
       const res = await fetchFn(base() + path, {
         method,
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { 'Content-Type': 'application/json', 'X-Wendao-Ver': gameVersion(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: body ? JSON.stringify(body) : undefined,
         signal: ctl?.signal,
       });
@@ -189,6 +205,37 @@ export function createServerSync({
     st.lastUploadAt = now();
   }
 
+  /** 打开游戏这一趟：登录 → 看服务器 → 决定以谁为准 → 同步。出错抛出，带上卡在哪一步。 */
+  async function syncOnce(stepRef) {
+    // 每次打开都用当前的 TapTap 账号重新登录（手机上换了 TapTap 账号，不能沿用上一个人的登录凭证）
+    stepRef.step = 'login';
+    await login();
+    stepRef.step = 'me';
+    const me = await api('GET', '/v1/me');
+    st.player = me.player || st.player;
+    const action = decideLaunch({ me: st.player?.no, remote: me.save, owner: ls(OWNER_KEY), dirty: ls(DIRTY_KEY) === '1', baseId: ls(BASE_KEY) });
+    st.launch = action;
+    stepRef.step = action;
+    if (action === 'download') await download();
+    else if (action === 'upload') await pushNow();
+    else {
+      if (action === 'fresh') store.replaceWithBundle({ kind: 'wendao-cloud', meta: null, slots: {} });
+      ls(BASE_KEY, null);
+      // 读 TapTap 老云存档：最多等一会儿，读不到也照样进游戏（新玩家本来就没有）
+      let mt = null;
+      await Promise.race([
+        Promise.resolve().then(() => onMigrate(action)).catch(() => {}),
+        new Promise((r) => { mt = setTimeout(r, MIGRATE_TIMEOUT_MS); }),
+      ]);
+      clearTimeout(mt);
+      stepRef.step = 'push';
+      await pushNow();
+    }
+  }
+
+  /** 临时性的错误（断网、超时、服务器忙、TapTap 一次性码校验没过）：自动再试。 */
+  const transient = (e) => e.noTap || !e.status || e.status >= 500 || e.status === 429 || e.status === 401 || e.status === 409;
+
   /** 登录并同步（打开游戏时、断线重连时）。成功后 phase=ready。 */
   async function connect() {
     if (!base()) { st.phase = 'off'; emit(); return status(); }
@@ -197,33 +244,51 @@ export function createServerSync({
       st.phase = 'connecting';
       st.lastTryAt = now();
       emit();
-      try {
-        // 每次打开都用当前的 TapTap 账号重新登录（手机上换了 TapTap 账号，不能沿用上一个人的登录凭证）
-        await login();
-        const me = await api('GET', '/v1/me');
-        st.player = me.player || st.player;
-        const action = decideLaunch({ me: st.player?.no, remote: me.save, owner: ls(OWNER_KEY), dirty: ls(DIRTY_KEY) === '1', baseId: ls(BASE_KEY) });
-        st.launch = action;
-        if (action === 'download') await download();
-        else if (action === 'upload') await pushNow();
-        else {
-          if (action === 'fresh') store.replaceWithBundle({ kind: 'wendao-cloud', meta: null, slots: {} });
-          ls(BASE_KEY, null);
-          await onMigrate(action);
-          await pushNow();
+      const t0 = now();
+      const stepRef = { step: '' };
+      let lastErr = null;
+      let tries = 0;
+      for (let i = 0; i < CONNECT_TRIES; i++) {
+        tries = i + 1;
+        try {
+          await syncOnce(stepRef);
+          lastErr = null;
+          break;
+        } catch (e) {
+          lastErr = e;
+          // 手机里根本没有 TapTap 登录接口：再试也没用，交给外面处理
+          if (e.noTap && !getTap()) break;
+          if (!transient(e) || i === CONNECT_TRIES - 1) break;
+          await sleep(CONNECT_WAITS_MS[i] ?? 4000);
         }
+      }
+      if (!lastErr) {
         st.error = '';
         st.phase = 'ready';
+        report('login', 'ok', { ms: now() - t0, tries, launch: st.launch });
         // 同步时顺手改动过（比如老存档转换成角色）：连上就补传
         if (ls(DIRTY_KEY) === '1') schedule(MIN_GAP);
-      } catch (e) {
-        st.error = e.message || '未知错误';
-        st.phase = e.noTap ? 'notap' : 'error';
+      } else {
+        st.error = lastErr.message || '未知错误';
+        st.phase = lastErr.noTap ? 'notap' : 'error';
+        report('login', 'fail', { step: stepRef.step, err: st.error, status: lastErr.status ?? null, tries, ms: now() - t0, volatile, noTap: Boolean(lastErr.noTap), hasTap: Boolean(getTap()) });
       }
       emit();
       return status();
     })();
     try { return await connecting; } finally { connecting = null; }
+  }
+
+  /** 登录成功 / 失败报给服务器（不用登录也能报），方便查谁进不去、卡在哪一步。失败不影响游戏。 */
+  function report(kind, name, data) {
+    try {
+      const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
+      Promise.resolve(fetchFn(base() + '/v1/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(ls(TOKEN_KEY) ? { Authorization: `Bearer ${ls(TOKEN_KEY)}` } : {}) },
+        body: JSON.stringify({ ver: gameVersion(), dev: ua.slice(0, 160), events: [{ k: kind, n: name, t: now(), d: data }] }),
+      })).catch(() => {});
+    } catch { /* ignore */ }
   }
 
   function schedule(gap) {

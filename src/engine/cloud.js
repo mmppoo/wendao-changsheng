@@ -52,11 +52,15 @@ export function cloudApi(tap = globalThis.tap || globalThis.TapTapH5 || null) {
 }
 
 /** 官方接口既能回调又能返回 Promise；两种都接住，谁先到用谁。 */
+export const CLOUD_CALL_TIMEOUT_MS = 15000;
 function call(obj, fn, args = {}) {
   return new Promise((resolve, reject) => {
     let done = false;
     const ok = (v) => { if (!done) { done = true; resolve(v); } };
     const bad = (e) => { if (!done) { done = true; reject(e || { errMsg: '失败' }); } };
+    // v10.0.8 TapTap 有时不回话：15 秒没结果按失败算，不能让打开游戏一直卡在「正在同步云端存档」
+    const tm = setTimeout(() => bad({ errMsg: `${fn} 超时` }), CLOUD_CALL_TIMEOUT_MS);
+    tm?.unref?.();
     try {
       const r = obj[fn]({ ...args, success: ok, fail: bad });
       if (r && typeof r.then === 'function') r.then(ok, bad);
