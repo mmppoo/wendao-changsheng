@@ -249,9 +249,8 @@ export function createApp(db, { exchange = exchangeCode, now = () => Date.now(),
   const routes = {
     'POST /v1/login': async (req, body, ip) => {
       if (!loginLimit(ip)) throw httpErr(429, '登录太频繁，稍后再试');
-      // 拿不到 TapTap 登录码时用设备号（只做存档备份；不进排行、不进联网玩法）
-      const anon = typeof body.code === 'string' && /^anon:[A-Za-z0-9_-]{8,64}$/.test(body.code) ? { openid: `anon_${sha(body.code).slice(0, 24)}` } : null;
-      const { openid, unionid = null } = anon || await exchange(body.code);
+      // 一个 TapTap 账号对应一个玩家号（只认 TapTap 登录码；内测包另有带口令的测试码）
+      const { openid, unionid = null } = await exchange(body.code);
       const t = now();
       let p = st.playerByOpenid.get(openid);
       let isNew = false;

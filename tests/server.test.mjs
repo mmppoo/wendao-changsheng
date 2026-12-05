@@ -88,33 +88,27 @@ test('排行成绩从存档算，乱填的数被夹住', () => {
   assert.equal(r.best_score, 0);
 });
 
-test('v10.0.4 存档双备份：拿不到 TapTap 登录码用设备号，存档带进度摘要，管理口能看到所有玩家进度', async () => {
+test('v10.0.4 存档双备份：只认 TapTap 账号，存档带进度摘要，管理口能看到所有玩家进度', async () => {
   const { srv, call, tick } = await start();
-  const a = await call('POST', '/v1/login', { code: 'anon:dabc12345678' });
+  assert.equal((await call('POST', '/v1/login', { code: 'anon:dabc12345678' })).status, 401, '不接受设备号登录');
+  const a = await call('POST', '/v1/login', { code: 'ok:韩立的账号' });
   assert.equal(a.status, 200);
-  const a2 = await call('POST', '/v1/login', { code: 'anon:dabc12345678' });
-  assert.equal(a2.json.player.no, a.json.player.no, '同一台手机还是同一个号');
-  assert.equal((await call('POST', '/v1/login', { code: 'anon:x' })).status, 401, '设备号太短不认');
   const life = { kind: 'wendao-cloud', v: 1, savedAt: 1, ver: '10.0.4', meta: { runs: 4, karmaEarned: 300, maxRealm: 6, cycle: 2, xian: { realm: 1, layer: 2, name: '韩立' } }, slots: { 0: { savedAt: 5, state: { turn: 88, char: { name: '韩立', realm: 3, layer: 1, age: 600, location: '天南' } } } } };
   tick(1000);
   const up = await call('PUT', '/v1/save', { bundle: life, summary: { runs: 4, karma: 300, cycle: 2, n: 1, s: { 0: 5 }, junk: 'x'.repeat(9999) } }, a.json.token);
   assert.equal(up.status, 200);
-  assert.equal(up.json.rank, null, '设备号玩家不进排行');
   const me = await call('GET', '/v1/me', null, a.json.token);
   assert.equal(me.json.save.summary.runs, 4);
   assert.equal(me.json.save.summary.junk, undefined);
   assert.equal(me.json.save.summary.life.age, 50);
-  // 管理口
   assert.equal((await call('GET', '/v1/admin/players?key=bad')).status, 403);
   const list = await call('GET', '/v1/admin/players?key=adm');
   const row = list.json.players.find((r) => r.no === a.json.player.no);
-  assert.equal(row.kind, '设备号');
+  assert.equal(row.kind, 'TapTap');
   assert.equal(row.summary.xian.realm, 1);
   assert.equal(row.summary.life.name, '韩立');
   assert.equal(row.summary.v, '10.0.4');
   const one = await call('GET', `/v1/admin/save?key=adm&no=${a.json.player.no}`);
   assert.equal(one.json.save.bundle.meta.runs, 4);
-  const rank = await call('GET', '/v1/rank');
-  assert.ok(!rank.json.list?.some?.((r) => r.no === a.json.player.no));
   srv.close();
 });
