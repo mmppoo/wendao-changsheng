@@ -43,6 +43,7 @@ import { SpiritCanvas, SoundFX, triggerScreenFx } from './ui/fx.js';
 import { handbookEntries, worldYear, DOMAIN_NAMES } from './engine/history.js';
 import { PixelStage, sceneThemeFor, renderPixelPortrait, PIXEL_ICONS } from './ui/pixelScene.js';
 import { initTapTapHost } from './ui/taptapHost.js';
+import { artOffset, LOBBY_BIAS } from './ui/keyArt.js';
 import {
   isAdAvailable, watchRewardedAd, registerAdSimulator, preloadRewardedAd,
   AD_REROLL_MAX_PER_CREATE, AD_DAILY_KARMA_LIMIT, AD_DAILY_KARMA_AMOUNT,
@@ -302,8 +303,11 @@ function setLobbyMode(entered) {
   lobby.entered = entered;
   const login = !entered && server.enabled();
   $('login-box').hidden = !login;
-  $('title-actions').hidden = !entered;
+  $('title-actions').hidden = true;
+  if ($('lobby')) $('lobby').hidden = login;
   $('title-screen').classList.toggle('is-login', login);
+  $('title-screen').classList.toggle('is-lobby', !login);
+  $('title-tools')?.classList.remove('is-open');
   if ($('title-version')) $('title-version').textContent = `版本 ${document.querySelector('meta[name="wendao-version"]')?.content || ''}`;
   updateAccountUi();
 }
@@ -390,21 +394,28 @@ function updateAccountUi() {
   const name = u?.nickName || 'TapTap 账号';
   const av = $('login-avatar');
   if (av) { av.hidden = !u?.avatarUrl; if (u?.avatarUrl && av.src !== u.avatarUrl) av.src = u.avatarUrl; }
-  if ($('login-name')) $('login-name').textContent = s.phase === 'ready' ? `${name}${no ? ` · ${no}` : ''}` : 'TapTap 账号';
+  if ($('login-name')) $('login-name').textContent = s.phase === 'ready' && s.player?.no ? `TapTap · ${s.player.no}` : 'TapTap';
   const busy = s.phase === 'connecting' || s.phase === 'idle';
   const err = s.phase === 'error' || s.phase === 'notap';
-  if ($('login-status')) $('login-status').textContent = s.phase === 'ready' ? '已同步' : busy ? '登录中' : '未连接';
+  if ($('login-status')) $('login-status').textContent = s.phase === 'ready' ? '已同步' : busy ? '登录中…' : '未连接';
   const acc = $('login-account');
   if (acc) { acc.classList.toggle('is-busy', busy); acc.classList.toggle('is-err', err); acc.classList.toggle('is-ok', s.phase === 'ready'); }
+  $('login-box')?.classList.toggle('is-busy', busy);
   const hint = $('login-hint');
-  if (hint) { hint.hidden = !err; hint.textContent = s.phase === 'notap' ? '请先在 TapTap 里登录账号' : '网络连接失败，请检查网络'; }
-  if ($('btn-enter')) $('btn-enter').hidden = err;
+  if (hint) { hint.hidden = !err; hint.textContent = s.phase === 'notap' ? '请先在 TapTap 里登录账号' : '网络连接失败，请检查网络后重试'; }
+  const enter = $('btn-enter');
+  if (enter) {
+    enter.hidden = err;
+    enter.textContent = s.phase === 'ready' ? '点击进入游戏' : s.launch || s.player ? '正在同步云端存档…' : '正在验证 TapTap 账号…';
+  }
   const line = $('title-account');
   if (line) {
     if (!server.enabled() || !lobby.entered) { line.hidden = true; return; }
-    const sync = s.phase === 'ready' ? (s.busy ? '正在同步……' : s.dirty ? '有改动，稍后自动同步' : '存档已同步') : s.phase === 'connecting' ? '正在重连……' : '网络断开，恢复后自动同步';
+    const ok = s.phase === 'ready' && !s.busy && !s.dirty;
+    const sync = s.phase === 'ready' ? (s.busy ? '同步中' : s.dirty ? '稍后同步' : '已同步') : s.phase === 'connecting' ? '重连中' : '离线';
     line.hidden = false;
-    line.innerHTML = `${u?.avatarUrl ? `<img class="title-avatar" src="${escapeHtml(u.avatarUrl)}" alt="" />` : ''}<span>${escapeHtml(name)}${no ? ` · ${no}` : ''} · ${escapeHtml(sync)}</span>`;
+    line.classList.toggle('is-warn', !ok);
+    line.innerHTML = `${u?.avatarUrl ? `<img class="title-avatar" src="${escapeHtml(u.avatarUrl)}" alt="" />` : ''}<span>TapTap${no ? ` · ${escapeHtml(String(s.player.no))}` : ''} · ${escapeHtml(sync)}</span>`;
   }
 }
 
@@ -433,7 +444,113 @@ function renderRoles() {
 function leaveCurrentLife() {
   if (game.state && !$('game-screen').hidden) { game.markSeen(Date.now()); store.save(0, game); }
 }
+function enterRole(r) {
+  leaveCurrentLife();
+  store.setRole(r);
+  lobby.pick = r;
+  game.state = null;
+  $('roles-overlay').hidden = true;
+  continueGame();
+}
+function startNewRole(r) {
+  leaveCurrentLife();
+  store.setRole(r);
+  lobby.pick = r;
+  game.state = null;
+  $('roles-overlay').hidden = true;
+  restoreCreateDraft();
+  renderTalents();
+  renderCreateChoices();
+  showScreen('create');
+}
+
+/* ---------------- 大厅：观星台上的当前角色、主按钮、入口提示 ---------------- */
+function lobbyPickRole() {
+  const has = store.roles().filter((r) => r.data);
+  if (!has.length) return -1;
+  if (lobby.pick != null && has.some((r) => r.role === lobby.pick)) return lobby.pick;
+  if (has.some((r) => r.role === store.role)) return store.role;
+  return [...has].sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))[0].role;
+}
+/** 角色铭牌贴在画里人物脚下：按画布缩放算出屏幕位置 */
+function placeLobbyHero() {
+  const c = $('title-pixel-canvas');
+  const lb = $('lobby');
+  if (!c || !lb) return;
+  const w = c.clientWidth;
+  const h = c.clientHeight;
+  if (!w || !h) return;
+  const H = Math.max(300, Math.min(520, Math.round((180 * h) / w)));
+  lb.style.setProperty('--hero-y', `${Math.round((289 + artOffset(H, LOBBY_BIAS)) * (h / H))}px`);
+}
+function renderLobby(meta) {
+  if (!$('lobby')) return;
+  const list = store.roles();
+  const has = list.filter((r) => r.data);
+  const pick = lobbyPickRole();
+  lobby.pick = pick < 0 ? null : pick;
+  const cur = pick >= 0 ? list[pick] : null;
+  $('title-screen').classList.toggle('is-empty', !has.length);
+  $('lobby-roles-count').textContent = `${has.length}/${ROLE_MAX}`;
+  $('lobby-dots').innerHTML = list.map((r) => `<em class="${r.data ? 'has' : ''}${r.role === pick ? ' cur' : ''}"></em>`).join('');
+  $('btn-roles').hidden = !has.length;
+  $('lobby-prev').hidden = has.length < 2;
+  $('lobby-next').hidden = has.length < 2;
+  if (cur?.data) {
+    const d = cur.info;
+    const c = cur.data.state?.char || {};
+    $('lobby-hero-name').textContent = d.name;
+    $('lobby-hero-realm').textContent = cur.finished ? '此世已终' : d.realm;
+    $('lobby-hero-line').textContent = `${d.age} 岁 · ${d.location}`;
+    $('lobby-play-label').textContent = cur.finished ? '进入' : '继续今生';
+    $('lobby-play-sub').textContent = `${d.name} · ${d.realm}`;
+    pixelStage.lobbyHero = { realm: Number(c.realm) || 0, rootId: c.rootId, sectId: c.sectId };
+  } else {
+    $('lobby-hero-name').textContent = '尚未踏入仙途';
+    $('lobby-hero-realm').textContent = '';
+    $('lobby-hero-line').textContent = '执剑问道，开启第一世修行';
+    $('lobby-play-label').textContent = '踏入仙途';
+    $('lobby-play-sub').textContent = `创建角色 · ${has.length}/${ROLE_MAX}`;
+    pixelStage.lobbyHero = null;
+  }
+  $('lobby-karma').textContent = String(meta?.karmaPoints || 0);
+  const st = checkinStatus(meta || {});
+  $('btn-daily').classList.toggle('is-hot', !st.claimed);
+  const dot = $('btn-daily').querySelector('.lobby-dot');
+  if (dot) dot.hidden = st.claimed;
+  placeLobbyHero();
+}
+function stepLobbyRole(dir) {
+  const has = store.roles().filter((r) => r.data).map((r) => r.role);
+  if (has.length < 2) return;
+  const i = Math.max(0, has.indexOf(lobbyPickRole()));
+  lobby.pick = has[(i + dir + has.length) % has.length];
+  sfx.play('click');
+  seedTitleMeta();
+}
+
 function wireRoles() {
+  $('btn-play')?.addEventListener('click', () => {
+    if (ui.adBusy) return;
+    sfx.play('click');
+    const pick = lobbyPickRole();
+    if (pick < 0) { const r = store.firstEmptyRole(); startNewRole(r < 0 ? 0 : r); return; }
+    enterRole(pick);
+  });
+  $('lobby-prev')?.addEventListener('click', () => stepLobbyRole(-1));
+  $('lobby-next')?.addEventListener('click', () => stepLobbyRole(1));
+  $('btn-karma')?.addEventListener('click', () => { if (ui.adBusy) return; sfx.play('click'); openShop('unlocks'); });
+  $('btn-music-quick')?.addEventListener('click', () => $('btn-music-title')?.click());
+  $('btn-settings')?.addEventListener('click', (e) => { e.stopPropagation(); sfx.play('click'); $('title-tools')?.classList.toggle('is-open'); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#title-tools, #btn-settings')) $('title-tools')?.classList.remove('is-open'); });
+  // 登录页：就绪后点屏幕任意空白处进入
+  $('title-screen')?.addEventListener('click', (e) => {
+    if (!$('title-screen').classList.contains('is-login')) return;
+    const enter = $('btn-enter');
+    if (!enter || enter.disabled || enter.hidden || e.target.closest('button, a, #title-tools, #login-account')) return;
+    enterLobby();
+  });
+  window.addEventListener('resize', placeLobbyHero);
   $('btn-roles')?.addEventListener('click', () => { sfx.play('click'); openRoles(); });
   $('btn-enter')?.addEventListener('click', () => { if (!$('btn-enter').disabled) enterLobby(); });
   $('btn-login-retry')?.addEventListener('click', () => { sfx.play('click'); doLogin(); });
@@ -441,21 +558,10 @@ function wireRoles() {
     const b = e.target.closest('button');
     if (!b || ui.adBusy) return;
     if (b.dataset.roleEnter != null) {
-      leaveCurrentLife();
-      store.setRole(Number(b.dataset.roleEnter));
-      game.state = null;
-      $('roles-overlay').hidden = true;
-      continueGame();
+      enterRole(Number(b.dataset.roleEnter));
     } else if (b.dataset.roleNew != null) {
-      leaveCurrentLife();
-      store.setRole(Number(b.dataset.roleNew));
-      game.state = null;
-      $('roles-overlay').hidden = true;
       sfx.play('click');
-      restoreCreateDraft();
-      renderTalents();
-      renderCreateChoices();
-      showScreen('create');
+      startNewRole(Number(b.dataset.roleNew));
     } else if (b.dataset.roleDel != null) {
       const r = Number(b.dataset.roleDel);
       const d = store.roles()[r];
@@ -599,6 +705,8 @@ function syncPreferenceButtons() {
   const musicLabel = `背景音乐：${sfx.music ? '开' : '关'}`;
   if ($('menu-music')) $('menu-music').textContent = musicLabel;
   if ($('btn-music-title')) $('btn-music-title').textContent = musicLabel;
+  $('btn-music-title')?.classList.toggle('is-off', !sfx.music);
+  $('btn-music-quick')?.classList.toggle('is-off', !sfx.music);
 }
 
 function seedTitleMeta() {
@@ -608,20 +716,7 @@ function seedTitleMeta() {
     // v10.0.6：大厅只有「选择角色」，继续 / 新建都在角色列表里
     $('btn-continue').hidden = true;
     $('btn-new').hidden = true;
-    const used = store.roles().filter((r) => r.data || r.parked).length;
-    if ($('btn-roles')) $('btn-roles').textContent = used ? `选择角色 · ${used}/${ROLE_MAX}` : '创建角色';
-    const dailyBtn = $('btn-daily');
-    if (dailyBtn) {
-      const st = checkinStatus(meta || {});
-      dailyBtn.textContent = st.claimed ? `每日机缘 · 连签 ${st.streak} 天` : '每日机缘 · 可领';
-      dailyBtn.classList.toggle('btn-primary-outline', !st.claimed);
-      dailyBtn.classList.toggle('btn-ghost', st.claimed);
-    }
-    const shopBtn = $('btn-shop');
-    if (shopBtn) {
-      const pts = meta?.karmaPoints || 0;
-      shopBtn.textContent = pts > 0 ? `轮回宝阁 · ${pts}点` : '轮回宝阁';
-    }
+    renderLobby(meta);
     const openO = availableOrigins(meta || {}).length;
     const openG = availableGoldenFingers(meta || {}).length;
     const counts = meta

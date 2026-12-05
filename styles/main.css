@@ -3276,679 +3276,279 @@ body.is-ad-loading #ad-loading-overlay {
 .slot-actions .mini.ghost { background: transparent; color: var(--paper-faint); border-color: var(--line); box-shadow: none; }
 .roles-tip { margin: 0.4rem 1.1rem 1rem; font-size: 0.7rem; line-height: 1.7; color: var(--paper-faint); }
 
-/* ===== v10.0.7 登录页（像素修仙开屏：左上角账号铭牌 + 居中题字落款 + 留白山水 + 鎏金御牌入口） ===== */
-.title-version,
-.title-ornament { display: none; }
-
-:root .title-screen.is-login {
-  /* 锁定玄金夜色变量，防止切换宣纸/青铜风格时登录页文字在夜空画布上失真 */
-  --lg-notch: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
-  --lg-ink: #05070c;
-  --lg-panel: rgba(10, 14, 24, 0.88);
-  --lg-paper: #efe4c8;
-  --lg-paper-dim: rgba(220, 212, 192, 0.68);
-  --lg-gold: #e6b95c;
-  --lg-gold-hi: #fae3a2;
-  --lg-gold-lo: #8f621c;
-  --lg-jade: #78d8a2;
-  --lg-err: #e8624c;
-  --lg-err-soft: #f6b2a2;
-
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: stretch;
-  padding: 0;
-  overflow: hidden;
+/* ===== v10.0.6 登录页《月照天门》+ 大厅《洞府观星台》：全屏实时像素画，界面元素退到四周 ===== */
+.title-version, .title-ornament, .title-health, .lobby { display: none; }
+:root .title-screen.is-login, :root .title-screen.is-lobby {
+  --k-ink: #05070c; --k-gold: #d9af5b; --k-gold-hi: #fff2cc; --k-gold-lo: #8c703b;
+  --k-paper: #e8dec8; --k-dim: #8f99ad; --k-jade: #5ac8a0; --k-err: #d94a38;
+  --k-panel: rgba(11, 15, 26, 0.7);
+  position: relative; display: block; padding: 0; overflow: hidden; background: #090c16;
 }
-
-/* 柔和氛围压暗：仅托住顶部题字与底部入口，中景明月、云海与渡口完全通透 */
-:root .title-screen.is-login .title-bg-vignette {
-  background:
-    radial-gradient(ellipse 90% 28% at 50% 20%, rgba(5, 8, 15, 0.5) 0%, rgba(5, 8, 15, 0) 100%),
-    linear-gradient(
-      180deg,
-      rgba(6, 9, 16, 0.64) 0%,
-      rgba(6, 9, 16, 0.16) 24%,
-      rgba(6, 9, 16, 0) 42%,
-      rgba(6, 9, 16, 0.06) 64%,
-      rgba(6, 9, 16, 0.66) 84%,
-      rgba(5, 7, 13, 0.9) 100%
-    );
+:root .title-screen.is-login .pixel-bg-canvas, :root .title-screen.is-lobby .pixel-bg-canvas { image-rendering: pixelated; object-fit: fill; }
+:root .title-screen.is-login .title-bg-vignette, :root .title-screen.is-lobby .title-bg-vignette { background: linear-gradient(180deg, rgba(5,7,12,0.12) 0%, rgba(5,7,12,0) 12%, rgba(5,7,12,0) 80%, rgba(5,7,12,0.35) 100%); }
+:root .title-screen.is-login .title-inner, :root .title-screen.is-lobby .title-inner {
+  position: relative; width: 100%; max-width: none; height: 100vh; height: var(--app-vh, 100vh); height: 100dvh; min-height: 0;
+  margin: 0; padding: 0; background: none; border: 0; outline: 0; box-shadow: none; clip-path: none; animation: none;
 }
+:root .title-screen.is-login :is(.title-sub, .title-highlights, .title-meta, .title-account, .title-actions),
+:root .title-screen.is-lobby :is(.title-sub, .title-highlights, .title-meta, .title-actions, .title-brand, .title-health),
+:root .title-screen.is-login ~ .title-vertical, :root .title-screen:is(.is-login, .is-lobby) .title-vertical { display: none; }
 
-/* 主舞台容器：通屏纵轴，去除大厅边框与面板底色 */
-:root .title-screen.is-login .title-inner {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  max-width: 440px;
-  min-height: 100vh;
-  min-height: var(--app-vh, 100vh);
-  min-height: 100dvh;
-  padding:
-    calc(clamp(74px, 13.5vh, 122px) + var(--tap-safe-top, 0px))
-    14px
-    calc(18px + var(--safe-bottom, 0px));
-  background: none;
-  background-image: none;
-  border: 0;
-  outline: 0;
-  box-shadow: none;
-  clip-path: none;
-  animation: none;
-}
-
-/* 隐藏大厅专用元素及登录页冗余简介 */
-:root .title-screen.is-login .title-sub,
-:root .title-screen.is-login .title-highlights,
-:root .title-screen.is-login .title-meta,
-:root .title-screen.is-login .title-account {
-  display: none;
-}
-
-/* ---------- 品牌题字区：天眉 + 居中主标 + 右侧朱砂落款印 + 像素剑脊饰带 ---------- */
+/* ---------- 题字（登录页） ---------- */
 :root .title-screen.is-login .title-brand {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: end;
-  justify-items: center;
-  column-gap: 6px;
-  width: 100%;
-  animation: lg-rise 0.45s steps(6) both;
+  position: absolute; left: 0; right: 0; top: calc(11.5% + var(--tap-safe-top, 0px));
+  display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  animation: k-rise 0.6s steps(6) both;
 }
-
 :root .title-screen.is-login .eyebrow {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  font-family: var(--px-font, var(--font-mono));
-  font-size: 12px;
-  line-height: 1.2;
-  letter-spacing: 0.24em;
-  text-indent: 0.24em;
-  color: #d8c392;
-  text-shadow: 0 2px 0 var(--lg-ink), 1px 0 0 var(--lg-ink), -1px 0 0 var(--lg-ink);
-  white-space: nowrap;
+  display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 11px; letter-spacing: 0.36em; text-indent: 0.36em;
+  color: #8fa3a0; text-shadow: 0 1px 0 var(--k-ink);
 }
-
-:root .title-screen.is-login .eyebrow::before,
-:root .title-screen.is-login .eyebrow::after {
-  content: "";
-  width: 24px;
-  height: 2px;
-  flex: none;
-  box-shadow: 0 1px 0 var(--lg-ink);
-}
-
-:root .title-screen.is-login .eyebrow::before {
-  background: linear-gradient(90deg, transparent 0 4px, rgba(230, 185, 92, 0.36) 4px 16px, var(--lg-gold) 16px 24px);
-}
-
-:root .title-screen.is-login .eyebrow::after {
-  background: linear-gradient(270deg, transparent 0 4px, rgba(230, 185, 92, 0.36) 4px 16px, var(--lg-gold) 16px 24px);
-}
-
+:root .title-screen.is-login .eyebrow::before, :root .title-screen.is-login .eyebrow::after { content: ""; width: 22px; height: 1px; background: #7a6338; }
+:root .title-screen.is-login .title-logo { position: relative; display: flex; align-items: flex-end; gap: 8px; margin-left: 30px; }
 :root .title-screen.is-login .game-title {
-  grid-column: 2;
-  grid-row: 2;
-  margin: 0;
-  font-family: var(--px-font, var(--font-kai));
-  font-size: 42px;
-  font-weight: 400;
-  line-height: 1.08;
-  letter-spacing: 0.08em;
-  text-indent: 0.08em;
-  white-space: nowrap;
-  color: var(--lg-gold-hi);
-  /* 16-bit 像素牌匾雕刻：2px 漆黑硬描边 + 沉金厚度 + 6px 硬投影 */
-  text-shadow:
-    -2px 0 0 var(--lg-ink),
-    2px 0 0 var(--lg-ink),
-    0 -2px 0 var(--lg-ink),
-    0 2px 0 var(--lg-gold-lo),
-    -2px 2px 0 var(--lg-ink),
-    2px 2px 0 var(--lg-ink),
-    0 4px 0 #59390c,
-    2px 4px 0 var(--lg-ink),
-    0 6px 0 var(--lg-ink),
-    4px 6px 0 var(--lg-ink);
+  margin: 0; font-size: 40px; line-height: 1.1; letter-spacing: 0.1em; font-weight: 400; white-space: nowrap;
+  color: #f7dc94;
+  background: linear-gradient(180deg, #fff3cc 0 46%, #e3b861 46% 78%, #b58435 78% 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(1px 0 0 #1a1208) drop-shadow(-1px 0 0 #1a1208) drop-shadow(0 -1px 0 #1a1208) drop-shadow(0 2px 0 #1a1208) drop-shadow(0 2px 0 #090c16);
 }
-
-:root .title-screen.is-login .game-title::after {
-  display: none;
-  content: none;
-}
-
-/* 朱砂落款方印：紧贴「了」字右下侧，与标题构成完整书画印章组合 */
+:root .title-screen.is-login .game-title::after { display: none; }
 :root .title-screen.is-login .title-seal {
-  grid-column: 3;
-  grid-row: 2;
-  justify-self: start;
-  align-self: end;
-  width: 24px;
-  height: 36px;
-  margin: 0 0 1px 2px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: #a92e1d;
-  color: #fff0dc;
-  font-family: var(--px-font, var(--font-kai));
-  font-size: 12px;
-  line-height: 1.15;
-  text-shadow: 0 1px 0 #4d1008;
-  box-shadow:
-    inset 0 0 0 2px var(--lg-ink),
-    inset 0 0 0 3px #e8907c,
-    inset 0 -4px 0 0 #6e180d;
-  clip-path: var(--lg-notch);
-  filter: drop-shadow(2px 3px 0 var(--lg-ink));
+  width: 22px; height: 40px; margin: 0 0 4px; display: grid; place-items: center; border: 0;
+  background: #8f281e; color: #fce9d4; font-size: 12px; line-height: 15px; text-shadow: none;
+  box-shadow: inset 0 0 0 1px #e87d6b, 0 0 0 1px #090c16; transform: none;
 }
+:root .title-screen.is-login .title-ornament { display: flex; align-items: center; gap: 7px; width: 186px; margin-top: 14px; }
+:root .title-screen.is-login .title-ornament::before, :root .title-screen.is-login .title-ornament::after { content: ""; flex: 1; height: 1px; }
+:root .title-screen.is-login .title-ornament::before { background: linear-gradient(90deg, transparent, #d9af5b); }
+:root .title-screen.is-login .title-ornament::after { background: linear-gradient(270deg, transparent, #d9af5b); }
+:root .title-screen.is-login .title-ornament i { width: 5px; height: 5px; background: #b83b2a; box-shadow: 0 0 0 1px #d9af5b; transform: rotate(45deg); }
 
-/* 题字下方像素剑脊饰带 */
-:root .title-screen.is-login .title-ornament {
-  grid-column: 1 / -1;
-  grid-row: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: min(212px, 66%);
-  margin-top: 14px;
-}
-
-:root .title-screen.is-login .title-ornament::before,
-:root .title-screen.is-login .title-ornament::after {
-  content: "";
-  flex: 1;
-  height: 2px;
-  box-shadow: 0 1px 0 var(--lg-ink);
-}
-
-:root .title-screen.is-login .title-ornament::before {
-  background: linear-gradient(90deg, transparent 0, rgba(230, 185, 92, 0.28) 28%, var(--lg-gold) 82%, var(--lg-gold-hi) 100%);
-}
-
-:root .title-screen.is-login .title-ornament::after {
-  background: linear-gradient(270deg, transparent 0, rgba(230, 185, 92, 0.28) 28%, var(--lg-gold) 82%, var(--lg-gold-hi) 100%);
-}
-
-:root .title-screen.is-login .title-ornament i {
-  display: block;
-  width: 4px;
-  height: 4px;
-  flex: none;
-  background: var(--lg-gold-hi);
-  box-shadow:
-    0 0 0 2px #b83724,
-    0 0 0 3px var(--lg-ink);
-}
-
-/* ---------- 底部入口容器（position: static 让账号铭牌定位于屏顶左上角） ---------- */
-:root .title-screen.is-login .login-box {
-  position: static;
-  margin: auto 0 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-/* ---------- 左上角轻量化账号铭牌（避开 TapTap 右上角原生胶囊） ---------- */
+/* ---------- 账号状态（登录页左上） ---------- */
+:root .title-screen.is-login .login-box { position: static; display: block; margin: 0; width: auto; }
 :root .title-screen.is-login .login-account {
-  position: absolute;
-  top: calc(12px + var(--tap-safe-top, 0px));
-  left: 14px;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  max-width: calc(100% - 28px - var(--tap-capsule-right, 0px));
-  padding: 0 10px 0 8px;
-  border: 0;
-  background: var(--lg-panel);
-  box-shadow:
-    inset 0 0 0 2px var(--lg-ink),
-    inset 0 0 0 3px rgba(214, 170, 82, 0.44),
-    inset 0 4px 0 0 rgba(255, 232, 176, 0.06);
-  clip-path: var(--lg-notch);
-  filter: drop-shadow(0 2px 0 var(--lg-ink));
+  position: absolute; top: calc(12px + var(--tap-safe-top, 0px)); left: 14px; z-index: 3;
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; max-width: calc(100% - 28px - var(--tap-capsule-right, 0px));
+  padding: 0 10px 0 8px; background: var(--k-panel); border: 1px solid #6e5830; box-shadow: 0 1px 0 var(--k-ink);
+  font-size: 11px; color: #d6d9e0; white-space: nowrap;
 }
+:root .title-screen.is-login .login-lamp { width: 6px; height: 6px; flex: none; background: #8e99ad; }
+:root .title-screen.is-login .login-account.is-busy .login-lamp { background: #e6b84c; animation: k-blink 0.8s steps(2) infinite; }
+:root .title-screen.is-login .login-account.is-ok .login-lamp { background: var(--k-jade); }
+:root .title-screen.is-login .login-account.is-err { border-color: #8a3a2e; }
+:root .title-screen.is-login .login-account.is-err .login-lamp { background: var(--k-err); }
+:root .title-screen.is-login .login-avatar { width: 16px; height: 16px; }
+:root .title-screen.is-login .login-name { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+:root .title-screen.is-login .login-status { color: #9ba3b3; }
+:root .title-screen.is-login .login-status::before { content: "·"; margin-right: 6px; color: #5c667a; }
+:root .title-screen.is-login .login-account.is-ok .login-status { color: #8fe0be; }
+:root .title-screen.is-login .login-account.is-err .login-status { color: #f0907e; }
 
-:root .title-screen.is-login .login-account.is-err {
-  background: rgba(24, 11, 13, 0.9);
-  box-shadow:
-    inset 0 0 0 2px var(--lg-ink),
-    inset 0 0 0 3px rgba(224, 98, 76, 0.68),
-    inset 0 4px 0 0 rgba(246, 178, 162, 0.08);
-}
-
-:root .title-screen.is-login .login-lamp {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  background: #8e99ad;
-  box-shadow: 0 0 0 1px var(--lg-ink);
-}
-
-:root .title-screen.is-login .login-account.is-busy .login-lamp {
-  background: var(--lg-gold);
-  animation: lg-lamp-blink 0.8s steps(2) infinite;
-}
-
-:root .title-screen.is-login .login-account.is-ok .login-lamp {
-  background: var(--lg-jade);
-  box-shadow: inset 1px 1px 0 #c9f7dc, 0 0 0 1px var(--lg-ink);
-}
-
-:root .title-screen.is-login .login-account.is-err .login-lamp {
-  background: var(--lg-err);
-  box-shadow: inset 1px 1px 0 #ffaba0, 0 0 0 1px var(--lg-ink);
-}
-
-:root .title-screen.is-login .login-avatar {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  border: 1px solid rgba(230, 185, 92, 0.55);
-  object-fit: cover;
-  image-rendering: auto;
-}
-
-:root .title-screen.is-login .login-name {
-  min-width: 0;
-  flex: 0 1 auto;
-  font-family: var(--px-font, var(--font-serif));
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: 0.03em;
-  color: var(--lg-paper);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-:root .title-screen.is-login .login-status {
-  flex: none;
-  padding-left: 7px;
-  border-left: 1px solid rgba(230, 185, 92, 0.26);
-  font-family: var(--px-font, var(--font-mono));
-  font-size: 12px;
-  line-height: 1;
-  letter-spacing: 0.06em;
-  color: #cbb280;
-  white-space: nowrap;
-}
-
-:root .title-screen.is-login .login-account.is-ok .login-status {
-  color: var(--lg-jade);
-}
-
-:root .title-screen.is-login .login-account.is-err .login-status {
-  border-left-color: rgba(232, 98, 76, 0.36);
-  color: var(--lg-err-soft);
-}
-
-/* ---------- 断网错误原因条（紧贴重连按钮上方，克制不堆卡片） ---------- */
-:root .title-screen.is-login .login-hint {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin: 0;
-  padding: 5px 12px;
-  max-width: min(100%, 312px);
-  background: rgba(18, 10, 12, 0.86);
-  box-shadow:
-    inset 0 0 0 1px rgba(224, 98, 76, 0.45),
-    inset 3px 0 0 0 #d44d38,
-    0 2px 0 var(--lg-ink);
-  font-family: var(--px-font, var(--font-serif));
-  font-size: 12px;
-  line-height: 1.35;
-  letter-spacing: 0.05em;
-  color: var(--lg-err-soft);
-  text-shadow: 0 1px 0 var(--lg-ink);
-  text-align: center;
-}
-
-:root .title-screen.is-login .login-hint::before {
-  content: "";
-  width: 4px;
-  height: 4px;
-  flex: none;
-  background: #f07660;
-  box-shadow: 0 0 0 1px var(--lg-ink);
-}
-
-/* ---------- 主操作按钮：鎏金御牌（已同步） / 玄墨扫描（登录中） / 朱砂重连（断网） ---------- */
+/* ---------- 进入（登录页底部） ---------- */
 :root .title-screen.is-login .login-enter {
-  position: relative;
-  width: min(100%, 244px);
-  min-height: 50px;
-  padding: 0 24px 3px calc(24px + 0.28em);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 0;
-  font-family: var(--px-font, var(--font-kai));
-  font-size: 18px;
-  line-height: 1;
-  letter-spacing: 0.28em;
-  color: #fff4d2;
-  text-shadow: 0 2px 0 #1f1304, 1px 0 0 #1f1304, -1px 0 0 #1f1304;
-  background-color: #4a3512;
-  background-image:
-    linear-gradient(#ffe699, #ffe699),
-    linear-gradient(#ffe699, #ffe699),
-    linear-gradient(#ffe699, #ffe699),
-    linear-gradient(#ffe699, #ffe699),
-    linear-gradient(180deg, #634818 0%, #634818 46%, #45310f 46%, #312109 100%);
-  background-size: 3px 3px, 3px 3px, 3px 3px, 3px 3px, 100% 100%;
-  background-position:
-    7px 7px,
-    calc(100% - 7px) 7px,
-    7px calc(100% - 9px),
-    calc(100% - 7px) calc(100% - 9px),
-    0 0;
-  background-repeat: no-repeat;
-  box-shadow:
-    inset 0 0 0 2px var(--lg-ink),
-    inset 0 0 0 4px #d9a848,
-    inset 0 6px 0 0 rgba(255, 236, 174, 0.34),
-    inset 0 -7px 0 0 #211505;
-  clip-path: var(--lg-notch);
-  filter: drop-shadow(0 4px 0 var(--lg-ink));
-  transition: none;
+  position: absolute; left: 50%; bottom: calc(132px + var(--safe-bottom, 0px)); transform: translateX(-50%);
+  width: 264px; height: 46px; margin: 0; padding: 0; border: 0; border-radius: 0; cursor: pointer;
+  background: linear-gradient(90deg, rgba(9,12,22,0) 0%, rgba(9,12,22,0.58) 22%, rgba(9,12,22,0.58) 78%, rgba(9,12,22,0) 100%);
+  box-shadow: inset 0 1px 0 #d9af5b, inset 0 -1px 0 #d9af5b;
+  font-size: 18px; letter-spacing: 0.34em; text-indent: 0.34em; color: var(--k-gold-hi); text-shadow: 0 2px 0 var(--k-ink);
+  animation: k-breathe 2.4s ease-in-out infinite;
 }
-
-/* 按钮左右对称像素金点 */
-:root .title-screen.is-login .login-enter::before,
-:root .title-screen.is-login .login-enter::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  margin-top: -3px;
-  background: var(--lg-gold-hi);
-  box-shadow: 0 0 0 1px #1f1304;
-  pointer-events: none;
+:root .title-screen.is-login .login-enter::before, :root .title-screen.is-login .login-enter::after {
+  content: ""; position: absolute; top: 50%; width: 5px; height: 5px; margin-top: -3px; background: #d9af5b; transform: rotate(45deg);
 }
-
-:root .title-screen.is-login .login-enter::before { left: 18px; }
-:root .title-screen.is-login .login-enter::after { right: 18px; }
-
-/* 状态 1：已同步可进入 —— 像素阶梯微呼吸高光 */
-:root .title-screen.is-login #btn-enter.login-enter:not(:disabled) {
-  animation: lg-enter-breathe 2.6s steps(4) infinite;
-}
-
-:root .title-screen.is-login .login-enter:hover:not(:disabled) {
-  background-color: #5b4116;
-  background-image:
-    linear-gradient(#fff2be, #fff2be),
-    linear-gradient(#fff2be, #fff2be),
-    linear-gradient(#fff2be, #fff2be),
-    linear-gradient(#fff2be, #fff2be),
-    linear-gradient(180deg, #74551d 0%, #74551d 46%, #523b12 46%, #3b280b 100%);
-  box-shadow:
-    inset 0 0 0 2px var(--lg-ink),
-    inset 0 0 0 4px #f5ce74,
-    inset 0 6px 0 0 rgba(255, 244, 198, 0.44),
-    inset 0 -7px 0 0 #291a06;
-}
-
-:root .title-screen.is-login .login-enter:active:not(:disabled) {
-  transform: translateY(2px);
-  padding-top: 2px;
-  padding-bottom: 1px;
-  box-shadow:
-    inset 0 0 0 2px var(--lg-ink),
-    inset 0 0 0 4px #c7963c,
-    inset 0 5px 0 0 #211505;
-  filter: drop-shadow(0 2px 0 var(--lg-ink));
-}
-
-/* 状态 2：登录中 —— 玄墨蓄势牌匾 + 底缘 2px 鎏金像素步进扫描 */
+:root .title-screen.is-login .login-enter::before { left: 6px; }
+:root .title-screen.is-login .login-enter::after { right: 6px; }
 :root .title-screen.is-login .login-enter:disabled {
-  opacity: 1;
-  cursor: wait;
-  color: #938a76;
-  text-shadow: 0 2px 0 var(--lg-ink);
-  background-color: #141b2c;
-  background-image:
-    linear-gradient(#6e5d3b, #6e5d3b),
-    linear-gradient(#6e5d3b, #6e5d3b),
-    linear-gradient(#6e5d3b, #6e5d3b),
-    linear-gradient(#6e5d3b, #6e5d3b),
-    linear-gradient(180deg, #1b243a 0%, #1b243a 48%, #131929 48%, #0e1320 100%);
-  box-shadow:
-    inset 0 0 0 2px var(--lg-ink),
-    inset 0 0 0 4px #4d4534,
-    inset 0 6px 0 0 rgba(255, 240, 200, 0.06),
-    inset 0 -6px 0 0 #090d17;
-  filter: drop-shadow(0 3px 0 var(--lg-ink));
+  cursor: default; animation: none; font-size: 13px; letter-spacing: 0.12em; text-indent: 0.12em; color: #c4b99b;
+  box-shadow: inset 0 1px 0 #594b2f, inset 0 -1px 0 #594b2f; opacity: 1; filter: none;
 }
-
-:root .title-screen.is-login .login-enter:disabled::before {
-  display: none;
+:root .title-screen.is-login .login-enter:disabled::before, :root .title-screen.is-login .login-enter:disabled::after { background: #594b2f; }
+:root .title-screen.is-login .login-progress {
+  display: none; position: absolute; left: 50%; bottom: calc(118px + var(--safe-bottom, 0px)); width: 160px; height: 3px; margin-left: -80px;
+  background: #1a2238; overflow: hidden;
 }
-
-:root .title-screen.is-login .login-enter:disabled::after {
-  top: auto;
-  bottom: 5px;
-  left: 6px;
-  right: 6px;
-  width: auto;
-  height: 2px;
-  margin-top: 0;
-  box-shadow: none;
-  background: linear-gradient(90deg, transparent 0%, rgba(230, 185, 92, 0.85) 50%, transparent 100%) 0 0 / 42% 100% no-repeat;
-  animation: lg-busy-scan 1.4s steps(10) infinite;
+:root .title-screen.is-login .login-box.is-busy .login-progress { display: block; }
+:root .title-screen.is-login .login-progress::after {
+  content: ""; position: absolute; top: 0; left: -40px; width: 40px; height: 3px;
+  background: linear-gradient(90deg, #5ac8a0, #e6c273); animation: k-scan 1.4s steps(20) infinite;
 }
-
-/* 状态 3：断网 / 重新连接 —— 朱砂鎏金警示御牌，一眼区分正常进入 */
-:root .title-screen.is-login #btn-login-retry.login-enter {
-  animation: none;
-  color: #fff0e6;
-  text-shadow: 0 2px 0 #240805, 1px 0 0 #240805, -1px 0 0 #240805;
-  background-color: #5b1d14;
-  background-image:
-    linear-gradient(#f7b8a8, #f7b8a8),
-    linear-gradient(#f7b8a8, #f7b8a8),
-    linear-gradient(#f7b8a8, #f7b8a8),
-    linear-gradient(#f7b8a8, #f7b8a8),
-    linear-gradient(180deg, #74251a 0%, #74251a 46%, #561a12 46%, #3d110b 100%);
-  box-shadow:
-    inset 0 0 0 2px var(--lg-ink),
-    inset 0 0 0 4px #d9644e,
-    inset 0 6px 0 0 rgba(255, 198, 180, 0.28),
-    inset 0 -7px 0 0 #2b0b07;
+:root .title-screen.is-login .login-hint {
+  position: absolute; left: 0; right: 0; bottom: calc(188px + var(--safe-bottom, 0px)); margin: 0;
+  text-align: center; font-size: 12px; color: #e06c5a; text-shadow: 0 1px 0 var(--k-ink);
 }
-
-:root .title-screen.is-login #btn-login-retry.login-enter::before,
-:root .title-screen.is-login #btn-login-retry.login-enter::after {
-  background: #f7b8a8;
-  box-shadow: 0 0 0 1px #240805;
+:root .title-screen.is-login .login-retry {
+  position: absolute; left: 50%; bottom: calc(132px + var(--safe-bottom, 0px)); transform: translateX(-50%);
+  width: 220px; height: 44px; margin: 0; border: 1px solid #c94a38; border-radius: 0; background: #2b1414; cursor: pointer;
+  box-shadow: inset 0 0 0 1px #3d1a17, 0 2px 0 var(--k-ink);
+  font-size: 16px; letter-spacing: 0.3em; text-indent: 0.3em; color: #ffe3d6;
 }
+:root .title-screen.is-login .login-retry[hidden], :root .title-screen.is-login .login-enter[hidden], :root .title-screen.is-login .login-hint[hidden] { display: none; }
 
-:root .title-screen.is-login #btn-login-retry.login-enter:hover {
-  background-color: #6b2218;
-  background-image:
-    linear-gradient(#ffd4c8, #ffd4c8),
-    linear-gradient(#ffd4c8, #ffd4c8),
-    linear-gradient(#ffd4c8, #ffd4c8),
-    linear-gradient(#ffd4c8, #ffd4c8),
-    linear-gradient(180deg, #862c1f 0%, #862c1f 46%, #641f15 46%, #49150d 100%);
-  box-shadow:
-    inset 0 0 0 2px var(--lg-ink),
-    inset 0 0 0 4px #f0826c,
-    inset 0 6px 0 0 rgba(255, 212, 200, 0.34),
-    inset 0 -7px 0 0 #330d08;
-}
-
-:root .title-screen.is-login #btn-login-retry.login-enter:active {
-  transform: translateY(2px);
-  box-shadow:
-    inset 0 0 0 2px var(--lg-ink),
-    inset 0 0 0 4px #b84a36,
-    inset 0 5px 0 0 #2b0b07;
-  filter: drop-shadow(0 2px 0 var(--lg-ink));
-}
-
-/* ---------- 底部极简工具栏（单行规整，无虚线下划线） + 版本号 ---------- */
+/* ---------- 右侧竖排小工具（登录页） ---------- */
 :root .title-screen.is-login .title-sub-links {
-  margin: 18px 0 0;
-  padding: 0;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 2px 0;
+  position: absolute; right: 10px; top: calc(27% + var(--tap-safe-top, 0px)); z-index: 3;
+  display: flex; flex-direction: column; gap: 10px; margin: 0;
 }
-
 :root .title-screen.is-login .title-sub-links .ui-switch {
-  position: relative;
-  margin: 0;
-  min-height: 28px;
-  padding: 4px 6px;
-  font-family: var(--px-font, var(--font-serif));
-  font-size: 12px;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
-  color: var(--lg-paper-dim);
-  text-decoration: none;
-  text-shadow: 0 1px 0 var(--lg-ink);
-  white-space: nowrap;
+  position: relative; width: 42px; height: 46px; padding: 22px 0 0; margin: 0; border: 1px solid #524429; border-radius: 0;
+  background: rgba(11,15,26,0.58) no-repeat center 7px / 14px 14px; font-size: 0; text-decoration: none; cursor: pointer;
+}
+:root .title-screen.is-login .title-sub-links .ui-switch::after { content: attr(data-short); display: block; font-size: 10px; line-height: 14px; color: #a8b0c0; }
+:root .title-screen.is-login .title-sub-links .ui-switch[hidden] { display: none; }
+:root .title-screen.is-login #btn-music-title { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Crect x='5' y='1' width='1' height='8' fill='%23d9c598'/%3E%3Crect x='6' y='1' width='4' height='1' fill='%23d9c598'/%3E%3Crect x='9' y='1' width='1' height='7' fill='%23d9c598'/%3E%3Crect x='2' y='8' width='4' height='3' fill='%23d9c598'/%3E%3Crect x='7' y='7' width='3' height='3' fill='%23d9c598'/%3E%3C/svg%3E"); }
+:root .title-screen.is-login #btn-music-title.is-off { opacity: 0.55; }
+:root .title-screen.is-login #btn-ui-title { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Crect x='8' y='0' width='3' height='3' fill='%23d9c598'/%3E%3Crect x='6' y='2' width='3' height='3' fill='%23d9c598'/%3E%3Crect x='4' y='4' width='3' height='3' fill='%23d9c598'/%3E%3Crect x='1' y='7' width='4' height='4' fill='%23d44d38'/%3E%3Crect x='2' y='8' width='2' height='2' fill='%23ff9a7a'/%3E%3C/svg%3E"); }
+:root .title-screen.is-login #btn-feedback-title { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Crect x='0' y='2' width='12' height='8' fill='%23d9c598'/%3E%3Crect x='1' y='3' width='10' height='6' fill='%231a2033'/%3E%3Crect x='2' y='4' width='2' height='1' fill='%23d9c598'/%3E%3Crect x='4' y='5' width='4' height='1' fill='%23d9c598'/%3E%3Crect x='8' y='4' width='2' height='1' fill='%23d9c598'/%3E%3C/svg%3E"); }
+:root .title-screen.is-login #btn-privacy-title { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='10' height='2' fill='%23d9c598'/%3E%3Crect x='2' y='3' width='8' height='7' fill='%23efe6cf'/%3E%3Crect x='3' y='4' width='5' height='1' fill='%233d495c'/%3E%3Crect x='3' y='6' width='4' height='1' fill='%233d495c'/%3E%3Crect x='1' y='9' width='10' height='2' fill='%23d9c598'/%3E%3C/svg%3E"); }
+
+/* ---------- 健康游戏忠告 + 版本号 ---------- */
+:root .title-screen.is-login .title-health {
+  display: block; position: absolute; left: 0; right: 0; bottom: calc(40px + var(--safe-bottom, 0px)); margin: 0;
+  text-align: center; font-size: 9px; line-height: 14px; color: #6e788c; letter-spacing: 0.04em;
+}
+:root .title-screen:is(.is-login, .is-lobby) .title-version {
+  display: block; position: absolute; left: 0; right: 0; bottom: calc(18px + var(--safe-bottom, 0px)); margin: 0;
+  text-align: center; font-size: 10px; letter-spacing: 0.14em; color: #4e586e;
 }
 
-:root .title-screen.is-login .title-sub-links .ui-switch + .ui-switch::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 1px;
-  height: 10px;
-  margin-top: -5px;
-  background: rgba(230, 185, 92, 0.28);
+/* ================= 大厅 ================= */
+:root .title-screen.is-lobby .lobby { display: block; position: absolute; inset: 0; }
+:root .title-screen.is-lobby .lobby[hidden] { display: none; }
+:root .title-screen.is-lobby .lobby button { font-family: inherit; cursor: pointer; border-radius: 0; margin: 0; }
+:root .title-screen.is-lobby .lobby-top {
+  position: absolute; top: calc(10px + var(--tap-safe-top, 0px)); left: 14px; right: calc(14px + var(--tap-capsule-right, 0px));
+  display: flex; align-items: center; gap: 8px; z-index: 3;
 }
+:root .title-screen.is-lobby .title-account {
+  display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; height: 30px; margin: 0; padding: 0 10px;
+  background: rgba(11,15,26,0.72); border: 1px solid #4e432c; font-size: 11px; color: #d6d9e0; white-space: nowrap;
+}
+:root .title-screen.is-lobby .title-account[hidden] { display: none; }
+:root .title-screen.is-lobby .title-account span { overflow: hidden; text-overflow: ellipsis; }
+:root .title-screen.is-lobby .title-account::before { content: ""; width: 6px; height: 6px; flex: none; background: var(--k-jade); }
+:root .title-screen.is-lobby .title-account.is-warn::before { background: #e6b84c; }
+:root .title-screen.is-lobby .title-account .title-avatar { width: 18px; height: 18px; }
+:root .title-screen.is-lobby .lobby-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; flex: none;
+  background: rgba(11,15,26,0.76); border: 1px solid #8c703b; color: #f5d68e; font-size: 13px;
+}
+:root .title-screen.is-lobby .lobby-chip b { font-weight: 400; }
+:root .title-screen.is-lobby .lobby-chip svg, :root .title-screen.is-lobby .lobby-ico svg, :root .title-screen.is-lobby .lobby-dock-btn svg { width: 14px; height: 14px; image-rendering: pixelated; }
+:root .title-screen.is-lobby .lobby-ico {
+  width: 34px; height: 30px; flex: none; display: grid; place-items: center; padding: 0;
+  background: rgba(11,15,26,0.72); border: 1px solid #4e432c; color: #d9af5b;
+}
+:root .title-screen.is-lobby .lobby-ico.is-off { color: #596275; }
+/* 设置收纳：大厅里小工具变成下拉 */
+:root .title-screen.is-lobby .title-sub-links {
+  display: none; position: absolute; z-index: 5; top: calc(48px + var(--tap-safe-top, 0px)); right: calc(14px + var(--tap-capsule-right, 0px));
+  flex-direction: column; gap: 0; min-width: 150px; margin: 0; padding: 6px 0;
+  background: rgba(11,15,26,0.94); border: 1px solid #6e5830; box-shadow: 0 3px 0 var(--k-ink);
+}
+:root .title-screen.is-lobby .title-sub-links.is-open { display: flex; }
+:root .title-screen.is-lobby .title-sub-links .ui-switch {
+  display: block; width: 100%; padding: 10px 14px; margin: 0; border: 0; background: none; text-align: left; text-decoration: none;
+  font-size: 13px; color: var(--k-paper);
+}
+:root .title-screen.is-lobby .title-sub-links .ui-switch[hidden] { display: none; }
+:root .title-screen.is-lobby .title-sub-links .ui-switch + .ui-switch { border-top: 1px solid #1f2638; }
 
-:root .title-screen.is-login .title-sub-links .ui-switch:hover,
-:root .title-screen.is-login .title-sub-links .ui-switch:active {
-  color: var(--lg-gold-hi);
+/* 仙界令牌（有仙身才出现） */
+:root .title-screen.is-lobby .lobby-token {
+  position: absolute; z-index: 2; top: calc(52px + var(--tap-safe-top, 0px)); left: 14px; max-width: 170px;
+  padding: 8px 12px; border: 1px solid #e6b85c; background: linear-gradient(180deg, #241c0f, #14100a);
+  box-shadow: inset 0 0 0 1px #3d2f14, 0 2px 0 var(--k-ink); font-size: 12px; line-height: 1.4; color: #fff0c2; text-align: left;
 }
+:root .title-screen.is-lobby .lobby-token[hidden] { display: none; }
 
-:root .title-screen.is-login .title-version {
-  display: block;
-  margin: 6px 0 0;
-  font-family: var(--px-font, var(--font-mono));
-  font-size: 11px;
-  line-height: 1.2;
-  letter-spacing: 0.14em;
-  color: rgba(214, 204, 182, 0.36);
-  text-shadow: 0 1px 0 var(--lg-ink);
+/* 右侧常驻挂件 */
+:root .title-screen.is-lobby .lobby-dock {
+  position: absolute; z-index: 2; right: calc(12px + var(--tap-capsule-right, 0px) * 0); top: calc(56px + var(--tap-safe-top, 0px));
+  display: flex; flex-direction: column; gap: 12px;
 }
+:root .title-screen.is-lobby .lobby-dock-btn {
+  position: relative; width: 48px; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+:root .title-screen.is-lobby .lobby-dock-btn i {
+  width: 40px; height: 40px; display: grid; place-items: center; background: rgba(11,15,26,0.62);
+  border: 1px solid #6e5a35; box-shadow: inset 0 0 0 1px #12182a, 0 2px 0 var(--k-ink);
+}
+:root .title-screen.is-lobby .lobby-dock-btn svg { width: 22px; height: 22px; }
+:root .title-screen.is-lobby .lobby-dock-btn span { font-size: 11px; color: var(--k-paper); text-shadow: 0 1px 0 var(--k-ink), 0 0 4px var(--k-ink); }
+:root .title-screen.is-lobby .lobby-dock-btn.is-hot i { border-color: #f2c96b; animation: k-hot 2s steps(2) infinite; }
+:root .title-screen.is-lobby .lobby-dot { position: absolute; top: -2px; right: 2px; width: 8px; height: 8px; background: #d93b2b; box-shadow: 0 0 0 1px #f2d08a; }
+:root .title-screen.is-lobby .lobby-dot[hidden] { display: none; }
 
-:root .title-screen.is-login .title-vertical {
-  opacity: 0.32;
+/* 角色铭牌（脚下）与左右切换 */
+:root .title-screen.is-lobby .lobby-hero {
+  position: absolute; left: 0; right: 0; top: var(--hero-y, 72%); z-index: 2; text-align: center; pointer-events: none;
 }
+:root .title-screen.is-lobby .lobby-hero-name { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 0; }
+:root .title-screen.is-lobby .lobby-hero-name b { font-weight: 400; font-size: 17px; letter-spacing: 0.08em; color: #fff3cc; text-shadow: 0 2px 0 var(--k-ink), 0 0 6px var(--k-ink); }
+:root .title-screen.is-lobby .lobby-hero-name i { font-style: normal; font-size: 11px; padding: 2px 6px; background: #1b3834; border: 1px solid var(--k-jade); color: #9bf0d2; }
+:root .title-screen.is-lobby .lobby-hero-name i:empty { display: none; }
+:root .title-screen.is-lobby .lobby-hero-line { margin: 6px 0 0; font-size: 11px; color: #a8b2c4; text-shadow: 0 1px 0 var(--k-ink), 0 0 4px var(--k-ink); }
+:root .title-screen.is-lobby .lobby-arrow {
+  position: absolute; z-index: 2; top: calc(var(--hero-y, 72%) - 74px); width: 32px; height: 40px; padding: 0;
+  border: 1px solid rgba(217,175,91,0.5); background: rgba(11,15,26,0.45); color: #d9af5b; font-size: 22px; line-height: 36px;
+}
+:root .title-screen.is-lobby .lobby-arrow.is-prev { left: 34px; }
+:root .title-screen.is-lobby .lobby-arrow.is-next { right: 34px; }
+:root .title-screen.is-lobby .lobby-arrow[hidden] { display: none; }
 
-/* ---------- 像素帧动画 ---------- */
-@keyframes lg-rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+/* 底部：切换角色 + 主按钮 */
+:root .title-screen.is-lobby .lobby-bottom {
+  position: absolute; z-index: 2; left: 14px; right: 14px; bottom: calc(46px + var(--safe-bottom, 0px));
+  display: flex; gap: 12px; align-items: stretch;
 }
+:root .title-screen.is-lobby .lobby-roles {
+  flex: 0 0 41%; height: 62px; padding: 0 12px; display: grid; grid-template-columns: 1fr auto; align-content: center; row-gap: 7px; text-align: left;
+  background: #12192b; border: 1px solid #6e5a35; box-shadow: inset 0 0 0 1px #0a0e18, 0 3px 0 var(--k-ink);
+}
+:root .title-screen.is-lobby .lobby-roles[hidden] { display: none; }
+:root .title-screen.is-lobby .lobby-roles b { font-weight: 400; font-size: 14px; color: var(--k-paper); }
+:root .title-screen.is-lobby .lobby-roles span { font-size: 12px; color: #94a0b8; }
+:root .title-screen.is-lobby .lobby-dots { grid-column: 1 / -1; display: flex; gap: 6px; }
+:root .title-screen.is-lobby .lobby-dots em { width: 8px; height: 8px; border: 1px solid #394359; }
+:root .title-screen.is-lobby .lobby-dots em.has { background: #b89348; border-color: #b89348; }
+:root .title-screen.is-lobby .lobby-dots em.cur { background: var(--k-jade); border-color: #c9f7dc; }
+:root .title-screen.is-lobby .lobby-play {
+  position: relative; flex: 1 1 auto; height: 66px; padding: 0 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
+  background: linear-gradient(180deg, #5c431c 0 50%, #43300f 50% 100%);
+  border: 1px solid #f2ce74; box-shadow: inset 0 0 0 1px #8a6528, inset 0 2px 0 rgba(255,242,194,0.35), 0 3px 0 var(--k-ink);
+  overflow: hidden;
+}
+:root .title-screen.is-lobby .lobby-play b { font-weight: 400; font-size: 19px; letter-spacing: 0.3em; text-indent: 0.3em; color: #fff6d6; text-shadow: 0 2px 0 #2a1d08; }
+:root .title-screen.is-lobby .lobby-play span { font-size: 10px; color: #dfc280; }
+:root .title-screen.is-lobby .lobby-play span:empty { display: none; }
+:root .title-screen.is-lobby .lobby-play::after {
+  content: ""; position: absolute; top: -20px; bottom: -20px; left: -40px; width: 18px; background: rgba(255,242,194,0.18);
+  transform: skewX(-30deg); animation: k-sweep 5s steps(30) infinite;
+}
+:root .title-screen.is-lobby.is-empty .lobby-play { flex: 0 0 248px; margin: 0 auto; }
 
-@keyframes lg-lamp-blink {
-  50% { opacity: 0.22; }
-}
-
-@keyframes lg-enter-breathe {
-  0%, 100% {
-    box-shadow:
-      inset 0 0 0 2px #05070c,
-      inset 0 0 0 4px #d9a848,
-      inset 0 6px 0 0 rgba(255, 236, 174, 0.32),
-      inset 0 -7px 0 0 #211505;
-  }
-  50% {
-    box-shadow:
-      inset 0 0 0 2px #05070c,
-      inset 0 0 0 4px #f7d47c,
-      inset 0 6px 0 0 rgba(255, 246, 206, 0.48),
-      inset 0 -7px 0 0 #211505;
-  }
-}
-
-@keyframes lg-busy-scan {
-  0% { background-position: -35% 0; }
-  100% { background-position: 135% 0; }
-}
-
-/* ---------- 响应式字阶与 360×640 小屏安全适配 ---------- */
-@media (min-width: 420px) {
-  :root .title-screen.is-login .game-title { font-size: 48px; }
-  :root .title-screen.is-login .title-seal { width: 26px; height: 40px; }
-}
-
-@media (max-width: 374px) {
-  :root .title-screen.is-login .title-inner {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-  :root .title-screen.is-login .login-account {
-    left: 12px;
-    max-width: calc(100% - 24px - var(--tap-capsule-right, 0px));
-  }
-  :root .title-screen.is-login .game-title {
-    font-size: 36px;
-    letter-spacing: 0.06em;
-    text-indent: 0.06em;
-  }
-  :root .title-screen.is-login .title-seal {
-    width: 22px;
-    height: 32px;
-  }
-  :root .title-screen.is-login .title-sub-links .ui-switch {
-    padding: 4px 5px;
-  }
-}
+@keyframes k-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes k-blink { 50% { opacity: 0.25; } }
+@keyframes k-breathe { 0%, 100% { color: rgba(255,242,204,0.78); } 50% { color: #fff2cc; } }
+@keyframes k-scan { to { left: 160px; } }
+@keyframes k-hot { 50% { border-color: #8c703b; } }
+@keyframes k-sweep { 0%, 70% { left: -40px; } 100% { left: 110%; } }
 
 @media (max-height: 700px) {
-  :root .title-screen.is-login .title-inner {
-    padding-top: calc(56px + var(--tap-safe-top, 0px));
-    padding-bottom: calc(12px + var(--safe-bottom, 0px));
-  }
-  :root .title-screen.is-login .title-ornament {
-    margin-top: 10px;
-  }
-  :root .title-screen.is-login .login-enter {
-    min-height: 46px;
-    font-size: 16px;
-  }
-  :root .title-screen.is-login .title-sub-links {
-    margin-top: 12px;
-  }
+  :root .title-screen.is-login .title-brand { top: calc(8% + var(--tap-safe-top, 0px)); }
+  :root .title-screen.is-login .game-title { font-size: 34px; }
+  :root .title-screen.is-login .login-enter, :root .title-screen.is-login .login-retry { bottom: calc(196px + var(--safe-bottom, 0px)); }
+  :root .title-screen.is-login .login-progress { bottom: calc(184px + var(--safe-bottom, 0px)); }
+  :root .title-screen.is-login .login-hint { bottom: calc(250px + var(--safe-bottom, 0px)); }
+  :root .title-screen.is-login .title-health { bottom: calc(34px + var(--safe-bottom, 0px)); }
+  :root .title-screen.is-login .title-sub-links { top: calc(25% + var(--tap-safe-top, 0px)); gap: 8px; }
+  :root .title-screen.is-lobby .lobby-bottom { bottom: calc(36px + var(--safe-bottom, 0px)); }
+  :root .title-screen.is-lobby .lobby-dock { gap: 8px; }
 }
-
+@media (max-width: 370px) {
+  :root .title-screen.is-login .game-title { font-size: 34px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  :root .title-screen.is-login .title-brand,
-  :root .title-screen.is-login .login-account.is-busy .login-lamp,
-  :root .title-screen.is-login #btn-enter.login-enter:not(:disabled),
-  :root .title-screen.is-login .login-enter:disabled::after {
-    animation: none;
-  }
+  :root .title-screen :is(.login-enter, .login-progress::after, .lobby-play::after, .title-brand) { animation: none; }
 }

@@ -1,3 +1,4 @@
+import { drawLoginArt, drawLobbyArt, fitArtCanvas } from './keyArt.js';
 /**
  * HD-2D 国风像素水墨仙侠实景引擎（v4.0）
  * 纯 Canvas 2D 16-bit 像素点绘 + 8 大州域实景生态 + 实时帧动画 + 像素角色头像 + 22 枚 16×16 像素 SVG 图标。
@@ -483,7 +484,7 @@ function pxDrawMoon(ctx, mx, my, outerCol, coreCol, haloCol) {
 const SCENE_FX = { walkP: 1, lastX: 0, lastY: 0 };
 
 /** 绘制像素角色（站立 / 打坐 / 挥剑），随境界与灵根自动进化；带呼吸、眨眼、转头、衣摆、打坐聚气 */
-function pxDrawCultivator(ctx, cx, cy, opts = {}) {
+export function pxDrawCultivator(ctx, cx, cy, opts = {}) {
   const { realm = 0, rootId = 'wuling', sectId = null, pose = 'stand', t = 0, flip = false, petId = null, attackAnim = 0 } = opts;
   const pal = pxRobePalette(realm, sectId);
   const aura = pxRootAuraColor(rootId);
@@ -503,7 +504,7 @@ function pxDrawCultivator(ctx, cx, cy, opts = {}) {
 
   ctx.save();
   // 高境界仙环 / 金丹光轮
-  if (realm >= 2) {
+  if (realm >= 2 && !opts.noHalo) {
     const r = 10 + Math.min(realm, 9);
     const segs = realm >= 5 ? 12 : 8;
     for (let i = 0; i < segs; i++) {
@@ -1534,9 +1535,16 @@ export class PixelStage {
   drawOnce(now) {
     const t = Math.max(0, (now - this.t0) / 1000);
     const fxAge = Math.max(0, (now - this.fxStart) / 1000);
-    if (this.titleCanvas && !document.getElementById('title-screen')?.hidden) {
-      fitTitleCanvas(this.titleCanvas);
-      renderPixelScene(this.titleCanvas, { theme: SCENE_THEMES.title, realm: 4, rootId: 'tianling', t });
+    const ts = document.getElementById('title-screen');
+    if (this.titleCanvas && ts && !ts.hidden) {
+      if (ts.classList.contains('is-login') || ts.classList.contains('is-lobby')) {
+        fitArtCanvas(this.titleCanvas);
+        if (ts.classList.contains('is-lobby')) drawLobbyArt(this.titleCanvas, t, this.lobbyHero || null);
+        else drawLoginArt(this.titleCanvas, t);
+      } else {
+        fitTitleCanvas(this.titleCanvas);
+        renderPixelScene(this.titleCanvas, { theme: SCENE_THEMES.title, realm: 4, rootId: 'tianling', t });
+      }
     }
     if (this.sceneCanvas && !document.getElementById('game-screen')?.hidden) {
       fitSceneCanvas(this.sceneCanvas);
