@@ -3239,15 +3239,3 @@ body.is-ad-loading #ad-loading-overlay {
   .xian-foe .btn-sm { padding: 0.28rem 0.5rem; font-size: 0.74rem; }
   .xian-foe em { padding: 0.05rem 0.2rem; font-size: 0.6rem; }
 }
-
-/* v10.0.4 问题反馈 */
-.feedback-body { display: flex; flex-direction: column; gap: 0.6rem; }
-.feedback-tip { margin: 0; font-size: 0.78rem; line-height: 1.7; color: var(--paper-dim); }
-#feedback-text {
-  width: 100%; box-sizing: border-box; resize: vertical; min-height: 7.5em;
-  padding: 0.55rem 0.65rem; border: 2px solid var(--line-strong); background: var(--ink-0); color: var(--paper);
-  font: inherit; font-size: 0.86rem; line-height: 1.6; outline: none;
-}
-#feedback-text:focus { border-color: var(--gold); }
-.feedback-check { display: flex; align-items: center; gap: 0.45rem; font-size: 0.74rem; color: var(--paper-faint); }
-.feedback-check input { width: 16px; height: 16px; accent-color: var(--gold); }
