@@ -165,16 +165,16 @@ test('v10 仙界：只在仙界有进度时，云端也算「进度更多」', (
   assert.equal(cloudAhead({ runs: 3, karma: 10, n: 1, cycle: 2, xd: 100 }, { runs: 3, karma: 10, n: 1, cycle: 2, xd: 900 }), false);
 });
 
-test('v10.3 仙界：节奏——全勤一年在鸿蒙、约九百天修满，隔天约两倍，不会卡死', () => {
+test('v10.3 仙界：节奏——全勤一年在鸿蒙、约九百五十天修满（四御、神庭之主比满配还强，抢不到高位加速），隔天约两倍，不会卡死', () => {
   const a = simulate({ every: 1, maxDays: 1100 });
-  assert.ok(a.days >= 860 && a.days <= 960, `每天上线 ${a.days} 天`);
+  assert.ok(a.days >= 880 && a.days <= 1000, `每天上线 ${a.days} 天`);
   assert.ok(a.reach['鸿蒙'] <= 365 && a.reach['太初'] > 365, `满一年应在鸿蒙：鸿蒙 ${a.reach['鸿蒙']}、太初 ${a.reach['太初']}`);
   const b = simulate({ every: 2, maxDays: 2400 });
   assert.ok(b.days >= a.days * 1.7, `隔天上线 ${b.days} 天`);
   // 各司都能修满（不卡死）
   for (const o of X.OFFICES) {
     const r = simulate({ every: 1, office: o.id, seed: 42, maxDays: 1100 });
-    assert.ok(r.days && r.days >= 840 && r.days <= 980, `${o.name}：${r.days} 天`);
+    assert.ok(r.days && r.days >= 880 && r.days <= 1040, `${o.name}：${r.days} 天`);
   }
 });
 test('v10 仙界：守位一次最多两场，反复打开面板不会追着补算', () => {
@@ -218,7 +218,21 @@ test('v10.3 神庭众仙够强（真打斗法）：刚入圣人打天将末位�
   assert.ok(p1 > p0 + 0.15 && p1 > 0.45, `圣人圆满还打不过天将末位（${p0} → ${p1}）`);
   x.realm = 9; x.layer = 3; setAt(9.75);
   const p = wr(X.npcOf(x, '1:0').spec);
-  assert.ok(p < 0.3 && p > 0.02, `神庭之主胜率 ${p}`);
+  assert.ok(p < 0.05, `普通无极圆满挑神庭之主胜率 ${p}`);
+});
+
+test('v10.2.2 神庭之主、四御比理论满配还强：满配吃满药、挑最克它的道来打，也只是偶尔能赢', async () => {
+  const { bestVs, apexTable } = await import('../scripts/apex-check.mjs');
+  // 八道主修的神庭之主各打一遍：最好打的那位也压在三成半以下，最难的也不是零
+  const lord = await apexTable('lord', { n: 120 });
+  for (const [mn, r] of Object.entries(lord)) assert.ok(r <= 0.36 && r >= 0.1, `理论满配（吃满药）打${mn}道神庭之主 ${r}`);
+  const head = await apexTable('head', { n: 80 });
+  for (const [mn, r] of Object.entries(head)) assert.ok(r <= 0.56, `理论满配打${mn}道四御首席 ${r}`);
+  const tail = await apexTable('tail', { n: 80 });
+  for (const [mn, r] of Object.entries(tail)) assert.ok(r <= 0.62, `理论满配打${mn}道四御末席 ${r}`);
+  // 不吃药的满配更难
+  const w = { seed: 20261204, craft: { since: 0 }, lastSeen: 45 * X.DAY };
+  assert.ok(bestVs(X.npcOf(w, '1:0').spec, { n: 120 }).rate <= 0.25, '理论满配（不吃药）打神庭之主');
 });
 
 // ---------- v10.1 规则漏洞修补 ----------

@@ -26,7 +26,7 @@ import { NPC_ARCHES } from '../data/xianSkills.js';
 import {
   RES_IDS, BONUS_CAP, BONUS_TOTAL_CAP, TYPICAL_BONUS, TYPICAL_RAMP_DAYS, tierOfRealm,
   RECIPE_BY_ID, GEAR_SLOTS, GEAR_GRADES, GEAR_QUALITIES, SLOT_CAP, REFINE_STEP, SPIRIT_STEP,
-  LINGYIN, AFFIXES, SET_BONUS, SPIRIT_SKILLS, WANFA_BONUS, wonderBonus,
+  LINGYIN, AFFIXES, SET_BONUS, SPIRIT_SKILLS, WANFA_BONUS, wonderBonus, GEAR_LIM, APEX_MULT,
 } from '../data/xianCraft.js';
 
 export const HOUR = 3600 * 1000;
@@ -498,6 +498,32 @@ export function levelSpec(level, { ramp = 1, mult = 1, seed = 'npc', name = '仙
   const b = typicalBonus(L, ramp);
   const subs = L >= 3 ? [s1, s2] : L >= 1 ? [s1] : [];
   return { name, level: Math.min(12, L), laws, main: mainId, subs, arch: archObj.id, archName: archObj.name, gear: { atk: b * 0.5, hp: b * 0.5, def: b * 0.3, spi: b * 0.3 }, perm: 0, mult, pills: L >= 2 ? 1 : 0 };
+}
+/**
+ * 理论满配仙身：无极圆满、十道合道、法宝每项顶到上限、永久丹吃满、万法圆满、两门五阶器灵、两枚护命丹。
+ * 玩家能练到的天花板（还略高于真实能练到的）；顶端仙家和校准测试都以它为准。
+ */
+export function ceilingSpec({ main = 'sword', subs = ['pill', 'array'], spirits = ['poyue', 'xuanjia'], name = '满配仙身', extra = 0 } = {}) {
+  const laws = Object.fromEntries(LAWS.map((l) => [l.id, LAW_HE]));
+  // 永久丹每种吃到上限 + 万法圆满 + 雷部挑战加成
+  return { name, level: 9.75, laws, main, subs, order: [], gear: { ...GEAR_LIM }, perm: Math.min(BONUS_CAP[9], PERM_PILL_MAX) + WANFA_BONUS + 0.08 + num(extra), pills: 2, spirits: spirits.map((id) => ({ id, lv: 5 })) };
+}
+/** 永久丹全部吃到上限的加成合计。 */
+export const PERM_PILL_MAX = Object.values(RECIPE_BY_ID).filter((r) => r.kind === 'perm').reduce((a, r) => a + r.bonus * r.life, 0);
+/**
+ * 顶端仙家：理论满配的底子。主修按种子挑（满配下偏弱的血、混沌不当主修），流派跟着主修走，
+ * 辅修和器灵用满配下最强的搭配（十道满配两轮对打挑出来的：血 + 混沌、共鸣 + 踏虚）。
+ * pos：0 四御末席 → 1 四御首席；lord：神庭之主。强弱按主修各自校准（APEX_MULT），
+ * 这样不管它修哪一道、你挑哪一道去克它，胜率都落在同一档。
+ */
+export const APEX_MAINS = ['sword', 'pill', 'array', 'thunder', 'space', 'time', 'star', 'karma'];
+export function apexSpec({ seed = 'apex', name = '仙家', pos = 1, lord = false, main = null, mult = null } = {}) {
+  const h = hash(`${seed}|apex`);
+  const mn = main || APEX_MAINS[h % APEX_MAINS.length];
+  const archObj = NPC_ARCHES.find((a) => a.mains && a.mains.includes(mn)) || NPC_ARCHES[4];
+  const t = APEX_MULT[mn] || [1.4, 1.5, 1.6];
+  const m = mult ?? (lord ? t[2] : t[0] + (t[1] - t[0]) * Math.max(0, Math.min(1, pos)));
+  return { ...ceilingSpec({ main: mn, subs: ['blood', 'chaos'], spirits: ['gongming', 'taxu'], name }), arch: archObj.id, archName: archObj.name, mult: m };
 }
 /** 某个强度的普通仙家的面板战力（数字，显示和粗估用）。 */
 export function levelPower(level, ramp = 1, mult = 1) {
@@ -989,6 +1015,11 @@ export function npcOf(x, id) {
   const name = `${NPC_SURNAME[ni % NPC_SURNAME.length]}${NPC_GIVEN[Math.floor(ni / NPC_SURNAME.length)]}${title}`;
   // v10.3 斗法：席位加成换算到新斗法（旧版战力比四次方 ≈ 新版十八次方）
   const seatBonus = k === 1 ? 0.75 : k === 2 ? 0.15 + 0.3 * s : k === 3 ? 0.08 * s : 0;
+  // 神庭之主、四御：比理论满配的仙身还强一截（玩家练到顶、挑最克它的道也只是偶尔能赢）
+  if (k <= 2) {
+    const spec = apexSpec({ seed: `${x.seed}|npc|${id}`, name, pos: s, lord: k === 1 });
+    return { id, name, realm: 9, layer: 3, lawPts: 70, spec, power: buildFighter(spec).power, main: spec.main, arch: spec.arch, archName: spec.archName, mainName: LAW_BY_ID[spec.main]?.name, realmText: `${XIAN_REALMS[9].name}${XIAN_LAYERS[3]}`, apex: true };
+  }
   const spec = levelSpec(level, { ramp: craftRamp(x), mult: k === 1 ? 1.4 : Math.pow(1 + seatBonus, 0.12), seed: `${x.seed}|npc|${id}`, name });
   return { id, name, realm, layer, lawPts, spec, power: buildFighter(spec).power, main: spec.main, arch: spec.arch, archName: spec.archName, mainName: LAW_BY_ID[spec.main]?.name, realmText: `${XIAN_REALMS[realm].name}${XIAN_LAYERS[layer]}` };
 }
@@ -1417,3 +1448,5 @@ export function tianliText(t) {
   return `天历第 ${y.toLocaleString()} 年`;
 }
 
+
+export { APEX_MULT, GEAR_LIM };

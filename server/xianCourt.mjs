@@ -15,7 +15,8 @@ import {
   tianliYear, XIAN_LAW_STAGES, LAW_RU,
 } from '../src/engine/xian.js';
 import { LAWS } from '../src/data/realms.js';
-import { BONUS_CAP } from '../src/data/xianCraft.js';
+import { BONUS_CAP, GEAR_LIM } from '../src/data/xianCraft.js';
+export { GEAR_LIM };
 import { installWorld } from './xianWorld.mjs';
 
 export const COURT_SEED = Number(process.env.WENDAO_COURT_SEED || 20261204);
@@ -193,7 +194,6 @@ export function sanitizeSnapshot(x, firstSeen, t) {
 }
 
 /** 法宝属性每项的上限：五槽全满（含词条）的理论值，再乘本境加成上限折算系数。 */
-const GEAR_LIM = { atk: 0.85, hp: 0.75, def: 0.6, spi: 0.95, mp: 650, spd: 50, eva: 0.16, crit: 0.2, res: 0.16, cdmg: 0.4, pen: 0.13, blk: 0.12 };
 
 /** 服务器这边的仙身斗法面板（用上传、洗过的数据）。 */
 function rowSpec(row, kind = 'base') {
