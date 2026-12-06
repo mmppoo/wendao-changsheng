@@ -39,3 +39,22 @@ test('v10.0.12 按钮区放不下时有「下面还有」提示，且提示不�
   assert.match(js, /wireDockMore\(\);/);
   assert.match(css, /\.story-dock\.has-more::after \{[^}]*height: 2\.4rem;[^}]*margin: -2\.4rem/s);
 });
+
+test('v10.0.13 手机存储写满、容器存储又没准备好：下载服务器存档不报错，照常进游戏（先放内存里），并按存不了东西的手机加快上传', async () => {
+  const { SaveStore, createMirroredStorage } = await import('../src/engine/save.js');
+  const full = new Map();
+  const primary = {
+    getItem: (k) => (full.has(k) ? full.get(k) : null),
+    setItem: (k, v) => { if (String(v).length > 50) { const e = new Error("Failed to execute 'setItem' on 'Storage': exceeded the quota."); e.name = 'QuotaExceededError'; throw e; } full.set(k, v); },
+    removeItem: (k) => full.delete(k),
+  };
+  const st = createMirroredStorage(primary, () => null);
+  const store = new SaveStore(st);
+  assert.equal(store.ephemeral, false);
+  const meta = { runs: 7, karmaEarned: 284, handbook: { a: 'x'.repeat(1000) } };
+  store.replaceWithBundle({ kind: 'wendao-cloud', meta, slots: {} });
+  assert.equal(store.meta().runs, 7);
+  assert.equal(store.ephemeral, true);
+  // 平时的写入照旧会报写满（让存档那边去裁剪日志重试），不受影响
+  assert.throws(() => st.setItem('wendao.v3.x', 'y'.repeat(100)));
+});

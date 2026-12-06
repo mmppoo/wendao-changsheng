@@ -132,11 +132,12 @@ export function createServerSync({
   // 一次打开只建一个；建的时候从手机存储重新读（内存那份只管这次打开）
   mem.clear();
   useSaveBacking(store?.storage || null);
-  const volatile = Boolean(store?.ephemeral);
-  const MIN_GAP = volatile ? SERVER_VOLATILE_GAP_MS : SERVER_MIN_GAP_MS;
-  const IDLE_GAP = volatile ? SERVER_VOLATILE_GAP_MS : SERVER_IDLE_GAP_MS;
+  // v10.0.13 现查：手机存储写满、下载的存档只放在内存里时，也按「存不了东西的手机」加快上传
+  const isVol = () => Boolean(store?.ephemeral);
+  const minGap = () => (isVol() ? SERVER_VOLATILE_GAP_MS : SERVER_MIN_GAP_MS);
+  const idleGap = () => (isVol() ? SERVER_VOLATILE_GAP_MS : SERVER_IDLE_GAP_MS);
   // 上传失败（断网、服务器忙）后多久自动再传
-  const FAIL_GAP = volatile ? SERVER_VOLATILE_GAP_MS : 30 * 1000;
+  const failGap = () => (isVol() ? SERVER_VOLATILE_GAP_MS : 30 * 1000);
   const st = {
     phase: base() ? 'idle' : 'off', // off 没配服务器 / idle / connecting / ready / notap 没登录 TapTap / error 连不上 / switching 正在切账号
     player: currentPlayer(),
@@ -555,7 +556,7 @@ export function createServerSync({
         st.phase = lastErr.noTap ? 'notap' : 'error';
         // 这次打开同步成功过（后来凭证过期、断网在重连）：过一分钟自动再连，不用等玩家存档
         if (st.synced) { if (retryTimer) clearTimer(retryTimer); retryTimer = setTimer(() => { retryTimer = null; if (st.phase === 'error' || st.phase === 'notap') connect().catch(() => {}); }, SERVER_RETRY_MS); }
-        report('login', 'fail', { step: stepRef.step, err: st.error, status: lastErr.status ?? null, tries, ms: now() - t0, volatile, noTap: Boolean(lastErr.noTap), hasTap: Boolean(getTap()) });
+        report('login', 'fail', { step: stepRef.step, err: st.error, status: lastErr.status ?? null, tries, ms: now() - t0, volatile: isVol(), noTap: Boolean(lastErr.noTap), hasTap: Boolean(getTap()) });
       }
       emit();
       return status();
@@ -582,10 +583,10 @@ export function createServerSync({
     timer = setTimer(() => { timer = null; upload().catch(() => {}); }, wait);
   }
 
-  async function upload(gap = MIN_GAP) {
+  async function upload(gap = minGap()) {
     if (st.phase !== 'ready') return { ok: false, reason: '还没连上服务器' };
     if (st.busy) return { ok: false, reason: '正在上传' };
-    if (now() - st.lastUploadAt < gap) { schedule(MIN_GAP); return { ok: false, reason: '稍后自动上传' }; }
+    if (now() - st.lastUploadAt < gap) { schedule(minGap()); return { ok: false, reason: '稍后自动上传' }; }
     st.busy = true;
     emit();
     let retryIn = 0;
@@ -608,8 +609,8 @@ export function createServerSync({
         // 服务器上这个账号根本没有存档（比如换到备用库），本机进度就是这个账号的：去掉存档号，当首份存档重新传
         else if (known && noSave && String(ls(OWNER_KEY)) === String(st.player?.no)) { ls(BASE_KEY, null); retryIn = 1000; }
         // 问不到服务器那份是谁传的（网不好）：先别下载覆盖本机，过一会儿再试（v10.0.8 线上见过：回包丢了又问不到，就把自己的进度当成别人的下载下来）
-        else if (!known) retryIn = FAIL_GAP;
-        else { try { await download(); st.error = ''; } catch (e2) { st.error = e2.message; retryIn = FAIL_GAP; } }
+        else if (!known) retryIn = failGap();
+        else { try { await download(); st.error = ''; } catch (e2) { st.error = e2.message; retryIn = failGap(); } }
       } else if (e.status === 401) {
         // 凭证过期：清掉凭证，重新用 TapTap 登录（不能再拿这个凭证快速进入，不然会来回打转）；会按这台手机的进度属于谁来判断，不会传错人
         if (ls(TOKEN_KEY) && st.player?.no != null) ls(PREV_TOKEN_KEY, JSON.stringify({ no: st.player.no, token: ls(TOKEN_KEY) }));
@@ -619,7 +620,7 @@ export function createServerSync({
         Promise.resolve().then(() => connect()).catch(() => {});
       } else {
         // 断网、服务器忙：留在已连接状态，过一会儿自动再传（不挡玩家，不用等下一次存档）
-        retryIn = FAIL_GAP;
+        retryIn = failGap();
       }
       return { ok: false, reason: st.error };
     } finally {
@@ -628,7 +629,7 @@ export function createServerSync({
       emit();
       if (st.phase === 'ready' && ls(DIRTY_KEY) === '1') {
         if (retryIn) { if (timer) clearTimer(timer); timer = setTimer(() => { timer = null; upload(0).catch(() => {}); }, retryIn); }
-        else if (!timer) schedule(IDLE_GAP);
+        else if (!timer) schedule(idleGap());
       }
     }
   }
@@ -640,13 +641,13 @@ export function createServerSync({
     ls(DIRTY_KEY, '1');
     if (st.phase === 'error' && now() - st.lastTryAt > SERVER_RETRY_MS) { connect().catch(() => {}); return; }
     if (st.phase !== 'ready') return;
-    if (urgent) schedule(MIN_GAP);
-    else if (!timer) schedule(IDLE_GAP);
+    if (urgent) schedule(minGap());
+    else if (!timer) schedule(idleGap());
   }
 
   /** 切后台：能传就马上传。 */
   function flushSoon() {
-    const gap = volatile ? 0 : SERVER_FLUSH_GAP_MS; // 存不了东西的手机：切后台一律马上传
+    const gap = isVol() ? 0 : SERVER_FLUSH_GAP_MS; // 存不了东西的手机：切后台一律马上传
     if (st.phase === 'ready' && ls(DIRTY_KEY) === '1' && !st.busy && now() - st.lastUploadAt >= gap) upload(gap).catch(() => {});
   }
 

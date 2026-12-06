@@ -250,9 +250,16 @@ export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 6
     window.addEventListener('pagehide', () => { if (pending.size) flush(); });
     document?.addEventListener?.('visibilitychange', () => { if (document.hidden && pending.size) flush(); });
   }
+  // v10.0.13 网页存储写满、容器存储又还没准备好时，下载下来的存档先放内存里（照常进游戏，服务器那份为准，切后台马上传）
+  const overlay = new Map();
   return {
-    get __ephemeral() { return Boolean(primary?.__ephemeral) && !getKv(); },
+    get __ephemeral() { return (Boolean(primary?.__ephemeral) && !getKv()) || overlay.size > 0; },
+    /** 写不进手机也不报错：先放内存里。只用于「用服务器存档替换本机」这类服务器上本来就有一份的写入。 */
+    setItemSoft(k, v) {
+      try { this.setItem(k, v); overlay.delete(String(k)); } catch { overlay.set(String(k), String(v)); }
+    },
     getItem(k) {
+      if (overlay.has(String(k))) return overlay.get(String(k));
       const kv0 = getKv();
       if (kv0 && missed.size) backfill(kv0);
       let v = null;
@@ -282,6 +289,7 @@ export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 6
     setItem(k, v) {
       let primaryErr = null;
       try { primary?.setItem(k, v); } catch (e) { primaryErr = e; }
+      if (!primaryErr) overlay.delete(String(k));
       const kv = getKv();
       if (kv && missed.size) backfill(kv);
       if (!kv && String(k) !== MISSED_KEY && !missed.has(String(k))) { missed.add(String(k)); saveMissed(); }
@@ -296,6 +304,7 @@ export function createMirroredStorage(primary, getKv = tapKv, { flushDelayMs = 6
       }
     },
     removeItem(k) {
+      overlay.delete(String(k));
       try { primary?.removeItem(k); } catch { /* ignore */ }
       // 删除立即写穿（不延后），避免删掉的档在下次启动时又从镜像里「复活」
       const key = String(k);
@@ -428,12 +437,14 @@ export class SaveStore {
     if (!this.storage || !isPlainObject(bundle) || bundle.kind !== 'wendao-cloud') throw new Error('存档格式不对');
     for (const k of this.allSlotNames()) { try { this.storage.removeItem(SLOT_KEY(k)); } catch { /* ignore */ } }
     // v10.0.8 服务器那份没有跨世进度（新账号）：本机的也要删掉，不能把上一个账号的轮回点、天赋带过去
-    if (isPlainObject(bundle.meta)) this.storage.setItem(META_KEY, JSON.stringify(bundle.meta));
+    // v10.0.13 手机存储写满时不能让登录失败（服务器上本来就有这份）：写不进就先放内存里
+    const put = (k, v) => (typeof this.storage.setItemSoft === 'function' ? this.storage.setItemSoft(k, v) : this.storage.setItem(k, v));
+    if (isPlainObject(bundle.meta)) put(META_KEY, JSON.stringify(bundle.meta));
     else { try { this.storage.removeItem(META_KEY); } catch { /* ignore */ } }
     try { this.storage.removeItem(CREATE_DRAFT_KEY); } catch { /* ignore */ }
     for (const [k, v] of Object.entries(bundle.slots || {})) {
       if (!this.allSlotNames().includes(String(k)) || !isPlainObject(v)) continue;
-      this.storage.setItem(SLOT_KEY(k), JSON.stringify(v));
+      put(SLOT_KEY(k), JSON.stringify(v));
     }
     // 当前选的角色在新存档里没有了（换号、角色被别的手机删了）：回到第一个
     if (!isPlainObject(bundle.slots?.[roleSlot(this.role)])) { this.role = 0; try { this.storage.removeItem(ROLE_KEY); } catch { /* ignore */ } }
