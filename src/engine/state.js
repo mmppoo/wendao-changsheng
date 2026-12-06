@@ -629,6 +629,7 @@ export function equippedGearBonuses(char) {
   const empty = { atk: 0, def: 0, mp: 0, crit: 0, demon: 0, weaponAtk: 0, slots: { weapon: null, armor: null, accessory: null } };
   if (!char?.inventory?.length) return empty;
   const best = { weapon: null, armor: null, accessory: null };
+  const picked = {};
   for (const it of char.inventory) {
     if (!it || !(it.qty > 0)) continue;
     const def = ITEM_BY_ID[it.id];
@@ -649,7 +650,10 @@ export function equippedGearBonuses(char) {
     if (!best[slot] || score > best[slot].score) {
       best[slot] = { id: it.id, name: def.name, eq, score };
     }
+    // v10.0.14 玩家自己选的那件（还在储物袋里、部位对得上）优先
+    if (char.gearPick?.[slot] === it.id) picked[slot] = { id: it.id, name: def.name, eq, score, picked: true };
   }
+  for (const k of Object.keys(picked)) best[k] = picked[k];
   const out = { ...empty, slots: best };
   for (const [slot, entry] of Object.entries(best)) {
     if (!entry) continue;

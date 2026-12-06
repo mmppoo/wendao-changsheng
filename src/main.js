@@ -9,7 +9,7 @@ import {
   recomputeDerived, maxTechSlots, activeTechniques,
   techAlignmentConflict, lifespanAlert, titleBonuses, monthlyExp,
   currentWorldEra, activeDaoGoal, lingqiWord, perceivedRealmLabel,
-  CAVE_LINGQI_BONUS, qualityMultiplier, gfStatusText, gfCurrentPerk,
+  CAVE_LINGQI_BONUS, qualityMultiplier, gfStatusText, gfCurrentPerk, equippedGearBonuses,
 } from './engine/state.js';
 import { eraName, eraNoOfYear, eraYearOf } from './engine/eras.js';
 import { getAllFriendDefs, liveNpcSnapshot } from './engine/friends.js';
@@ -27,7 +27,7 @@ import { NPCS } from './data/npcs.js';
 import { ACHIEVEMENTS } from './data/achievements.js';
 import { ENDINGS } from './data/endings.js';
 import { ITEM_BY_ID } from './data/items.js';
-import { itemUsageText, itemUsageShort } from './engine/itemUsage.js';
+import { itemUsageText, itemUsageShort, gearSlotOf } from './engine/itemUsage.js';
 import { TALENTS } from './data/talents.js';
 import {
   migrateMeta, originUnlocked, goldenFingerUnlocked, ORIGIN_UNLOCKS, GF_UNLOCKS, maxSelectableJieshu, jieshuMods, JIESHU_DESC,
@@ -2072,8 +2072,12 @@ function renderBagMarkup() {
   }
   return `<div class="bag-list">${c.inventory.map((it) => {
     const def = ITEM_BY_ID[it.id];
-    const usable = Boolean(def?.use || def?.technique);
-    const btnText = def?.technique ? '参悟' : def?.type === '符箓' ? '激活' : '服用';
+    // v10.0.14 装备可以自己换：没戴的显示「换上」，戴着的是自己选的显示「改回自动」，自动戴着的显示「佩戴中」
+    const slot = def?.equip ? gearSlotOf(def) : null;
+    const worn = slot ? equippedGearBonuses(c).slots?.[slot] : null;
+    const gearBtn = slot ? (worn?.id !== it.id ? '换上' : worn.picked ? '改回自动' : '') : '';
+    const usable = Boolean(def?.use || def?.technique || gearBtn);
+    const btnText = gearBtn || (def?.technique ? '参悟' : def?.type === '符箓' ? '激活' : '服用');
     return `
       <div class="bag-item">
         <div class="bag-item-meta">
@@ -2082,7 +2086,7 @@ function renderBagMarkup() {
         </div>
         ${usable
           ? `<button type="button" class="bag-use-btn" data-use-item="${it.id}">${btnText}</button>`
-          : `<span class="bag-badge">${escapeHtml(def?.type || '物品')}</span>`}
+          : `<span class="bag-badge">${slot && worn?.id === it.id ? '佩戴中' : escapeHtml(def?.type || '物品')}</span>`}
       </div>`;
   }).join('')}</div>`;
 }

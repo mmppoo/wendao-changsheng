@@ -5,7 +5,7 @@
  */
 import { ITEM_BY_ID, ALCHEMY_RECIPES, itemEffectText } from '../data/items.js';
 import { REALMS } from '../data/realms.js';
-import { gearScore } from './state.js';
+import { equippedGearBonuses } from './state.js';
 
 /** 祭炼本命法宝各阶段要的关键材料（game.js 也用这份）。 */
 export const REFINE_KEY_MATS = [
@@ -82,17 +82,11 @@ export function itemUsageParts(def, char = null) {
     const slot = gearSlotOf(def);
     let state = '';
     if (char?.inventory) {
-      let best = null;
-      for (const it of char.inventory) {
-        const d = ITEM_BY_ID[it?.id];
-        if (!d?.equip || !(it.qty > 0) || gearSlotOf(d) !== slot) continue;
-        const sc = gearScore(d.equip);
-        if (!best || sc > best.sc) best = { id: d.id, name: d.name, sc };
-      }
-      if (best?.id === def.id) state = '，正在佩戴';
-      else if (best) state = `，身上的「${best.name}」更好，这件用不上，可以卖掉`;
+      const worn = equippedGearBonuses(char).slots?.[slot];
+      if (worn?.id === def.id) state = worn.picked ? '，正在佩戴（你自己选的）' : '，正在佩戴';
+      else if (worn) state = `，现在戴的是「${worn.name}」`;
     }
-    out.push(`${SLOT_NAME[slot]}：放在储物袋里就自动佩戴（${SLOT_NAME[slot]}只用最好的一件）· ${gearStatText(def.equip)}${state}`);
+    out.push(`${SLOT_NAME[slot]}：默认自动佩戴最好的，可点「换上」自选 · ${gearStatText(def.equip)}${state}`);
   }
   const recipes = recipesByMat().get(def.id);
   if (recipes?.length) {

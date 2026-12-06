@@ -17,11 +17,11 @@ test('v10.0.1 道具用途：每件道具都有一句用途，刚拿到的提示
   assert.match(itemUsageText(byId.qingfeng_jian), /自动佩戴/);
 });
 
-test('v10.0.1 道具用途：装备会说正在佩戴还是被更好的比下去', () => {
+test('v10.0.1 道具用途：装备会说正在佩戴还是现在戴的是哪件', () => {
   const byId = Object.fromEntries(ITEMS.map((d) => [d.id, d]));
   const char = { inventory: [{ id: 'qingfeng_jian', qty: 1 }, { id: 'canjian', qty: 1 }] };
   assert.match(itemUsageParts(byId.canjian, char).join(), /正在佩戴/);
-  assert.match(itemUsageParts(byId.qingfeng_jian, char).join(), /残剑.*更好/);
+  assert.match(itemUsageParts(byId.qingfeng_jian, char).join(), /现在戴的是「残剑」/);
 });
 
 test('v10.0.1 道具用途：这一世第一次拿到才提示，老存档已有的不提示', () => {

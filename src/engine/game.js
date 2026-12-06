@@ -58,7 +58,7 @@ import { computeTheoreticalCeiling } from '../data/multiverse_board.js';
 import { tickHistory, beginHistoryEvent, worldYear, localHistory, DOMAIN_NAMES } from './history.js';
 import { recordDailyLife, OFFLINE_MIN_HOURS, OFFLINE_MAX_HOURS } from './daily.js';
 import { lifeBonus } from './xian.js';
-import { REFINE_KEY_MATS, itemUsageText } from './itemUsage.js';
+import { REFINE_KEY_MATS, itemUsageText, gearSlotOf } from './itemUsage.js';
 import { inviteState, pickInvite, inviteRegion, inviteSender, inviteWhere, inviteStillOpen, inviteReward, hongchenLevel, HONGCHEN_TIERS, INVITE_GAP } from './invites.js';
 import { GC_TYPES, calamityOn, scheduleCalamity, foreshadow, noteDeed, prepStatus, calamityThreat, fortifyCost, threatWord, yearsUntil } from './calamity.js';
 import { VEIN_ITEM, VEIN_HARVEST_MIN, VEIN_HARVEST_COST, VEIN_CRYSTAL_GAIN, VEIN_STONE_GAIN, VEIN_PAUSE_ARM, VEIN_PAUSE_AT, veinsOn, regionVein, setRegionVein, veinEff, veinWord, veinDrainPerYear, veinStoneCost, veinLine } from './veins.js';
@@ -5646,6 +5646,28 @@ export class Game {
       this.checkAchievements();
       this.emit();
       return { ok: true, fx: purifyLine ? 'breakthrough' : 'heal', lines: lines.length ? lines : [`已使用 ${def.name}`] };
+    }
+    // v10.0.14 装备可以自己换：点「换上」就戴这件；戴着的是自己选的，点「改回自动」就回到自动戴分最高的
+    if (def.equip) {
+      const slot = gearSlotOf(def);
+      const names = { weapon: '武器', armor: '护甲', accessory: '饰物' };
+      const c = s.char;
+      const worn = equippedGearBonuses(c).slots?.[slot];
+      if (worn?.id === id && c.gearPick?.[slot] === id) {
+        const next = { ...(c.gearPick || {}) };
+        delete next[slot];
+        c.gearPick = next;
+        recomputeDerived(c);
+        const now = equippedGearBonuses(c).slots?.[slot];
+        this.emit();
+        return { ok: true, fx: 'heal', lines: [`${names[slot]}改回自动佩戴${now ? `，现在戴的是「${now.name}」` : ''}`] };
+      }
+      if (worn?.id === id) return { error: `已经戴着${def.name}了` };
+      c.gearPick = { ...(c.gearPick || {}), [slot]: id };
+      recomputeDerived(c);
+      this.pushLog(`换上${def.name}`);
+      this.emit();
+      return { ok: true, fx: 'heal', lines: [`${names[slot]}换上「${def.name}」${worn ? `（换下「${worn.name}」）` : ''}`] };
     }
     return { error: `${def.name}（${def.type}）随身佩戴或突破/炼器时自动生效` };
   }
