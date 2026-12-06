@@ -22,6 +22,8 @@ export const REGIONS = [
     marketItems: [
       'yinqi_dan', 'peiyuan_dan', 'liaoshang_dan', 'huiling_dan', 'jiexin_dan',
       'shenxing_fu', 'jingang_fu', 'tie_jian', 'qingmu_jia', 'lingcao', 'chiyang_shi',
+      // v10.0.10 祭炼法宝的关键材料在每个坊市都买得到，高境界不必回新手地区
+      'xuantie',
     ],
     exploreRewards: [
       'lingcao', 'chiyang_shi', 'yinqi_dan', 'peiyuan_dan', 'liaoshang_dan',
@@ -45,6 +47,8 @@ export const REGIONS = [
       'yinqi_dan', 'peiyuan_dan', 'ningqi_dan', 'huiling_dan', 'liaoshang_dan',
       'zhuji_dan', 'qingxin_dan', 'huxin_fu', 'shenxing_fu', 'zhangxin_leifu',
       'qingfeng_jian', 'biling_jie', 'hanbing_jian', 'yujian_qingfeng',
+      // v10.0.10 祭炼法宝的关键材料在每个坊市都买得到，高境界不必回新手地区
+      'xuantie',
     ],
     exploreRewards: [
       'yinqi_dan', 'ningqi_dan', 'huiling_dan', 'qingxin_dan',
@@ -69,6 +73,8 @@ export const REGIONS = [
       'jiejin_dan', 'pozhang_dan', 'qingxin_dan', 'zhuyan_dan', 'lingcao',
       'qiannian_lingcao', 'yaoshou_neidan', 'biling_yu',
       'huxin_fu', 'poxie_fu', 'xuanwu_dun', 'qingming_jing', 'yujian_benlei',
+      // v10.0.10 祭炼法宝的关键材料在每个坊市都买得到，高境界不必回新手地区
+      'xuantie',
     ],
     exploreRewards: [
       'lingcao', 'qiannian_lingcao', 'yaoshou_neidan', 'biling_yu',
@@ -93,6 +99,8 @@ export const REGIONS = [
       'bingxin_dan', 'yangshen_dan', 'qiannian_lingcao', 'biling_yu', 'yaoshou_neidan',
       'leimu', 'xingchen_sha', 'guixu_shanhu', 'bihai_xuanbing',
       'huxin_fu', 'poxie_fu', 'juling_zhenfu', 'suodi_fu', 'zixiao_ling', 'canghai_zhu', 'yujian_xuanbing',
+      // v10.0.10 祭炼法宝的关键材料在每个坊市都买得到，高境界不必回新手地区
+      'xuantie',
     ],
     exploreRewards: [
       'qiannian_lingcao', 'biling_yu', 'leimu', 'xingchen_sha', 'guixu_shanhu', 'bihai_xuanbing',
@@ -117,6 +125,8 @@ export const REGIONS = [
       'bingxin_dan', 'xisui_dan', 'duangu_dan', 'yanshou_dan', 'qiannian_lingcao', 'longxue_jing',
       'jiuyou_mingjing', 'xuesha_jing', 'huxin_fu', 'poxie_fu', 'suodi_fu', 'jiuxiao_leifu',
       'wanhun_fan', 'jinwu_yi', 'taixu_jian', 'yujian_xuesha',
+      // v10.0.10 祭炼法宝的关键材料在每个坊市都买得到，高境界不必回新手地区
+      'xuantie', 'leimu',
     ],
     exploreRewards: [
       'qiannian_lingcao', 'xingchen_sha', 'longxue_jing', 'jiuyou_mingjing', 'xuesha_jing',
@@ -145,6 +155,8 @@ export const REGIONS = [
       'xinghui_dan', 'lianxu_dan', 'xukong_jing', 'faze_canpian', 'qilin_jiao',
       'fenghuang_yu', 'jiuzhuan_dan', 'jiuxiao_leifu', 'bagua_xuanjia', 'xinghe_shan',
       'donghuang_zhong', 'qiankun_jie', 'yujian_xukong', 'yujian_yinguo',
+      // v10.0.10 祭炼法宝的关键材料在每个坊市都买得到，高境界不必回新手地区
+      'xuantie', 'leimu', 'longxue_jing',
     ],
     exploreRewards: [
       'faze_canpian', 'xukong_jing', 'huashen_dan', 'lianxu_dan',
@@ -173,6 +185,8 @@ export const REGIONS = [
       'faze_canpian', 'kunlun_shenmu', 'hundun_muqi', 'tiandao_lotus', 'jiuzhuan_dan',
       'xianling_dan', 'taiyi_hudaofu', 'kunlun_jing', 'zhuxian_canjian', 'xuantian_baojia', 'yujian_hundun',
       'taichu_xingsui', 'xisui_lingye',
+      // v10.0.10 祭炼法宝的关键材料在每个坊市都买得到，高境界不必回新手地区
+      'xuantie', 'leimu', 'longxue_jing',
     ],
     exploreRewards: [
       'faze_canpian', 'dao_fruit', 'xukong_jing', 'kunlun_shenmu',
@@ -201,6 +215,8 @@ export const REGIONS = [
       'hundun_lingye', 'dao_fruit', 'jiuzhuan_dan', 'jiuxiao_leijie', 'yuwaixinghe',
       'taiyi_hudaofu', 'hundun_zhong', 'taichu_xianjian',
       'taichu_xingsui', 'jiutian_xianjingsui', 'wanjie_buxiu_zhi', 'hunyuan_daojing',
+      // v10.0.10 祭炼法宝的关键材料在每个坊市都买得到，高境界不必回新手地区
+      'xuantie', 'leimu', 'longxue_jing',
     ],
     exploreRewards: [
       'tiandao_lotus', 'xianling_dan', 'tianjie_dan', 'dujie_shengdan',

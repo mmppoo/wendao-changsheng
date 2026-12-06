@@ -34,3 +34,11 @@ test('v10.0.1 道具用途：这一世第一次拿到才提示，老存档已有
   addItem(s, 'xuantie', 2);
   assert.deepEqual(s.newItemHints, ['xuantie']);
 });
+
+// v10.0.10 玩家反馈：真仙了法宝还是 0 阶，祭炼要玄铁，可所有坊市都不卖，只能回新手地区碰运气
+test('v10.0.10 每个坊市都买得到祭炼一到三阶要的玄铁，高阶地区也买得到雷木、古蛟血晶', async () => {
+  const { REGIONS } = await import('../src/data/regions.js');
+  for (const r of REGIONS) assert.ok(r.marketItems.includes('xuantie'), `${r.name} 坊市没有玄铁`);
+  for (const r of REGIONS.slice(4)) assert.ok(r.marketItems.includes('leimu'), `${r.name} 坊市没有雷木`);
+  for (const r of REGIONS.slice(4)) assert.ok(r.marketItems.includes('longxue_jing'), `${r.name} 坊市没有古蛟血晶`);
+});
