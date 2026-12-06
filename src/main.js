@@ -223,6 +223,7 @@ function boot() {
   wireCloudBox();
   wireFeedback();
   wireKeyboard();
+  wireDockMore();
   exposeDebug();
   syncPreferenceButtons();
 
@@ -2786,6 +2787,26 @@ function scrollStory() {
   if (sc) sc.scrollTop = 0;
   const dock = $('story-dock');
   if (dock) dock.scrollTop = 0;
+  updateDockMore();
+}
+
+/*
+ * v10.0.12 按钮区放不下时，底部显示「下面还有」：手机上不显示滚动条，玩家看不出能往下滑，
+ * 以为按钮没了（论坛反馈：远行他乡、面板加点「被顶掉找不到」）。滑到底就收起。
+ */
+function updateDockMore() {
+  const dock = $('story-dock');
+  if (!dock) return;
+  const more = dock.scrollHeight - dock.clientHeight - dock.scrollTop > 6;
+  dock.classList.toggle('has-more', more);
+}
+function wireDockMore() {
+  const dock = $('story-dock');
+  if (!dock) return;
+  dock.addEventListener('scroll', () => updateDockMore(), { passive: true });
+  try { new ResizeObserver(() => updateDockMore()).observe(dock); } catch { /* 老手机没有就只靠滚动和换页时更新 */ }
+  try { new MutationObserver(() => requestAnimationFrame(updateDockMore)).observe(dock, { childList: true, subtree: true }); } catch { /* 同上 */ }
+  addEventListener('resize', () => updateDockMore());
 }
 
 function announceNewAchievements() {

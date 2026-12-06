@@ -692,6 +692,27 @@ button { cursor: pointer; }
   scrollbar-width: thin;
   scrollbar-color: rgba(230, 185, 92, 0.3) transparent;
 }
+/* v10.0.12 按钮区下面还有按钮时，底部渐隐加一个轻轻跳动的小箭头（滑到底自动收起） */
+.story-dock.has-more::after {
+  content: "▼";
+  position: sticky;
+  bottom: -0.58rem;
+  display: block;
+  box-sizing: border-box;
+  /* 叠在最后一行按钮上、不占高度（占了高度会让本来放得下的按钮也「放不下」，提示永远收不起来） */
+  height: 2.4rem;
+  margin: -2.4rem calc(-1 * clamp(0.75rem, 2.4vw, 1.8rem)) 0;
+  padding: 1.15rem 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1;
+  color: var(--gold);
+  background: linear-gradient(to bottom, transparent, var(--ink-1) 60%);
+  pointer-events: none;
+  animation: dock-more-bob 1.6s ease-in-out infinite;
+}
+@keyframes dock-more-bob { 0%, 100% { padding-top: 1.15rem; } 50% { padding-top: 1.35rem; } }
+@media (prefers-reduced-motion: reduce) { .story-dock.has-more::after { animation: none; } }
 .rail-right { border-right: 0; border-left: 2px solid var(--line); }
 
 .rail-head {
@@ -1961,7 +1982,7 @@ button { cursor: pointer; }
   .story.is-sub-crowded .scene-banner { flex: 0 0 auto; height: 76px; min-height: 76px; }
   .story.is-sub-crowded .scene-banner.has-hud { height: 108px; min-height: 108px; }
   .story.is-sub-crowded .story-scroll { flex: 1 1 0; min-height: 156px; }
-  .story.is-sub-crowded .story-dock { max-height: 43%; }
+  .story.is-sub-crowded .story-dock { max-height: 52%; }
   .story.is-combat .scene-banner.has-hud { flex: 0 0 auto; height: 112px; min-height: 112px; }
   .story.is-combat .story-scroll { flex: 1 1 0; min-height: 116px; }
   .story.is-combat .story-dock { max-height: 54%; }

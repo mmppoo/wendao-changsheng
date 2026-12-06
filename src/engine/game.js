@@ -1213,6 +1213,24 @@ export class Game {
           : `需 ${caveCost.toLocaleString()} 灵石`,
     });
 
+    if (isGoldenFingerActive(s, 'gf_panel')) {
+      const panelAsc = isGoldenFingerAscended(s, 'gf_panel');
+      const convertCost = Number.isFinite(needExp(c)) ? Math.max(80, Math.round(needExp(c) * 0.25)) : 0;
+      const canConvert = c.realm >= REALMS.length - 1 ? c.stones >= 500000 : c.exp >= convertCost;
+      choices.push({
+        id: 'panel_convert',
+        label: `${panelAsc ? '问道玉碟' : '修仙面板'} · 面板加点`,
+        hint: c.realm >= REALMS.length - 1
+          ? '不耗月数 · 耗 500,000 灵石推演天机，定向点亮短板属性 +2 与主修法则感悟 +120'
+          : `不耗月数 · 耗当前修为 ${convertCost.toLocaleString()} 点，定向转化为短板属性 +2 与主修法则感悟 +90`,
+        action: 'panelConvert',
+        params: { returnTo: 'cave' },
+        disabled: !canConvert,
+        reason: c.realm >= REALMS.length - 1 ? '需 500,000 灵石' : `需当前修为满 ${convertCost.toLocaleString()} 点`,
+      });
+    }
+
+    // v10.0.12 有了灵兽才出现的「喂养」排在面板加点后面（玩家反馈：喂养把面板加点挤出屏幕）
     if (c.petId && PET_BY_ID[c.petId]) {
       const pLvl = c.petLevel || 1;
       const petCap = maxPetLevel(c);
@@ -1235,23 +1253,6 @@ export class Game {
         action: 'feedPet',
         disabled: !canFeed,
         reason: pLvl >= petCap ? '已到顶阶' : `需${coreName} ×${coreNeed} 与 ${petCost.toLocaleString()} 灵石`,
-      });
-    }
-
-    if (isGoldenFingerActive(s, 'gf_panel')) {
-      const panelAsc = isGoldenFingerAscended(s, 'gf_panel');
-      const convertCost = Number.isFinite(needExp(c)) ? Math.max(80, Math.round(needExp(c) * 0.25)) : 0;
-      const canConvert = c.realm >= REALMS.length - 1 ? c.stones >= 500000 : c.exp >= convertCost;
-      choices.push({
-        id: 'panel_convert',
-        label: `${panelAsc ? '问道玉碟' : '修仙面板'} · 面板加点`,
-        hint: c.realm >= REALMS.length - 1
-          ? '不耗月数 · 耗 500,000 灵石推演天机，定向点亮短板属性 +2 与主修法则感悟 +120'
-          : `不耗月数 · 耗当前修为 ${convertCost.toLocaleString()} 点，定向转化为短板属性 +2 与主修法则感悟 +90`,
-        action: 'panelConvert',
-        params: { returnTo: 'cave' },
-        disabled: !canConvert,
-        reason: c.realm >= REALMS.length - 1 ? '需 500,000 灵石' : `需当前修为满 ${convertCost.toLocaleString()} 点`,
       });
     }
 
@@ -2807,16 +2808,6 @@ export class Game {
         effect: rubbed ? '' : 'primary',
       });
     }
-    if (prog >= 100 && region.veinYield) {
-      choices.push({
-        id: 'region_vein',
-        label: `采灵脉 · ${region.veinYield.label}`,
-        hint: veinsOn(s) ? `半年 · 采当地灵材与一枚地脉灵晶 · 吸掉当地灵脉三成（现 ${Math.round(regionVein(s, region.id))}%）` : '半年 · 采当地灵材',
-        action: 'regionVein',
-        disabled: veinsOn(s) && regionVein(s, region.id) < harvestMin(s, VEIN_HARVEST_MIN),
-        reason: `当地灵脉只剩 ${Math.round(regionVein(s, region.id))}%，不到四成采不动，过些年再来`,
-      });
-    }
     choices.push(
       {
         id: 'open_expedition',
@@ -2829,8 +2820,19 @@ export class Game {
         effect: c.realm >= 4 ? 'primary' : '',
       },
       { id: 'open_map', label: '远行他乡', hint: '去别的地方', action: 'openRegionMap' },
-      { id: 'back_hub', label: '回主界', hint: '', action: 'backHub' },
     );
+    // v10.0.12 探索满 100% 才出现的「采灵脉」排在远行他乡后面（玩家反馈：新按钮把远行挤出屏幕，以为走不了）
+    if (prog >= 100 && region.veinYield) {
+      choices.push({
+        id: 'region_vein',
+        label: `采灵脉 · ${region.veinYield.label}`,
+        hint: veinsOn(s) ? `半年 · 采当地灵材与一枚地脉灵晶 · 吸掉当地灵脉三成（现 ${Math.round(regionVein(s, region.id))}%）` : '半年 · 采当地灵材',
+        action: 'regionVein',
+        disabled: veinsOn(s) && regionVein(s, region.id) < harvestMin(s, VEIN_HARVEST_MIN),
+        reason: `当地灵脉只剩 ${Math.round(regionVein(s, region.id))}%，不到四成采不动，过些年再来`,
+      });
+    }
+    choices.push({ id: 'back_hub', label: '回主界', hint: '', action: 'backHub' });
     return {
       id: 'regionHub',
       title: region.name,
