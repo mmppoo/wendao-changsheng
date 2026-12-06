@@ -2033,6 +2033,17 @@ button { cursor: pointer; }
   .story.is-combat .story-dock { max-height: 53%; }
   .story.is-combat .choices.is-hub-grid .choice { min-height: 29px; padding: 0.18rem 0.36rem; }
 }
+/*
+ * v10.0.16 按钮区绝不被裁（玩家反馈：洞府里上下滑不动）：
+ * 场景图、文字框都有最小高度，按钮区又不肯缩，三样加起来超过屏幕时，按钮区下半截被外框直接裁掉，
+ * 矮屏上整块看不到、怎么滑都滑不出来。现在空间不够时按钮区最后让位：先缩别的，再把自己缩成能滑动的区域；
+ * 按钮多的子殿（洞府等）文字框最小高度随屏幕高度走，给按钮多留地方。
+ */
+@media (max-width: 1099px) {
+  .story > .story-dock { flex-shrink: 1; min-height: 0; }
+  .story > .story-scroll { flex-shrink: 60; }
+  .story.is-sub-crowded .story-scroll:not(.is-empty) { min-height: clamp(84px, 20vh, 156px); }
+}
 .stat-note {
   margin: -0.15rem 0 0.35rem;
   font-size: 0.68rem;
