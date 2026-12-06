@@ -465,3 +465,38 @@ test('v10.0.14 装备打分：暴击按百分点算，仙阶武器要压过地�
   const worn = Object.values(g.slots).filter(Boolean).map((x) => x.name);
   assert.ok(worn.includes('太初问道仙剑'), `实际佩戴：${worn.join('、')}`);
 });
+
+test('复审4：存底并进一部分后只留没放下的；玩家删掉刚并进来的角色，下次登录不会又被并回来、不再踢回大厅', async () => {
+  _resetMem();
+  let dead7 = false; let replaced = 0;
+  const sv = srv({ hook: async (p, o) => (dead7 && o.headers.Authorization === 'Bearer tok7' ? { ok: false, status: 401, json: async () => ({ error: '过期' }) } : null) });
+  const st = mem();
+  await seedA(sv, st);
+  st.setItem('wendao.v3.slot.r1', JSON.stringify(life('存底乙乙', 60)));
+  st.setItem('wendao.v3.slot.r2', JSON.stringify(life('存底丙丙丙', 61)));
+  st.setItem('wendao.v3.dirty', '1');
+  sv.setCode(8); dead7 = true;
+  { const b = mk(sv, st); await b.connect(); await b.whenIdle(); }
+  // 7 号在别处已有三个角色（0、r1、r2 都被占），只空 r3：存底的乙、丙只能放下一个
+  sv.db.get(7).push({ id: 990, bundle: { kind: 'wendao-cloud', v: 2, meta: { runs: 1 }, slots: { 0: life('子', 1), r1: life('丑丑', 1), r2: life('寅寅寅', 1) } }, summary: {} });
+  dead7 = false; sv.setCode(7);
+  { const c = mk(sv, st, { onReplaced: () => replaced++ }); await c.connect(); await c.whenIdle(); }
+  const r3 = JSON.parse(st.getItem('wendao.v3.slot.r3')).state.char.name;
+  const names = ['甲', '存底乙乙', '存底丙丙丙']; // 存底里三个人物（0 号位的甲也和别处的「子」不同），只空一个位
+  assert.ok(names.includes(r3), r3);
+  // 玩家删掉刚并进来的这个角色
+  st.removeItem('wendao.v3.slot.r3'); st.setItem('wendao.v3.dirty', '1');
+  replaced = 0;
+  { const c = mk(sv, st, { onReplaced: () => replaced++ }); await c.connect(); await c.whenIdle(); }
+  const now3 = st.getItem('wendao.v3.slot.r3') ? JSON.parse(st.getItem('wendao.v3.slot.r3')).state.char.name : null;
+  assert.notEqual(now3, r3, '删掉的角色又被并回来了');
+  assert.ok(now3 === null || names.includes(now3));
+});
+
+test('复审4：存底整份换回时以存底的跨世进度为主（遗泽等不取大的字段不被本机旧值盖掉）', async () => {
+  const { SaveStore } = await import(R + 'save.js');
+  const s = new SaveStore(mem());
+  s.replaceWithBundle({ kind: 'wendao-cloud', v: 2, meta: { runs: 1, pendingLegacy: [] }, slots: { 0: life('甲', 1) } });
+  s.adoptOrphan({ kind: 'wendao-cloud', v: 2, meta: { runs: 2, pendingLegacy: [{ kind: 'item', id: 'sword', payload: {} }] }, slots: { 0: life('甲', 9) } });
+  assert.equal(s.meta().pendingLegacy?.length, 1);
+});

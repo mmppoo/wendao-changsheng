@@ -462,7 +462,8 @@ export class SaveStore {
    */
   adoptOrphan(bundle) {
     if (!isPlainObject(bundle)) return { changed: false, n: 0, left: 0 };
-    const meta = isPlainObject(bundle.meta) ? mergeMeta(this.meta() || {}, bundle.meta) : (this.meta() || null);
+    // 存底是新的、本机是它的前身：以存底为主（遗泽这类不取大的字段用存底的），能取大的两边取大
+    const meta = isPlainObject(bundle.meta) ? mergeMeta(bundle.meta, this.meta() || {}) : (this.meta() || null);
     this.replaceWithBundle({ ...bundle, kind: 'wendao-cloud', meta });
     return { changed: true, n: Object.keys(bundle.slots || {}).length, left: 0 };
   }
@@ -473,8 +474,9 @@ export class SaveStore {
    * 本机那个位置是别的内容就放进空角色位（宁可多一个同名角色让玩家自己删，也不丢进度）；没空位的记 left，留着存底以后再放。
    */
   absorbKeepBoth(bundle) {
-    if (!isPlainObject(bundle)) return { changed: false, n: 0, left: 0 };
+    if (!isPlainObject(bundle)) return { changed: false, n: 0, left: 0, leftKeys: [] };
     let changed = false;
+    const leftKeys = [];
     if (isPlainObject(bundle.meta)) {
       const cur = this.meta() || {};
       const merged = mergeMeta(cur, bundle.meta);
@@ -491,17 +493,20 @@ export class SaveStore {
       const raw = JSON.stringify(d);
       if (have.has(raw)) continue;
       try {
-        if (!this.rawGet(k)) { this.storage.setItem(SLOT_KEY(k), raw); have.add(raw); n++; continue; }
+        // 收着的一世（park / park.rN）只有同一角色位本机也空着才原样放回，否则会挂到本机别的人物名下
+        const park = k === 'park' || k.startsWith('park.');
+        const owner = park ? (k === 'park' ? '0' : k.slice(5)) : null;
+        if (!this.rawGet(k) && (!park || !this.rawGet(owner))) { this.storage.setItem(SLOT_KEY(k), raw); have.add(raw); n++; continue; }
         // 老玉简（早已转成角色、界面不显示）、临时的「今日一世」不另占角色位
         if (LEGACY_SLOTS.includes(k) || !isValidCharState(d.state) || d.state.flags?.dailyLife) continue;
         const r = this.firstEmptyRole();
-        if (r < 0) { left++; continue; }
+        if (r < 0) { left++; leftKeys.push(k); continue; }
         this.storage.setItem(SLOT_KEY(roleSlot(r)), raw); have.add(raw); n++;
-      } catch { left++; }
+      } catch { left++; leftKeys.push(k); }
     }
     if (n) changed = true;
     if (changed) this.changed('merge');
-    return { changed, n, left };
+    return { changed, n, left, leftKeys };
   }
 
   changed(kind) {

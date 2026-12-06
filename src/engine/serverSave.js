@@ -325,8 +325,8 @@ export function createServerSync({
     if (String(st.player?.no) !== String(who)) throw bad('账号已切换');
     const bundle = r.save?.bundle;
     if (!bundle || bundle.kind !== 'wendao-cloud' || !Number.isFinite(Number(r.save?.id))) throw bad('服务器上的存档读不出来');
+    ls(LOCAL_TAG_KEY, null); // 本机要整份换掉了，不再是任何存底的后续
     store.replaceWithBundle(bundle);
-    ls(LOCAL_TAG_KEY, null); // 本机整份换掉了，不再是任何存底的后续
     // 10.0.6 以前传上去的老格式（只有自动存档 + 玉简）：把玉简里不同的人物变成角色，只做这一次
     if ((Number(bundle.v) || 1) < 2) store.migrateLegacySlots();
     ls(BASE_KEY, String(r.save.id));
@@ -478,8 +478,7 @@ export function createServerSync({
         if (o.tag && ls(LOCAL_TAG_KEY) === o.tag) { dropOrphan(id); report('login', 'orphanback', { mode: 'local' }); continue; }
         const untouched = Boolean(o.baseId) && String(o.baseId) === String(ls(BASE_KEY)) && ls(DIRTY_KEY) !== '1';
         let res;
-        if (untouched) res = store.adoptOrphan(o.bundle);
-        else res = store.absorbKeepBoth(o.bundle);
+        if (untouched) { res = store.adoptOrphan(o.bundle); ls(LOCAL_TAG_KEY, null); } else res = store.absorbKeepBoth(o.bundle);
         if (res.changed) {
           ls(OWNER_KEY, String(o.no));
           ls(DIRTY_KEY, '1');
@@ -488,7 +487,15 @@ export function createServerSync({
           st.lastUploadAt = 0;
           bg = Promise.resolve(bg).catch(() => {}).then(() => upload(0)).catch(() => {});
         }
-        if (!res.left) dropOrphan(id);
+        // 手机存储写满、刚并进来的只在内存里：先留着存底，等下次打开（本机已是服务器那份）再核对着删
+        if (store.ephemeral && res.changed) { /* keep */ }
+        else if (!res.left) dropOrphan(id);
+        // 放进去一部分：存底只留没放下的位置（玩家删掉刚并进来的角色后不会又被并回来）
+        else if (res.n && Array.isArray(res.leftKeys)) {
+          const slots = {};
+          for (const k of res.leftKeys) if (o.bundle.slots?.[k]) slots[k] = o.bundle.slots[k];
+          writeOrphan(id, { ...o, bundle: { ...o.bundle, slots } });
+        }
         report('login', 'orphanback', { mode: untouched ? 'adopt' : 'both', left: res.left || 0, n: res.n || 0 });
       } catch { /* 下次再试 */ }
     }
@@ -721,9 +728,9 @@ export function createServerSync({
   /** 登录并同步（打开游戏时、断线重连时）。成功后 phase=ready。 */
   async function connect() {
     if (!base()) { st.phase = 'off'; emit(); return status(); }
-    if (connecting) return connecting;
     const auto = byAuto;
     byAuto = false;
+    if (connecting) return connecting;
     connecting = (async () => {
       st.phase = 'connecting';
       st.lastTryAt = now();
