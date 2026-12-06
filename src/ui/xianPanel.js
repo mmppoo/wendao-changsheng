@@ -45,7 +45,7 @@ export function createXianPanel({ $, readMeta, commitMeta, toast, sfx, escapeHtm
         <div><span>起步境界</span><b>准圣初期</b></div>
         <div><span>带入法则</span><b>${escapeHtml(fullNames)}</b></div>
       </div>
-      <p class="ascend-note">仙界没有闭关。修行只能靠现实时间一天天攒，再加上神庭的官职、差事和试炼；往上还有十境，最快也要一年左右。凡界还能接着轮回，只是凡界千年，在仙界不过一年。</p>
+      <p class="ascend-note">仙界没有闭关。修行只能靠现实时间一天天攒，再加上神庭的官职、差事和试炼。凡界还能接着轮回，只是凡界千年，在仙界不过一年。</p>
       <div class="ascend-actions">
         <button type="button" class="btn btn-ghost btn-sm" data-ascend="later">稍后再去</button>
         <button type="button" class="btn btn-primary btn-sm" data-ascend="go">飞升仙界</button>

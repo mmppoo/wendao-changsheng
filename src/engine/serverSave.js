@@ -286,7 +286,7 @@ export function createServerSync({
       })]);
       let j = null;
       try { j = await Promise.race([late, res.json()]); } catch { j = null; }
-      if (!res.ok) throw Object.assign(new Error(j?.error || `服务器返回 ${res.status}`), { status: res.status });
+      if (!res.ok) throw Object.assign(new Error(j?.error || `服务器返回 ${res.status}`), { status: res.status, body: j && typeof j === 'object' ? j : null });
       if (!j || typeof j !== 'object') throw Object.assign(new Error('网络连接失败'), { status: 0 });
       return j;
     } catch (e) {
@@ -313,6 +313,7 @@ export function createServerSync({
     return r;
   }
   function adopt(r) {
+    if (String(st.player?.no ?? '') !== String(r.player?.no ?? '')) freshWriter(); // 换了人：不接上一个人的上传
     ls(TOKEN_KEY, r.token);
     ls(PLAYER_KEY, JSON.stringify(r.player));
     st.player = r.player;
@@ -326,6 +327,7 @@ export function createServerSync({
     const bundle = r.save?.bundle;
     if (!bundle || bundle.kind !== 'wendao-cloud' || !Number.isFinite(Number(r.save?.id))) throw bad('服务器上的存档读不出来');
     ls(LOCAL_TAG_KEY, null); // 本机要整份换掉了，不再是任何存底的后续
+    freshWriter();
     store.replaceWithBundle(bundle);
     // 10.0.6 以前传上去的老格式（只有自动存档 + 玉简）：把玉简里不同的人物变成角色，只做这一次
     if ((Number(bundle.v) || 1) < 2) store.migrateLegacySlots();
@@ -339,6 +341,12 @@ export function createServerSync({
   // 每次本机存档变了加一；上传期间又存过（号变了）就不能清「有未传改动」，否则最后那一步没传上去
   let rev = 0;
   const newPid = () => `${now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24);
+  // v10.0.15 写入身份（照成熟做法「连接身份 + 递增序号」）：这次打开游戏随机一个 w，每次上传序号 q 加一。
+  // 回包丢了再传时，服务器认出是同一个身份更后面的一次，直接收下（不再冲突）；同一份重复送到只存一次；迟到的旧包拒收。
+  // 本机进度被整份换掉（下载服务器那份、并回存底、换账号、从头开始）时换新身份：换掉之后的进度不能当成之前那些上传的后续。
+  let writer = newPid();
+  let writerSeq = 0;
+  const freshWriter = () => { writer = newPid(); writerSeq = 0; };
   /**
    * 上传本机进度。凭证和玩家号固定用开始时的那个（上传途中换了账号也不会写错人）；
    * 凭证过期（401）不在这里换号重登，交给重新连接（会按「这台手机的进度属于谁」判断）。
@@ -350,7 +358,8 @@ export function createServerSync({
     const baseId = ls(BASE_KEY);
     const pid = newPid();
     rememberPid(pid);
-    const r = await request('PUT', '/v1/save', { bundle, summary: { ...store.summary(bundle), pid, ...(st.legacy === 'pending' ? { lp: 1 } : {}) }, ...(baseId ? { baseId: Number(baseId) } : {}) }, token);
+    writerSeq += 1;
+    const r = await request('PUT', '/v1/save', { bundle, summary: { ...store.summary(bundle), pid, w: writer, q: writerSeq, ...(st.legacy === 'pending' ? { lp: 1 } : {}) }, ...(baseId ? { baseId: Number(baseId) } : {}) }, token);
     if (!Number.isFinite(Number(r.id))) throw bad('上传结果不对');
     if (String(st.player?.no) !== String(who)) return; // 上传途中切了账号：这次结果不再写进本机
     ls(BASE_KEY, String(r.id));
@@ -362,7 +371,8 @@ export function createServerSync({
 
   /** 记住最近几次上传的编号（回包丢了以后可能又传过几次）。 */
   function recentPids() { try { const a = JSON.parse(ls(PUSH_KEY) || '[]'); return Array.isArray(a) ? a : [String(a)]; } catch { return ls(PUSH_KEY) ? [ls(PUSH_KEY)] : []; } }
-  function rememberPid(pid) { ls(PUSH_KEY, JSON.stringify([pid, ...recentPids()].slice(0, 8))); }
+  // v10.0.15 8 个改 64 个：网不好时每 30 秒重传一次，8 个只够 4 分钟，之后会认不出自己传上去的那份
+  function rememberPid(pid) { ls(PUSH_KEY, JSON.stringify([pid, ...recentPids()].slice(0, 64))); }
   /** 服务器最新那份是不是我自己传的（回包丢了的情况）：是的话认下它的存档号。 */
   function adoptOwnPush(save) {
     const pid = save?.summary?.pid;
@@ -478,7 +488,7 @@ export function createServerSync({
         if (o.tag && ls(LOCAL_TAG_KEY) === o.tag) { dropOrphan(id); report('login', 'orphanback', { mode: 'local' }); continue; }
         const untouched = Boolean(o.baseId) && String(o.baseId) === String(ls(BASE_KEY)) && ls(DIRTY_KEY) !== '1';
         let res;
-        if (untouched) { res = store.adoptOrphan(o.bundle); ls(LOCAL_TAG_KEY, null); } else res = store.absorbKeepBoth(o.bundle);
+        if (untouched) { freshWriter(); res = store.adoptOrphan(o.bundle); ls(LOCAL_TAG_KEY, null); } else res = store.absorbKeepBoth(o.bundle);
         if (res.changed) {
           ls(OWNER_KEY, String(o.no));
           ls(DIRTY_KEY, '1');
@@ -584,7 +594,7 @@ export function createServerSync({
     }
     if (action === 'upload') return true;
     // 服务器上还没有存档：新玩家 / 老玩家首次升级 / 换了个没玩过的账号
-    if (action === 'fresh') { store.replaceWithBundle({ kind: 'wendao-cloud', meta: null, slots: {} }); ls(LOCAL_TAG_KEY, null); try { onReplaced(); } catch { /* ignore */ } }
+    if (action === 'fresh') { freshWriter(); store.replaceWithBundle({ kind: 'wendao-cloud', meta: null, slots: {} }); ls(LOCAL_TAG_KEY, null); try { onReplaced(); } catch { /* ignore */ } }
     ls(BASE_KEY, null);
     ls(OWNER_KEY, String(st.player?.no ?? ''));
     ls(DIRTY_KEY, '1');
@@ -855,7 +865,11 @@ export function createServerSync({
         let mine = false;
         let known = false;
         let noSave = false;
-        try { const me = await request('GET', '/v1/me'); known = true; mine = adoptOwnPush(me.save); noSave = !me.save; } catch { /* 网不好，问不到 */ }
+        // v10.0.15 服务器的冲突回包里直接带了最新那份的存档号和上传编号：先看它，不用再问一次（回包难回来时少一个来回）
+        const lt = e.body && Object.prototype.hasOwnProperty.call(e.body, 'latest') ? e.body.latest : undefined;
+        if (lt === null) { known = true; noSave = true; }
+        else if (lt && Number.isFinite(Number(lt.id))) { known = true; mine = adoptOwnPush({ id: Number(lt.id), summary: { pid: lt.pid } }); }
+        if (!known) { try { const me = await request('GET', '/v1/me'); known = true; mine = adoptOwnPush(me.save); noSave = !me.save; } catch { /* 网不好，问不到 */ } }
         if (mine) retryIn = 1000;
         // 服务器上这个账号根本没有存档（比如换到备用库），本机进度就是这个账号的：去掉存档号，当首份存档重新传
         else if (known && noSave && String(ls(OWNER_KEY)) === String(st.player?.no)) { ls(BASE_KEY, null); retryIn = 1000; }
