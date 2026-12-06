@@ -1,3 +1,4 @@
+import { track, flush as flushEvents } from './engine/telemetry.js';
 import { Game } from './engine/game.js';
 import { SaveStore, mergeMeta, describeSave, ROLE_MAX } from './engine/save.js';
 import { createCloudSync } from './engine/cloud.js';
@@ -78,7 +79,8 @@ const store = new SaveStore();
 // TapTap 云存档：v10.0.8 起只读（只用来找回 10.0.3 以前的老进度），新版本从不往里写，老存档永远不会被盖掉
 const cloud = createCloudSync({ store, readOnly: true });
 // v10.0.6 账号存档（照网游做法）：必须登录 TapTap 账号、联网才能玩；进度以自家服务器为准；TapTap 云存档只在后台多备一份
-const server = createServerSync({ store, onStatus: () => updateAccountUi(), onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
+let lastPhase = null;
+const server = createServerSync({ store, onStatus: () => { updateAccountUi(); const p = server.status().phase; if (p !== lastPhase) { lastPhase = p; if (p === 'ready') flushEvents(); } }, onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
 store.onChange = (kind) => { server.markDirty(kind !== 'auto'); };
 const game = new Game({ meta: store.meta() || {} });
 // v10 仙界篇
@@ -224,8 +226,10 @@ function boot() {
   exposeDebug();
   syncPreferenceButtons();
 
+  track('app', 'open', { w: innerWidth, h: innerHeight });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      flushEvents();
       sfx.suspend('bg');
       if (game.state) { game.markSeen(Date.now()); store.save(0, game); }
       server.flushSoon();
@@ -812,12 +816,17 @@ async function runRewardedAd(placementId, onRewarded, failMsg = '视频未看完
       cancelBtn.hidden = false;
     }
   }, 5000);
+  // v10.0.11 每次看广告记一笔（报给自家服务器，按玩家统计看了几次、在哪看的）
+  const adT0 = Date.now();
+  track('ad', 'start', { p: placementId });
   try {
     const res = await watchRewardedAd(placementId, {
       signal: adAbort.signal,
       onSuspendAudio: () => sfx.suspend('ad'),
       onResumeAudio: () => sfx.resume('ad'),
     });
+    track('ad', res.rewarded ? 'complete' : res.aborted ? 'cancel' : res.error ? 'fail' : 'quit', { p: placementId, ...(res.error ? { err: String(res.error).slice(0, 60) } : {}) }, Date.now() - adT0);
+    flushEvents(); // 广告结果马上报
     if (res.rewarded) {
       if (ctxGuard?.expectRunId != null && game.state?.runId !== ctxGuard.expectRunId) return false;
       if (ctxGuard?.expectSceneId != null && game.state?.scene?.id !== ctxGuard.expectSceneId) return false;

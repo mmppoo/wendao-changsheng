@@ -77,6 +77,9 @@ function ls(k, v) {
 }
 /** 当前登录凭证（报错、反馈带上）。 */
 export function authToken() { return ls(TOKEN_KEY); }
+let liveAuth = null;
+/** v10.0.11 给运营记录用的「凭证 + 玩家号」：只在同步好了、没在切账号、本机进度确实属于这个玩家号时给，否则 null。 */
+export function onlineAuth() { try { return liveAuth ? liveAuth() : null; } catch { return null; } }
 /** 测试用：清掉内存里的那份。 */
 export function _resetMem() { mem.clear(); backing = null; }
 
@@ -155,6 +158,13 @@ export function createServerSync({
   let inflight = null; // 正在进行的那次上传（含遇到 409 后的下载）
   let retryTimer = null; // 同步过以后掉线：定时重连
   const emit = () => { try { onStatus?.(status()); } catch { /* ignore */ } };
+  liveAuth = () => {
+    if (st.phase !== 'ready' || !st.synced) return null;
+    const token = ls(TOKEN_KEY);
+    const no = st.player?.no;
+    if (!token || no == null || String(ls(OWNER_KEY)) !== String(no)) return null;
+    return { token, no, player: st.player };
+  };
   const status = () => ({ phase: st.phase, player: st.player, lastSyncAt: st.lastSyncAt, error: st.error, busy: st.busy, dirty: ls(DIRTY_KEY) === '1', launch: st.launch, notice: String(readCfg().notice || ''), synced: st.synced, verified: st.verified, legacy: st.legacy });
 
   /** 发一个请求。回包读不出来（断在半路）一律当网络失败，绝不当成成功。 */
