@@ -100,16 +100,26 @@ try {
   ok('杀进程重开：角色还在', w.s === '已同步' && rolesA2.join() === rolesA.join(), rolesA2.join('，'));
 
   // 3 杀进程前没传上去：本机有改动 + 服务器还是上次那份 → 以本机补传
+  const puts = []; const T0 = Date.now();
+  A.page.on('request', (r) => { if (r.url().includes('/v1/save') && r.method() === 'PUT') puts.push(`发出@${Date.now() - T0}`); });
+  A.page.on('requestfinished', (r) => { if (r.url().includes('/v1/save') && r.method() === 'PUT') puts.push(`完成@${Date.now() - T0}`); });
+  // 测试是绕过游戏直接改手机存储的（游戏自己改存档会「记一笔」，上传途中改了会再传一次）：
+  // 所以必须等上一页那次上传传完再动手，否则旧上传传完会把测试刚设的「有未传改动」清掉（v10.0.14 查实的测试时序问题）
+  for (let i = 0; i < 40; i++) { const d = await A.page.evaluate(() => localStorage.getItem('wendao.v3.dirty')); if (!d || d === 'wendao-deleted') break; await A.page.waitForTimeout(250); } // 'wendao-deleted' 是存储里「已删除」的记号
+  const st0 = await A.page.evaluate(() => ({ dirty: localStorage.getItem('wendao.v3.dirty'), base: localStorage.getItem('wendao.v3.baseId') }));
+  puts.push(`改之前 dirty=${st0.dirty} base=${st0.base}`);
   const before = (await apiAs('A', 'GET', '/v1/me')).j.save?.id;
   await A.page.evaluate(() => {
     const k = 'wendao.v3.slot.r1'; const d = JSON.parse(localStorage.getItem(k)); d.state.char.name = '补传测试'; d.savedAt = Date.now();
     localStorage.setItem(k, JSON.stringify(d)); localStorage.setItem('wendao.v3.dirty', '1');
   });
+  puts.push(`改完@${Date.now() - T0}`);
   await A.page.reload(); w = await waitPhase(A.page);
   // 补传在进游戏后后台做：最多等 8 秒
   let after = null;
   for (let i = 0; i < 32; i++) { after = await apiAs('A', 'GET', '/v1/save'); if (after.j.save?.id > before) break; await A.page.waitForTimeout(250); }
-  ok('没传上去就被杀：下次打开补传', after.j.save?.id > before && after.j.save?.bundle?.slots?.r1?.state?.char?.name === '补传测试', `存档号 ${before} → ${after.j.save?.id}`);
+  const localR1 = await A.page.evaluate(() => { try { return JSON.parse(localStorage.getItem('wendao.v3.slot.r1')).state.char.name; } catch { return '读不到'; } });
+  ok('没传上去就被杀：下次打开补传', after.j.save?.id > before && after.j.save?.bundle?.slots?.r1?.state?.char?.name === '补传测试', `存档号 ${before} → ${after.j.save?.id}，服务器上 r1=${after.j.save?.bundle?.slots?.r1?.state?.char?.name}，本机 r1=${localR1}，时间线 ${puts.join(' ')}`);
 
   // 4 第二台手机登同一账号：下载同样的角色
   const B = await newPhone('手机B');

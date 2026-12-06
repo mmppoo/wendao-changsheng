@@ -363,7 +363,7 @@ test('【审查13】快速进入但服务器上还没有这个账号的存档：
   assert.equal(sv.db.get(7), undefined, '没给 7 号建档');
 });
 
-test('【审查12】下载存档和上传一样给 45 秒', async () => {
+test('【审查12】下载存档给够时间（v10.0.14 起 25 秒：慢网下得完，又不至于卡一分钟）', async () => {
   const waits = [];
   const sv = srv();
   const st = mem();
@@ -371,7 +371,7 @@ test('【审查12】下载存档和上传一样给 45 秒', async () => {
   await seedA(sv, st);
   const b = mk(sv, new Map() && mem(), { setTimer: (fn, ms) => { waits.push(ms); return 0; } });
   await b.connect();
-  assert.ok(waits.includes(45000), JSON.stringify(waits));
+  assert.ok(waits.includes(25000), JSON.stringify(waits));
 });
 
 test('开始一世前等账号核对：核对中发现换了人，不接着开局', async () => {

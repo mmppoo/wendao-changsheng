@@ -80,7 +80,7 @@ const store = new SaveStore();
 const cloud = createCloudSync({ store, readOnly: true });
 // v10.0.6 账号存档（照网游做法）：必须登录 TapTap 账号、联网才能玩；进度以自家服务器为准；TapTap 云存档只在后台多备一份
 let lastPhase = null;
-const server = createServerSync({ store, onStatus: () => { updateAccountUi(); const p = server.status().phase; if (p !== lastPhase) { lastPhase = p; if (p === 'ready') flushEvents(); } }, onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
+const server = createServerSync({ store, onReportQueue: (k, n, d, t) => track(k, n, d, null, t), onStatus: () => { updateAccountUi(); const p = server.status().phase; if (p !== lastPhase) { lastPhase = p; if (p === 'ready') flushEvents(); } }, onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
 store.onChange = (kind) => { server.markDirty(kind !== 'auto'); };
 const game = new Game({ meta: store.meta() || {} });
 // v10 仙界篇
@@ -228,6 +228,7 @@ function boot() {
   syncPreferenceButtons();
 
   track('app', 'open', { w: innerWidth, h: innerHeight });
+  addEventListener('online', () => server.resume()); // v10.0.14 网络恢复：马上重连
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       flushEvents();
@@ -236,6 +237,7 @@ function boot() {
       server.flushSoon();
     } else {
       sfx.resume('bg');
+      server.resume(); // v10.0.14 切回前台：还没连上（或掉线了）就马上重连，不用玩家点
       if (!$('title-screen').hidden) seedTitleMeta(); // 跨天回来，首页的每日机缘按钮跟着刷新
       // v9.13 洞府积蓄：从后台回来，按离开的时间记账，回主界领
       if (game.state && !$('game-screen').hidden && !ui.adBusy) {
@@ -470,7 +472,9 @@ function updateAccountUi() {
   const hint = $('login-hint');
   const notice = $('login-notice');
   if (notice) { notice.textContent = s.notice || ''; notice.hidden = !s.notice; }
-  if (hint) { hint.hidden = !err; hint.textContent = s.phase === 'notap' ? '请先在 TapTap 里登录账号，再点重试' : !s.error || s.error === '网络连接失败' ? '网络连接失败，请检查网络后重试' : `登录没成功（${s.error}），请点重试`; }
+  if (hint) { hint.hidden = !err; hint.textContent = s.phase === 'notap' ? '请先在 TapTap 里登录账号，再点重试'
+    : s.error === 'TapTap 登录没有回应' ? 'TapTap 登录还没回应，正在自动重试，也可以点重试'
+      : !s.error || s.error === '网络连接失败' ? '网络连接失败，正在自动重连，也可以点重试' : `登录没成功（${s.error}），正在自动重试，也可以点重试`; }
   // 进不去时一定有路：重新连接 + 修复登录
   if (err) { if ($('btn-login-retry')) $('btn-login-retry').hidden = false; if ($('btn-login-fix')) $('btn-login-fix').hidden = false; }
   else if (canEnter) { if ($('btn-login-retry')) $('btn-login-retry').hidden = true; if ($('btn-login-fix')) $('btn-login-fix').hidden = true; }

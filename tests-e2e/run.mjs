@@ -16,8 +16,10 @@ execFileSync('unzip', ['-qo', zip, '-d', tmp]);
 const root = path.join(tmp, 'wendao-h5');
 const port = 8600 + Math.floor(Math.random() * 300);
 const api = `http://localhost:${port}/wendao-api`;
-// 服务器代码：默认用本仓库的；线上服务器代码目前在仙界分支，E2E_SERVER_DIR 指过去测线上那套
-const serverDir = process.env.E2E_SERVER_DIR || repo;
+// 服务器代码：v10.0.14 起默认测线上正在跑的那套（在隔壁仙界分支 ../wendao-xian/server，独立审查指出以前默认测的是本仓库的旧服务器）；
+// 没有隔壁目录时才退回本仓库的；E2E_SERVER_DIR 可以指定别的
+const liveServer = path.join(repo, '..', 'wendao-xian');
+const serverDir = process.env.E2E_SERVER_DIR || (fs.existsSync(path.join(liveServer, 'server', 'wendao-api.mjs')) ? liveServer : repo);
 console.log(`服务器代码：${serverDir}`);
 const srv = spawn('node', ['server/wendao-api.mjs'], { cwd: serverDir, env: { ...process.env, WENDAO_PORT: String(port), WENDAO_DB: path.join(tmp, 'e2e.db'), WENDAO_DEV: '1', WENDAO_ADMIN_KEY: 'e2e' }, stdio: 'ignore' });
 let up = false;

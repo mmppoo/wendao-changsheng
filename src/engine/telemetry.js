@@ -42,9 +42,9 @@ function device() {
 }
 
 /** 记一条事件。d 是小对象（广告位、境界之类），v 是一个数字（耗时、数量）。 */
-export function track(k, n, d = null, v = null) {
+export function track(k, n, d = null, v = null, at = null) {
   if (!base()) return;
-  const e = { t: Date.now(), k: String(k), n: String(n) };
+  const e = { t: Number.isFinite(Number(at)) && at ? Number(at) : Date.now(), k: String(k), n: String(n) };
   const p = onlineAuth()?.no;
   if (p != null) e.p = p; // 记下当时是谁：换号以后发出去也不会记到新账号头上
   if (d && typeof d === 'object') e.d = d;

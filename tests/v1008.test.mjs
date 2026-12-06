@@ -83,17 +83,20 @@ test('不是临时性的错（比如 400）：不白试，马上停下并显示�
   assert.equal(sv.seen.filter((x) => x === 'POST /v1/login').length, 1);
 });
 
-test('TapTap 登录一直不回话：15 秒后不再干等，显示「先登录 TapTap」，可重试', async () => {
+test('TapTap 登录一直不回话：v10.0.14 起每次只等 4 秒、不重复调用，报「没有回应」（不说成没登录），可重试、会自动再连', async () => {
   const sv = fakeServer();
-  const silent = { login: () => {} };
+  let calls = 0;
+  const silent = { login: () => { calls++; } };
   const real = globalThis.setTimeout;
-  // 把 15 秒压成立刻
-  globalThis.setTimeout = (fn, ms, ...a) => { const h = real(fn, ms >= 15000 ? 0 : ms, ...a); h.unref = () => h; return h; };
+  // 把 4 秒以上的等待压成立刻
+  globalThis.setTimeout = (fn, ms, ...a) => { const h = real(fn, ms >= 4000 ? 0 : ms, ...a); h.unref = () => h; return h; };
   try {
     const s = await boot(sv, { getTap: () => silent }).connect();
-    assert.equal(s.phase, 'notap');
-    assert.equal(sv.events.at(-1).d.noTap, true);
-    assert.equal(sv.events.at(-1).d.tries, 3, '容器在但不回话：也会再试');
+    assert.equal(s.phase, 'error');
+    assert.equal(s.error, 'TapTap 登录没有回应');
+    assert.equal(sv.events.at(-1).d.noTap, false);
+    assert.ok(sv.events.at(-1).d.tries >= 2, '容器在但不回话：也会再试');
+    assert.equal(calls, 1, '上一次没回之前不重复调用 tap.login');
   } finally { globalThis.setTimeout = real; }
 });
 
