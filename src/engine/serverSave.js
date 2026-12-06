@@ -27,21 +27,20 @@ export const CONNECT_BUDGET_MS = 14000;
  * v10.0.14 一次请求最多等多久：取进度 6 秒（另有 2.5 秒并行再发）、登录 9 秒（服务器向 TapTap 换码最多 4 秒，再加隧道和弱网来回）；
  * 存档下载、上传和以前一样 45 秒。
  * 复审：固定时限会把「每次都比时限慢一点」的人永远挡在外面——所以取进度、登录一旦真的等满超时，
- * 这次打开里后面的请求就放宽（×1.7、×2.5），慢网多等一会儿也能进。
+ * 这次打开里后面的请求就放宽（×1.5、×2；登录最多 18 秒），慢网多等一会儿也能进。
  */
 export const REQ_TIMEOUT_MS = 6000;
 export const LOGIN_TIMEOUT_MS = 9000;
 export const DOWNLOAD_TIMEOUT_MS = 45000;
 export const UPLOAD_TIMEOUT_MS = 45000;
-export const SLOW_STEPS = [1, 1.7, 2.5];
+export const SLOW_STEPS = [1, 1.5, 2];
 /** v10.0.14 取进度发出 2.5 秒还没回：再并行发一个，谁先回用谁（隧道连接被重置、弱网丢包时不用等满超时）。 */
 export const HEDGE_MS = 2500;
 /** 登录失败后自动重连的间隔（断网、服务器忙；TapTap 拒绝授权不自动重试，免得反复弹窗）。 */
 export const AUTO_RECONNECT_MS = [5000, 10000, 20000, 30000];
 /** 自动重连最多几次（约 4 分钟）；之后等玩家点重试、切回前台或网络恢复。 */
 export const AUTO_RECONNECT_MAX = 10;
-/** 手机上最多留几个换号存底（多了丢最旧的，免得一直占手机存储）。 */
-export const ORPHAN_MAX = 5;
+
 /** TapTap 登录每次最多等多久（v10.0.14 由 15 秒改 4 秒；晚到的结果留着给下一次用，不重复调用）。 */
 export const TAP_LOGIN_TIMEOUT_MS = 4000;
 /** 新玩家 / 老玩家首次升级：等 TapTap 老云存档最多多久（等不到先进游戏，后台继续、以后每次打开再试）。 */
@@ -68,8 +67,13 @@ const PREV_TOKEN_KEY = 'wendao.v3.prevToken';
  * 先把整份本机进度连同那个账号的凭证、存档号存到 wendao.v3.orphan.<玩家号>，之后能传就替他传，
  * 他自己再登录时并回去。（独立审查复现：慢路径换号 + 补传失败 / 旧凭证过期时，上一个账号这段进度会永久丢失）
  */
-const ORPHAN_KEY = (no) => `wendao.v3.orphan.${no}`;
+const ORPHAN_KEY = (id) => `wendao.v3.orphan.${id}`;
 const ORPHANS_KEY = 'wendao.v3.orphans';
+/**
+ * 本机进度的「血统」标记：存底时记下一个随机号，本机被别的存档整份换掉（下载、清空）时清掉。
+ * 本机标记还等于某个存底的号 = 本机就是从那个存底接着玩的（存底没有新东西）。
+ */
+const LOCAL_TAG_KEY = 'wendao.v3.localTag';
 function readCfg() { try { const c = JSON.parse(ls(CFG_KEY) || 'null'); return c && typeof c === 'object' ? c : {}; } catch { return {}; } }
 function saveCfg(c) { if (c && typeof c === 'object') ls(CFG_KEY, JSON.stringify({ fast: c.fast !== false, notice: String(c.notice || '').slice(0, 200) })); }
 
@@ -227,7 +231,8 @@ export function createServerSync({
   let bg = null; // 进游戏后后台那次上传
   let bgVerify = null; // 老玩家后台核对账号
   let bgLegacy = null; // 后台找回 TapTap 老云存档
-  let bgOrphan = null; // v10.0.14 后台处理换号存底
+  let bgOrphan = null; // v10.0.14 后台并回自己的换号存底
+  let bgOrphanOther = null; // v10.0.14 后台替别人补传存底
   let inflight = null; // 正在进行的那次上传（含遇到 409 后的下载）
   let retryTimer = null; // 同步过以后掉线：定时重连
   const emit = () => { try { onStatus?.(status()); } catch { /* ignore */ } };
@@ -238,9 +243,10 @@ export function createServerSync({
     if (!token || no == null || String(ls(OWNER_KEY)) !== String(no)) return null;
     return { token, no, player: st.player };
   };
-  const status = () => ({ phase: st.phase, player: st.player, lastSyncAt: st.lastSyncAt, error: st.error, busy: st.busy, dirty: ls(DIRTY_KEY) === '1', launch: st.launch, notice: String(readCfg().notice || ''), synced: st.synced, verified: st.verified, legacy: st.legacy });
+  const status = () => ({ phase: st.phase, player: st.player, lastSyncAt: st.lastSyncAt, error: st.error, busy: st.busy, dirty: ls(DIRTY_KEY) === '1', launch: st.launch, notice: String(readCfg().notice || ''), synced: st.synced, verified: st.verified, legacy: st.legacy, autoRetry: Boolean(autoTimer) });
 
   let slow = 0; // 这次打开里取进度、登录等满超时过几次（放宽档位）
+  let slowAt = 0; // 上次放宽的时刻（这之前发出的请求再超时不重复放宽）
   const reqLimit = (path) => Math.round((path === '/v1/login' ? LOGIN_TIMEOUT_MS : REQ_TIMEOUT_MS) * SLOW_STEPS[slow]);
   /** 发一个请求。回包读不出来（断在半路）一律当网络失败，绝不当成成功。 */
   async function request(method, path, body, token = ls(TOKEN_KEY), { hedge = false } = {}) {
@@ -286,7 +292,8 @@ export function createServerSync({
     } catch (e) {
       if (e.status) throw e;
       // 真的等满了才断（不是一下就断）：说明这台手机网慢，后面放宽
-      if (short && now() - t0 >= limit * 0.8) slow = Math.min(slow + 1, SLOW_STEPS.length - 1);
+      // 同一时间段里几个请求一起超时（并行取进度两个都等满）只算一次
+      if (short && now() - t0 >= limit * 0.8 && t0 >= slowAt) { slow = Math.min(slow + 1, SLOW_STEPS.length - 1); slowAt = now(); }
       throw Object.assign(new Error('网络连接失败'), { status: 0 });
     } finally {
       clearTimer(t);
@@ -319,6 +326,7 @@ export function createServerSync({
     const bundle = r.save?.bundle;
     if (!bundle || bundle.kind !== 'wendao-cloud' || !Number.isFinite(Number(r.save?.id))) throw bad('服务器上的存档读不出来');
     store.replaceWithBundle(bundle);
+    ls(LOCAL_TAG_KEY, null); // 本机整份换掉了，不再是任何存底的后续
     // 10.0.6 以前传上去的老格式（只有自动存档 + 玉简）：把玉简里不同的人物变成角色，只做这一次
     if ((Number(bundle.v) || 1) < 2) store.migrateLegacySlots();
     ls(BASE_KEY, String(r.save.id));
@@ -416,16 +424,21 @@ export function createServerSync({
     return applyLaunch(me, stepRef, ls(TOKEN_KEY));
   }
 
-  /** 存底的账号号码列表。 */
+  /** 存底编号列表（编号 = 玩家号.血统号；同一个账号可以有几份互不包含的存底，一份都不删）。 */
   function orphanList() { try { const a = JSON.parse(ls(ORPHANS_KEY) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } }
-  function readOrphan(no) { try { const j = JSON.parse(store.storage?.getItem(ORPHAN_KEY(no)) || 'null'); return j && j.bundle ? j : null; } catch { return null; } }
-  function dropOrphan(no) {
-    try { store.storage?.removeItem(ORPHAN_KEY(no)); } catch { /* ignore */ }
-    ls(ORPHANS_KEY, JSON.stringify(orphanList().filter((x) => x !== String(no))));
+  function readOrphan(id) { try { const j = JSON.parse(store.storage?.getItem(ORPHAN_KEY(id)) || 'null'); return j && j.bundle && j.no != null ? j : null; } catch { return null; } }
+  function writeOrphan(id, rec) {
+    const raw = JSON.stringify(rec);
+    // 写不进手机存储（写满）时 setItemSoft 先放内存：这次打开里进游戏后马上处理（settleOrphans）
+    try { if (typeof store.storage?.setItemSoft === 'function') store.storage.setItemSoft(ORPHAN_KEY(id), raw); else store.storage?.setItem(ORPHAN_KEY(id), raw); } catch { /* ignore */ }
+  }
+  function dropOrphan(id) {
+    try { store.storage?.removeItem(ORPHAN_KEY(id)); } catch { /* ignore */ }
+    ls(ORPHANS_KEY, JSON.stringify(orphanList().filter((x) => x !== String(id))));
   }
   /**
-   * 本机进度属于别的账号（owner）、还有没传的：整份存底（连同他的凭证和本机上次同步到的存档号）。
-   * 存进存档那套存储（网页存储写满时落到容器存储，再不行留在内存里，这次打开内还能替他传）。
+   * 本机进度属于别的账号（owner）、还有没传的：整份存底（连同他的凭证、本机上次同步到的存档号、血统号）。
+   * 本机正是从他之前某份存底接着玩的（血统号相同）：那份是这份的前身，换成这份；其余存底一律保留。
    */
   function stashOrphan(currentNo) {
     const owner = ls(OWNER_KEY);
@@ -435,69 +448,66 @@ export function createServerSync({
     if (!bundle || (!bundle.meta && !Object.keys(bundle.slots || {}).length)) return;
     const prev = prevAccount();
     const token = (prev && String(prev.no) === String(owner) ? prev.token : null) || orphanToken.get(String(owner)) || null;
-    const rec = { no: String(owner), token: token || null, baseId: ls(BASE_KEY) || null, at: now(), bundle };
-    const raw = JSON.stringify(rec);
-    // 写不进手机存储（写满）时 setItemSoft 先放内存：这次打开里进游戏后马上替他传（settleOrphans）
-    try { if (typeof store.storage?.setItemSoft === 'function') store.storage.setItemSoft(ORPHAN_KEY(owner), raw); else store.storage?.setItem(ORPHAN_KEY(owner), raw); } catch { /* ignore */ }
-    const list = [...orphanList().filter((x) => x !== String(owner)), String(owner)];
-    while (list.length > ORPHAN_MAX) dropOrphan(list.shift());
-    ls(ORPHANS_KEY, JSON.stringify(list));
+    const oldTag = ls(LOCAL_TAG_KEY);
+    const tag = newPid();
+    const id = `${owner}.${tag}`;
+    writeOrphan(id, { no: String(owner), tag, token: token || null, baseId: ls(BASE_KEY) || null, at: now(), bundle });
+    let list = orphanList();
+    if (oldTag && list.includes(`${owner}.${oldTag}`)) { dropOrphan(`${owner}.${oldTag}`); list = orphanList(); }
+    ls(ORPHANS_KEY, JSON.stringify([...list.filter((x) => x !== id), id]));
+    ls(LOCAL_TAG_KEY, tag);
     report('login', 'orphan', { owner: String(owner), now: String(currentNo ?? '') });
-  }
-  /** 本机这份（cur）是不是已经包含存底（o）的每个角色位：存底里的每个位置，本机都有、而且保存时间不早于存底。 */
-  function coveredBy(cur, o) {
-    const ss = o?.slots || {};
-    const finger = (d) => `${d?.state?.char?.name || ''}|${d?.state?.char?.rootId || ''}|${d?.state?.seed ?? d?.state?.char?.seed ?? ''}`;
-    return Object.keys(ss).every((k) => {
-      const a = cur?.slots?.[k];
-      // 同一个人物、本机保存得不比存底早；换了个人（别处开了新的一世）不算包含，走只添不覆盖
-      return a && finger(a) === finger(ss[k]) && (Number(a.savedAt) || 0) >= (Number(ss[k]?.savedAt) || 0);
-    });
   }
   /** 本次打开里拿到过的各账号凭证（换号前那个账号的，用来替他补传存底）。 */
   const orphanToken = new Map();
+
   /**
-   * 处理存底：
-   * - 存底的主人就是现在登录的账号（他自己回来了）：服务器那份还是存底时的那份 → 存底更新，整份换回来再传；
-   *   服务器后来又变了（在别的手机玩过）→ 只把存底里没有的角色、跨世进度并进来（不覆盖）。
-   * - 别人的存底：有他的凭证就替他传（服务器还是那份才传，被别的手机存过就留着等他自己回来并）。
+   * 存底的主人就是现在登录的账号（他自己回来了），绝不丢任何一段进度：
+   * - 本机就是从这份存底接着玩的（血统号相同）：存底没有新东西，作废；
+   * - 服务器还是存底时那份、本机下载后没动过：存底是它的后续，角色位整份换成存底的，跨世进度取大；
+   * - 其余（服务器在别处变过、本机下载后又玩过）：两边都留——跨世进度取大，存底里本机没有的原样放回空位，
+   *   同一位置两边不一样的放进空角色位；放不下的存底留着，以后有空位再放（没放进新东西就不打扰玩家、不重传）。
    */
-  async function settleOrphans() {
-    for (const no of orphanList()) {
-      const o = readOrphan(no);
-      if (!o) { dropOrphan(no); continue; }
-      if (String(no) === String(st.player?.no)) {
-        if (!st.verified || st.phase !== 'ready') continue;
-        try {
-          // 本机每个角色位都不比存底旧（存底之后本机没被换掉、接着玩过）：存底没有新东西，跨世进度取大后作废
-          const covered = coveredBy(store.exportBundle(now()), o.bundle);
-          const same = !covered && Boolean(o.baseId && String(o.baseId) === String(ls(BASE_KEY)));
-          let left = 0;
-          // 服务器还是存底时那份：存底更新，整份换回来；服务器后来变过：只添不覆盖（所有角色位都看），放不下的留着存底
-          if (same) store.replaceWithBundle(o.bundle);
-          else { store.absorbLocal(o.bundle); left = Number(store.absorbLeft) || 0; }
-          ls(OWNER_KEY, String(no));
+  function settleOwnOrphans() {
+    if (!st.verified || st.phase !== 'ready') return;
+    for (const id of orphanList()) {
+      const o = readOrphan(id);
+      if (!o) { dropOrphan(id); continue; }
+      if (String(o.no) !== String(st.player?.no)) continue;
+      try {
+        if (o.tag && ls(LOCAL_TAG_KEY) === o.tag) { dropOrphan(id); report('login', 'orphanback', { mode: 'local' }); continue; }
+        const untouched = Boolean(o.baseId) && String(o.baseId) === String(ls(BASE_KEY)) && ls(DIRTY_KEY) !== '1';
+        let res;
+        if (untouched) res = store.adoptOrphan(o.bundle);
+        else res = store.absorbKeepBoth(o.bundle);
+        if (res.changed) {
+          ls(OWNER_KEY, String(o.no));
           ls(DIRTY_KEY, '1');
           rev++;
           try { onReplaced(); } catch { /* ignore */ }
-          if (!left) dropOrphan(no);
-          report('login', 'orphanback', { mode: covered ? 'covered' : same ? 'replace' : 'absorb', left });
           st.lastUploadAt = 0;
-          bg = Promise.resolve().then(() => upload(0)).catch(() => {});
-        } catch { /* 下次再试 */ }
-        continue;
-      }
-      if (!o.token) continue;
-      const keep = () => { o.token = null; try { store.storage?.setItem(ORPHAN_KEY(no), JSON.stringify(o)); } catch { /* ignore */ } };
+          bg = Promise.resolve(bg).catch(() => {}).then(() => upload(0)).catch(() => {});
+        }
+        if (!res.left) dropOrphan(id);
+        report('login', 'orphanback', { mode: untouched ? 'adopt' : 'both', left: res.left || 0, n: res.n || 0 });
+      } catch { /* 下次再试 */ }
+    }
+  }
+  /** 别人的存底：有他的凭证就替他传（只在确定不会盖掉他别处的新进度时传），传不了就留着等他自己回来。 */
+  async function settleOtherOrphans() {
+    for (const id of orphanList()) {
+      const o = readOrphan(id);
+      if (!o) { dropOrphan(id); continue; }
+      if (String(o.no) === String(st.player?.no) || !o.token) continue;
+      const keep = () => { o.token = null; writeOrphan(id, o); };
       try {
-        // 复审：存底时这台手机从没跟他的服务器存档同步过（没有存档号）——服务器上已经有他的存档（可能是别的手机更新的），
-        // 不能拿这份去盖；留着等他本人登录时只添不覆盖地并回去
+        // 存底时这台手机从没跟他的服务器存档同步过（没有存档号）：服务器上已经有他的存档（可能是别的手机更新的）就不能拿这份去盖
         if (!o.baseId) {
           const me = await request('GET', '/v1/me', null, o.token);
-          if (me.save?.id != null) { keep(); report('login', 'orphanwait', { owner: String(no) }); continue; }
+          if (me.save?.id != null) { keep(); report('login', 'orphanwait', { owner: String(o.no) }); continue; }
         }
         const r = await request('PUT', '/v1/save', { bundle: { ...o.bundle, ver: gameVersion() }, summary: { ...store.summary(o.bundle), pid: newPid() }, ...(o.baseId ? { baseId: Number(o.baseId) } : {}) }, o.token);
-        if (Number.isFinite(Number(r.id))) { dropOrphan(no); report('login', 'orphanpush', { owner: String(no) }); }
+        if (Number.isFinite(Number(r.id))) { dropOrphan(id); report('login', 'orphanpush', { owner: String(o.no) }); }
       } catch (e) {
         // 被别的手机存过（409）、凭证过期（401）：不再替他传（免得每次打开整份重传），留着等他自己登录时并回去；断网：下次再试
         if (e.status === 401 || e.status === 409) keep();
@@ -567,7 +577,7 @@ export function createServerSync({
     }
     if (action === 'upload') return true;
     // 服务器上还没有存档：新玩家 / 老玩家首次升级 / 换了个没玩过的账号
-    if (action === 'fresh') { store.replaceWithBundle({ kind: 'wendao-cloud', meta: null, slots: {} }); try { onReplaced(); } catch { /* ignore */ } }
+    if (action === 'fresh') { store.replaceWithBundle({ kind: 'wendao-cloud', meta: null, slots: {} }); ls(LOCAL_TAG_KEY, null); try { onReplaced(); } catch { /* ignore */ } }
     ls(BASE_KEY, null);
     ls(OWNER_KEY, String(st.player?.no ?? ''));
     ls(DIRTY_KEY, '1');
@@ -695,9 +705,9 @@ export function createServerSync({
    */
   async function whenVerified(waitMs = 5000) {
     const who = st.player?.no;
-    if (!st.verified && bgVerify) {
+    if ((!st.verified && bgVerify) || bgOrphan) {
       let tm = null;
-      await Promise.race([bgVerify, new Promise((r) => { tm = setTimeout(r, waitMs); })]);
+      await Promise.race([Promise.resolve(bgVerify).then(() => bgOrphan), new Promise((r) => { tm = setTimeout(r, waitMs); })]);
       clearTimeout(tm);
     }
     // 只在「正在切换」或「这次还没同步成功过」时挡；同步过以后断网、凭证过期在重连，都照常能玩（进度属于本机这个账号，连上再传）
@@ -712,6 +722,8 @@ export function createServerSync({
   async function connect() {
     if (!base()) { st.phase = 'off'; emit(); return status(); }
     if (connecting) return connecting;
+    const auto = byAuto;
+    byAuto = false;
     connecting = (async () => {
       st.phase = 'connecting';
       st.lastTryAt = now();
@@ -749,7 +761,11 @@ export function createServerSync({
         if (push || ls(DIRTY_KEY) === '1') { st.lastUploadAt = 0; bg = Promise.resolve().then(() => upload(0)).catch(() => {}); }
         if (stepRef.fast) bgVerify = verifyAccount();
         // v10.0.14 换号存底：主人回来了就并回去，别人的有凭证就替他传（账号核对完再做，免得并进别人的账号）
-        if (orphanList().length) bgOrphan = Promise.resolve(bgVerify).then(() => (st.phase === 'ready' ? settleOrphans() : null)).catch(() => {});
+        // 自己的存底先并（开局前 whenVerified 会等它，免得玩到一半被换回大厅），别人的再慢慢替他传
+        if (orphanList().length) {
+          bgOrphan = Promise.resolve(bgVerify).then(() => { if (st.phase === 'ready') settleOwnOrphans(); }).catch(() => {});
+          bgOrphanOther = Promise.resolve(bgOrphan).then(() => (st.phase === 'ready' ? settleOtherOrphans() : null)).catch(() => {});
+        }
         // 上次没并完的 TapTap 老云存档：后台再试（账号核对完再做，免得并进别人的账号）
         if (!bgLegacy && (ls(LEGACY_KEY) === '1' || st.legacy === 'pending') && st.launch !== 'migrate' && st.launch !== 'fresh') {
           bgLegacy = Promise.resolve(bgVerify).then(() => { if (st.phase === 'ready' && st.verified) return legacyMerge('retry', 0); return null; }).catch(() => {});
@@ -761,7 +777,7 @@ export function createServerSync({
         if (st.synced) { if (retryTimer) clearTimer(retryTimer); retryTimer = setTimer(() => { retryTimer = null; if (st.phase === 'error' || st.phase === 'notap') connect().catch(() => {}); }, SERVER_RETRY_MS); }
         // v10.0.14 还没进去过：断网、服务器忙、TapTap 没回应时自动再连（5、10、20、30 秒……），不用玩家一直点重试；
         // TapTap 明确拒绝（没登录、拒绝授权）不自动重试，免得反复弹窗，等玩家点或者切回前台
-        else if (!lastErr.noTap) scheduleAuto();
+        else if (!lastErr.noTap) { if (!auto) autoTries = 0; scheduleAuto(); }
         report('login', 'fail', { step: stepRef.step, err: st.error, status: lastErr.status ?? null, tries, ms: now() - t0, volatile: isVol(), noTap: Boolean(lastErr.noTap), hasTap: Boolean(getTap()) });
       }
       emit();
@@ -772,12 +788,13 @@ export function createServerSync({
 
   let autoTimer = null;
   let autoTries = 0;
+  let byAuto = false; // 这次连接是不是自动重连发起的（玩家点重试、切回前台的从头计数）
   function scheduleAuto() {
     if (autoTimer) clearTimer(autoTimer);
     if (autoTries >= AUTO_RECONNECT_MAX) return;
     const wait = AUTO_RECONNECT_MS[Math.min(autoTries, AUTO_RECONNECT_MS.length - 1)];
     autoTries++;
-    autoTimer = setTimer(() => { autoTimer = null; if (!st.synced && (st.phase === 'error' || st.phase === 'notap')) connect().catch(() => {}); }, wait);
+    autoTimer = setTimer(() => { autoTimer = null; if (!st.synced && (st.phase === 'error' || st.phase === 'notap')) { byAuto = true; connect().catch(() => {}); } }, wait);
   }
   /** v10.0.14 切回前台、网络恢复时调用：还没进去（或掉线了）就马上重连。 */
   function resume() {
@@ -879,7 +896,7 @@ export function createServerSync({
   }
 
   /** 等后台上传、账号核对、老云存档找回做完（测试用）。 */
-  const whenIdle = async () => { for (let i = 0; i < 3; i++) { await bg; await bgVerify; await bgLegacy; await bgOrphan; await bg; } };
+  const whenIdle = async () => { for (let i = 0; i < 3; i++) { await bg; await bgVerify; await bgLegacy; await bgOrphan; await bgOrphanOther; await bg; } };
   /** 修复登录：只清掉本机登录信息（凭证、玩家号、开关、快速进入停用记录），下次打开重新用 TapTap 登录。存档和「有没有没传的改动」都不动，不会丢进度。 */
   function repair() {
     const t = ls(TOKEN_KEY);

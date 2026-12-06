@@ -45,6 +45,13 @@ function createMemoryStorage() {
   };
 }
 
+/** 字段按名字排序后再转文字：只比内容、不比字段顺序。 */
+function stableJson(v) {
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stableJson(v[k])}`).join(',')}}`;
+  return JSON.stringify(v ?? null);
+}
+
 export function mergeMeta(primary = {}, secondary = {}) {
   const a = (primary && typeof primary === 'object' && !Array.isArray(primary)) ? { ...primary } : {};
   const b = (secondary && typeof secondary === 'object' && !Array.isArray(secondary)) ? { ...secondary } : {};
@@ -448,6 +455,53 @@ export class SaveStore {
     }
     // 当前选的角色在新存档里没有了（换号、角色被别的手机删了）：回到第一个
     if (!isPlainObject(bundle.slots?.[roleSlot(this.role)])) { this.role = 0; try { this.storage.removeItem(ROLE_KEY); } catch { /* ignore */ } }
+  }
+
+  /**
+   * v10.0.14 换号存底并回（本机是存底的前身：服务器没变、下载后没动过）：角色位整份换成存底的，跨世进度两边取大。
+   */
+  adoptOrphan(bundle) {
+    if (!isPlainObject(bundle)) return { changed: false, n: 0, left: 0 };
+    const meta = isPlainObject(bundle.meta) ? mergeMeta(this.meta() || {}, bundle.meta) : (this.meta() || null);
+    this.replaceWithBundle({ ...bundle, kind: 'wendao-cloud', meta });
+    return { changed: true, n: Object.keys(bundle.slots || {}).length, left: 0 };
+  }
+
+  /**
+   * v10.0.14 换号存底并回（两边都可能有新进度）：一段都不丢。
+   * 跨世进度取大；存底里每个位置：本机已有一模一样的跳过，本机那个位置空着就原样放回，
+   * 本机那个位置是别的内容就放进空角色位（宁可多一个同名角色让玩家自己删，也不丢进度）；没空位的记 left，留着存底以后再放。
+   */
+  absorbKeepBoth(bundle) {
+    if (!isPlainObject(bundle)) return { changed: false, n: 0, left: 0 };
+    let changed = false;
+    if (isPlainObject(bundle.meta)) {
+      const cur = this.meta() || {};
+      const merged = mergeMeta(cur, bundle.meta);
+      // 按内容比（字段顺序不同不算变），没变就不写、不打扰玩家
+      if (stableJson(merged) !== stableJson(mergeMeta(cur, {}))) { this.storage.setItem(META_KEY, JSON.stringify(merged)); changed = true; }
+    }
+    const names = this.allSlotNames();
+    const have = new Set(names.map((k) => this.rawGet(k)).filter(Boolean));
+    let n = 0;
+    let left = 0;
+    for (const k of names) {
+      const d = bundle.slots?.[k];
+      if (!isPlainObject(d)) continue;
+      const raw = JSON.stringify(d);
+      if (have.has(raw)) continue;
+      try {
+        if (!this.rawGet(k)) { this.storage.setItem(SLOT_KEY(k), raw); have.add(raw); n++; continue; }
+        // 老玉简（早已转成角色、界面不显示）、临时的「今日一世」不另占角色位
+        if (LEGACY_SLOTS.includes(k) || !isValidCharState(d.state) || d.state.flags?.dailyLife) continue;
+        const r = this.firstEmptyRole();
+        if (r < 0) { left++; continue; }
+        this.storage.setItem(SLOT_KEY(roleSlot(r)), raw); have.add(raw); n++;
+      } catch { left++; }
+    }
+    if (n) changed = true;
+    if (changed) this.changed('merge');
+    return { changed, n, left };
   }
 
   changed(kind) {

@@ -472,9 +472,11 @@ function updateAccountUi() {
   const hint = $('login-hint');
   const notice = $('login-notice');
   if (notice) { notice.textContent = s.notice || ''; notice.hidden = !s.notice; }
+  // 自动重连还在排着才说「正在自动重连」；次数用完（或 TapTap 明确拒绝）就只请玩家点重试
+  const tail = s.autoRetry ? '正在自动重试，也可以点重试' : '请点重试';
   if (hint) { hint.hidden = !err; hint.textContent = s.phase === 'notap' ? '请先在 TapTap 里登录账号，再点重试'
-    : s.error === 'TapTap 登录没有回应' ? 'TapTap 登录还没回应，正在自动重试，也可以点重试'
-      : !s.error || s.error === '网络连接失败' ? '网络连接失败，正在自动重连，也可以点重试' : `登录没成功（${s.error}），正在自动重试，也可以点重试`; }
+    : s.error === 'TapTap 登录没有回应' ? `TapTap 登录还没回应，${tail}`
+      : !s.error || s.error === '网络连接失败' ? `网络连接失败，${s.autoRetry ? '正在自动重连，也可以点重试' : '请检查网络后点重试'}` : `登录没成功（${s.error}），${tail}`; }
   // 进不去时一定有路：重新连接 + 修复登录
   if (err) { if ($('btn-login-retry')) $('btn-login-retry').hidden = false; if ($('btn-login-fix')) $('btn-login-fix').hidden = false; }
   else if (canEnter) { if ($('btn-login-retry')) $('btn-login-retry').hidden = true; if ($('btn-login-fix')) $('btn-login-fix').hidden = true; }
