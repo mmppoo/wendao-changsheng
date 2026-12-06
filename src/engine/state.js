@@ -645,7 +645,7 @@ export function equippedGearBonuses(char) {
         slot = 'accessory';
       }
     }
-    const score = (eq.atk || 0) * 1.2 + (eq.def || 0) * 1.2 + (eq.mp || 0) * 0.4 + (eq.crit || 0) * 400;
+    const score = gearScore(eq);
     if (!best[slot] || score > best[slot].score) {
       best[slot] = { id: it.id, name: def.name, eq, score };
     }
@@ -662,6 +662,15 @@ export function equippedGearBonuses(char) {
     if (slot === 'weapon') out.weaponAtk += eq.atk || 0;
   }
   return out;
+}
+
+/**
+ * 装备打分（同一部位只戴分最高的一件）。暴击是百分点（8 = 暴击率 +8%，战斗里 /100），
+ * 1 点暴击约等于多 0.75% 伤害，按 5 点攻击算。
+ * v10.0.14 修：以前按 400 算（当成小数的权重），1 点暴击顶 333 点攻击，地阶残剑、凡阶猎弓压过所有仙阶武器（玩家反馈）。
+ */
+export function gearScore(eq) {
+  return (eq?.atk || 0) * 1.2 + (eq?.def || 0) * 1.2 + (eq?.mp || 0) * 0.4 + (eq?.crit || 0) * 5;
 }
 
 export function effectiveAttr(char, key) {

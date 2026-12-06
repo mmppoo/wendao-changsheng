@@ -5,6 +5,7 @@
  */
 import { ITEM_BY_ID, ALCHEMY_RECIPES, itemEffectText } from '../data/items.js';
 import { REALMS } from '../data/realms.js';
+import { gearScore } from './state.js';
 
 /** 祭炼本命法宝各阶段要的关键材料（game.js 也用这份）。 */
 export const REFINE_KEY_MATS = [
@@ -27,9 +28,7 @@ export function gearSlotOf(def) {
   if ((eq.atk || 0) > 0 && !/戒|佩|珠|镜|坠|镯|令|盘|印/.test(name)) return 'weapon';
   return 'accessory';
 }
-function gearScore(eq) {
-  return (eq.atk || 0) * 1.2 + (eq.def || 0) * 1.2 + (eq.mp || 0) * 0.4 + (eq.crit || 0) * 400;
-}
+
 function gearStatText(eq) {
   const p = [];
   if (eq.atk) p.push(`攻 +${eq.atk}`);

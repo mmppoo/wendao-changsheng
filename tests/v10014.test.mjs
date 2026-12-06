@@ -454,3 +454,14 @@ test('复审3：自动重连次数用完后提示改成请点重试；玩家手�
   await b.connect(); // 玩家点重试
   assert.equal(b.status().autoRetry, true, '手动重试后重新开始自动重连');
 });
+
+test('v10.0.14 装备打分：暴击按百分点算，仙阶武器要压过地阶残剑、凡阶猎弓（玩家反馈「为啥它一直认为残剑更好」）', async () => {
+  const { equippedGearBonuses } = await import(R + 'state.js');
+  const { ITEM_BY_ID } = await import(new URL('../src/data/items.js', import.meta.url).href);
+  const xianjian = Object.values(ITEM_BY_ID).find((d) => d.name === '太初问道仙剑');
+  assert.ok(xianjian, '找不到太初问道仙剑');
+  const char = { inventory: [{ id: 'canjian', qty: 1 }, { id: xianjian.id, qty: 1 }] };
+  const g = equippedGearBonuses(char);
+  const worn = Object.values(g.slots).filter(Boolean).map((x) => x.name);
+  assert.ok(worn.includes('太初问道仙剑'), `实际佩戴：${worn.join('、')}`);
+});
