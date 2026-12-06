@@ -467,15 +467,18 @@ export class SaveStore {
     const finger = (d) => `${d?.state?.char?.name || ''}|${d?.state?.char?.rootId || ''}|${d?.state?.seed ?? d?.state?.char?.seed ?? ''}`;
     const have = new Set(this.roles().filter((x) => x.data).map((x) => finger(x.data)));
     // 自动存档、收起的那一世、老玉简；正在玩的「今日一世」是临时的，不变成角色
-    const persons = ['0', 'park', ...LEGACY_SLOTS].map((k) => local.slots?.[k]).filter((d) => isPlainObject(d) && isValidCharState(d.state) && !d.state.flags?.dailyLife).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    // v10.0.14 复审：四个角色位（slot.0 / r1~r3）和各自收起的一世都要看，以前只看第一个角色，其余角色会丢
+    const persons = this.allSlotNames().map((k) => local.slots?.[k]).filter((d) => isPlainObject(d) && isValidCharState(d.state) && !d.state.flags?.dailyLife).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
     let n = 0;
+    let left = 0; // 角色位满了放不下的人数（调用方据此决定要不要留着原件）
     for (const d of persons) {
       const f = finger(d);
       if (have.has(f)) continue;
       const r = this.firstEmptyRole();
-      if (r < 0) break;
-      try { this.storage.setItem(SLOT_KEY(roleSlot(r)), JSON.stringify(d)); have.add(f); n++; } catch { break; }
+      if (r < 0) { left++; continue; }
+      try { this.storage.setItem(SLOT_KEY(roleSlot(r)), JSON.stringify(d)); have.add(f); n++; } catch { left++; }
     }
+    this.absorbLeft = left;
     this.changed('merge');
     return n;
   }

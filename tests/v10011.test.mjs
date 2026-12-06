@@ -26,5 +26,5 @@ test('v10.0.11 广告入口确实接上了记录（开始、结果、马上发�
   const src = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(src, /track\('ad', 'start'/);
   assert.match(src, /track\('ad', res\.rewarded \? 'complete'/);
-  assert.match(src, /if \(p === 'ready'\) flushEvents\(\)/);
+  assert.match(src, /if \(p === 'ready'\) \{ flushEvents\(\);/);
 });

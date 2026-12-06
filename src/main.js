@@ -80,7 +80,7 @@ const store = new SaveStore();
 const cloud = createCloudSync({ store, readOnly: true });
 // v10.0.6 账号存档（照网游做法）：必须登录 TapTap 账号、联网才能玩；进度以自家服务器为准；TapTap 云存档只在后台多备一份
 let lastPhase = null;
-const server = createServerSync({ store, onReportQueue: (k, n, d, t) => track(k, n, d, null, t), onStatus: () => { updateAccountUi(); const p = server.status().phase; if (p !== lastPhase) { lastPhase = p; if (p === 'ready') flushEvents(); } }, onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
+const server = createServerSync({ store, onReportQueue: (k, n, d, t) => track(k, n, d, null, t), onStatus: () => { updateAccountUi(); const p = server.status().phase; if (p !== lastPhase) { lastPhase = p; if (p === 'ready') { flushEvents(); if (!lobby.entered && server.status().synced) { seedTitleMeta(); xianPanel.ensure(); } } } }, onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
 store.onChange = (kind) => { server.markDirty(kind !== 'auto'); };
 const game = new Game({ meta: store.meta() || {} });
 // v10 仙界篇

@@ -255,3 +255,155 @@ test('v10.0.14 连不上服务器时，登录失败的记录不丢：交给手�
   assert.equal(f.d.late, 1);
   assert.ok(f.t > 0);
 });
+
+// ───── 第二轮复审（e6995c0）复现的问题 ─────
+
+/** 7 号在这台手机从没同步成功过（没有存档号），后来在另一台手机玩出新进度；这台手机换成 8 号打开。 */
+async function neverSynced7(sv, st, { putFail7 = () => false } = {}) {
+  st.setItem('wendao.v3.owner', '7');
+  st.setItem('wendao.v3.dirty', '1');
+  st.setItem('wendao.v3.slot.0', JSON.stringify(life('甲·这台手机的旧档', 3)));
+  st.setItem('wendao.v3.prevToken', JSON.stringify({ no: 7, token: 'tok7' }));
+  sv.db.set(7, [{ id: 50, bundle: { kind: 'wendao-cloud', v: 2, meta: { runs: 9 }, slots: { 0: life('甲·另一台手机的新进度', 90) } }, summary: {} }]);
+  sv.setCode(8);
+}
+
+test('复审①：替别人补传时，这台手机从没同步过他的存档、服务器上已经有他别处的新进度——不能盖掉，留着等他本人回来并', async () => {
+  _resetMem();
+  let fail7 = true;
+  const sv = srv({ cfg: { fast: false }, hook: async (p, o) => (fail7 && o.headers.Authorization === 'Bearer tok7' && o.method === 'PUT' ? { ok: false, status: 502, json: async () => ({ error: 'x' }) } : null) });
+  const st = mem();
+  await neverSynced7(sv, st);
+  const b = mk(sv, st); await b.connect(); await b.whenIdle();
+  fail7 = false;
+  for (let i = 0; i < 3; i++) { const c = mk(sv, st); await c.connect(); await c.whenIdle(); }
+  const latest7 = JSON.stringify(sv.db.get(7).at(-1).bundle);
+  assert.ok(latest7.includes('另一台手机的新进度'), '7 号服务器上的新进度不能被旧档压下去');
+  assert.ok(st.getItem('wendao.v3.orphan.7'), '存底留着，等 7 号本人回来');
+  // 7 号本人回来：只添不覆盖，服务器那份（新）留着，这台手机的那个人物也不丢
+  sv.setCode(7);
+  const d = mk(sv, st); await d.connect(); await d.whenIdle();
+  const after = JSON.stringify(sv.db.get(7).at(-1).bundle);
+  assert.ok(after.includes('另一台手机的新进度') && after.includes('这台手机的旧档'), after.slice(0, 200));
+});
+
+test('复审①b：修复登录留下的旧凭证补传（rescueOwner）同样不能盖掉别处的新进度', async () => {
+  _resetMem();
+  const sv = srv({ cfg: { fast: false } });
+  const st = mem();
+  await neverSynced7(sv, st);
+  const b = mk(sv, st); await b.connect(); await b.whenIdle();
+  assert.ok(JSON.stringify(sv.db.get(7).at(-1).bundle).includes('另一台手机的新进度'));
+  assert.equal(sv.db.get(7).length, 1, '一次都不该替他传');
+});
+
+test('复审：替别人补传遇到 409（他在别处存过）后不再每次整份重传', async () => {
+  _resetMem();
+  let puts = 0; let dead = false;
+  const sv = srv({ cfg: { fast: false }, hook: async (p, o) => {
+    if (o.headers.Authorization === 'Bearer tok7' && o.method === 'PUT') { puts++; return dead ? { ok: false, status: 502, json: async () => ({ error: 'x' }) } : null; }
+    return null;
+  } });
+  const st = mem();
+  await seedA(sv, st);
+  st.setItem('wendao.v3.slot.0', JSON.stringify(life('甲·未传', 99)));
+  st.setItem('wendao.v3.dirty', '1');
+  sv.setCode(8); dead = true;
+  const b = mk(sv, st); await b.connect(); await b.whenIdle();
+  assert.ok(st.getItem('wendao.v3.orphan.7'));
+  // 7 号在别的手机又存了一份 → 存底的存档号过期，再传是 409
+  sv.db.get(7).push({ id: 999, bundle: { kind: 'wendao-cloud', v: 2, meta: {}, slots: { 0: life('甲·别处', 100) } }, summary: {} });
+  dead = false; puts = 0;
+  for (let i = 0; i < 3; i++) { const c = mk(sv, st); await c.connect(); await c.whenIdle(); }
+  assert.ok(puts <= 1, `整份重传了 ${puts} 次`);
+  assert.ok(st.getItem('wendao.v3.orphan.7'), '存底留着等 7 号本人回来');
+});
+
+test('复审③：存底主人回来、服务器在别处变过时，第 2～4 个角色也要并回来，放不下的存底不删', async () => {
+  _resetMem();
+  let dead7 = false;
+  const sv = srv({ hook: async (p, o) => (dead7 && o.headers.Authorization === 'Bearer tok7' ? { ok: false, status: 401, json: async () => ({ error: '过期' }) } : null) });
+  const st = mem();
+  await seedA(sv, st);
+  st.setItem('wendao.v3.slot.r1', JSON.stringify(life('角色二·新练的', 98)));
+  st.setItem('wendao.v3.slot.r2', JSON.stringify(life('角色三·新建的', 97)));
+  st.setItem('wendao.v3.dirty', '1');
+  sv.setCode(8); dead7 = true;
+  const b = mk(sv, st); await b.connect(); await b.whenIdle();
+  assert.ok(st.getItem('wendao.v3.orphan.7'));
+  // 7 号在别处又存过（服务器变了）
+  sv.db.get(7).push({ id: 998, bundle: { kind: 'wendao-cloud', v: 2, meta: { runs: 3 }, slots: { 0: life('甲', 80) } }, summary: {} });
+  dead7 = false; sv.setCode(7);
+  const c = mk(sv, st); await c.connect(); await c.whenIdle();
+  const up = JSON.stringify(sv.db.get(7).at(-1).bundle);
+  assert.ok(up.includes('角色二·新练的') && up.includes('角色三·新建的'), '四个角色位都要看');
+  assert.equal(st.getItem('wendao.v3.orphan.7'), null, '全放下了才删存底');
+});
+
+test('复审：存底之后本机没被换掉、还接着玩了：存底作废，绝不拿旧存底盖掉本机更新的进度', async () => {
+  _resetMem();
+  let dlFail = false;
+  const sv = srv({ cfg: { fast: false }, hook: async (p, o) => {
+    if (o.headers.Authorization === 'Bearer tok7' && o.method === 'PUT') return { ok: false, status: 502, json: async () => ({ error: 'x' }) };
+    if (dlFail && p === '/v1/save' && o.method === 'GET') return { ok: false, status: 502, json: async () => ({ error: 'x' }) };
+    return null;
+  } });
+  const st = mem();
+  await seedA(sv, st);
+  st.setItem('wendao.v3.slot.0', JSON.stringify(life('甲', 50)));
+  st.setItem('wendao.v3.dirty', '1');
+  sv.db.set(8, [{ id: 60, bundle: { kind: 'wendao-cloud', v: 2, meta: {}, slots: { 0: life('乙', 10) } }, summary: {} }]);
+  sv.setCode(8); dlFail = true;
+  await mk(sv, st).connect(); // 存了底，但 8 号的存档没下下来，本机还是 7 号的
+  assert.equal(st.getItem('wendao.v3.owner'), '7');
+  assert.ok(st.getItem('wendao.v3.orphan.7'));
+  st.setItem('wendao.v3.slot.0', JSON.stringify(life('甲', 70))); // 接着玩，进度更新
+  dlFail = false; sv.setCode(7);
+  const c = mk(sv, (st)); await c.connect(); await c.whenIdle();
+  assert.equal(JSON.parse(st.getItem('wendao.v3.slot.0')).savedAt, 70, '本机更新的进度不能被存底盖回去');
+  assert.equal(st.getItem('wendao.v3.orphan.7'), null);
+});
+
+test('复审②：服务器每次都要 7.5 秒才回（慢网 / TapTap 换码慢）：第一次就能进；11 秒才回的，放宽后也能进', async () => {
+  for (const [delay, maxTries] of [[7500, 1], [11000, 3]]) {
+    _resetMem();
+    const real = globalThis.setTimeout; const SCALE = 20;
+    globalThis.setTimeout = (fn, ms, ...a) => { const h = real(fn, (ms || 0) / SCALE, ...a); h.unref = () => h; return h; };
+    try {
+      let logins = 0;
+      const sv = srv({ hook: (p, o) => (p === '/v1/login' ? (logins++, new Promise((res, rej) => {
+        const t = real(() => res(null), delay / SCALE); o.signal?.addEventListener('abort', () => { clearTimeout(t); rej(new Error('abort')); });
+      })) : null) });
+      const timers = [];
+      const T0 = Date.now(); const vnow = () => T0 + (Date.now() - T0) * SCALE;
+      const b = mk(sv, mem(), { now: vnow, setTimer: (fn, ms) => { const h = real(fn, ms / SCALE); timers.push({ fn, ms, h }); return h; }, clearTimer: (h) => clearTimeout(h), sleep: async (ms) => new Promise((r) => real(r, ms / SCALE)) });
+      await b.connect();
+      for (let i = 0; i < 400 && b.status().phase !== 'ready'; i++) await new Promise((r) => real(r, 10));
+      assert.equal(b.status().phase, 'ready', `服务器 ${delay} 毫秒才回时进不去`);
+      assert.ok(logins <= maxTries, `服务器 ${delay} 毫秒：登录发了 ${logins} 次`);
+    } finally { globalThis.setTimeout = real; }
+  }
+});
+
+test('复审：一直连不上时自动重连有上限（不无限弹 TapTap、不一直耗电）；切回前台 3 秒内不重复连', async () => {
+  _resetMem();
+  const sv = srv({ hook: async () => Promise.reject(new TypeError('Failed to fetch')) });
+  const timers = [];
+  let t = 1e6;
+  const b = mk(sv, mem(), { now: () => t, setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimer: () => {} });
+  await b.connect();
+  let autos = 0;
+  for (let i = 0; i < 30; i++) {
+    const a = timers.filter((x) => [5000, 10000, 20000, 30000].includes(x.ms) && !x.used).at(-1);
+    if (!a) break;
+    a.used = true; autos++; t += a.ms; a.fn();
+    for (let j = 0; j < 20 && b.status().phase === 'connecting'; j++) await new Promise((r) => setTimeout(r, 2));
+  }
+  assert.ok(autos <= 10, `自动重连了 ${autos} 次`);
+  const before = timers.length;
+  b.resume(); // 刚试过（同一时刻）：不重复
+  assert.equal(b.status().phase, 'error');
+  t += 5000; b.resume();
+  assert.equal(b.status().phase, 'connecting', '过了 3 秒切回前台要马上重连');
+  assert.ok(timers.length >= before);
+});
