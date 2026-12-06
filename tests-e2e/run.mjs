@@ -23,7 +23,8 @@ const serverDir = process.env.E2E_SERVER_DIR || (fs.existsSync(path.join(liveSer
 console.log(`服务器代码：${serverDir}`);
 const srv = spawn('node', ['server/wendao-api.mjs'], { cwd: serverDir, env: { ...process.env, WENDAO_PORT: String(port), WENDAO_DB: path.join(tmp, 'e2e.db'), WENDAO_DEV: '1', WENDAO_ADMIN_KEY: 'e2e' }, stdio: 'ignore' });
 let up = false;
-for (let i = 0; i < 50 && !up; i++) { await new Promise((r) => setTimeout(r, 200)); up = await fetch(`${api}/v1/health`).then((r) => r.ok).catch(() => false); }
+// 机器忙（同时跑别的测试）时服务器起得慢：最多等 30 秒
+for (let i = 0; i < 150 && !up; i++) { await new Promise((r) => setTimeout(r, 200)); up = await fetch(`${api}/v1/health`).then((r) => r.ok).catch(() => false); }
 if (!up) { console.log('本机测试服务器起不来'); srv.kill(); process.exit(1); }
 const env = { ...process.env, E2E_API: api };
 let failed = 0;
