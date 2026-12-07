@@ -85,7 +85,7 @@ let lastPhase = null;
 const PENDING_REPORT_KEY = 'wendao.v3.pendingReport';
 let loginErrSeen = false;
 let reportBusy = false;
-const server = createServerSync({ store, onReportQueue: (k, n, d, t) => track(k, n, d, null, t), onStatus: () => { updateAccountUi(); const p = server.status().phase; if (p !== lastPhase) { lastPhase = p; if (p === 'ready') { flushEvents(); flushPendingReport(); if (!lobby.entered && server.status().synced) { seedTitleMeta(); xianPanel.ensure(); } } } }, onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
+const server = createServerSync({ store, onReportQueue: (k, n, d, t) => track(k, n, d, null, t), onStatus: () => { updateAccountUi(); const p = server.status().phase; if (p !== lastPhase) { lastPhase = p; if (p === 'ready') { flushEvents(); flushPendingReport(); setTimeout(askReplaced, 0); if (!lobby.entered && server.status().synced) { seedTitleMeta(); xianPanel.ensure(); } } } }, onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
 store.onChange = (kind) => { server.markDirty(kind !== 'auto'); };
 const game = new Game({ meta: store.meta() || {} });
 // v10 仙界篇
@@ -426,6 +426,38 @@ function onSaveReplaced() {
   try { document.getElementById('confirm-overlay')?.__done?.(false); } catch { /* ignore */ }
   if (inLife || !$('create-screen').hidden) { showScreen('title'); toast('存档已按服务器上最新的同步，回到大厅', 'gold'); }
   seedTitleMeta();
+  setTimeout(askReplaced, 0);
+}
+
+/** v10.0.20 一份存档的简短描述：角色名、境界、年龄、存档时间。 */
+function describeBundle(bundle, at) {
+  const d = bundle?.slots?.['0'] || Object.values(bundle?.slots || {})[0];
+  const c = d?.state?.char;
+  const when = new Date(Number(at) || Date.now());
+  const t = `${when.getMonth() + 1}月${when.getDate()}日 ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
+  if (!c) return `存于 ${t}`;
+  let realm = '';
+  try { realm = realmLabel(c); } catch { realm = ''; }
+  return `${c.name || '无名'}${realm ? `，${realm}` : ''}${Number.isFinite(Number(c.age)) ? `，${Math.floor(Number(c.age))} 岁` : ''}（${t} 被替换）`;
+}
+let askingReplaced = false;
+/**
+ * v10.0.20 本机还没传上去的进度被服务器那份替换了（别的手机存过、回包丢了）：已经存底，问玩家要不要换回。
+ * 只在已连上时问；玩家选「用服务器上的」也不删备份（本机留着，服务器也另存了一份）。
+ */
+async function askReplaced() {
+  if (askingReplaced || server.status().phase !== 'ready') return;
+  const n = server.takeReplacedNotice?.();
+  if (!n) return;
+  const rec = (server.replacedList?.() || []).find((r) => r.id === n.id);
+  if (!rec) return;
+  askingReplaced = true;
+  try {
+    const ok = await confirmInGame(`这台手机上有一段还没上传的进度，被服务器上更新的进度替换了（可能你在别的手机上也玩过）。\n\n手机上那份：${describeBundle(rec.bundle, rec.at)}\n\n已经帮你留了备份，不会丢。要换回手机上的这份吗？`, '换回手机上的', '用服务器上的');
+    if (!ok) { toast('已保留服务器上的进度，手机上那份备份仍留着', 'gold'); return; }
+    const r = await server.restoreReplaced(rec.id);
+    toast(r.ok ? '已换回手机上的进度，并上传到服务器' : `暂时没换回：${r.reason || '请稍后再试'}`, r.ok ? 'gold' : '');
+  } finally { askingReplaced = false; }
 }
 /** 后台核对发现手机上换了 TapTap 账号：已经在本页切到新账号的进度。 */
 function onAccountSwitched() {

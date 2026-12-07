@@ -11,7 +11,7 @@
  * - 上传带「上次同步的存档号」，服务器发现被别的手机抢先存过会拒绝（409），这时以服务器为准。
  * - v10.0.19 两条线路（apiRoute.js）：主地址连不上就自动换备用地址。
  */
-import { activeBase, switchRoute, routeName, mainBase, backupBase, onBackup, useMain, phoneOffline, maybeProbeMain, FAST_FAIL_MS } from './apiRoute.js';
+import { activeBase, switchRoute, routeName, mainBase, backupBase, onBackup, useMain, useBackup, phoneOffline, maybeProbeMain, FAST_FAIL_MS } from './apiRoute.js';
 
 export const SERVER_MIN_GAP_MS = 70 * 1000;
 export const SERVER_IDLE_GAP_MS = 3 * 60 * 1000;
@@ -71,6 +71,10 @@ const PREV_TOKEN_KEY = 'wendao.v3.prevToken';
  */
 const ORPHAN_KEY = (id) => `wendao.v3.orphan.${id}`;
 const ORPHANS_KEY = 'wendao.v3.orphans';
+// v10.0.20 同一账号「被服务器那份替换掉的本机进度」（别的手机存过、回包丢了等）：覆盖前先存底，最多留 2 份
+const REPLACED_KEY = 'wendao.v3.replaced';
+const REPLACED_ITEM = (id) => `wendao.v3.replaced.${id}`;
+export const REPLACED_MAX = 2;
 /**
  * 本机进度的「血统」标记：存底时记下一个随机号，本机被别的存档整份换掉（下载、清空）时清掉。
  * 本机标记还等于某个存底的号 = 本机就是从那个存底接着玩的（存底没有新东西）。
@@ -287,13 +291,16 @@ export function createServerSync({
   let slowAt = 0; // 上次放宽的时刻（这之前发出的请求再超时不重复放宽）
   const reqLimit = (path) => Math.round((path === '/v1/login' ? LOGIN_TIMEOUT_MS : REQ_TIMEOUT_MS) * SLOW_STEPS[slow]);
   /** 发一个请求。回包读不出来（断在半路）一律当网络失败，绝不当成成功。 */
-  async function request(method, path, body, token = ls(TOKEN_KEY), { hedge = false, retried = false } = {}) {
+  async function request(method, path, body, token = ls(TOKEN_KEY), { hedge = false, retried = false, viaBase = '' } = {}) {
     // v10.0.14 取进度：2.5 秒还没回（或第一个很快就断了）就再发一个，谁先回用谁；服务器明确回了错误（401 等）就不再等另一个
     if (hedge && method === 'GET') {
       return new Promise((resolve, reject) => {
         let settled = false; let failures = 0; let started = 0; let tm = null;
         const done = (fn, v) => { if (settled) return; settled = true; clearTimeout(tm); fn(v); };
-        const fire = () => { started++; request(method, path, body, token).then((v) => done(resolve, v), onFail); };
+        // v10.0.20 第二个请求发到另一条线路（第一个走主地址就发备用，反之亦然）：线路慢、挂住不回时，另一条先回就用另一条
+        const firstRoute = base === apiBase ? routeName() : '';
+        const altBase = firstRoute === 'a' ? backupBase() : firstRoute === 'b' ? mainBase() : '';
+        const fire = () => { started++; const alt = started === 2 && altBase ? altBase : ''; request(method, path, body, token, alt ? { viaBase: alt } : {}).then((v) => done(resolve, v), onFail); };
         const onFail = (e) => {
           // 服务器明确拒绝（401 等）：两个请求同一个凭证，结果一样，不用等另一个；服务器忙（5xx）当成没回，等另一个
           if (e && e.status && e.status < 500 && e.status !== 429) { done(reject, e); return; }
@@ -307,7 +314,7 @@ export function createServerSync({
     }
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     // 存档上传、下载（最大的五六百 KB）慢网要久一点；登录、取进度 6 秒（v10.0.14 由 20 秒缩短）
-    const short = path !== '/v1/save';
+    const short = !path.startsWith('/v1/save');
     const limit = short ? reqLimit(path) : (method === 'PUT' ? UPLOAD_TIMEOUT_MS : DOWNLOAD_TIMEOUT_MS);
     const t0 = now();
     const t = setTimer(() => ctl?.abort(), limit);
@@ -317,7 +324,7 @@ export function createServerSync({
     late.catch(() => {});
     const routed = base === apiBase; // 正式运行（没传入固定地址）才启用两条线路
     if (routed) maybeProbeMain(fetchFn); // 走备用期间定时探主地址，通了就换回
-    const usedBase = base();
+    const usedBase = (routed && viaBase) || base();
     try {
       const res = await Promise.race([late, fetchFn(usedBase + path, {
         method,
@@ -330,6 +337,8 @@ export function createServerSync({
       // relayBad：回的不是我们服务器的回包（转发机或 Cloudflare 的错误页）
       if (!res.ok) throw Object.assign(new Error(j?.error || `服务器返回 ${res.status}`), { status: res.status, body: j && typeof j === 'object' ? j : null, relayBad: !j || typeof j !== 'object' });
       if (!j || typeof j !== 'object') throw Object.assign(new Error('网络连接失败'), { status: 0 });
+      // v10.0.20 另一条线路先回来了：以后就走这条（直接设定，不用来回切的开关）
+      if (routed && viaBase && usedBase !== apiBase()) { if (usedBase === backupBase()) useBackup(); else useMain(); }
       return j;
     } catch (e) {
       const sameRoute = routed && usedBase && usedBase === apiBase();
@@ -375,12 +384,14 @@ export function createServerSync({
   }
 
   /** 下载服务器那份替换本机（服务器为准）。token 固定用调用时的那个，中途不换账号。 */
-  async function download(token = ls(TOKEN_KEY), who = st.player?.no) {
+  async function download(token = ls(TOKEN_KEY), who = st.player?.no, reason = 'download') {
     const r = await request('GET', '/v1/save', null, token);
     // 下载途中换了账号：这份是上一个人的，丢掉（绝不能写进本机记成新账号的）
     if (String(st.player?.no) !== String(who)) throw bad('账号已切换');
     const bundle = r.save?.bundle;
     if (!bundle || bundle.kind !== 'wendao-cloud' || !Number.isFinite(Number(r.save?.id))) throw bad('服务器上的存档读不出来');
+    // v10.0.20 同一账号、本机还有没传上去的进度：整份换掉之前先存底（本机留一份 + 传到服务器另存），绝不直接盖掉
+    if (String(ls(OWNER_KEY)) === String(who) && ls(DIRTY_KEY) === '1') stashReplaced(reason, token, Number(r.save.id));
     ls(LOCAL_TAG_KEY, null); // 本机要整份换掉了，不再是任何存底的后续
     freshWriter();
     store.replaceWithBundle(bundle);
@@ -523,6 +534,63 @@ export function createServerSync({
     ls(LOCAL_TAG_KEY, tag);
     report('login', 'orphan', { owner: String(owner), now: String(currentNo ?? '') });
   }
+  /** v10.0.20 被替换的进度：编号列表（最新的在最后）。 */
+  function replacedIds() { try { const a = JSON.parse(ls(REPLACED_KEY) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } }
+  function readReplaced(id) { try { const j = JSON.parse(store.storage?.getItem(REPLACED_ITEM(id)) || 'null'); return j && j.bundle && j.no != null ? j : null; } catch { return null; } }
+  function dropReplaced(id) {
+    try { store.storage?.removeItem(REPLACED_ITEM(id)); } catch { /* ignore */ }
+    ls(REPLACED_KEY, JSON.stringify(replacedIds().filter((x) => x !== String(id))));
+  }
+  let replacedNotice = null; // 这次打开里刚存底的那份（大厅提示一次）
+  /**
+   * 把本机整份进度存成「被替换的进度」：本机留一份（最多 REPLACED_MAX 份，挤掉最旧的），同时传到服务器另存（传不上不影响）。
+   * reason：launch 打开游戏时以服务器为准 / conflict 上传撞冲突 / restore 换回时被换下的那份。
+   */
+  function stashReplaced(reason, token = ls(TOKEN_KEY), serverId = null) {
+    let bundle = null;
+    try { bundle = store.exportBundle(now()); } catch { bundle = null; }
+    if (!bundle || (!bundle.meta && !Object.keys(bundle.slots || {}).length)) return null;
+    const id = newPid();
+    const rec = { id, no: String(st.player?.no ?? ''), at: now(), reason, baseId: ls(BASE_KEY) || null, serverId, bundle };
+    try {
+      const raw = JSON.stringify(rec);
+      if (typeof store.storage?.setItemSoft === 'function') store.storage.setItemSoft(REPLACED_ITEM(id), raw); else store.storage?.setItem(REPLACED_ITEM(id), raw);
+    } catch { /* 存不下：下面照样传到服务器 */ }
+    let ids = [...replacedIds().filter((x) => x !== id), id];
+    while (ids.length > REPLACED_MAX) { const old = ids.shift(); try { store.storage?.removeItem(REPLACED_ITEM(old)); } catch { /* ignore */ } }
+    ls(REPLACED_KEY, JSON.stringify(ids));
+    if (reason !== 'restore') replacedNotice = { id, at: rec.at, reason };
+    report('save', 'replaced', { reason, base: rec.baseId, server: serverId });
+    // 同时传到服务器另存（手机存不下、以后手机被清了，运营也能替玩家找回）；失败不影响任何事
+    Promise.resolve().then(() => request('POST', '/v1/save/stash', { bundle, reason, baseId: rec.baseId }, token)).catch(() => {});
+    return id;
+  }
+  /** 被替换的进度列表（给界面看：编号、时间、原因、整份存档）。 */
+  function replacedList() { return replacedIds().map((id) => readReplaced(id)).filter(Boolean).filter((r) => String(r.no) === String(st.player?.no)).reverse(); }
+  /**
+   * 换回某份被替换的进度：现在的进度先存底（不丢），再整份换成那份，以服务器最新存档号为基础马上上传（有意覆盖）。
+   * 只能在已连上、同一账号时换。
+   */
+  async function restoreReplaced(id) {
+    const rec = readReplaced(id);
+    if (!rec) return { ok: false, reason: '找不到这份进度' };
+    if (st.phase !== 'ready' || !st.synced) return { ok: false, reason: '连上服务器后才能换回' };
+    if (String(rec.no) !== String(st.player?.no)) return { ok: false, reason: '这份进度属于别的账号' };
+    if (st.busy) { try { await inflight; } catch { /* ignore */ } }
+    stashReplaced('restore');
+    freshWriter();
+    store.replaceWithBundle(rec.bundle);
+    ls(LOCAL_TAG_KEY, null);
+    ls(OWNER_KEY, String(st.player?.no ?? ''));
+    ls(DIRTY_KEY, '1');
+    dropReplaced(id);
+    try { onReplaced(); } catch { /* ignore */ }
+    st.lastUploadAt = 0;
+    return upload(0);
+  }
+  /** 本次打开里刚存底的那份（取一次就清掉，大厅只提示一次）。 */
+  function takeReplacedNotice() { const n = replacedNotice; replacedNotice = null; return n; }
+
   /** 本次打开里拿到过的各账号凭证（换号前那个账号的，用来替他补传存底）。 */
   const orphanToken = new Map();
 
@@ -637,7 +705,7 @@ export function createServerSync({
       if (local) { try { store.absorbLocal(local); } catch { /* 并不进来也不挡登录 */ } }
       return true;
     }
-    if (action === 'download') { await download(token, st.player?.no); return false; }
+    if (action === 'download') { await download(token, st.player?.no, 'launch'); return false; }
     // 本机就是服务器那份：不用再下载。保险起见本机得真有存档（被系统清过就照样下载）
     if (action === 'same') {
       let has = false;
@@ -938,7 +1006,7 @@ export function createServerSync({
         else if (known && noSave && String(ls(OWNER_KEY)) === String(st.player?.no)) { ls(BASE_KEY, null); retryIn = 1000; }
         // 问不到服务器那份是谁传的（网不好）：先别下载覆盖本机，过一会儿再试（v10.0.8 线上见过：回包丢了又问不到，就把自己的进度当成别人的下载下来）
         else if (!known) retryIn = failGap();
-        else { try { await download(); st.error = ''; } catch (e2) { st.error = e2.message; retryIn = failGap(); } }
+        else { try { await download(ls(TOKEN_KEY), st.player?.no, 'conflict'); st.error = ''; } catch (e2) { st.error = e2.message; retryIn = failGap(); } }
       } else if (e.status === 401) {
         // 凭证过期：清掉凭证，重新用 TapTap 登录（不能再拿这个凭证快速进入，不然会来回打转）；会按这台手机的进度属于谁来判断，不会传错人
         if (ls(TOKEN_KEY) && st.player?.no != null) ls(PREV_TOKEN_KEY, JSON.stringify({ no: st.player.no, token: ls(TOKEN_KEY) }));
@@ -989,5 +1057,5 @@ export function createServerSync({
     for (const k of [TOKEN_KEY, CFG_KEY, SWITCH_KEY]) ls(k, null);
     // 玩家号留着：用来判断「本机进度属于谁」，修复后换了号也能先替上一个人补传
   }
-  return { connect, upload, markDirty, flushSoon, resume, status, api: (m, p, b) => request(m, p, b), whenIdle, whenVerified, repair, enabled: () => Boolean(base()) };
+  return { connect, upload, markDirty, flushSoon, resume, status, api: (m, p, b) => request(m, p, b), whenIdle, whenVerified, repair, enabled: () => Boolean(base()), replacedList, restoreReplaced, takeReplacedNotice };
 }

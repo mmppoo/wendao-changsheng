@@ -200,9 +200,11 @@ test('走备用期间：后台探到主地址通了就换回主线路', async ()
   assert.equal(route.routeName(), 'b');
   route._resetRoute(); // 重开游戏：从手机里读回「走备用」，上次探测时间清零
   assert.equal(route.routeName(), 'b');
-  route.maybeProbeMain(async (url) => { assert.equal(url, 'https://main.test/wendao-api/v1/health'); return { ok: true, json: async () => ({ ok: true }) }; });
-  for (let i = 0; i < 10 && route.routeName() === 'b'; i++) await new Promise((r) => setTimeout(r, 5));
+  let probes = 0;
+  route.maybeProbeMain(async (url) => { probes++; assert.equal(url, 'https://main.test/wendao-api/v1/health'); return { ok: true, json: async () => ({ ok: true }) }; });
+  for (let i = 0; i < 40 && route.routeName() === 'b'; i++) await new Promise((r) => setTimeout(r, 50));
   assert.equal(route.routeName(), 'a');
+  assert.equal(probes, 2, 'v10.0.20 要连续两次探通才换回');
 });
 
 test('走备用满 30 分钟：同一次打开里也自动回主线路', () => {

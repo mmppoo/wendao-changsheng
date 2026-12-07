@@ -55,6 +55,12 @@ export function switchRoute() {
   return true;
 }
 
+/** v10.0.20 直接设定走备用线路（另一条线路的并行请求先回来时用；已经在备用上就只续期）。 */
+export function useBackup() {
+  if (!backupBase()) return;
+  until = nowFn() + STICKY_MS; lsSet(ROUTE_KEY, String(until)); lastProbe = nowFn();
+}
+
 /** 回到主线路（主地址探通了、或备用出错时）。 */
 export function useMain() { if (until) { until = 0; lsSet(ROUTE_KEY, null); } }
 
@@ -68,11 +74,17 @@ export function maybeProbeMain(fetchFn) {
   if (!url) return;
   probing = true;
   lastProbe = nowFn();
-  let tm = null;
-  Promise.race([
-    Promise.resolve().then(() => fetchFn(url, { cache: 'no-store' })).then((r) => (r && r.ok ? r.json() : null)),
-    new Promise((res) => { tm = setTimeout(() => res(null), 5000); }),
-  ]).then((j) => { if (j && j.ok === true) useMain(); }, () => {}).finally(() => { clearTimeout(tm); probing = false; });
+  // 一次探测：2 秒内回 { ok: true } 才算通（主地址时好时坏、慢吞吞的不算，免得来回切）
+  const once = () => {
+    let tm = null;
+    return Promise.race([
+      Promise.resolve().then(() => fetchFn(url, { cache: 'no-store' })).then((r) => (r && r.ok ? r.json() : null)),
+      new Promise((res) => { tm = setTimeout(() => res(null), 2000); }),
+    ]).then((j) => Boolean(j && j.ok === true), () => false).finally(() => clearTimeout(tm));
+  };
+  // 连续两次都通（中间隔 1 秒）才换回主线路
+  once().then((a) => (a ? new Promise((r) => setTimeout(r, 1000)).then(once) : false))
+    .then((ok) => { if (ok) useMain(); }, () => {}).finally(() => { probing = false; });
 }
 
 /** 测试用。 */
