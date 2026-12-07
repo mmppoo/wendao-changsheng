@@ -37,7 +37,12 @@ test('v10.0.12 按钮区放不下时有「下面还有」提示，且提示不�
   const css = fs.readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
   assert.match(js, /function updateDockMore\(\)/);
   assert.match(js, /wireDockMore\(\);/);
-  assert.match(css, /\.story-dock\.has-more::after \{[^}]*height: 2\.4rem;[^}]*margin: -2\.4rem/s);
+  // 提示高度和负外边距必须相等，才不占高度（v10.0.17 起 3.1rem）
+  const m = css.match(/\.story-dock\.has-more::after \{[^}]*height: ([\d.]+)rem;[^}]*margin: -([\d.]+)rem/s);
+  assert.ok(m && m[1] === m[2], '提示高度与负外边距不一致');
+  // v10.0.17 提示写明还剩几项
+  assert.match(css, /content: "▼  " attr\(data-more\) "  ▼"/);
+  assert.match(js, /往下滑还有 \$\{hidden\} 项/);
 });
 
 test('v10.0.13 手机存储写满、容器存储又没准备好：下载服务器存档不报错，照常进游戏（先放内存里），并按存不了东西的手机加快上传', async () => {

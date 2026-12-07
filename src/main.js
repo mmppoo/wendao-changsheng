@@ -2809,6 +2809,13 @@ function updateDockMore() {
   if (!dock) return;
   const more = dock.scrollHeight - dock.clientHeight - dock.scrollTop > 6;
   dock.classList.toggle('has-more', more);
+  // v10.0.17 提示写明下面还有几项（玩家把露半截的按钮当成「被挡住」）
+  if (more) {
+    const edge = dock.getBoundingClientRect().bottom - 4;
+    const hidden = [...dock.querySelectorAll('button')].filter((b) => b.offsetParent && b.getBoundingClientRect().bottom > edge).length;
+    const text = hidden > 0 ? `往下滑还有 ${hidden} 项` : '往下滑还有';
+    if (dock.dataset.more !== text) dock.dataset.more = text;
+  }
 }
 function wireDockMore() {
   const dock = $('story-dock');
