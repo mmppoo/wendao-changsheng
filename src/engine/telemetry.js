@@ -6,6 +6,7 @@
  * - 只记游戏里的操作和结果，不读通讯录、位置之类的手机信息。
  */
 import { onlineAuth } from './serverSave.js';
+import { activeBase } from './apiRoute.js';
 
 const Q_KEY = 'wendao.v3.evq';
 const MAX_Q = 300;
@@ -16,7 +17,8 @@ function meta(name) {
 }
 function lsGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* ignore */ } }
-function base() { return String(lsGet('wendao.v3.apiBase') || meta('wendao-api-base') || '').replace(/\/+$/, ''); }
+// v10.0.19 跟着登录走当前线路（主地址连不上时走备用地址）
+function base() { return activeBase(); }
 export function gameVer() { return meta('wendao-version') || 'dev'; }
 
 const sid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;

@@ -9,7 +9,9 @@
  *   · 同一台手机换了账号 → 本机缓存不算这个账号的，以服务器为准（服务器没有就从空开始）。
  * - 老玩家第一次升级（服务器上还没有存档）：本机进度 + TapTap 云存档里的老进度合并一次（onMigrate），传上服务器。之后不再合并。
  * - 上传带「上次同步的存档号」，服务器发现被别的手机抢先存过会拒绝（409），这时以服务器为准。
+ * - v10.0.19 两条线路（apiRoute.js）：主地址连不上就自动换备用地址。
  */
+import { activeBase, switchRoute, routeName, mainBase, backupBase, onBackup, useMain, phoneOffline, maybeProbeMain, FAST_FAIL_MS } from './apiRoute.js';
 
 export const SERVER_MIN_GAP_MS = 70 * 1000;
 export const SERVER_IDLE_GAP_MS = 3 * 60 * 1000;
@@ -116,7 +118,37 @@ export function onlineAuth() { try { return liveAuth ? liveAuth() : null; } catc
 export function _resetMem() { mem.clear(); backing = null; _resetTapQueue(); }
 
 export function apiBase() {
-  return String(ls('wendao.v3.apiBase') || meta('wendao-api-base') || '').replace(/\/+$/, '');
+  // v10.0.19 当前线路的地址（主地址连不上时是备用地址）
+  return activeBase();
+}
+
+/**
+ * v10.0.19 连不上时的自检：分别试主地址、备用地址、TapTap 网站，看到底是哪一段不通。
+ * 每项最多等 5 秒；结果是耗时毫秒，-1 表示不通，null 表示没测（没配地址）。
+ */
+export async function diagnose({ fetchFn = (...a) => fetch(...a), now = () => Date.now() } = {}) {
+  const probe = async (url, opts = {}) => {
+    if (!url) return null;
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t0 = now();
+    let tm = null;
+    try {
+      await Promise.race([
+        fetchFn(url, { cache: 'no-store', signal: ctl?.signal, ...opts }),
+        new Promise((_, rej) => { tm = setTimeout(() => { ctl?.abort(); rej(new Error('timeout')); }, 5000); }),
+      ]);
+      return now() - t0;
+    } catch { return -1; } finally { clearTimeout(tm); }
+  };
+  const a = mainBase(); const b = backupBase();
+  const [ra, rb, rt] = await Promise.all([
+    probe(a && `${a}/v1/health`),
+    probe(b && `${b}/v1/health`),
+    probe('https://www.taptap.cn/favicon.ico', { mode: 'no-cors' }),
+  ]);
+  let online = null;
+  try { online = globalThis.navigator?.onLine ?? null; } catch { online = null; }
+  return { a: ra, b: rb, t: rt, on: online };
 }
 export function gameVersion() { return meta('wendao-version') || 'dev'; }
 export function currentPlayer() { try { return JSON.parse(ls(PLAYER_KEY) || 'null'); } catch { return null; } }
@@ -243,13 +275,15 @@ export function createServerSync({
     if (!token || no == null || String(ls(OWNER_KEY)) !== String(no)) return null;
     return { token, no, player: st.player };
   };
-  const status = () => ({ phase: st.phase, player: st.player, lastSyncAt: st.lastSyncAt, error: st.error, busy: st.busy, dirty: ls(DIRTY_KEY) === '1', launch: st.launch, notice: String(readCfg().notice || ''), synced: st.synced, verified: st.verified, legacy: st.legacy, autoRetry: Boolean(autoTimer) });
+  const status = () => ({ phase: st.phase, player: st.player, lastSyncAt: st.lastSyncAt, error: st.error, busy: st.busy, dirty: ls(DIRTY_KEY) === '1', launch: st.launch, notice: String(readCfg().notice || ''), synced: st.synced, verified: st.verified, legacy: st.legacy, autoRetry: Boolean(autoTimer), diag: st.diag || null, via: routeName() });
+  let diagBusy = false; // v10.0.19 自检进行中
+  let diagAt = -Infinity; // 上次自检的时刻（最多每分钟一次）
 
   let slow = 0; // 这次打开里取进度、登录等满超时过几次（放宽档位）
   let slowAt = 0; // 上次放宽的时刻（这之前发出的请求再超时不重复放宽）
   const reqLimit = (path) => Math.round((path === '/v1/login' ? LOGIN_TIMEOUT_MS : REQ_TIMEOUT_MS) * SLOW_STEPS[slow]);
   /** 发一个请求。回包读不出来（断在半路）一律当网络失败，绝不当成成功。 */
-  async function request(method, path, body, token = ls(TOKEN_KEY), { hedge = false } = {}) {
+  async function request(method, path, body, token = ls(TOKEN_KEY), { hedge = false, retried = false } = {}) {
     // v10.0.14 取进度：2.5 秒还没回（或第一个很快就断了）就再发一个，谁先回用谁；服务器明确回了错误（401 等）就不再等另一个
     if (hedge && method === 'GET') {
       return new Promise((resolve, reject) => {
@@ -277,8 +311,11 @@ export function createServerSync({
     let t2 = null;
     const late = new Promise((_, rej) => { t2 = setTimeout(() => rej(Object.assign(new Error('网络连接失败'), { status: 0 })), limit + 1000); });
     late.catch(() => {});
+    const routed = base === apiBase; // 正式运行（没传入固定地址）才启用两条线路
+    if (routed) maybeProbeMain(fetchFn); // 走备用期间定时探主地址，通了就换回
+    const usedBase = base();
     try {
-      const res = await Promise.race([late, fetchFn(base() + path, {
+      const res = await Promise.race([late, fetchFn(usedBase + path, {
         method,
         headers: { 'Content-Type': 'application/json', 'X-Wendao-Ver': gameVersion(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: body ? JSON.stringify(body) : undefined,
@@ -286,14 +323,28 @@ export function createServerSync({
       })]);
       let j = null;
       try { j = await Promise.race([late, res.json()]); } catch { j = null; }
-      if (!res.ok) throw Object.assign(new Error(j?.error || `服务器返回 ${res.status}`), { status: res.status, body: j && typeof j === 'object' ? j : null });
+      // relayBad：回的不是我们服务器的回包（转发机或 Cloudflare 的错误页）
+      if (!res.ok) throw Object.assign(new Error(j?.error || `服务器返回 ${res.status}`), { status: res.status, body: j && typeof j === 'object' ? j : null, relayBad: !j || typeof j !== 'object' });
       if (!j || typeof j !== 'object') throw Object.assign(new Error('网络连接失败'), { status: 0 });
       return j;
     } catch (e) {
+      const sameRoute = routed && usedBase && usedBase === apiBase();
+      // v10.0.19 走备用时回的是错误页（转发机或 Cloudflare 出问题）：换回主地址，没重发过就马上用主地址再发一次
+      if (e.status && e.relayBad && sameRoute && onBackup()) {
+        useMain();
+        if (!retried) return request(method, path, body, token, { retried: true });
+        throw e;
+      }
       if (e.status) throw e;
       // 真的等满了才断（不是一下就断）：说明这台手机网慢，后面放宽
       // 同一时间段里几个请求一起超时（并行取进度两个都等满）只算一次
       if (short && now() - t0 >= limit * 0.8 && t0 >= slowAt) { slow = Math.min(slow + 1, SLOW_STEPS.length - 1); slowAt = now(); }
+      // v10.0.19 换线路，只在「很快就被拒」时（网慢等满超时不换；手机自己说没联网也不换）：
+      // 换到另一条马上重发一次验证——这次也不通就换回主地址，所以只有备用确实通时才会停在备用上。
+      // 并行的几个请求一起失败只换一次（只有用的还是当前线路才换）。存档上传也可以重发：10.0.15 起同一份只会存一次。
+      if (sameRoute && !phoneOffline()) {
+        if (retried) { if (onBackup()) useMain(); } else if (now() - t0 < FAST_FAIL_MS && switchRoute()) return request(method, path, body, token, { retried: true });
+      }
       throw Object.assign(new Error('网络连接失败'), { status: 0 });
     } finally {
       clearTimer(t);
@@ -773,7 +824,8 @@ export function createServerSync({
         st.synced = true;
         autoTries = 0;
         if (autoTimer) { clearTimer(autoTimer); autoTimer = null; }
-        report('login', 'ok', { ms: now() - t0, tries, launch: st.launch, fast: stepRef.fast, legacy: st.legacy || undefined });
+        st.diag = null;
+        report('login', 'ok', { ms: now() - t0, tries, launch: st.launch, fast: stepRef.fast, legacy: st.legacy || undefined, via: routeName() });
         // 进游戏之后后台上传（补传、老玩家首次升级、新玩家第一份），不让玩家等
         if (push || ls(DIRTY_KEY) === '1') { st.lastUploadAt = 0; bg = Promise.resolve().then(() => upload(0)).catch(() => {}); }
         if (stepRef.fast) bgVerify = verifyAccount();
@@ -795,7 +847,14 @@ export function createServerSync({
         // v10.0.14 还没进去过：断网、服务器忙、TapTap 没回应时自动再连（5、10、20、30 秒……），不用玩家一直点重试；
         // TapTap 明确拒绝（没登录、拒绝授权）不自动重试，免得反复弹窗，等玩家点或者切回前台
         else if (!lastErr.noTap) { if (!auto) autoTries = 0; scheduleAuto(); }
-        report('login', 'fail', { step: stepRef.step, err: st.error, status: lastErr.status ?? null, tries, ms: now() - t0, volatile: isVol(), noTap: Boolean(lastErr.noTap), hasTap: Boolean(getTap()) });
+        const failData = { step: stepRef.step, err: st.error, status: lastErr.status ?? null, tries, ms: now() - t0, volatile: isVol(), noTap: Boolean(lastErr.noTap), hasTap: Boolean(getTap()), via: routeName() };
+        // v10.0.19 网络连不上：自检一下（主地址、备用地址、TapTap 网站各通不通），最多每分钟一次；
+        // 结果给登录页换成说人话的提示，也随失败记录报上来
+        if (!lastErr.status && !lastErr.noTap && !lastErr.tapTimeout && !diagBusy && now() - diagAt > 60000) {
+          diagBusy = true;
+          diagAt = now();
+          diagnose({ fetchFn, now }).then((d) => { st.diag = d; emit(); report('login', 'fail', { ...failData, diag: d }); }, () => report('login', 'fail', failData)).finally(() => { diagBusy = false; });
+        } else report('login', 'fail', failData);
       }
       emit();
       return status();

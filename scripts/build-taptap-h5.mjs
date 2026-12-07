@@ -26,6 +26,7 @@ function parseArgs(argv) {
     rewardedAdUnit: '',
     rewardedAdUnitLandscape: '',
     apiBase: '',
+    apiBase2: '',
     privacyUrl: '',
     outZip: '',
     folderName: 'wendao-h5',
@@ -33,6 +34,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--api-base' && argv[i + 1]) { out.apiBase = argv[++i].trim().replace(/\/+$/, ''); continue; }
+    if (a === '--api-base-2' && argv[i + 1]) { out.apiBase2 = argv[++i].trim().replace(/\/+$/, ''); continue; }
     if (a === '--rewarded-ad-unit' && argv[i + 1]) { out.rewardedAdUnit = argv[++i].trim(); }
     else if (a.startsWith('--rewarded-ad-unit=')) { out.rewardedAdUnit = a.slice('--rewarded-ad-unit='.length).trim(); }
     else if (a === '--rewarded-ad-unit-landscape' && argv[i + 1]) { out.rewardedAdUnitLandscape = argv[++i].trim(); }
@@ -123,6 +125,7 @@ html = html.replace(
 
 // v10.0.4 存档双备份：自家存档服务器地址（不传就只存本机 + TapTap 云存档）
 html = html.replace(/<meta\s+name="wendao-api-base"\s+content="[^"]*"\s*\/?>/i, `<meta name="wendao-api-base" content="${escapeAttr(opts.apiBase)}" />`);
+html = html.replace(/<meta\s+name="wendao-api-base-2"\s+content="[^"]*"\s*\/?>/i, `<meta name="wendao-api-base-2" content="${escapeAttr(opts.apiBase2)}" />`);
 html = html.replace(/<meta\s+name="wendao-version"\s+content="[^"]*"\s*\/?>/i, `<meta name="wendao-version" content="${escapeAttr(pkg.version)}" />`);
 
 if (/cdn\.jsdelivr\.net|fonts\.googleapis\.com/i.test(html)) {

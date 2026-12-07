@@ -2,7 +2,8 @@ import { track, flush as flushEvents } from './engine/telemetry.js';
 import { Game } from './engine/game.js';
 import { SaveStore, mergeMeta, describeSave, ROLE_MAX } from './engine/save.js';
 import { createCloudSync } from './engine/cloud.js';
-import { createServerSync } from './engine/serverSave.js';
+import { createServerSync, diagnose, gameVersion } from './engine/serverSave.js';
+import { switchRoute } from './engine/apiRoute.js';
 import { breadcrumb, sendFeedback, installErrorReporting } from './engine/report.js';
 import { createXianPanel } from './ui/xianPanel.js';
 import {
@@ -80,7 +81,11 @@ const store = new SaveStore();
 const cloud = createCloudSync({ store, readOnly: true });
 // v10.0.6 账号存档（照网游做法）：必须登录 TapTap 账号、联网才能玩；进度以自家服务器为准；TapTap 云存档只在后台多备一份
 let lastPhase = null;
-const server = createServerSync({ store, onReportQueue: (k, n, d, t) => track(k, n, d, null, t), onStatus: () => { updateAccountUi(); const p = server.status().phase; if (p !== lastPhase) { lastPhase = p; if (p === 'ready') { flushEvents(); if (!lobby.entered && server.status().synced) { seedTitleMeta(); xianPanel.ensure(); } } } }, onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
+// v10.0.19 登录页「上传问题」用到的状态（放在最前面：登录状态一变就会用到）
+const PENDING_REPORT_KEY = 'wendao.v3.pendingReport';
+let loginErrSeen = false;
+let reportBusy = false;
+const server = createServerSync({ store, onReportQueue: (k, n, d, t) => track(k, n, d, null, t), onStatus: () => { updateAccountUi(); const p = server.status().phase; if (p !== lastPhase) { lastPhase = p; if (p === 'ready') { flushEvents(); flushPendingReport(); if (!lobby.entered && server.status().synced) { seedTitleMeta(); xianPanel.ensure(); } } } }, onMigrate: (kind) => migrateOldProgress(kind), onReplaced: () => onSaveReplaced(), onAccountSwitched: () => onAccountSwitched(), onAccountSwitchFailed: () => onAccountSwitchFailed() });
 store.onChange = (kind) => { server.markDirty(kind !== 'auto'); };
 const game = new Game({ meta: store.meta() || {} });
 // v10 仙界篇
@@ -323,6 +328,42 @@ async function startCloud() {
   await doLogin();
 }
 
+/** v10.0.19 连不上服务器时给玩家看的话：按自检结果说清楚是手机没网，还是连不上游戏服务器。 */
+function netHint(s) {
+  const d = s.diag;
+  const bad = (v) => v === -1;
+  if (d && bad(d.t) && bad(d.a) && (d.b == null || bad(d.b))) return '手机好像没联网，请检查网络后点重试';
+  if (d && d.t != null && !bad(d.t)) return s.autoRetry ? '网络正常，但连不上服务器，正在换线路重试' : '网络正常，但连不上服务器，请稍后点重试';
+  return `网络连接失败，${s.autoRetry ? '正在自动重连，也可以点重试' : '请检查网络后点重试'}`;
+}
+
+/** v10.0.19 登录页「上传问题」：带上自检结果上传；两条线路都传不上去就存在手机里，下次连上自动补传。 */
+async function uploadLoginReport() {
+  if (reportBusy) return;
+  reportBusy = true;
+  try {
+    const s = server.status();
+    let diag = s.diag;
+    if (!diag) { toast('正在检查网络……'); try { diag = await diagnose(); } catch { diag = null; } }
+    const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const ctx = { code, phase: s.phase, error: s.error, via: s.via, diag, version: gameVersion(), at: new Date().toISOString() };
+    const text = `登录问题报告 ${code}：${s.error || '未连接'}`;
+    let r = await sendFeedback(text, { getContext: () => ctx });
+    // 只有「连不上」（不是服务器回了错误，比如发得太频繁）才换另一条线路再试
+    if (!r.ok && r.reason === '连不上服务器，稍后再试' && switchRoute()) r = await sendFeedback(text, { getContext: () => ctx });
+    if (r.ok) { toast(`问题已上传，编号 ${code}`, 'gold'); return; }
+    try { localStorage.setItem(PENDING_REPORT_KEY, JSON.stringify({ text, ctx })); } catch { /* 存不了就算了 */ }
+    toast(`暂时传不上去，已存在手机里，连上后会自动补传。编号 ${code}，也可以截图发给我们`);
+  } finally { reportBusy = false; }
+}
+/** 上次没传上去的问题报告：连上后补传。 */
+function flushPendingReport() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(PENDING_REPORT_KEY) || 'null'); } catch { p = null; }
+  if (!p?.text) return;
+  sendFeedback(p.text, { getContext: () => ({ ...(p.ctx || {}), late: 1 }) }).then((r) => { if (r.ok) { try { localStorage.removeItem(PENDING_REPORT_KEY); } catch { /* ignore */ } } }).catch(() => {});
+}
+
 async function doLogin() {
   $('btn-enter').disabled = true;
   $('btn-login-retry').hidden = true;
@@ -476,10 +517,16 @@ function updateAccountUi() {
   const tail = s.autoRetry ? '正在自动重试，也可以点重试' : '请点重试';
   if (hint) { hint.hidden = !err; hint.textContent = s.phase === 'notap' ? '请先在 TapTap 里登录账号，再点重试'
     : s.error === 'TapTap 登录没有回应' ? `TapTap 登录还没回应，${tail}`
-      : !s.error || s.error === '网络连接失败' ? `网络连接失败，${s.autoRetry ? '正在自动重连，也可以点重试' : '请检查网络后点重试'}` : `登录没成功（${s.error}），${tail}`; }
+      : !s.error || s.error === '网络连接失败' ? netHint(s) : `登录没成功（${s.error}），${tail}`; }
   // 进不去时一定有路：重新连接 + 修复登录
   if (err) { if ($('btn-login-retry')) $('btn-login-retry').hidden = false; if ($('btn-login-fix')) $('btn-login-fix').hidden = false; }
   else if (canEnter) { if ($('btn-login-retry')) $('btn-login-retry').hidden = true; if ($('btn-login-fix')) $('btn-login-fix').hidden = true; }
+  // v10.0.19 连不上时多一个「上传问题」：把自检结果传给我们（传不上去就存在手机里，连上自动补传）。
+  // 这次打开出过错以后一直显示到连上为止（自动重连时不闪，免得玩家点到挪过来的「修复登录」）
+  if (err && s.phase === 'error') loginErrSeen = true;
+  if (s.synced) loginErrSeen = false;
+  if ($('btn-login-report')) $('btn-login-report').hidden = !(loginErrSeen && s.phase !== 'switching');
+  $('login-box')?.classList.toggle('has-report', Boolean($('btn-login-report') && !$('btn-login-report').hidden));
   const enter = $('btn-enter');
   if (enter) {
     enter.hidden = err;
@@ -731,6 +778,7 @@ function wireRoles() {
     server.repair();
     try { location.reload(); } catch { doLogin(); }
   });
+  $('btn-login-report')?.addEventListener('click', () => { sfx.play('click'); uploadLoginReport(); });
   $('roles-list')?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-role-tab]');
     if (!b || ui.adBusy) return;

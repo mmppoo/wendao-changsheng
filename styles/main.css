@@ -3410,8 +3410,8 @@ body.is-ad-loading #ad-loading-overlay {
   background: linear-gradient(90deg, #5ac8a0, #e6c273); animation: k-scan 1.4s steps(20) infinite;
 }
 :root .title-screen.is-login .login-hint {
-  position: absolute; left: 0; right: 0; bottom: calc(188px + var(--safe-bottom, 0px)); margin: 0;
-  text-align: center; font-size: 12px; color: #e06c5a; text-shadow: 0 1px 0 var(--k-ink);
+  position: absolute; left: 24px; right: 24px; bottom: calc(188px + var(--safe-bottom, 0px)); margin: 0;
+  text-align: center; font-size: 12px; line-height: 1.6; color: #e06c5a; text-shadow: 0 1px 0 var(--k-ink);
 }
 :root .title-screen.is-login .login-retry {
   position: absolute; left: 50%; bottom: calc(132px + var(--safe-bottom, 0px)); transform: translateX(-50%);
@@ -3431,6 +3431,14 @@ body.is-ad-loading #ad-loading-overlay {
   text-align: center; font-size: 12px; line-height: 1.6; color: #f1d58f; text-shadow: 0 1px 0 var(--k-ink);
 }
 :root .title-screen.is-login .login-fix[hidden], :root .title-screen.is-login .login-notice[hidden] { display: none; }
+/* v10.0.19 上传问题：和「修复登录」并排 */
+:root .title-screen.is-login .login-report {
+  position: absolute; left: 50%; bottom: calc(96px + var(--safe-bottom, 0px)); transform: translateX(8px);
+  margin: 0; padding: 6px 14px; border: 0; background: none; cursor: pointer;
+  font-size: 13px; letter-spacing: 0.2em; color: #d8c9a8; text-decoration: underline; text-underline-offset: 3px; text-shadow: 0 1px 0 var(--k-ink);
+}
+:root .title-screen.is-login .login-report[hidden] { display: none; }
+:root .title-screen.is-login .login-box.has-report .login-fix { transform: translateX(calc(-100% - 8px)); }
 
 /* ---------- 右侧竖排小工具（登录页） ---------- */
 :root .title-screen.is-login .title-sub-links {
@@ -3588,7 +3596,7 @@ body.is-ad-loading #ad-loading-overlay {
   :root .title-screen.is-login .login-enter, :root .title-screen.is-login .login-retry { bottom: calc(196px + var(--safe-bottom, 0px)); }
   :root .title-screen.is-login .login-progress { bottom: calc(184px + var(--safe-bottom, 0px)); }
   :root .title-screen.is-login .login-hint { bottom: calc(250px + var(--safe-bottom, 0px)); }
-  :root .title-screen.is-login .login-fix { bottom: calc(160px + var(--safe-bottom, 0px)); }
+  :root .title-screen.is-login .login-fix, :root .title-screen.is-login .login-report { bottom: calc(160px + var(--safe-bottom, 0px)); }
   :root .title-screen.is-login .login-notice { bottom: calc(272px + var(--safe-bottom, 0px)); }
   :root .title-screen.is-login .title-health { bottom: calc(34px + var(--safe-bottom, 0px)); }
   :root .title-screen.is-login .title-sub-links { top: calc(25% + var(--tap-safe-top, 0px)); gap: 8px; }
