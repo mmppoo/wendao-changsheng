@@ -141,10 +141,14 @@ export async function diagnose({ fetchFn = (...a) => fetch(...a), now = () => Da
     } catch { return -1; } finally { clearTimeout(tm); }
   };
   const a = mainBase(); const b = backupBase();
+  // 「手机网络通不通」：取游戏页面自己（TapTap 的资源网址）。真机容器里实测：这个稳定能通，
+  // 而 www.taptap.cn 在容器里会被拒（拿它判断会把有网的玩家错说成「没联网」）
+  let self = '';
+  try { self = /^https?:/.test(globalThis.location?.protocol || '') ? String(globalThis.location.href) : ''; } catch { self = ''; }
   const [ra, rb, rt] = await Promise.all([
     probe(a && `${a}/v1/health`),
     probe(b && `${b}/v1/health`),
-    probe('https://www.taptap.cn/favicon.ico', { mode: 'no-cors' }),
+    probe(self || 'https://img2-tc.tapimg.com/favicon.ico', { mode: 'no-cors' }),
   ]);
   let online = null;
   try { online = globalThis.navigator?.onLine ?? null; } catch { online = null; }

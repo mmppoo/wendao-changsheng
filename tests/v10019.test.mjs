@@ -42,7 +42,7 @@ function net(sv) {
   n.fetchFn = async (url, opt = {}) => {
     const host = new URL(url).host;
     n.calls.push(`${host} ${opt.method || 'GET'} ${new URL(url).pathname.replace('/wendao-api', '')}`);
-    if (host === 'www.taptap.cn') { if (n.tapDown) throw new TypeError('Failed to fetch'); return { ok: true, status: 0 }; }
+    if (host === 'www.taptap.cn' || host === 'img2-tc.tapimg.com') { if (n.tapDown) throw new TypeError('Failed to fetch'); return { ok: true, status: 0 }; }
     if (host === 'main.test' && n.mainDown) throw new TypeError('Failed to fetch');
     if (host === 'side.test' && n.sideDown) throw new TypeError('Failed to fetch');
     const local = url.replace(/^https:\/\/(main|side)\.test\/wendao-api/, sv.local);
