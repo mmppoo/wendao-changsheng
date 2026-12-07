@@ -2738,12 +2738,18 @@ function ageLabel(months) {
 
 // 这些操作之后，像素画面里的人物从左边走进画面
 const WALK_ACTIONS = new Set(['regionExplore', 'explore', 'travel', 'travelTo', 'cityEncounter', 'openCity', 'openRegion']);
-function pick(index) {
+async function pick(index) {
   if (ui.adBusy) return;
   const prev = snapshotChar();
   const ch = game.choices().find((c) => c.index === index);
   if (ch) breadcrumb(`选「${ch.label}」`);
   if (ch?.action === 'openXian') { sfx.play('click'); xianPanel.open(); return; }
+  // v10.0.18 兵解会立刻结束这一世，先确认（玩家反馈误触）
+  if (ch?.action === 'bingjie') {
+    const ok = await confirmInGame(`${ch.label}？\n这一世会立刻结束并结算，结束后不能回到这一世。`, ch.label, '再想想');
+    if (!ok) return;
+    if (ui.adBusy || !game.choices().some((c) => c.index === index && c.action === 'bingjie')) return;
+  }
   const res = game.choose(index);
   if (ch && WALK_ACTIONS.has(ch.action)) pixelStage.triggerAction('walk');
   handleResult(res, prev);
