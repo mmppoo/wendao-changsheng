@@ -429,34 +429,48 @@ function onSaveReplaced() {
   setTimeout(askReplaced, 0);
 }
 
-/** v10.0.20 一份存档的简短描述：角色名、境界、年龄、存档时间。 */
-function describeBundle(bundle, at) {
-  const d = bundle?.slots?.['0'] || Object.values(bundle?.slots || {})[0];
+/** v10.0.20 一份存档的简短描述：最近玩的那个角色的名字、境界、年龄，和最后游玩时间。 */
+function describeBundle(bundle) {
+  const slots = Object.values(bundle?.slots || {}).filter((d) => d && d.state);
+  const d = slots.sort((x, y) => (Number(y.savedAt) || 0) - (Number(x.savedAt) || 0))[0];
   const c = d?.state?.char;
-  const when = new Date(Number(at) || Date.now());
+  const at = Number(d?.savedAt) || Number(bundle?.savedAt) || 0;
+  const when = new Date(at || Date.now());
   const t = `${when.getMonth() + 1}月${when.getDate()}日 ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
-  if (!c) return `存于 ${t}`;
+  const runs = Number(bundle?.meta?.runs) || 0;
+  const head = runs ? `已轮回 ${runs} 世` : '';
+  if (!c) return `${head ? `${head}，` : ''}最后游玩 ${t}`;
   let realm = '';
   try { realm = realmLabel(c); } catch { realm = ''; }
-  return `${c.name || '无名'}${realm ? `，${realm}` : ''}${Number.isFinite(Number(c.age)) ? `，${Math.floor(Number(c.age))} 岁` : ''}（${t} 被替换）`;
+  return `${c.name || '无名'}${realm ? `，${realm}` : ''}${Number.isFinite(Number(c.age)) ? `，${Math.floor(Number(c.age))} 岁` : ''}${head ? `，${head}` : ''}（最后游玩 ${t}）`;
 }
 let askingReplaced = false;
 /**
- * v10.0.20 本机还没传上去的进度被服务器那份替换了（别的手机存过、回包丢了）：已经存底，问玩家要不要换回。
- * 只在已连上时问；玩家选「用服务器上的」也不删备份（本机留着，服务器也另存了一份）。
+ * v10.0.20 本机还没传上去、并且确实比服务器多的进度，被服务器那份替换了（别的手机存过、回包丢了）：已经存底，问玩家要不要换回。
+ * 只在已连上、不在一世中途时问；两边都写清楚；醒目的按钮是「用服务器上的」，选换回还要再确认一次。
+ * 框被自动关掉、点了框外，都不算回答，下次连上再问；玩家明确选了才不再问。
  */
 async function askReplaced() {
   if (askingReplaced || server.status().phase !== 'ready') return;
-  const n = server.takeReplacedNotice?.();
-  if (!n) return;
-  const rec = (server.replacedList?.() || []).find((r) => r.id === n.id);
+  if (game.state && !$('game-screen').hidden) return; // 正在玩一世：不打断，下次连上再问
+  if (!$('create-screen').hidden) return; // 正在创建角色：不打断
+  // 有别的弹层开着（确认框、看广告、抽签等）：不叠上去，下次连上再问
+  if ([...document.querySelectorAll('.overlay')].some((el) => !el.hidden && el.offsetParent !== null)) return;
+  const rec = server.pendingReplaced?.();
   if (!rec) return;
   askingReplaced = true;
   try {
-    const ok = await confirmInGame(`这台手机上有一段还没上传的进度，被服务器上更新的进度替换了（可能你在别的手机上也玩过）。\n\n手机上那份：${describeBundle(rec.bundle, rec.at)}\n\n已经帮你留了备份，不会丢。要换回手机上的这份吗？`, '换回手机上的', '用服务器上的');
-    if (!ok) { toast('已保留服务器上的进度，手机上那份备份仍留着', 'gold'); return; }
+    let cur = null;
+    try { cur = store.exportBundle(Date.now()); } catch { cur = null; }
+    const v = await confirmInGame(`这台手机上有一段还没上传的进度，和服务器上的不一样（可能你在别的手机上也玩过）。现在用的是服务器上的。\n\n服务器上的（现在用的）：${describeBundle(cur)}\n\n手机上的（已备份）：${describeBundle(rec.bundle)}\n\n要换回手机上的吗？`, '换回手机上的', '用服务器上的', { tri: true, primaryCancel: true });
+    if (v === null) return; // 自动关掉或点了框外：不算回答
+    if (v === 'cancel') { server.answerReplaced?.(rec.id); toast('已用服务器上的进度，手机上那份已备份', 'gold'); return; }
+    const sure = await confirmInGame('确定换回手机上的进度吗？服务器上现在这份会被替换（也会留备份）。', '确定换回', '再想想', { tri: true, primaryCancel: true });
+    if (sure !== 'ok') return;
     const r = await server.restoreReplaced(rec.id);
-    toast(r.ok ? '已换回手机上的进度，并上传到服务器' : `暂时没换回：${r.reason || '请稍后再试'}`, r.ok ? 'gold' : '');
+    if (r.ok) toast(r.uploaded ? '已换回手机上的进度，并上传到服务器' : '已换回手机上的进度，会自动上传到服务器', 'gold');
+    else if (r.again) { toast(`暂时没换回：${r.reason}，稍后会再问你`, 'warn'); setTimeout(askReplaced, 1500); }
+    else toast(`没换回：${r.reason || '请稍后再试'}`, 'warn');
   } finally { askingReplaced = false; }
 }
 /** 后台核对发现手机上换了 TapTap 账号：已经在本页切到新账号的进度。 */
@@ -3921,28 +3935,33 @@ function wireKeyboard() {
   });
 }
 
-/** 游戏内确认框（替代浏览器原生 confirm），返回 Promise<boolean>。 */
-function confirmInGame(text, okText = '确定', cancelText = '取消') {
+/**
+ * 游戏内确认框（替代浏览器原生 confirm），返回 Promise<boolean>。
+ * v10.0.20 opts.tri：返回 'ok' / 'cancel' / null（框被自动关掉、点了框外，不算回答）；opts.primaryCancel：醒目并默认的是取消那个按钮。
+ */
+function confirmInGame(text, okText = '确定', cancelText = '取消', { tri = false, primaryCancel = false } = {}) {
   return new Promise((resolve) => {
     const ov = document.createElement('div');
     ov.className = 'overlay';
     ov.id = 'confirm-overlay';
     ov.innerHTML = `<div class="modal modal-narrow px-frame" role="dialog" aria-modal="true">
       <div class="menu-body"><p></p></div>
-      <div class="roll-actions"><button type="button" class="btn btn-ghost" data-v="0"></button><button type="button" class="btn btn-primary" data-v="1"></button></div>
+      <div class="roll-actions"><button type="button" class="btn btn-ghost" data-v="${primaryCancel ? '1' : '0'}"></button><button type="button" class="btn btn-primary" data-v="${primaryCancel ? '0' : '1'}"></button></div>
     </div>`;
     ov.querySelector('p').textContent = text;
     ov.querySelector('[data-v="0"]').textContent = cancelText;
     ov.querySelector('[data-v="1"]').textContent = okText;
-    const done = (v) => { ov.remove(); resolve(v); };
-    ov.__done = done; // 进度被替换时自动按「取消」关掉
+    let closed = false;
+    const done = (v) => { if (closed) return; closed = true; ov.remove(); resolve(v); };
+    const pick = (yes) => done(tri ? (yes ? 'ok' : 'cancel') : yes);
+    ov.__done = (v) => done(tri ? null : v); // 进度被替换时自动按「取消」关掉（三选一时不算回答）
     ov.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-v]');
-      if (b) done(b.dataset.v === '1');
-      else if (e.target === ov) done(false);
+      if (b) pick(b.dataset.v === '1');
+      else if (e.target === ov) done(tri ? null : false);
     });
     document.body.appendChild(ov);
-    ov.querySelector('[data-v="1"]').focus?.();
+    ov.querySelector('.btn-primary')?.focus?.();
   });
 }
 

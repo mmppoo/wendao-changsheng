@@ -11,6 +11,7 @@
  * - 上传带「上次同步的存档号」，服务器发现被别的手机抢先存过会拒绝（409），这时以服务器为准。
  * - v10.0.19 两条线路（apiRoute.js）：主地址连不上就自动换备用地址。
  */
+import { cloudAhead } from './cloud.js';
 import { activeBase, switchRoute, routeName, mainBase, backupBase, onBackup, useMain, useBackup, phoneOffline, maybeProbeMain, FAST_FAIL_MS } from './apiRoute.js';
 
 export const SERVER_MIN_GAP_MS = 70 * 1000;
@@ -71,10 +72,13 @@ const PREV_TOKEN_KEY = 'wendao.v3.prevToken';
  */
 const ORPHAN_KEY = (id) => `wendao.v3.orphan.${id}`;
 const ORPHANS_KEY = 'wendao.v3.orphans';
-// v10.0.20 同一账号「被服务器那份替换掉的本机进度」（别的手机存过、回包丢了等）：覆盖前先存底，最多留 2 份
+// v10.0.20 同一账号「被服务器那份替换掉的本机进度」（别的手机存过、回包丢了等）：覆盖前先存底。
+// 只有手机那份确实有服务器那份没有的进度时才在本机留一份（最多 2 份、7 天过期）并问玩家；其余只传到服务器另存（传不上才在本机悄悄留一份），不打扰。
 const REPLACED_KEY = 'wendao.v3.replaced';
 const REPLACED_ITEM = (id) => `wendao.v3.replaced.${id}`;
+const REPLACED_ASK_KEY = 'wendao.v3.replacedAsk'; // 还没问过、或玩家还没明确回答的
 export const REPLACED_MAX = 2;
+export const REPLACED_TTL_MS = 7 * 24 * 3600 * 1000;
 /**
  * 本机进度的「血统」标记：存底时记下一个随机号，本机被别的存档整份换掉（下载、清空）时清掉。
  * 本机标记还等于某个存底的号 = 本机就是从那个存底接着玩的（存底没有新东西）。
@@ -295,18 +299,28 @@ export function createServerSync({
     // v10.0.14 取进度：2.5 秒还没回（或第一个很快就断了）就再发一个，谁先回用谁；服务器明确回了错误（401 等）就不再等另一个
     if (hedge && method === 'GET') {
       return new Promise((resolve, reject) => {
-        let settled = false; let failures = 0; let started = 0; let tm = null;
+        let settled = false; let failures = 0; let started = 0; let tm = null; let firstErr = null;
         const done = (fn, v) => { if (settled) return; settled = true; clearTimeout(tm); fn(v); };
         // v10.0.20 第二个请求发到另一条线路（第一个走主地址就发备用，反之亦然）：线路慢、挂住不回时，另一条先回就用另一条
         const firstRoute = base === apiBase ? routeName() : '';
         const altBase = firstRoute === 'a' ? backupBase() : firstRoute === 'b' ? mainBase() : '';
-        const fire = () => { started++; const alt = started === 2 && altBase ? altBase : ''; request(method, path, body, token, alt ? { viaBase: alt } : {}).then((v) => done(resolve, v), onFail); };
-        const onFail = (e) => {
-          // 服务器明确拒绝（401 等）：两个请求同一个凭证，结果一样，不用等另一个；服务器忙（5xx）当成没回，等另一个
-          if (e && e.status && e.status < 500 && e.status !== 429) { done(reject, e); return; }
+        const fire = () => {
+          started++;
+          const alt = started === 2 && altBase ? altBase : '';
+          request(method, path, body, token, alt ? { viaBase: alt } : {}).then((v) => {
+            // 只有赢的那个（先回来、被采用的）走的是另一条线路，才把以后的线路改成它；输了的晚到回包不改线路
+            if (!settled && alt) { if (alt === backupBase()) useBackup(); else if (alt === mainBase()) useMain(); }
+            done(resolve, v);
+          }, (e) => onFail(e, Boolean(alt)));
+        };
+        const onFail = (e, isAlt) => {
+          // 我们服务器明确拒绝（401 等，回的是我们的回包）：两个请求同一个凭证，结果一样，不用等另一个。
+          // 服务器忙（5xx）、太频繁（429）、回的不是我们服务器的回包（转发机或 Cloudflare 的错误页）：都当成没回，等另一个
+          if (e && e.status && e.status < 500 && e.status !== 429 && !e.relayBad) { done(reject, e); return; }
+          if (!isAlt && !firstErr) firstErr = e; // 都失败时报当前线路的那个错（另一条线路的错误页不当定论）
           failures++;
           if (failures < started) return; // 另一个还在路上
-          if (started < 2) { clearTimeout(tm); fire(); } else done(reject, e);
+          if (started < 2) { clearTimeout(tm); fire(); } else done(reject, firstErr || e);
         };
         fire();
         tm = setTimeout(() => { if (!settled && started < 2) fire(); }, HEDGE_MS);
@@ -337,8 +351,6 @@ export function createServerSync({
       // relayBad：回的不是我们服务器的回包（转发机或 Cloudflare 的错误页）
       if (!res.ok) throw Object.assign(new Error(j?.error || `服务器返回 ${res.status}`), { status: res.status, body: j && typeof j === 'object' ? j : null, relayBad: !j || typeof j !== 'object' });
       if (!j || typeof j !== 'object') throw Object.assign(new Error('网络连接失败'), { status: 0 });
-      // v10.0.20 另一条线路先回来了：以后就走这条（直接设定，不用来回切的开关）
-      if (routed && viaBase && usedBase !== apiBase()) { if (usedBase === backupBase()) useBackup(); else useMain(); }
       return j;
     } catch (e) {
       const sameRoute = routed && usedBase && usedBase === apiBase();
@@ -390,8 +402,14 @@ export function createServerSync({
     if (String(st.player?.no) !== String(who)) throw bad('账号已切换');
     const bundle = r.save?.bundle;
     if (!bundle || bundle.kind !== 'wendao-cloud' || !Number.isFinite(Number(r.save?.id))) throw bad('服务器上的存档读不出来');
-    // v10.0.20 同一账号、本机还有没传上去的进度：整份换掉之前先存底（本机留一份 + 传到服务器另存），绝不直接盖掉
-    if (String(ls(OWNER_KEY)) === String(who) && ls(DIRTY_KEY) === '1') stashReplaced(reason, token, Number(r.save.id));
+    // v10.0.20 同一账号、本机还有没传上去的进度：整份换掉之前先存底，绝不直接盖掉。
+    // 手机那份确实有服务器那份没有的进度（更多轮回、积分、仙界道行，或某个角色存得更晚）才在本机留一份并问玩家；
+    // 手机那份全面落后（比如服务器那份就是它的后续、或只改了在线时间）只传到服务器另存，不打扰玩家。
+    if (String(ls(OWNER_KEY)) === String(who) && ls(DIRTY_KEY) === '1') {
+      let ahead = true;
+      try { ahead = cloudAhead(store.summary(), store.summary(bundle)); } catch { ahead = true; }
+      stashReplaced(reason, token, Number(r.save.id), { keepLocal: ahead, ask: ahead });
+    }
     ls(LOCAL_TAG_KEY, null); // 本机要整份换掉了，不再是任何存底的后续
     freshWriter();
     store.replaceWithBundle(bundle);
@@ -536,60 +554,122 @@ export function createServerSync({
   }
   /** v10.0.20 被替换的进度：编号列表（最新的在最后）。 */
   function replacedIds() { try { const a = JSON.parse(ls(REPLACED_KEY) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } }
-  function readReplaced(id) { try { const j = JSON.parse(store.storage?.getItem(REPLACED_ITEM(id)) || 'null'); return j && j.bundle && j.no != null ? j : null; } catch { return null; } }
+  function askIds() { try { const a = JSON.parse(ls(REPLACED_ASK_KEY) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } }
+  const memReplaced = new Map(); // 手机存储写不进时只在这次打开里记着（服务器那边另存了一份）；不走「写不进就放内存」，免得整个存储被当成存不了东西
+  function readReplaced(id) {
+    if (memReplaced.has(String(id))) return memReplaced.get(String(id));
+    try { const j = JSON.parse(store.storage?.getItem(REPLACED_ITEM(id)) || 'null'); return j && j.bundle && j.no != null ? j : null; } catch { return null; }
+  }
   function dropReplaced(id) {
+    memReplaced.delete(String(id));
     try { store.storage?.removeItem(REPLACED_ITEM(id)); } catch { /* ignore */ }
     ls(REPLACED_KEY, JSON.stringify(replacedIds().filter((x) => x !== String(id))));
+    ls(REPLACED_ASK_KEY, JSON.stringify(askIds().filter((x) => x !== String(id))));
   }
-  let replacedNotice = null; // 这次打开里刚存底的那份（大厅提示一次）
   /**
-   * 把本机整份进度存成「被替换的进度」：本机留一份（最多 REPLACED_MAX 份，挤掉最旧的），同时传到服务器另存（传不上不影响）。
+   * 过期（7 天）的本机存底删掉，释放手机空间（服务器那边另存的不受影响）。
+   * 只删确实读出来、并且过期的：读不出来的（比如 TapTap 容器存储晚到一点）先留着，绝不当成过期删掉。
+   */
+  function pruneReplaced() {
+    for (const id of [...replacedIds(), ...memReplaced.keys()]) {
+      const r = readReplaced(id);
+      if (r && now() - (Number(r.at) || 0) > REPLACED_TTL_MS) dropReplaced(id);
+    }
+    const ids = new Set([...replacedIds(), ...memReplaced.keys()]);
+    const ask = askIds();
+    if (ask.some((x) => !ids.has(x))) ls(REPLACED_ASK_KEY, JSON.stringify(ask.filter((x) => ids.has(x))));
+  }
+  /**
+   * 把本机整份进度存成「被替换的进度」：传到服务器另存（传不上不影响）；keepLocal 时本机也留一份（最多 REPLACED_MAX 份，挤掉最旧的）；
+   * ask 时记进「要问玩家」的列表（玩家明确回答之前，每次连上都会再问）。
    * reason：launch 打开游戏时以服务器为准 / conflict 上传撞冲突 / restore 换回时被换下的那份。
    */
-  function stashReplaced(reason, token = ls(TOKEN_KEY), serverId = null) {
+  function stashReplaced(reason, token = ls(TOKEN_KEY), serverId = null, { keepLocal = true, ask = false } = {}) {
     let bundle = null;
     try { bundle = store.exportBundle(now()); } catch { bundle = null; }
     if (!bundle || (!bundle.meta && !Object.keys(bundle.slots || {}).length)) return null;
     const id = newPid();
     const rec = { id, no: String(st.player?.no ?? ''), at: now(), reason, baseId: ls(BASE_KEY) || null, serverId, bundle };
-    try {
-      const raw = JSON.stringify(rec);
-      if (typeof store.storage?.setItemSoft === 'function') store.storage.setItemSoft(REPLACED_ITEM(id), raw); else store.storage?.setItem(REPLACED_ITEM(id), raw);
-    } catch { /* 存不下：下面照样传到服务器 */ }
-    let ids = [...replacedIds().filter((x) => x !== id), id];
-    while (ids.length > REPLACED_MAX) { const old = ids.shift(); try { store.storage?.removeItem(REPLACED_ITEM(old)); } catch { /* ignore */ } }
-    ls(REPLACED_KEY, JSON.stringify(ids));
-    if (reason !== 'restore') replacedNotice = { id, at: rec.at, reason };
-    report('save', 'replaced', { reason, base: rec.baseId, server: serverId });
-    // 同时传到服务器另存（手机存不下、以后手机被清了，运营也能替玩家找回）；失败不影响任何事
-    Promise.resolve().then(() => request('POST', '/v1/save/stash', { bundle, reason, baseId: rec.baseId }, token)).catch(() => {});
+    const keepHere = (askIt) => {
+      pruneReplaced();
+      // 先挤掉旧的再写，少占空间：先挤已经回答过（或不用问）的，都是没回答的才挤最旧的
+      let keep = replacedIds().filter((x) => x !== id);
+      while (keep.length >= REPLACED_MAX) {
+        const asking = new Set(askIds());
+        const victim = keep.find((x) => !asking.has(x)) ?? keep[0];
+        dropReplaced(victim);
+        keep = keep.filter((x) => x !== victim);
+      }
+      let saved = false;
+      try { store.storage?.setItem(REPLACED_ITEM(id), JSON.stringify(rec)); saved = true; } catch { saved = false; }
+      if (saved) ls(REPLACED_KEY, JSON.stringify([...replacedIds().filter((x) => x !== id), id]));
+      else memReplaced.set(id, rec);
+      if (askIt) ls(REPLACED_ASK_KEY, JSON.stringify([...askIds().filter((x) => x !== id), id]));
+    };
+    if (keepLocal) keepHere(ask);
+    report('save', 'replaced', { reason, base: rec.baseId, server: serverId, local: keepLocal ? 1 : 0 });
+    // 同时传到服务器另存（手机存不下、以后手机被清了，运营也能替玩家找回）。
+    // 本机没留的（判定手机那份更旧）传不上时，在本机悄悄留一份（不问玩家），免得只靠这一次请求保底
+    Promise.resolve().then(() => request('POST', '/v1/save/stash', { bundle, reason, baseId: rec.baseId }, token))
+      .catch(() => { if (!keepLocal) { try { keepHere(false); } catch { /* ignore */ } } });
     return id;
   }
-  /** 被替换的进度列表（给界面看：编号、时间、原因、整份存档）。 */
-  function replacedList() { return replacedIds().map((id) => readReplaced(id)).filter(Boolean).filter((r) => String(r.no) === String(st.player?.no)).reverse(); }
+  /** 被替换的进度列表（给界面看：编号、时间、原因、整份存档），最新的在前。 */
+  function replacedList() {
+    pruneReplaced();
+    const ids = [...new Set([...replacedIds(), ...memReplaced.keys()])];
+    return ids.map((id) => readReplaced(id)).filter(Boolean).filter((r) => String(r.no) === String(st.player?.no)).sort((x, y) => (Number(y.at) || 0) - (Number(x.at) || 0));
+  }
+  /**
+   * 还在等玩家回答的那份（同一账号、最新的一份）；没有返回 null。
+   * 问之前再比一次：那份已经不比现在本机的新了（比如玩家后来接着玩了好几天），就当已回答，不再问。
+   */
+  function pendingReplaced() {
+    const ask = new Set(askIds());
+    for (const r of replacedList()) {
+      if (!ask.has(String(r.id))) continue;
+      let ahead = true;
+      try { ahead = cloudAhead(store.summary(r.bundle), store.summary()); } catch { ahead = true; }
+      if (ahead) return r;
+      answerReplaced(r.id);
+    }
+    return null;
+  }
+  /** 玩家明确选了「用服务器上的」：以后不再问（备份仍留到过期）。 */
+  function answerReplaced(id) { ls(REPLACED_ASK_KEY, JSON.stringify(askIds().filter((x) => x !== String(id)))); }
   /**
    * 换回某份被替换的进度：现在的进度先存底（不丢），再整份换成那份，以服务器最新存档号为基础马上上传（有意覆盖）。
-   * 只能在已连上、同一账号时换。
+   * 只能在已连上、同一账号时换。返回 { ok, uploaded }：ok 表示本机已经换回；没传上去的会自动补传。
    */
   async function restoreReplaced(id) {
     const rec = readReplaced(id);
     if (!rec) return { ok: false, reason: '找不到这份进度' };
-    if (st.phase !== 'ready' || !st.synced) return { ok: false, reason: '连上服务器后才能换回' };
-    if (String(rec.no) !== String(st.player?.no)) return { ok: false, reason: '这份进度属于别的账号' };
+    const check = () => {
+      if (st.phase !== 'ready' || !st.synced) return '连上服务器后才能换回';
+      if (String(rec.no) !== String(st.player?.no)) return '这份进度属于别的账号';
+      return '';
+    };
+    let why = check();
+    if (why) return { ok: false, reason: why };
     if (st.busy) { try { await inflight; } catch { /* ignore */ } }
-    stashReplaced('restore');
+    // 等上传的这段时间里可能断线、换了账号，也可能撞冲突又存了一份新的底：重新看一遍，这份必须还是现在要问的那份
+    why = check();
+    if (why) return { ok: false, reason: why, again: true };
+    if (!readReplaced(id) || pendingReplaced()?.id !== rec.id) return { ok: false, reason: '进度刚刚又同步过', again: true };
+    stashReplaced('restore', ls(TOKEN_KEY), Number(ls(BASE_KEY)) || null, { keepLocal: true, ask: false });
     freshWriter();
     store.replaceWithBundle(rec.bundle);
     ls(LOCAL_TAG_KEY, null);
     ls(OWNER_KEY, String(st.player?.no ?? ''));
     ls(DIRTY_KEY, '1');
+    rev++; // 正在进行的上传（如果有）不能把这次换回当成已传
     dropReplaced(id);
     try { onReplaced(); } catch { /* ignore */ }
     st.lastUploadAt = 0;
-    return upload(0);
+    let u = null;
+    try { u = await upload(0); } catch { u = null; }
+    return { ok: true, uploaded: Boolean(u?.ok) };
   }
-  /** 本次打开里刚存底的那份（取一次就清掉，大厅只提示一次）。 */
-  function takeReplacedNotice() { const n = replacedNotice; replacedNotice = null; return n; }
 
   /** 本次打开里拿到过的各账号凭证（换号前那个账号的，用来替他补传存底）。 */
   const orphanToken = new Map();
@@ -1057,5 +1137,5 @@ export function createServerSync({
     for (const k of [TOKEN_KEY, CFG_KEY, SWITCH_KEY]) ls(k, null);
     // 玩家号留着：用来判断「本机进度属于谁」，修复后换了号也能先替上一个人补传
   }
-  return { connect, upload, markDirty, flushSoon, resume, status, api: (m, p, b) => request(m, p, b), whenIdle, whenVerified, repair, enabled: () => Boolean(base()), replacedList, restoreReplaced, takeReplacedNotice };
+  return { connect, upload, markDirty, flushSoon, resume, status, api: (m, p, b) => request(m, p, b), whenIdle, whenVerified, repair, enabled: () => Boolean(base()), replacedList, restoreReplaced, pendingReplaced, answerReplaced };
 }
